@@ -50,7 +50,7 @@ const ENTRIES = {
   preview: { group: 'preview', terms: ['settings.previewText', 'settings.previewPlay', 'settings.previewPresets', 'settings.previewDownload'] },
   xiaomiEnabled: { group: 'providers', terms: ['settings.providerXiaomi'] },
   doubaoEnabled: { group: 'providers', terms: ['settings.providerDoubao'], aliases: 'Doubao Seed' },
-  deepseekEnabled: { group: 'providers', terms: ['settings.deepseekEnabled', 'settings.apiKey'] },
+  deepseekEnabled: { group: 'providers', terms: ['settings.deepseekEnabled', 'settings.apiKey'], aliases: '宿主朗读 read aloud' },
   breezeEnabled: { group: 'providers', terms: ['settings.breezeEnabled'] },
   mossEnabled: { group: 'providers', terms: ['settings.mossProvider'] },
   'settings.acceptExternalProviders': { group: 'providers', terms: ['settings.acceptExternalProviders', 'settings.acceptExternalProvidersHint'] },

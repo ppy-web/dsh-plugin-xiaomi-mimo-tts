@@ -64,7 +64,7 @@ test('auto-save keeps newer edits visible when an earlier Host write is refused'
   assert.deepEqual(writes.getSnapshot(), { patch: {}, failed: true })
 })
 
-test('credential warnings remain visible with local speech enabled for either provider', () => {
+test('credential warnings remain visible with local speech enabled for each provider', () => {
   for (const provider of ['xiaomi', 'doubao']) {
     for (const localSpeechMode of ['auto', 'local-first', 'disabled']) {
       const settings = resolveTtsSettings({ provider, localSpeechMode })
@@ -72,6 +72,10 @@ test('credential warnings remain visible with local speech enabled for either pr
       assert.equal(voiceReadingWarningKey(settings, 'unrecognized'), 'settings.voiceReadingWarningApiKeyInvalid')
     }
   }
+  assert.equal(
+    voiceReadingWarningKey(resolveTtsSettings({ provider: 'deepseek', deepseekEnabled: true }), 'missing'),
+    'settings.voiceReadingWarningDeepseekHostMissing',
+  )
 })
 
 test('credential checks distinguish pending, unavailable, and usable credentials', () => {

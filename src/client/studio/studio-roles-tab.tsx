@@ -255,7 +255,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
     if (!voiceDesign && !trimmedVoice) return
     const avail = resolveStudioProviderAvailability(editing.provider, keyStatuses, mossEnabled)
     if (!avail.available) {
-      setError(t('studio.roles.apiKeyMissingHint'))
+      setError(t(avail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint'))
       return
     }
     setSaving(true)
@@ -736,7 +736,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
             {editingProviderAvail && !editingProviderAvail.available ? (
               <div className="xmimo-studio-key-warn" role="status">
                 <RiKey2Line size={13} aria-hidden="true" />
-                <span>{t('studio.roles.apiKeyMissingHint')}</span>
+                <span>{t(editingProviderAvail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint')}</span>
               </div>
             ) : null}
 
@@ -844,7 +844,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                       <span className="xmimo-studio-role-voice" title={role.voice || role.model}>{voiceLabel}</span>
                       <span>{role.voiceRate.toFixed(1)}×</span>
                       {!enabled ? <span className="xmimo-studio-role-status">{t('studio.roles.disabled')}</span> : !avail.available ? (
-                        <span className="xmimo-studio-key-warn" title={t('studio.roles.apiKeyMissingHint')}>
+                        <span className="xmimo-studio-key-warn" title={t(avail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint')}>
                           <RiKey2Line size={12} aria-hidden="true" />
                           <span>{t(avail.reasonKey ?? 'studio.roles.apiKeyMissing')}</span>
                         </span>

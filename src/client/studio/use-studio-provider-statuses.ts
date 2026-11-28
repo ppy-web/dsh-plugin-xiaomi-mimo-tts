@@ -12,7 +12,8 @@ export type StudioProviderKeyMap = Record<TtsProvider, ApiKeyStatus>
 export interface StudioProviderAvailability {
   available: boolean
   reasonKey: 'studio.roles.apiKeyMissing' | 'studio.roles.apiKeyUnrecognized' | 'studio.roles.keyStatusLoading'
-    | 'studio.roles.keyStatusUnavailable' | 'studio.roles.mossDisabled' | 'studio.roles.externalUnavailable' | null
+    | 'studio.roles.keyStatusUnavailable' | 'studio.roles.mossDisabled' | 'studio.roles.externalUnavailable'
+    | 'studio.roles.hostReadAloudUnavailable' | null
 }
 
 export interface StudioRoleAvailability {
@@ -61,7 +62,12 @@ export function resolveStudioProviderAvailability(
   }
   if (TTS_PROVIDERS.includes(provider as TtsProvider)) {
     const status = keyStatuses[provider as TtsProvider]
-    if (status === 'missing') return { available: false, reasonKey: 'studio.roles.apiKeyMissing' }
+    if (status === 'missing') {
+      return {
+        available: false,
+        reasonKey: provider === 'deepseek' ? 'studio.roles.hostReadAloudUnavailable' : 'studio.roles.apiKeyMissing',
+      }
+    }
     if (status === 'unrecognized') return { available: false, reasonKey: 'studio.roles.apiKeyUnrecognized' }
     if (status === 'loading') return { available: false, reasonKey: 'studio.roles.keyStatusLoading' }
     if (status === 'unavailable') return { available: false, reasonKey: 'studio.roles.keyStatusUnavailable' }

@@ -619,6 +619,10 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           onOpenProviderSettings(external.managementBundle)
           return
         }
+        if (target === 'deepseek' && onOpenProviderSettings) {
+          onOpenProviderSettings('@deepseek-ai/dsh-read-aloud-bundle')
+          return
+        }
         setStudioSetupProvider(target)
         setQuery('')
         setOpenPanel(target === 'moss' ? 'broadcast' : null)

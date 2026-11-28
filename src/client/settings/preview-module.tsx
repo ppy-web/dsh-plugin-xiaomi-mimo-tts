@@ -102,7 +102,7 @@ export function PreviewModule({
     : error === 'resource-unavailable' ? 'settings.previewErrorResourceUnavailable'
     : error === 'stream-buffer-limit' ? 'settings.previewErrorBufferLimit'
     : error === 'api-key-not-configured'
-    ? 'settings.previewErrorApiKeyMissing'
+    ? source === 'deepseek' ? 'settings.deepseekHostManagedUnavailable' : 'settings.previewErrorApiKeyMissing'
     : error === 'api-key-rejected'
       ? 'settings.previewErrorApiKeyRejected'
       : error === 'rate-limited'

@@ -15,7 +15,11 @@ import type { ApiKeyStatus } from './api-key-state.js'
 /** Report the first incomplete setting, including cloud credentials when local speech works. */
 export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStatus: ApiKeyStatus): LocaleKey | null {
   if (!settings.enabled) return 'settings.voiceReadingWarningDisabled'
-  if (apiKeyStatus === 'missing') return 'settings.voiceReadingWarningApiKeyMissing'
+  if (apiKeyStatus === 'missing') {
+    return settings.provider === 'deepseek'
+      ? 'settings.voiceReadingWarningDeepseekHostMissing'
+      : 'settings.voiceReadingWarningApiKeyMissing'
+  }
   if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'
   if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
   if (!ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'
