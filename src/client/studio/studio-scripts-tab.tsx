@@ -69,7 +69,6 @@ function engineLabel(provider: StudioRoleProvider, t: Translate): string {
   if (provider === 'xiaomi') return t('settings.providerXiaomi')
   if (provider === 'doubao') return t('settings.providerDoubao')
   if (provider === 'breeze') return t('settings.providerBreeze')
-  if (provider === 'deepseek') return t('settings.providerDeepseek')
   if (provider === 'moss') return 'MOSS'
   const external = externalEngine()
   return external?.provider === provider ? external.name : provider.slice('external:'.length)

@@ -11,7 +11,7 @@ import {
   splitTtsSegments,
 } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
-import { splitDeepseekText } from '../text/deepseek-limit.js'
+import { splitProviderText } from '../text/split-provider-text.js'
 
 /** The subset of the dsh-go native plugin protocol this plugin uses. */
 export interface DshGoScope {
@@ -209,7 +209,7 @@ export function nativeReadingText(value: string, settings: ResolvedTtsSettings):
 function synthesisChunks(text: string, provider: string, maximum: number): string[] {
   if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error('invalid-text-limit')
   const pieces = provider === 'breeze' ? splitBreezeTtsSegments(text, maximum) : splitTtsSegments(text)
-  return pieces.flatMap(piece => splitDeepseekText(piece, maximum)).filter(piece => piece.trim().length > 0)
+  return pieces.flatMap(piece => splitProviderText(piece, maximum)).filter(piece => piece.trim().length > 0)
 }
 
 interface WavPcm { formatCode: number; channels: number; sampleRate: number; bytesPerSec: number; blockAlign: number; bitsPerSample: number; data: Buffer }

@@ -16,13 +16,12 @@ import { PcmAudioQueue } from './pcm-audio-queue.js'
 import { applyMediaVoiceRate, applySpeechVoiceRate } from './voice-rate.js'
 import type { AudioHistory } from '../history/audio-history.js'
 import { PcmRecording } from '../history/pcm-recording.js'
-import { ttsSelection, BREEZE_TTS_MODEL } from '../../types/providers.js'
-import { engineText, externalFallbackText, externalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
+import { ttsSelection } from '../../types/providers.js'
+import type { TtsSelection } from '../../types/providers.js'
+import { engineText, engineMaxTextLength, externalFallbackText, externalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
 import type { TtsProvider, DoubaoTtsModel } from '../../types/providers.js'
-import { splitDeepseekText } from '../../text/deepseek-limit.js'
 import { supportsDuplexTts } from '../../types/providers.js'
-import type { DeepSeekVoice } from '../../types/providers.js'
 import { DuplexPcmStream, DuplexPcmError } from './duplex-pcm.js'
 import { fetchMossAudio } from '../moss-service.js'
 import { playMossAudio } from './moss-playback.js'
@@ -31,7 +30,7 @@ import type { ExternalSpeechSelection } from '../../host-api.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
 
 export type PreviewStatus = 'idle' | 'loading' | 'playing' | 'error'
-export type PreviewSource = 'mimo' | 'doubao' | 'breeze' | 'deepseek' | 'external' | 'local' | null
+export type PreviewSource = 'mimo' | 'doubao' | 'breeze' | 'external' | 'local' | null
 export type PreviewError = 'api-key-not-configured' | 'api-key-rejected' | 'rate-limited' | 'timeout' | 'local-voice-unavailable' | 'autoplay-blocked' | 'request-failed' | 'save-key-first' | 'voice-required' | 'voice-unavailable' | 'resource-unavailable' | 'stream-buffer-limit'
 
 export interface PreviewView {
@@ -53,8 +52,6 @@ export interface PreviewSettings {
   doubaoVoice?: string
   doubaoClonedVoice?: string
   doubaoInstruction?: string
-  deepseekVoice?: DeepSeekVoice
-  deepseekEnabled?: boolean
   maxTextLength?: number
   breezeVoice?: string
   breezeInstruction?: string
@@ -71,15 +68,9 @@ export interface PreviewSettings {
   voiceRate: number
 }
 
-interface PreviewRequestBody {
-  provider?: TtsProvider
+type PreviewRequestBody = TtsSelection & {
   text: string
-  model: TtsModel | typeof BREEZE_TTS_MODEL
-  voice: string
-  voiceDesignPrompt: string
   format?: 'mp3' | 'wav'
-  speechInstruction?: string
-  voiceRate?: number
 }
 
 class PreviewPlaybackError extends Error {
@@ -313,16 +304,9 @@ export class PreviewPlayer {
   }
 
   private requestBody(text: string, settings: PreviewSettings, format?: 'mp3' | 'wav'): PreviewRequestBody {
-    const breeze = settings.provider === 'breeze'
-    const instruction = breeze ? settings.breezeInstruction : settings.instruction
     return {
       text,
-      provider: settings.provider ?? 'xiaomi',
-      model: breeze ? BREEZE_TTS_MODEL : settings.model,
-      voice: breeze ? settings.breezeVoice ?? '' : settings.voice,
-      voiceDesignPrompt: settings.voiceDesignPrompt,
-      ...(instruction === undefined ? {} : { speechInstruction: instruction }),
-      ...(breeze ? { voiceRate: normalizeVoiceRate(settings.voiceRate) } : {}),
+      ...ttsSelection({ ...resolveTtsSettings(settings), provider: settings.provider ?? 'xiaomi' }),
       ...(format === undefined ? {} : { format }),
     }
   }
@@ -363,14 +347,6 @@ export class PreviewPlayer {
       } finally {
         controller.abort()
         if (generation === this.generation) { this.request = null; this.requestBusy = false; this.maybeFinishPcm() }
-      }
-      return
-    }
-    if (settings.provider === 'deepseek') {
-      this.pcm.setPlaybackRate(this.voiceRate)
-      for (const part of splitDeepseekText(text, settings.maxTextLength ?? 12000)) {
-        if (generation !== this.generation) return
-        await this.playPcm(part, settings, generation)
       }
       return
     }
@@ -453,8 +429,8 @@ export class PreviewPlayer {
     }
   }
 
-  private async playPcm(text: string, settings: PreviewSettings, generation: number): Promise<void> {
-    this.publish('loading', externalEngine() ? 'external' : settings.provider === 'deepseek' ? 'deepseek' : 'mimo')
+  private async playPcm(text: string, settings: PreviewSettings, generation: number, combinedRecording?: PcmRecording): Promise<void> {
+    this.publish('loading', externalEngine() ? 'external' : 'mimo')
     const controller = new AbortController()
     this.request = controller
     this.requestBusy = true
@@ -470,7 +446,7 @@ export class PreviewPlayer {
     const decoder = new TextDecoder()
     let pending = ''
     let received = false
-    const recording = new PcmRecording()
+    const recording = combinedRecording ?? new PcmRecording()
     const consume = async (events: string[]): Promise<void> => {
       for (const event of events) {
         const delta = pcmDeltaFromSse(event)
@@ -494,9 +470,11 @@ export class PreviewPlayer {
       pending += decoder.decode()
       if (generation === this.generation && !controller.signal.aborted) {
         if (pending.trim().length > 0) await consume(parseSseRecords(`${pending}\n\n`).events)
-        const blob = recording.toWav()
-        if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
-        recording.save(this.history, { text, source: 'preview' })
+        if (!combinedRecording) {
+          const blob = recording.toWav()
+          if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
+          recording.save(this.history, { text, source: 'preview' })
+        }
       }
     } finally {
       reader.releaseLock()

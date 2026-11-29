@@ -16,9 +16,8 @@ import type { WhaleSettings } from './types/whale.js'
 import type { SpeechDeliveryAdapter } from './host-api.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './host/speech-files.js'
 import { TtsProviderError } from './host/provider-error.js'
-import { cleanupQqbotMemes, loadWhaleMemes, QQBOT_MEDIA_ROOT, sendQqbotFile } from './host/qqbot-media.js'
+import { cleanupQqbotMemes, loadWhaleMemes, QQBOT_MEDIA_ROOT, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
 import { QQ_PRESET_ID, registerQqbotSpeech } from './host/qqbot-speech.js'
-import { QQBOT_FILE_TOOL } from './host/qqbot-delivery-signal.js'
 
 export { QqCompanion } from './host/qqbot-companion.js'
 export { QqMemoryStore, parseQqIdentity } from './host/qqbot-memory.js'
@@ -44,18 +43,18 @@ export function createQqbotSpeechDelivery(ctx: Context, directory = QQBOT_MEDIA_
     conversation: {
       supports(agent, signal) {
         signal.throwIfAborted()
-        return agent.session.header.origin !== 'subagent' && !!ctx.tools.get(QQBOT_FILE_TOOL, agent)
+        return agent.session.header.origin !== 'subagent' && !!qqbotSendTool(ctx, agent)
       },
       limits: () => ctx.get('qqbotSpeechRules')?.current() ?? { maxAutoCharacters: 0, maxDurationMs: 0 },
     },
     check({ agent, signal }) {
       signal.throwIfAborted()
-      if (!ctx.tools.get(QQBOT_FILE_TOOL, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
+      if (!qqbotSendTool(ctx, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
     },
     async send(audio, context) {
       const { agent, signal } = context
       signal.throwIfAborted()
-      if (!ctx.tools.get(QQBOT_FILE_TOOL, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
+      if (!qqbotSendTool(ctx, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
       const artifact = await writeSpeechArtifact(audio, directory)
       try {
         signal.throwIfAborted()

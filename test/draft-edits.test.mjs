@@ -50,17 +50,17 @@ test('a successful save clears only the entries it committed and its key inputs'
   const edits = {
     values: { voiceVolume: 0.5, soundVolume: 0.2 },
     changes: { voiceVolume: { kind: 'set' }, soundVolume: { kind: 'set' }, apiKey: { kind: 'set' } },
-    keys: { xiaomi: 'sk-new', doubao: '', breeze: '', deepseek: '' },
+    keys: { xiaomi: 'sk-new', doubao: '', breeze: '' },
   }
   const committed = { ...edits.changes }
-  assert.deepEqual(pruneDraftEdits(edits, committed, false), { values: {}, changes: {}, keys: { xiaomi: '', doubao: '', breeze: '', deepseek: '' } })
+  assert.deepEqual(pruneDraftEdits(edits, committed, false), { values: {}, changes: {}, keys: { xiaomi: '', doubao: '', breeze: '' } })
 })
 
 test('an edit made during the save survives pruning while the committed one does not', () => {
   const edits = {
     values: { voiceVolume: 0.5, soundVolume: 0.2 },
     changes: { voiceVolume: { kind: 'set' }, soundVolume: { kind: 'set' } },
-    keys: { xiaomi: '', doubao: '', breeze: '', deepseek: '' },
+    keys: { xiaomi: '', doubao: '', breeze: '' },
   }
   const committed = { voiceVolume: edits.changes.voiceVolume, soundVolume: edits.changes.soundVolume }
   const duringSave = { ...edits, values: { ...edits.values, voiceVolume: 0.6 }, changes: { ...edits.changes, voiceVolume: { kind: 'set' } } }
@@ -73,7 +73,7 @@ test('an external engine owns built-in fields, so their committed drafts stay pe
   const edits = {
     values: { voiceVolume: 0.5, voice: '冰糖' },
     changes: { voiceVolume: { kind: 'set' }, voice: { kind: 'set' } },
-    keys: { xiaomi: '', doubao: '', breeze: '', deepseek: '' },
+    keys: { xiaomi: '', doubao: '', breeze: '' },
   }
   const committed = { ...edits.changes }
   assert.deepEqual(pruneDraftEdits(edits, committed, true), {

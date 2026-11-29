@@ -16,7 +16,6 @@ import type { LiveMessageIdentity, PlaybackStatus } from './types.js'
 import type { AudioHistory } from '../history/audio-history.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
-import { splitDeepseekText } from '../../text/deepseek-limit.js'
 import { selectionKey, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
 import type { ResolvedTtsSettings } from '../../types/settings.js'
@@ -274,7 +273,6 @@ export class LiveSpeechController {
       : this.selection.provider === 'breeze'
         ? splitBreezeTtsSegments(text)
         : splitTtsSegments(text, undefined, undefined, value => prepareProviderTtsText(value, this.selection))
-          .flatMap(segment => this.selection.provider === 'deepseek' ? splitDeepseekText(segment, this.maxTextLength) : [segment])
     for (const segment of segments) this.queue.enqueue(segment)
   }
 
@@ -435,7 +433,6 @@ export class LiveSpeechController {
     for (const request of batch.requests) {
       const segments = externalEngine() ? splitExternalText(request, this.maxTextLength, undefined, true)
         : this.selection.provider === 'breeze' ? splitBreezeTtsSegments(request, undefined, true)
-        : this.selection.provider === 'deepseek' ? splitDeepseekText(request, this.maxTextLength)
         : [request]
       for (const segment of segments) this.queue.enqueue(segment)
     }

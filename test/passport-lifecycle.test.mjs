@@ -60,7 +60,8 @@ async function host(t, config = {}) {
   const registered = []
   const services = () => ctx.plugin({ name: 'passport-test-services', apply(child) {
     child.provide('speechSynthesis', { registerDelivery(adapter) { registered.push(adapter); return () => registered.splice(registered.indexOf(adapter), 1) } })
-    for (const name of ['speechToText', 'agents', 'agentPresets', 'agentDefaultModel']) child.provide(name, {})
+    child.provide('speechToText', { snapshot: () => ({ providers: [], selection: { providerId: 'local' } }) })
+    for (const name of ['agents', 'agentPresets', 'agentDefaultModel']) child.provide(name, {})
   } })
   return { ctx, view, registered, services, status, webBaseURL: `http://127.0.0.1:${web.address().port}`, entry: ctx.loader.resolve(id) }
 }
@@ -86,14 +87,20 @@ test('recognition test probes the selected provider and rejects untrusted reques
   const run = await host(t)
   const calls = []
   let result = ''
-  run.ctx.provide('passportRecognition', {
-    recognizer(source) {
-      calls.push(source)
-      return { check() {}, create() { return {
-        append(pcm) { assert.equal(pcm.length, 32000); assert.ok(pcm.every(byte => byte === 0)) },
-        async finish() { if (result instanceof Error) throw result; if (result) throw new Error(result); return '' },
-        cancel() {},
-      } } }
+  const ids = ['deepseek-asr', 'xiaomi-mimo-tts-asr', 'xiaomi-mimo-tts-doubao-asr']
+  run.ctx.provide('speechToText', {
+    snapshot: () => ({ selection: { providerId: ids[0] }, providers: ids.map(id => ({ id, name: id, preparation: { phase: 'ready' } })) }),
+    resolve(request) { return { ...request, providerId: request.providerId ?? ids[0] } },
+    async transcribe(request, signal) {
+      signal.throwIfAborted()
+      calls.push(request.providerId)
+      const wave = Buffer.from(request.audio)
+      assert.equal(wave.length, 32044)
+      assert.equal(wave.readUInt32LE(24), 16000)
+      assert.ok(wave.subarray(44).every(byte => byte === 0))
+      if (result instanceof Error) throw result
+      if (result) throw new Error(result)
+      return { text: '', audioSeconds: 1, inferenceSeconds: 0 }
     },
   })
   const url = `${run.webBaseURL}/plugins/xiaomi-mimo-tts/passport-asr-test`
@@ -104,7 +111,7 @@ test('recognition test probes the selected provider and rejects untrusted reques
   assert.equal(calls.length, 0)
   assert.equal((await post('doubao', { 'x-dsh-speech-adapter': '1' })).status, 200)
   assert.equal((await post('deepseek', { origin: run.webBaseURL })).status, 200)
-  assert.deepEqual(calls, ['doubao', 'deepseek'])
+  assert.deepEqual(calls, ['xiaomi-mimo-tts-doubao-asr', 'deepseek-asr'])
   result = 'passport-no-speech'
   assert.equal((await post('xiaomi', { origin: run.webBaseURL })).status, 200)
   result = 'passport-asr-auth-failed'
@@ -119,22 +126,31 @@ test('recognition test probes the selected provider and rejects untrusted reques
   assert.deepEqual(await unsafe.json(), { error: 'passport-recognition-failed' })
 })
 
-test('DeepSeek ASR listens without Host speechToText and exposes only credential availability', async t => {
+test('saved DeepSeek ASR moves to the Host and waits for its provider lifecycle', async t => {
   const run = await host(t, { port: await freePort(), accessToken: token, asrProvider: 'deepseek' })
-  await run.ctx.plugin({ name: 'cloud-services', apply(child) {
+  await run.ctx.plugin({ name: 'conversation-services', apply(child) {
     child.provide('speechSynthesis', { registerDelivery() { return () => {} } })
-    child.provide('passportRecognition', new passport.PassportRecognition(() => ({ apiKey: '', doubaoApiKey: '', deepseekApiKey: 'private-cloud-key' })))
     for (const name of ['agents', 'agentPresets', 'agentDefaultModel']) child.provide(name, {})
+  } })
+  assert.equal((await run.status()).listening, false)
+  const provider = await run.ctx.plugin({ name: 'host-asr', apply(child) {
+    child.provide('speechToText', {
+      snapshot: () => ({ selection: { providerId: 'deepseek-asr' }, providers: [
+        { id: 'deepseek-asr', name: 'DeepSeek', preparation: { phase: 'ready' }, apiKey: 'private-cloud-key' },
+        { id: 'local-asr', name: 'Local', preparation: { phase: 'unprepared' } },
+      ] }),
+    })
   } })
   await until(async () => (await run.status()).listening)
   const status = await run.status()
   assert.equal(status.servicesReady, true)
   assert.equal(status.recognitionReady, true)
-  assert.equal(status.asrProvider, 'deepseek')
-  assert.equal(run.ctx.get('speechToText'), undefined)
+  assert.equal(status.asrProvider, 'host')
   assert.equal(JSON.stringify(status).includes('private-cloud-key'), false)
-  assert.equal(status.recognitionChoices.find(c => c.id === 'doubao').configured, false)
-  assert.equal(status.recognitionChoices.find(c => c.id === 'deepseek').configured, true)
+  assert.equal(status.recognitionChoices.find(c => c.id === 'deepseek-asr').configured, true)
+  assert.equal(status.recognitionChoices.find(c => c.id === 'local-asr').configured, false)
+  await provider.dispose()
+  await until(async () => !(await run.status()).listening)
 })
 
 test('fresh enabled Passport exposes editable Host settings without a token or ASR services', async t => {

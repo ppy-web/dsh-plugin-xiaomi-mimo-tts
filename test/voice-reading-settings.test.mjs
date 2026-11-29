@@ -72,10 +72,6 @@ test('credential warnings remain visible with local speech enabled for each prov
       assert.equal(voiceReadingWarningKey(settings, 'unrecognized'), 'settings.voiceReadingWarningApiKeyInvalid')
     }
   }
-  assert.equal(
-    voiceReadingWarningKey(resolveTtsSettings({ provider: 'deepseek', deepseekEnabled: true }), 'missing'),
-    'settings.voiceReadingWarningDeepseekHostMissing',
-  )
 })
 
 test('credential checks distinguish pending, unavailable, and usable credentials', () => {

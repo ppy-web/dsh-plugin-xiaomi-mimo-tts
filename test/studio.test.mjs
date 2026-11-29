@@ -1408,7 +1408,7 @@ test('Studio checks recording readiness for the same assigned roles in either sc
     ],
   }
   const text = { rawText: '豆包角色：开场。\n小米旁白：回应。\n小米旁白：再说一句。', narratorName: '旁白' }
-  const statuses = { xiaomi: 'missing', doubao: 'recognized', breeze: 'missing', deepseek: 'missing' }
+  const statuses = { xiaomi: 'missing', doubao: 'recognized', breeze: 'missing' }
   for (const input of [blocks, text]) {
     const result = checkStudioRecording(input, roles, statuses, false)
     assert.equal(result.lineCount, 3)
@@ -1679,17 +1679,14 @@ test('fresh Studio roles cover supported cloud providers and show credential ava
   try {
     const store = new StudioDiskStore(dir)
     const loaded = await store.load()
-    for (const provider of ['breeze', 'deepseek', 'doubao', 'xiaomi']) {
+    for (const provider of ['breeze', 'doubao', 'xiaomi']) {
       assert.ok(loaded.roles.some(role => role.provider === provider && role.voice))
     }
 
-    const statuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'unrecognized', deepseek: 'missing' }
+    const statuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'unrecognized' }
     assert.equal(resolveStudioProviderAvailability('xiaomi', statuses, false).available, true)
     assert.equal(resolveStudioProviderAvailability('doubao', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('doubao', statuses, false).reasonKey, 'studio.roles.apiKeyMissing')
-    assert.equal(resolveStudioProviderAvailability('deepseek', statuses, false).available, false)
-    assert.equal(resolveStudioProviderAvailability('deepseek', statuses, false).reasonKey, 'studio.roles.hostReadAloudUnavailable')
-    assert.equal(resolveStudioProviderAvailability('deepseek', { ...statuses, deepseek: 'recognized' }, false).available, true)
     assert.equal(resolveStudioProviderAvailability('breeze', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('moss', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('moss', statuses, true).available, true)
@@ -1759,7 +1756,7 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
     { id: 'dup-a', name: '陈默', color: '#3b82f6', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '苏打', voiceRate: 1, createdAt: 1, updatedAt: 1 },
     { id: 'dup-b', name: '陈默', color: '#f59e0b', provider: 'doubao', model: 'seed-icl-2.0', voice: 'S_clone_1', voiceRate: 1, createdAt: 1, updatedAt: 1 },
   ]
-  const keyStatuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing', deepseek: 'missing' }
+  const keyStatuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' }
   const voiceIdLibrary = {
     cloned: { history: ['S_clone_1'], names: { S_clone_1: '专属克隆音' } },
     standard: { history: [], names: {} },
@@ -1777,7 +1774,6 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-podcast-host')?.voiceLabel, '梁文峰')
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-suspense')?.capability, 'instruction-only')
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-thinker')?.capability, 'instruction-and-breeze-tags')
-  assert.equal(inspected.all.find(item => item.role.id === 'builtin-stella')?.capability, 'text-and-pause')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-b')?.capability, 'text-and-pause')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-b')?.voiceLabel, '专属克隆音')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-a')?.speakerToken, '陈默{dup-a}')
@@ -1803,7 +1799,7 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
   assert.ok(allPrompt.includes('专属克隆音'))
 
   // When no provider is ready yet, ready scope falls back to listing the full cast instead of an empty roster.
-  const noneReady = { xiaomi: 'missing', doubao: 'missing', breeze: 'missing', deepseek: 'missing' }
+  const noneReady = { xiaomi: 'missing', doubao: 'missing', breeze: 'missing' }
   const fallbackPrompt = buildDirectorPrompt(builtin, { keyStatuses: noneReady, mossEnabled: false, castScope: 'ready' })
   assert.ok(fallbackPrompt.includes('陆远山 · 纪录片旁白'))
   assert.ok(fallbackPrompt.includes(doubaoRole.name))

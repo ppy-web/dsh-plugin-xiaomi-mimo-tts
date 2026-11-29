@@ -44,7 +44,7 @@ for (const provider of ['doubao']) {
       const clock = captionClock(), captions = new ReadingCaptions(clock)
       const unsubscribe = captions.subscribe(() => {})
       const live = new LiveSpeechController(undefined, captions)
-      live.configure(resolveTtsSettings({ provider, deepseekEnabled: true }))
+      live.configure(resolveTtsSettings({ provider }))
       live.activateSession('session')
       try {
         live.observe('session', 1, 0, '第一句。')
@@ -92,33 +92,6 @@ for (const provider of ['doubao']) {
     }, { handle: (_socket, command) => command.type === 'text' }))
   })
 }
-
-test('DeepSeek SSE streaming splits long text for the host limit and drives captions', async () => {
-  const parts = ['甲'.repeat(5000), '乙'.repeat(5000), '丙'.repeat(30)]
-  const pcm = Buffer.alloc(48_000).toString('base64')
-  const event = new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: pcm } } }] })}\n\n`)
-  await withBrowserPlayback(async state => {
-    const captions = new ReadingCaptions(captionClock())
-    const live = new LiveSpeechController(undefined, captions)
-    live.configure(resolveTtsSettings({ provider: 'deepseek', deepseekEnabled: true, maxTextLength: 12_000, voiceRate: 2 }))
-    live.activateSession('session')
-    try {
-      live.playCompleted('session', 'reply', parts.join(''), () => assert.fail('unexpected fallback'))
-      for (let i = 0; i < 20 && state.requests.length < 3; i += 1) await settle()
-      await settle()
-      assert.equal(state.requests.length, 3)
-      assert.deepEqual(state.requests.map(request => request.text), parts)
-      for (const request of state.requests) {
-        assert.equal(request.provider, 'deepseek')
-        assert.equal(request.voice, 'stella')
-      }
-      state.contexts[0].advanceTo(.05)
-      assert.ok(captions.getSnapshot().text.startsWith('甲'))
-      assert.equal(live.stop('session'), true)
-      assert.equal(captions.getSnapshot().text, '')
-    } finally { await live.dispose() }
-  }, { fetch: () => new Response(event) })
-})
 
 test('long Chinese and mixed-language text is split into readable lines without losing content', () => {
   const text = '第一句话。第二句比较长，需要分成一行一行显示，数字 12.5 不应拆开。Hello world, welcome to the voice assistant!'
@@ -325,7 +298,7 @@ test('SwitchModule and VoiceReadingSection fall back to default art when portrai
   const t = key => key
 
   const defaultSwitchHtml = renderToStaticMarkup(createElement(SwitchModule, {
-    t, provider: 'xiaomi', doubaoEnabled: true, breezeEnabled: false, deepseekEnabled: false,
+    t, provider: 'xiaomi', doubaoEnabled: true, breezeEnabled: false,
     enabled: true, autoPlay: false, soundEnabled: false, showCustomPortraits: false,
     minimal: false, writable: true,
     onProviderChange() {}, onEnabledChange() {}, onAutoPlayChange() {}, onSoundEnabledChange() {},

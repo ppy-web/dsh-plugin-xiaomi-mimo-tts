@@ -13,7 +13,7 @@ export interface StudioProviderAvailability {
   available: boolean
   reasonKey: 'studio.roles.apiKeyMissing' | 'studio.roles.apiKeyUnrecognized' | 'studio.roles.keyStatusLoading'
     | 'studio.roles.keyStatusUnavailable' | 'studio.roles.mossDisabled' | 'studio.roles.externalUnavailable'
-    | 'studio.roles.hostReadAloudUnavailable' | null
+    | null
 }
 
 export interface StudioRoleAvailability {
@@ -33,14 +33,13 @@ function useSingleKeyStatus(active: boolean, provider: TtsProvider): ApiKeyStatu
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-/** Observe API key recognition status for all four built-in cloud TTS providers simultaneously. */
+/** Observe API key recognition status for the built-in cloud TTS providers simultaneously. */
 export function useStudioProviderKeyStatuses(active = true): StudioProviderKeyMap {
   useEngineState()
   const xiaomi = useSingleKeyStatus(active, 'xiaomi')
   const doubao = useSingleKeyStatus(active, 'doubao')
   const breeze = useSingleKeyStatus(active, 'breeze')
-  const deepseek = useSingleKeyStatus(active, 'deepseek')
-  return { xiaomi, doubao, breeze, deepseek }
+  return { xiaomi, doubao, breeze }
 }
 
 /** Determine whether a Studio role's voice engine is ready to use, or disabled due to missing API key / engine. */
@@ -65,7 +64,7 @@ export function resolveStudioProviderAvailability(
     if (status === 'missing') {
       return {
         available: false,
-        reasonKey: provider === 'deepseek' ? 'studio.roles.hostReadAloudUnavailable' : 'studio.roles.apiKeyMissing',
+        reasonKey: 'studio.roles.apiKeyMissing',
       }
     }
     if (status === 'unrecognized') return { available: false, reasonKey: 'studio.roles.apiKeyUnrecognized' }

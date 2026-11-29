@@ -101,10 +101,10 @@ export function PersonaSettingsPreview({ locale, ttsScope, readOnly = false }: {
       <QqbotSpeechSettings view="page" scope={speech} personaScope={qq} t={t} />
     </div>
     <div className="preview-component-panel" role="tabpanel" id="preview-panel-passport" aria-labelledby="preview-tab-passport" hidden={selected !== 'passport'}>
-      <PassportSettingsPage view="page" scope={passport} ttsScope={ttsScope} t={t} guideHref="#passport" openTtsSettings={() => { window.location.hash = 'settings' }} tokenConfigured={IDLE_PLUGIN_CHANGES}
+      <PassportSettingsPage view="page" scope={passport} ttsScope={ttsScope} t={t} guideHref="#passport" openHostAsrSettings={() => { window.location.hash = 'passport' }} tokenConfigured={IDLE_PLUGIN_CHANGES}
         presets={[{ id: 'whale-girl', name: locale === 'zh' ? '鲸鱼娘' : 'Whale Girl' }, { id: 'standard', name: locale === 'zh' ? '通用助手' : 'General assistant' }]}
         connectionStatus={{ configured: false, listening: false, connected: false, servicesReady: true, recognitionReady: true,
-          recognitionChoices: [{ id: 'host', configured: true }, { id: 'xiaomi', configured: true }, { id: 'doubao', configured: true }, { id: 'doubao-nostream', configured: true }],
+          recognitionChoices: [{ id: 'deepseek-asr', name: 'DeepSeek', configured: true }, { id: 'sensevoice', name: 'SenseVoice', configured: true }, { id: 'xiaomi-mimo-tts-asr', name: 'Xiaomi MiMo ASR', configured: true }, { id: 'xiaomi-mimo-tts-doubao-asr', name: 'Doubao real-time ASR', configured: true }],
           host: '127.0.0.1', port: 3101, addresses: [{ name: locale === 'zh' ? '演示电脑' : 'Demo computer', address: '192.168.1.10' }] }} />
     </div>
   </section>

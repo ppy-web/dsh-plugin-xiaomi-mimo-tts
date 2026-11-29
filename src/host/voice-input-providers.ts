@@ -4,7 +4,7 @@ import type { SpeechProvider, SpeechProviderId } from '@deepseek-ai/dsh-experime
 import type { PassportRecognitionService, RecognitionSource } from '../passport/recognition.js'
 import { abortable } from './abortable.js'
 
-type CloudSource = Exclude<RecognitionSource, 'host' | 'deepseek'>
+type CloudSource = Exclude<RecognitionSource, 'host'>
 const SOURCES: readonly { source: CloudSource; id: string; name: string }[] = [
   { source: 'xiaomi', id: 'xiaomi-mimo-tts-asr', name: 'Xiaomi MiMo ASR' },
   { source: 'doubao', id: 'xiaomi-mimo-tts-doubao-asr', name: 'Doubao real-time ASR' },
@@ -28,9 +28,18 @@ function pcmFromWave(audio: Uint8Array): Buffer {
 }
 
 /** Adapt the existing Passport recognizers to the Host's dictation provider contract. */
-export function voiceInputProvider(source: CloudSource, id: string, name: string, recognition: PassportRecognitionService): SpeechProvider {
+export function voiceInputProvider(source: CloudSource, id: string, name: string, recognition: PassportRecognitionService, subscribe: (listener: () => void) => () => void = () => () => {}): SpeechProvider {
   return {
     info: { id: id as SpeechProviderId, name, location: 'cloud', languages: ['auto'] },
+    preparation: {
+      snapshot() {
+        try { recognition.recognizer(source).check(); return { phase: 'ready' } }
+        catch { return { phase: 'failed', message: 'Configure this speech provider in Voice Studio.' } }
+      },
+      subscribe,
+      prepare() {},
+      async cancel() {},
+    },
     async transcribe({ audio }, signal) {
       signal.throwIfAborted()
       const pcm = pcmFromWave(audio)
@@ -71,7 +80,7 @@ export function registerVoiceInputProviders(ctx: Context, enabled: () => boolean
         try {
           for (const item of SOURCES) {
             if (!registrations.has(item.source)) {
-              registrations.set(item.source, ctx.speechToText.register(voiceInputProvider(item.source, item.id, item.name, ctx.passportRecognition)))
+              registrations.set(item.source, ctx.speechToText.register(voiceInputProvider(item.source, item.id, item.name, ctx.passportRecognition, subscribe)))
             }
           }
         } catch (error) {

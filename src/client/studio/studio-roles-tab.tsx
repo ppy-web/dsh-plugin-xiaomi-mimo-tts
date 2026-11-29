@@ -5,8 +5,6 @@ import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine
 import {
   BREEZE_TTS_MODEL,
   BREEZE_VOICE_PRESETS,
-  DEEPSEEK_TTS_MODEL,
-  DEEPSEEK_VOICES,
   DOUBAO_TTS_MODELS,
   DOUBAO_VOICE_PRESETS,
   STUDIO_ROLE_COLORS,
@@ -69,7 +67,6 @@ const PROVIDER_DISPLAY: Record<string, string> = {
   xiaomi: 'Xiaomi MiMo',
   doubao: 'Doubao (豆包)',
   breeze: 'Breeze Blue',
-  deepseek: 'DeepSeek',
   moss: 'MOSS-Nano (本地)',
 }
 
@@ -81,7 +78,6 @@ function defaultModelFor(provider: StudioRoleProvider, externalModel?: string): 
   if (provider === 'xiaomi') return 'mimo-v2.5-tts'
   if (provider === 'doubao') return 'seed-tts-2.0'
   if (provider === 'breeze') return BREEZE_TTS_MODEL
-  if (provider === 'deepseek') return DEEPSEEK_TTS_MODEL
   if (provider === 'moss') return 'moss-tts-nano'
   return externalModel ?? ''
 }
@@ -90,7 +86,6 @@ function defaultVoiceFor(provider: StudioRoleProvider, mossVoice: string, extern
   if (provider === 'xiaomi') return TTS_VOICES[0]
   if (provider === 'doubao') return DOUBAO_VOICE_PRESETS[0]?.value ?? ''
   if (provider === 'breeze') return BREEZE_VOICE_PRESETS[0]?.value ?? ''
-  if (provider === 'deepseek') return DEEPSEEK_VOICES[0]
   if (provider === 'moss') return mossVoice
   return externalVoice ?? ''
 }
@@ -255,7 +250,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
     if (!voiceDesign && !trimmedVoice) return
     const avail = resolveStudioProviderAvailability(editing.provider, keyStatuses, mossEnabled)
     if (!avail.available) {
-      setError(t(avail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint'))
+      setError(t('studio.roles.apiKeyMissingHint'))
       return
     }
     setSaving(true)
@@ -619,16 +614,6 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                   className="xmimo-studio-select-pill"
                   onSelect={voice => setEditing({ ...editing, voice })}
                 />
-              ) : editing.provider === 'deepseek' ? (
-                <VoiceReadingSelect
-                  label={t('studio.roles.voice')}
-                  value={editing.voice}
-                  options={DEEPSEEK_VOICES.map(voice => ({ id: voice, label: voice }))}
-                  disabled={false}
-                  align="start"
-                  className="xmimo-studio-select-pill"
-                  onSelect={voice => setEditing({ ...editing, voice })}
-                />
               ) : editing.provider === 'breeze' ? (
                 activeVoiceSource === 'custom'
                   ? renderCustomVoiceField(breezeCustomChoices, t('settings.breezeVoiceHint'))
@@ -736,7 +721,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
             {editingProviderAvail && !editingProviderAvail.available ? (
               <div className="xmimo-studio-key-warn" role="status">
                 <RiKey2Line size={13} aria-hidden="true" />
-                <span>{t(editingProviderAvail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint')}</span>
+                <span>{t('studio.roles.apiKeyMissingHint')}</span>
               </div>
             ) : null}
 
@@ -844,7 +829,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                       <span className="xmimo-studio-role-voice" title={role.voice || role.model}>{voiceLabel}</span>
                       <span>{role.voiceRate.toFixed(1)}×</span>
                       {!enabled ? <span className="xmimo-studio-role-status">{t('studio.roles.disabled')}</span> : !avail.available ? (
-                        <span className="xmimo-studio-key-warn" title={t(avail.reasonKey === 'studio.roles.hostReadAloudUnavailable' ? 'studio.roles.hostReadAloudUnavailableHint' : 'studio.roles.apiKeyMissingHint')}>
+                        <span className="xmimo-studio-key-warn" title={t('studio.roles.apiKeyMissingHint')}>
                           <RiKey2Line size={12} aria-hidden="true" />
                           <span>{t(avail.reasonKey ?? 'studio.roles.apiKeyMissing')}</span>
                         </span>

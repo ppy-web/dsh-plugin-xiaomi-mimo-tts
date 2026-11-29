@@ -8,7 +8,6 @@ import { Context } from '@deepseek-ai/cordis'
 import { isSilk } from 'silk-wasm'
 import { apply, Config } from '../lib/index.js'
 import { resolveTtsSettings, TTS_API_KEY_STATUS_ROUTE, TTS_CAPABILITIES_ROUTE, TTS_DOWNLOAD_ROUTE, TTS_EXPORT_ROUTE, TTS_OPEN_STUDIO_ROUTE, TTS_OPEN_SYNTHESIZE_ROUTE } from '../lib/shared.js'
-import { createMockTextToSpeech } from './helpers/host-text-to-speech.mjs'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { listenLoopback } from './helpers/loopback.mjs'
 
@@ -150,39 +149,6 @@ test('capabilities follow saved settings and expose actionable model features wi
     assert.equal(current.providers.find(provider => provider.id === 'xiaomi').unavailableReason, 'api-key-not-configured')
     assert.equal(current.providers.find(provider => provider.id === 'breeze').unavailableReason, 'api-key-rejected')
     assert.equal(current.providers.find(provider => provider.id === 'breeze').maxTextLength, 50)
-  })
-})
-
-test('Open API advertises DeepSeek WAV and SILK and exports via host textToSpeech', async () => {
-  const textToSpeech = createMockTextToSpeech()
-  await withApi(async ({ base, auth, post }) => {
-    const response = await fetch(base + TTS_CAPABILITIES_ROUTE, { headers: auth() })
-    const info = await response.json()
-    assert.equal(info.provider, 'deepseek')
-    assert.deepEqual(info.http.formats, ['wav'])
-    assert.deepEqual(info.http.exportFormats, ['wav', 'silk'])
-    const model = info.providers.find(provider => provider.id === 'deepseek').models[0]
-    assert.equal(model.duplex, false)
-    assert.equal(model.streaming, true)
-    assert.deepEqual(model.voices.map(voice => voice.id), ['stella', 'tide'])
-
-    const mp3 = await post({ text: '导出失败。', format: 'mp3' })
-    assert.equal(mp3.status, 400)
-    assert.equal((await mp3.json()).error, 'audio-format-unsupported')
-    assert.equal(textToSpeech.calls.length, 0)
-    const exportResponse = await post({ text: '导出语音。' })
-    assert.equal(exportResponse.status, 201)
-    const result = await exportResponse.json()
-    const download = await fetch(new URL(result.url, exportResponse.url))
-    assert.equal(download.status, 200)
-    assert.equal(download.headers.get('content-type'), 'audio/wav')
-    const audio = Buffer.from(await download.arrayBuffer())
-    assert.equal(audio.readUInt32LE(24), 24000)
-    assert.equal(audio.readUInt32LE(40), 4800)
-    assert.deepEqual(textToSpeech.calls, [{ text: '导出语音.', voice: 'stella' }])
-  }, {
-    settings: { provider: 'deepseek', deepseekEnabled: true },
-    runtime: { textToSpeech: () => textToSpeech },
   })
 })
 

@@ -50,13 +50,13 @@ const ENTRIES = {
   preview: { group: 'preview', terms: ['settings.previewText', 'settings.previewPlay', 'settings.previewPresets', 'settings.previewDownload'] },
   xiaomiEnabled: { group: 'providers', terms: ['settings.providerXiaomi'] },
   doubaoEnabled: { group: 'providers', terms: ['settings.providerDoubao'], aliases: 'Doubao Seed' },
-  deepseekEnabled: { group: 'providers', terms: ['settings.deepseekEnabled', 'settings.apiKey'], aliases: '宿主朗读 read aloud' },
   breezeEnabled: { group: 'providers', terms: ['settings.breezeEnabled'] },
   mossEnabled: { group: 'providers', terms: ['settings.mossProvider'] },
   'settings.acceptExternalProviders': { group: 'providers', terms: ['settings.acceptExternalProviders', 'settings.acceptExternalProvidersHint'] },
   'settings.audioResponse': { group: 'portraits', terms: ['settings.audioResponse', 'settings.audioResponseHint', 'settings.audioResponseEffects'], aliases: '响应球 Aura Field Siri Wave Line Siri Sheet' },
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
+  'settings.voiceSynthesisService': { group: 'host', terms: ['settings.voiceSynthesisService', 'settings.voiceSynthesisServiceHint'], aliases: '语音合成 朗读服务 tts speech synthesis provider' },
   'settings.avoidHostReadAloud': { group: 'host', terms: ['settings.avoidHostReadAloud', 'settings.avoidHostReadAloudHint'], aliases: '避让 宿主朗读 read aloud yield' },
   'settings.showInHostSettings': { group: 'host', terms: ['settings.showInHostSettings', 'settings.showInHostSettingsHint'] },
   'settings.showFeatureGuide': { group: 'host', terms: ['settings.showFeatureGuide', 'settings.showFeatureGuideHint'] },
@@ -94,7 +94,7 @@ type SearchContext = {
 }
 
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
-const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', breeze: 'settings.providerBreeze', deepseek: 'settings.providerDeepseek' } as const
+const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', breeze: 'settings.providerBreeze' } as const
 const normalize = (text: string): string => text.normalize('NFKC').toLowerCase()
 
 type Prerequisite = { message: LocaleKey; controls: readonly SearchSetting[] }
@@ -121,12 +121,12 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
 
   for (const [id, entry] of ROWS) {
     // Cloud settings describe the current provider and model only.
-    if (id === 'model' && !externalName && (provider === 'breeze' || provider === 'deepseek')) continue
+    if (id === 'model' && !externalName && provider === 'breeze') continue
     if (id === 'voice' && (externalName || (provider === 'xiaomi' && voiceDesign) || (provider === 'doubao' && doubaoClone))) continue
     if (id === 'externalVoice' && !externalName) continue
     if (id === 'clonedVoice' && (externalName || provider !== 'doubao')) continue
     if (id === 'voiceDesign' && (externalName || provider !== 'xiaomi')) continue
-    if (id === 'instruction' && !externalName && (provider === 'deepseek' || (provider === 'doubao' && doubaoClone))) continue
+    if (id === 'instruction' && !externalName && (provider === 'doubao' && doubaoClone)) continue
     const ownTerms = normalize([
       ...entry.terms.map(t), entry.aliases,
       ...((id === 'provider' || id === 'apiKey') ? [providerName] : []),

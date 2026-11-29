@@ -15,18 +15,14 @@ import type { ApiKeyStatus } from './api-key-state.js'
 /** Report the first incomplete setting, including cloud credentials when local speech works. */
 export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStatus: ApiKeyStatus): LocaleKey | null {
   if (!settings.enabled) return 'settings.voiceReadingWarningDisabled'
-  if (apiKeyStatus === 'missing') {
-    return settings.provider === 'deepseek'
-      ? 'settings.voiceReadingWarningDeepseekHostMissing'
-      : 'settings.voiceReadingWarningApiKeyMissing'
-  }
+  if (apiKeyStatus === 'missing') return 'settings.voiceReadingWarningApiKeyMissing'
   if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'
   if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
   if (!ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'
   return null
 }
 
-export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice' | 'deepseekVoice'
+export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice'
 
 export interface VoiceReadingChoice {
   value: string
@@ -67,17 +63,11 @@ function voiceChoices(presets: readonly VoiceReadingChoice[], current: string, l
 
 export function buildVoiceReadingVoiceSource(
   settings: Pick<ResolvedTtsSettings, 'provider' | 'model' | 'voice' | 'voiceDesignPrompt' | 'doubaoModel'
-    | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice' | 'deepseekVoice'>,
+    | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice'>,
   clonedVoiceHistory: readonly string[] = [],
   library: VoiceIdLibrary = {},
   t?: Translate,
 ): VoiceReadingVoiceSource {
-  if (settings.provider === 'deepseek') return {
-    field: 'deepseekVoice',
-    value: settings.deepseekVoice,
-    choices: [{ value: 'stella', label: t?.('settings.deepseekStella') ?? 'Stella' }, { value: 'tide', label: t?.('settings.deepseekTide') ?? 'Tide' }],
-    hintKey: 'settings.deepseekVoiceHint',
-  }
   if (settings.provider === 'breeze') return {
     field: 'breezeVoice',
     value: settings.breezeVoice,

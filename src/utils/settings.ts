@@ -1,6 +1,6 @@
 import type { TtsSettings, ResolvedTtsSettings } from '../types/index.js'
 import { AUDIO_RESPONSE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
-import { DEEPSEEK_VOICES, OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
+import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
 
@@ -46,12 +46,11 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     showFeatureGuide: resolved.showFeatureGuide !== false,
     acceptExternalProviders: resolved.acceptExternalProviders !== false,
     voiceRecognitionService: resolved.voiceRecognitionService !== false,
+    voiceSynthesisService: resolved.voiceSynthesisService !== false,
     qqbotEnabled: resolved.qqbotEnabled === true,
     announcementSources: ANNOUNCEMENT_SOURCES.filter(source => (Array.isArray(value?.announcementSources) ? value.announcementSources : DEFAULT_TTS_SETTINGS.announcementSources).includes(source)),
     breezeEnabled: optional.includes('breeze'),
     doubaoEnabled: optional.includes('doubao'),
-    deepseekEnabled: optional.includes('deepseek'),
-    deepseekVoice: DEEPSEEK_VOICES.includes(resolved.deepseekVoice) ? resolved.deepseekVoice : 'stella',
     provider: optional.some(provider => provider === resolved.provider) ? resolved.provider : 'xiaomi',
     instruction: typeof resolved.instruction === 'string' ? resolved.instruction : DEFAULT_TTS_SETTINGS.instruction,
     doubaoInstruction: typeof resolved.doubaoInstruction === 'string' ? resolved.doubaoInstruction : '',

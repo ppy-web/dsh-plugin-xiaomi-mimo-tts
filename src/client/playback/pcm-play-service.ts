@@ -1,14 +1,13 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { XiaomiMimoTtsService } from '../../client-api.js'
 import { prepareProviderTtsText, resolveTtsSettings, splitTtsSegments } from '../shared.js'
 import type { TtsSettings } from '../shared.js'
 import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
-import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { AudioHistory } from '../history/audio-history.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
-import { splitDeepseekText } from '../../text/deepseek-limit.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
 import type { SnapshotSource } from '../plugin-activity.js'
 import { engineCanRequest, engineMaxTextLength, engineText, externalEngine, splitExternalText } from '../engine-state.js'
@@ -193,7 +192,7 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
           await stream.finish()
           return
         }
-        const parts = !external && settings.provider === 'deepseek' ? splitDeepseekText(normalized, settings.maxTextLength) : [normalized]
+        const parts = [normalized]
         for (const part of parts) {
           await streamPcmAudio(part, controller.signal, async (pcm) => {
             if (this.disposed || controller.signal.aborted || generation !== this.generation) {

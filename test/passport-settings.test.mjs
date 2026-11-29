@@ -69,7 +69,7 @@ test('Passport form defaults match the Host configuration contract', () => {
 })
 
 test('both Doubao recognition modes can be selected and persisted', async () => {
-  for (const source of ['doubao', 'doubao-nostream']) {
+  for (const source of ['xiaomi-mimo-tts-doubao-asr', 'xiaomi-mimo-tts-doubao-utterance-asr']) {
     const base = configured(), value = { ...base, asrProvider: source }, writes = []
     assert.equal(Config({ asrProvider: source }).asrProvider.get(), source)
     assert.equal(validatePassportDraft(value), null)
@@ -184,21 +184,19 @@ test('Passport fields expose labelled controls, mask the token and respect permi
   }
 })
 
-test('Passport uses the shared setting for cloud recognition and keeps Host recognition selectable', () => {
-  const snapshot = { status: 'ready', value: { ...configured(), asrProvider: 'xiaomi' }, writable: true, revision: 1 }
+test('Passport lists Host providers and does not gate official ASR with the plugin recognition switch', () => {
+  const snapshot = { status: 'ready', value: { ...configured(), asrProvider: 'deepseek-asr' }, writable: true, revision: 1 }
   const connectionStatus = { configured: true, listening: true, connected: false, servicesReady: true, recognitionReady: true,
-    asrProvider: 'xiaomi', host: '127.0.0.1', port: 3101, addresses: [],
-    recognitionChoices: [{ id: 'xiaomi', configured: true }, { id: 'doubao', configured: true }, { id: 'doubao-nostream', configured: true }] }
+    asrProvider: 'deepseek-asr', host: '127.0.0.1', port: 3101, addresses: [],
+    recognitionChoices: [{ id: 'deepseek-asr', name: 'DeepSeek', configured: true }, { id: 'custom-asr', name: 'Custom', configured: false }] }
   for (const enabled of [false, true]) {
     const html = renderToStaticMarkup(createElement(PassportSettingsPage, {
       view: 'page', scope: { getSnapshot: () => snapshot, subscribe: () => () => {} }, ttsScope: ttsScope(enabled, false),
       t: key => key, connectionStatus,
     }))
     const options = [...html.matchAll(/<option\b[^>]*>/gu)].map(([tag]) => tag)
-    assert.equal(options.find(tag => tag.includes('value="host"')).includes('disabled=""'), false)
-    for (const source of ['xiaomi', 'doubao', 'doubao-nostream']) {
-      assert.equal(options.find(tag => tag.includes(`value="${source}"`)).includes('disabled=""'), !enabled)
-    }
+    for (const id of ['host', 'deepseek-asr']) assert.equal(options.find(tag => tag.includes(`value="${id}"`)).includes('disabled=""'), false)
+    assert.equal(options.find(tag => tag.includes('value="custom-asr"')).includes('disabled=""'), true)
   }
 })
 

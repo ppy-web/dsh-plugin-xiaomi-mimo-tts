@@ -98,7 +98,7 @@ export const externalFallbackText = (text: string, selection?: ExternalSpeechSel
   return prepared ? text.replace(/\s+/gu, ' ').trim() : prepareExternalTtsText(text)
 }
 export const engineText = (text: string, builtin: () => string): string => externalEngine() ? externalText(text) : builtin()
-export const engineMaxTextLength = (fallback = 12000): number => externalEngine()?.maxTextLength ?? fallback
+export const engineMaxTextLength = (fallback = 12000): number => Math.min(engineStateStore.getSnapshot().engine?.maxTextLength ?? fallback, fallback)
 export const engineCanRequest = (): boolean => ['inactive', 'ready'].includes(engineStateStore.getSnapshot().status)
 
 /** The built-in sentence grouper allows long sentences; external limits are strict UTF-16 limits. */

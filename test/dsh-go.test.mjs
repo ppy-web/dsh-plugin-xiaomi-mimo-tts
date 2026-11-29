@@ -110,7 +110,7 @@ test('the manifest offers native read-aloud only where audio exists', () => {
 
 test('native forms show only the settings a phone can use', () => {
   // Voice picks and reading controls the native page can actually draw.
-  for (const key of ['provider', 'model', 'voice', 'instruction', 'doubaoVoice', 'deepseekVoice', 'breezeVoice', 'readScope', 'voiceRate']) {
+  for (const key of ['provider', 'model', 'voice', 'instruction', 'doubaoVoice', 'breezeVoice', 'readScope', 'voiceRate']) {
     assert.notEqual(Config.dict[key]?.meta?.hidden, true, `${key} stays on the native page`)
   }
   for (const key of ['provider', 'voice', 'instruction', 'readScope']) {
@@ -119,7 +119,7 @@ test('native forms show only the settings a phone can use', () => {
     assert.equal(typeof description?.en, 'string', `${key} needs an English label`)
   }
   // Web-only integrations, secrets and switches with no native effect stay off it.
-  for (const key of ['openApiToken', 'apiKey', 'doubaoApiKey', 'deepseekApiKey', 'breezeApiKey', 'autoPlay', 'localSpeechMode', 'mossEnabled', 'soundEnabled', 'showInHostSettings', 'qqbotEnabled']) {
+  for (const key of ['openApiToken', 'apiKey', 'doubaoApiKey', 'breezeApiKey', 'autoPlay', 'localSpeechMode', 'mossEnabled', 'soundEnabled', 'showInHostSettings', 'qqbotEnabled']) {
     assert.equal(Config.dict[key]?.meta?.hidden, true, `${key} is a web-only or private setting`)
   }
 })

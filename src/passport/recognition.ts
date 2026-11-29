@@ -1,14 +1,13 @@
 import type SpeechToText from '@deepseek-ai/dsh-experimental-speech-to-text'
-import { isSupportedTtsApiKey } from '../types/settings.js'
-import { DEEPSEEK_ASR_MAX_PCM, recognizeDeepseek } from './deepseek-asr.js'
-import type { PassportSettings } from '../types/passport.js'
+import type { SpeechProviderId } from '@deepseek-ai/dsh-experimental-speech-to-text/types'
+import type { PassportConnectionStatus } from '../types/passport.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { pcmWave } from './audio.js'
 import { recognitionError } from './asr-error.js'
 import { DoubaoRecognition } from './doubao-asr.js'
 import type { WebSocket } from 'ws'
 
-export type RecognitionSource = PassportSettings['asrProvider']
+export type RecognitionSource = 'host' | 'xiaomi' | 'doubao' | 'doubao-nostream'
 export interface RecognitionInput {
   append(pcm: Buffer): void
   finish(): Promise<string>
@@ -27,17 +26,24 @@ declare module '@deepseek-ai/cordis' {
   interface Context { passportRecognition: PassportRecognitionService }
 }
 
-export function hostRecognizer(host?: Pick<SpeechToText, 'snapshot' | 'resolve' | 'transcribe'>): PassportRecognizer {
+export function hostRecognitionChoices(host?: Pick<SpeechToText, 'snapshot'>): NonNullable<PassportConnectionStatus['recognitionChoices']> {
+  return host?.snapshot().providers.map(provider => ({
+    id: provider.id, name: provider.name,
+    configured: ['ready', 'standby'].includes(provider.preparation.phase),
+  })) ?? []
+}
+
+export function hostRecognizer(host?: Pick<SpeechToText, 'snapshot' | 'resolve' | 'transcribe'>, providerId?: string): PassportRecognizer {
   const check = () => {
     const snapshot = host?.snapshot()
-    if (!snapshot?.providers.some(p => p.id === snapshot.selection.providerId && ['ready', 'standby'].includes(p.preparation.phase))) throw new Error('passport-asr-unavailable')
+    if (!snapshot?.providers.some(p => p.id === (providerId ?? snapshot.selection.providerId) && ['ready', 'standby'].includes(p.preparation.phase))) throw new Error('passport-asr-unavailable')
   }
   return {
     check,
     create: (signal, maxBytes) => bufferedRecognition(signal, maxBytes, async pcm => {
       check()
       const audio = pcmWave(pcm)
-      return (await abortableRecognition(host!.transcribe(host!.resolve({ audio }), signal).then(item => item.text), signal))
+      return (await abortableRecognition(host!.transcribe(host!.resolve({ audio, ...(providerId ? { providerId: providerId as SpeechProviderId } : {}) }), signal).then(item => item.text), signal))
     }),
   }
 }
@@ -98,17 +104,15 @@ export class PassportRecognition implements PassportRecognitionService {
       { id: 'xiaomi', configured: !!settings.apiKey.trim() },
       { id: 'doubao', configured: doubao },
       { id: 'doubao-nostream', configured: doubao },
-      { id: 'deepseek', configured: isSupportedTtsApiKey(settings.deepseekApiKey ?? '', 'deepseek') },
     ]
   }
   recognizer(source: RecognitionSource, host?: Pick<SpeechToText, 'snapshot' | 'resolve' | 'transcribe'>): PassportRecognizer {
     if (source === 'host') return hostRecognizer(host)
-    const key = () => (source === 'xiaomi' ? this.current().apiKey : source === 'deepseek' ? this.current().deepseekApiKey ?? '' : this.current().doubaoApiKey).trim()
+    const key = () => (source === 'xiaomi' ? this.current().apiKey : this.current().doubaoApiKey).trim()
     const check = () => {
       if (!this.enabled()) throw new Error(this.disposed ? 'passport-asr-unavailable' : 'passport-asr-disabled')
       if (!key()) throw new Error('passport-asr-key-required')
       if (/[\r\n\0\u0080-\uffff]/u.test(key())) throw new Error('passport-asr-auth-failed')
-      if (source === 'deepseek' && !isSupportedTtsApiKey(key(), 'deepseek')) throw new Error('passport-asr-auth-failed')
     }
     return { check, create: (signal, maxBytes) => {
       check()
@@ -122,8 +126,6 @@ export class PassportRecognition implements PassportRecognitionService {
         input = new DoubaoRecognition(savedKey, activeSignal, maxBytes, this.doubaoPlan, plan => {
           if (this.doubaoKey === savedKey) this.doubaoPlan = plan
         }, this.connectDoubao, source === 'doubao-nostream' ? 'nostream' : 'async')
-      } else if (source === 'deepseek') {
-        input = bufferedRecognition(activeSignal, Math.min(maxBytes, DEEPSEEK_ASR_MAX_PCM), pcm => recognizeDeepseek(pcm, savedKey, activeSignal, this.current().requestTimeoutMs))
       } else input = bufferedRecognition(activeSignal, maxBytes, async pcm => {
         const timeout = AbortSignal.timeout(this.current().requestTimeoutMs)
         const requestSignal = AbortSignal.any([activeSignal, timeout])

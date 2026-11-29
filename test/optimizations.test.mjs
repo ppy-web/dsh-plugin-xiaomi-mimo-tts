@@ -20,7 +20,7 @@ const {
 } = await loadClientModule('src/text/normalize.ts')
 const { isKnownXiaomiAudioTag, stripXiaomiAudioTags } = await loadClientModule('src/text/xiaomi-audio-tags.ts')
 const { findFencedCodeRegions, removeFencedCode } = await loadClientModule('src/text/fenced-code.ts')
-const { splitDeepseekText } = await loadClientModule('src/text/deepseek-limit.ts')
+const { splitProviderText } = await loadClientModule('src/text/split-provider-text.ts')
 const { SettingsCard } = await loadClientModule('src/client/settings/card.tsx')
 const { AudioHistory } = await loadClientModule('src/client/history/audio-history.ts')
 const {
@@ -201,9 +201,9 @@ test('streaming markdown stabilization holds back unfinished inline math and tag
   assert.equal(stableSpeechMarkdown('Hello <em>hi</em>'), 'Hello <em>hi</em>')
 })
 
-test('splitDeepseekText keeps decimal numbers intact near maximum length', () => {
+test('splitProviderText keeps decimal numbers intact near maximum length', () => {
   const text = 'The ratio is 3.14159 and stops.'
-  const parts = splitDeepseekText(text, 16)
+  const parts = splitProviderText(text, 16)
   assert.ok(parts.length >= 2)
   assert.ok(!parts.some(part => /3\.$/u.test(part.trim())), `unexpected decimal split: ${JSON.stringify(parts)}`)
   assert.equal(parts.join(''), text)

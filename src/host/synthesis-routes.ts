@@ -12,14 +12,13 @@ import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { DoubaoSession, synthesizeDoubao } from './doubao.js'
 import { streamXiaomi } from './xiaomi.js'
 import { streamBreeze, evenPcmChunks } from './breeze.js'
-import { streamDeepseek } from './deepseek.js'
 import { supportsDuplexTts, TTS_PROVIDERS } from '../types/providers.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
 
 function responseError(res: ServerResponse, error: unknown, settings: ResolvedTtsSettings, provider: SpeechProviderId = settings.provider): void {
   if (res.destroyed || res.writableEnded) return
-  const detail = error instanceof CompleteAudioResponseError ? { error: error.code, message: error.code } : safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey, settings.deepseekApiKey])
+  const detail = error instanceof CompleteAudioResponseError ? { error: error.code, message: error.code } : safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey])
   if (res.headersSent) {
     res.end(`data: ${JSON.stringify({ error: detail.message })}\n\n`)
   } else json(res, error instanceof TtsProviderError ? error.status : 502, { ...detail, provider })
@@ -27,8 +26,6 @@ function responseError(res: ServerResponse, error: unknown, settings: ResolvedTt
 
 export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTtsSettings, runtime: SynthesisRuntime = {}): void {
   const connection = runtime.connectDoubao ? { connect: runtime.connectDoubao } : {}
-  const hostTextToSpeech = runtime.textToSpeech ?? (() => (typeof ctx.get === 'function' ? ctx.get('textToSpeech') : undefined))
-  const effectiveRuntime: SynthesisRuntime = { ...runtime, textToSpeech: hostTextToSpeech }
   for (const stream of [false, true]) ctx.effect(() => {
     const controllers = new Set<AbortController>()
     const remove = ctx.webServer.register({
@@ -79,7 +76,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
             return
           }
         settings = resolveTtsSettings(current())
-        const prepared = prepareSpeechRequest(settings, { ...body, ...(selected ? { provider: selected } : {}) }, effectiveRuntime)
+        const prepared = prepareSpeechRequest(settings, { ...body, ...(selected ? { provider: selected } : {}) })
         settings = prepared.settings
         const text = prepared.text
         if (!stream && body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
@@ -101,12 +98,6 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               if (!res.headersSent) begin()
               forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: bytes.toString('base64') } } }] })}\n\n`)
             } })
-            forward('data: [DONE]\n\n')
-          } else if (settings.provider === 'deepseek') {
-            await streamDeepseek(text, settings, controller.signal, bytes => {
-              if (!res.headersSent) begin()
-              forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: Buffer.from(bytes).toString('base64') } } }] })}\n\n`)
-            }, hostTextToSpeech())
             forward('data: [DONE]\n\n')
           } else {
             if (settings.provider === 'breeze') {
@@ -131,7 +122,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
           if (!res.destroyed) res.end()
         } else {
           const format = body.format === 'mp3' || body.format === 'wav' ? body.format : completeAudioFormat(settings)
-          const audio = service ? (await service.synthesize({ ...request, format })).data : await synthesizeCompleteAudio(settings, text, format, controller, effectiveRuntime)
+          const audio = service ? (await service.synthesize({ ...request, format })).data : await synthesizeCompleteAudio(settings, text, format, controller, runtime)
           res.setHeader('content-type', format === 'wav' ? 'audio/wav' : 'audio/mpeg')
           res.setHeader('content-length', audio.length)
           res.setHeader('cache-control', 'no-store')
@@ -181,7 +172,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
         const fail = (error: unknown) => {
           if (state === 'ended') return
           state = 'ended'
-          send({ type: 'error', provider: settings.provider, ...safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey, settings.deepseekApiKey]) })
+          send({ type: 'error', provider: settings.provider, ...safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey]) })
           close()
         }
         ws.on('error', () => { controller.abort() })

@@ -37,15 +37,15 @@ import { registerStaticAsset, json, sameOriginRequest } from './host/index.js'
 import { registerSynthesisRoutes } from './host/synthesis-routes.js'
 import { registerMossRoutes } from './host/moss-routes.js'
 import { registerVoiceInputProviders } from './host/voice-input-providers.js'
+import { registerTextToSpeechProviders } from './host/text-to-speech-providers.js'
 import { registerOpenApiRoutes } from './host/open-api-routes.js'
 import { registerEngineRoutes } from './host/engine-routes.js'
 import { registerPortraitRoutes } from './host/portraits.js'
 import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
-import { hostDeepseekReady, type HostTextToSpeech } from './host/deepseek.js'
 import { registerDshGo } from './host/dsh-go.js'
-import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, DEEPSEEK_VOICES, ttsApiKey } from './shared.js'
+import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, ttsApiKey } from './shared.js'
 import type { ResolvedTtsSettings } from './shared.js'
 
 /** Cordis plugin identifier. */
@@ -66,6 +66,7 @@ export const Config = z.object({
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
   avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   voiceRecognitionService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceRecognitionService).volatile(),
+  voiceSynthesisService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceSynthesisService).volatile(),
   qqbotEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.qqbotEnabled).volatile(),
   qqbotMaxAutoCharacters: z.number().step(1).min(0).max(QQBOT_SPEECH_LIMITS.qqbotMaxAutoCharacters).default(0).volatile(),
   qqbotMaxDurationSeconds: z.number().step(1).min(0).max(QQBOT_SPEECH_LIMITS.qqbotMaxDurationSeconds).default(0).volatile(),
@@ -77,9 +78,7 @@ export const Config = z.object({
   doubaoVoice: z.string().default(DEFAULT_TTS_SETTINGS.doubaoVoice).volatile(),
   doubaoClonedVoice: z.string().default('').volatile(),
   doubaoInstruction: z.string().default(DEFAULT_TTS_SETTINGS.doubaoInstruction).volatile(),
-  deepseekEnabled: z.boolean().default(false).volatile(),
-  deepseekApiKey: z.string().role('secret').default('').volatile(),
-  deepseekVoice: z.union(DEEPSEEK_VOICES).default('stella').volatile(),
+  // Retired credentials stay schema-marked so old profiles cannot expose them through settings snapshots.
   breezeEnabled: z.boolean().default(false).volatile(),
   breezeApiKey: z.string().role('secret').default(DEFAULT_TTS_SETTINGS.breezeApiKey).volatile(),
   breezeVoice: z.string().default(DEFAULT_TTS_SETTINGS.breezeVoice).volatile(),
@@ -143,8 +142,6 @@ const FIELD_DESCRIPTIONS = {
   doubaoModel: { zh: '豆包模型', en: 'Doubao model' },
   doubaoVoice: { zh: '豆包音色', en: 'Doubao voice' },
   doubaoClonedVoice: { zh: '豆包复刻音色', en: 'Cloned voice ID' },
-  deepseekEnabled: { zh: '启用 DeepSeek', en: 'Enable DeepSeek' },
-  deepseekVoice: { zh: 'DeepSeek 音色', en: 'DeepSeek voice' },
   breezeEnabled: { zh: '启用 Breeze', en: 'Enable Breeze' },
   breezeVoice: { zh: 'Breeze 音色', en: 'Breeze voice' },
   breezeInstruction: { zh: 'Breeze 语音指令', en: 'Breeze instruction' },
@@ -165,8 +162,6 @@ const MOBILE_VISIBLE_FIELDS = new Set<keyof Config>([
   'doubaoModel',
   'doubaoVoice',
   'doubaoClonedVoice',
-  'deepseekEnabled',
-  'deepseekVoice',
   'breezeEnabled',
   'breezeVoice',
   'breezeInstruction',
@@ -199,21 +194,11 @@ export function readConfig(config: Config): ResolvedTtsSettings {
 /** Register the TTS settings and same-origin synthesis route. */
 export function apply(ctx: Context, config: Config): void {
   const current = () => readConfig(config)
-  const hostTtsListeners = new Set<() => void>()
-  const notifyHostTts = () => { for (const listener of hostTtsListeners) listener() }
-  const subscribeEngineUpdates = (listener: () => void) => {
-    const off = ctx.on('loader/volatile-update', listener)
-    hostTtsListeners.add(listener)
-    return () => { off(); hostTtsListeners.delete(listener) }
-  }
-  const hostTextToSpeech = (scope: Pick<Context, 'get'> = ctx): HostTextToSpeech | undefined => (
-    typeof scope.get === 'function' ? scope.get('textToSpeech') as HostTextToSpeech | undefined : undefined
-  )
+  const subscribeEngineUpdates = (listener: () => void) => ctx.on('loader/volatile-update', listener)
   ctx.inject(['webServer'], host => {
     host.plugin(SpeechHost, {
       current,
       updates: subscribeEngineUpdates,
-      textToSpeech: () => hostTextToSpeech(host),
     })
   })
   ctx.inject(['speechSynthesis'], host => {
@@ -221,10 +206,9 @@ export function apply(ctx: Context, config: Config): void {
     registerEngineRoutes(host, {
       read: () => {
         const settings = current()
-        const textToSpeech = hostTextToSpeech(host)
         return {
           ...Object.fromEntries(TTS_PROVIDERS.map(provider => {
-            const { configured, supported } = apiKeyStatus(settings, provider, textToSpeech)
+            const { configured, supported } = apiKeyStatus(settings, provider)
             return [provider, configured ? supported ? 'recognized' : 'unrecognized' : 'missing']
           })),
           openApi: config.openApiToken.get().trim().length > 0 ? 'recognized' : 'missing',
@@ -233,19 +217,8 @@ export function apply(ctx: Context, config: Config): void {
       subscribe: subscribeEngineUpdates,
     })
   })
-  ctx.inject(['textToSpeech'] as never, host => {
-    const controller = new AbortController()
-    const service = hostTextToSpeech(host as Context) as (HostTextToSpeech & { follow?: (signal: AbortSignal) => AsyncIterable<unknown> }) | undefined
-    const follow = service?.follow
-    notifyHostTts()
-    if (follow) {
-      void (async () => {
-        try {
-          for await (const _snapshot of follow.call(service, controller.signal)) notifyHostTts()
-        } catch { /* aborted on unload */ }
-      })()
-    }
-    return () => { controller.abort(); notifyHostTts() }
+  ctx.inject(['textToSpeech'], host => {
+    registerTextToSpeechProviders(host, current, listener => ctx.on('loader/volatile-update', listener))
   })
   ctx.inject(['speechStudio'], host => {
     registerStudioRoutes(host)
@@ -378,7 +351,7 @@ export function apply(ctx: Context, config: Config): void {
       }
       if (query !== null && !TTS_PROVIDERS.includes(query as typeof TTS_PROVIDERS[number])) { json(res, 400, { error: 'invalid-provider' }); return }
       const provider = (query ?? settings.provider) as typeof TTS_PROVIDERS[number]
-      json(res, 200, { provider, ...apiKeyStatus(settings, provider, hostTextToSpeech(ctx)) })
+      json(res, 200, { provider, ...apiKeyStatus(settings, provider) })
     },
   }), 'xiaomi-mimo-tts: API key status route')
 
@@ -387,11 +360,7 @@ export function apply(ctx: Context, config: Config): void {
   registerPortraitRoutes(ctx)
 }
 
-function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number], textToSpeech?: HostTextToSpeech) {
-  if (provider === 'deepseek') {
-    const ready = hostDeepseekReady(textToSpeech)
-    return { configured: ready, supported: ready }
-  }
+function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number]) {
   const key = ttsApiKey({ ...settings, provider })
   return { configured: key.length > 0, supported: key.length > 0 && isSupportedTtsApiKey(key, provider) }
 }

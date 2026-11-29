@@ -1,5 +1,5 @@
 import { TTS_VOICE_DESIGN_PRESETS } from './models.js'
-import { BREEZE_TTS_MODEL, DEEPSEEK_TTS_MODEL } from './providers.js'
+import { BREEZE_TTS_MODEL } from './providers.js'
 import type { TtsProvider } from './providers.js'
 import { battleThroughHeavensRoles } from '../studio-presets/battle-through-heavens.js'
 
@@ -267,18 +267,6 @@ export function createBuiltinStudioRoles(now = Date.now()): StudioRole[] {
       voice: 'voc_reys5un5t4ed',
       speechInstruction: '温和理性，条理清晰',
       voiceRate: 0.95,
-      builtin: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'builtin-stella',
-      name: 'Stella · 清澈双语',
-      color: '#14b8a6',
-      provider: 'deepseek',
-      model: DEEPSEEK_TTS_MODEL,
-      voice: 'stella',
-      voiceRate: 1,
       builtin: true,
       createdAt: now,
       updatedAt: now,

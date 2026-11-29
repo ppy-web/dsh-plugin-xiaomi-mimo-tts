@@ -90,7 +90,7 @@ function layerSettings(value: unknown): TtsSettings | undefined {
   return isRecord(value) ? value as TtsSettings : undefined
 }
 
-const VOICE_FIELDS = new Set<EditableSettingField>(['deepseekVoice', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice',
+const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoClonedVoice',
   'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction'])
 
 function pickSettings<K extends EditableSettingField>(settings: DraftSettings, fields: readonly K[]): Pick<DraftSettings, K> {
@@ -228,7 +228,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   }, [snapshot, edits.values])
   const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, breezeEnabled,
-    deepseekEnabled, avatarStyle, showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
+    avatarStyle, showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'
   const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
   const setupKeyProvider = TTS_PROVIDERS.find(item => item === studioSetupProvider)
@@ -285,16 +285,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const dirty = dirtyFields.length > 0 || apiKeyDirty || openApiDirty || externalDraft.dirty
   const validationError = external ? null : validateSettingsDraft(draft)
   const saveableDirty = external ? externalDraft.dirty || openApiDirty || dirtyFields.some(field => !BUILTIN_SETTING_FIELDS.has(field)) : dirty
-  const apiKeyViewState = resolveApiKeyViewState(apiKey, isSupportedTtsApiKey(apiKey, keyProvider), apiKeyStatus, changes[apiKeyField]?.kind)
-  const apiKeyMessage = keyProvider === 'deepseek'
-    ? t(apiKeyStatus === 'recognized'
-      ? 'settings.deepseekHostManagedReady'
-      : apiKeyStatus === 'loading'
-        ? 'settings.apiKeyLoading'
-        : apiKeyStatus === 'unavailable'
-          ? 'settings.apiKeyUnavailable'
-          : 'settings.deepseekHostManagedUnavailable')
-    : t(apiKeyViewState === 'loading'
+  const apiKeyViewState = resolveApiKeyViewState(apiKey, isSupportedTtsApiKey(apiKey, keyProvider), apiKeyStatus, apiKeyField ? changes[apiKeyField]?.kind : undefined)
+  const apiKeyMessage = t(apiKeyViewState === 'loading'
       ? 'settings.apiKeyLoading'
       : apiKeyViewState === 'missing'
         ? 'settings.apiKeyMissing'
@@ -357,7 +349,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const resetField = (field: EditableSettingField): void => {
     previewPlayer.stop()
     const base = resolveTtsSettings(layerSettings(scope.getSnapshot().base))
-    const next = field === 'provider' && !availableTtsProviders(doubaoEnabled, breezeEnabled, deepseekEnabled).includes(base.provider)
+    const next = field === 'provider' && !availableTtsProviders(doubaoEnabled, breezeEnabled).includes(base.provider)
       ? 'xiaomi' : field === 'localVoiceEngine' && !mossEnabled ? 'browser' : base[field]
     edit({ [field]: next }, 'clear')
     if (field === 'mossEnabled' && !base.mossEnabled && localVoiceEngine === 'moss') edit({ localVoiceEngine: 'browser' })
@@ -473,7 +465,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next })
     },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) {
-      const count = availableTtsProviders(doubaoEnabled, breezeEnabled, deepseekEnabled).length
+      const count = availableTtsProviders(doubaoEnabled, breezeEnabled).length
       if (next ? count >= 3 : count <= 2) return
       previewPlayer.stop()
       edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) })
@@ -559,14 +551,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         rateLabel,
       }
     }
-    const providerLabel = provider === 'deepseek' ? t('settings.providerDeepseek')
-      : provider === 'doubao' ? t('settings.providerDoubao')
+    const providerLabel = provider === 'doubao' ? t('settings.providerDoubao')
         : provider === 'breeze' ? t('settings.providerBreeze')
           : t('settings.providerXiaomi')
     const voiceDesignPreset = TTS_VOICE_DESIGN_PRESETS.find(item => item.prompt === draft.voiceDesignPrompt)
-    const voiceLabel = provider === 'deepseek'
-      ? t(draft.deepseekVoice === 'stella' ? 'settings.deepseekStella' : 'settings.deepseekTide')
-      : provider === 'doubao'
+    const voiceLabel = provider === 'doubao'
         ? (draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice || t('settings.doubaoVoiceId')
           : DOUBAO_VOICE_PRESETS.find(item => item.value === draft.doubaoVoice)?.name ?? draft.doubaoVoice)
         : provider === 'breeze'
@@ -574,11 +563,10 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           : model === 'mimo-v2.5-tts-voicedesign'
             ? voiceDesignPreset?.label ?? t('settings.customVoiceOption')
             : draft.voice
-    const avatarId = provider === 'deepseek' ? draft.deepseekVoice
-      : provider === 'doubao' ? (draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice : draft.doubaoVoice)
+    const avatarId = provider === 'doubao' ? (draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice : draft.doubaoVoice)
         : provider === 'breeze' ? draft.breezeVoice
           : model === 'mimo-v2.5-tts-voicedesign' ? (voiceDesignPreset?.label ?? draft.voiceDesignPrompt) : draft.voice
-    const supportsInstruction = provider !== 'deepseek' && (provider !== 'doubao' || draft.doubaoModel === 'seed-tts-2.0')
+    const supportsInstruction = (provider !== 'doubao' || draft.doubaoModel === 'seed-tts-2.0')
     const activeInstruction = provider === 'breeze' ? draft.breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : draft.instruction
     const instructionLabel = supportsInstruction ? speechInstructionLabel(provider, activeInstruction, t) : null
     return {
@@ -617,10 +605,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       onConfigureProvider={target => {
         if (target === external?.provider && external.managementBundle && onOpenProviderSettings) {
           onOpenProviderSettings(external.managementBundle)
-          return
-        }
-        if (target === 'deepseek' && onOpenProviderSettings) {
-          onOpenProviderSettings('@deepseek-ai/dsh-read-aloud-bundle')
           return
         }
         setStudioSetupProvider(target)
@@ -668,7 +652,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         <SettingsSwitches
           doubaoEnabled={draft.doubaoEnabled}
           breezeEnabled={draft.breezeEnabled}
-          deepseekEnabled={draft.deepseekEnabled}
+
           t={t}
           provider={provider}
           enabled={enabled}

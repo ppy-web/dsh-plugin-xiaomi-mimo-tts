@@ -51,7 +51,7 @@ function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scop
       else void playback.toggle(sessionId, messageId, scopedText, automatic, localFallback, 'mp3')
     } else {
       playback.cancelPlayback(sessionId)
-      live.playCompleted(sessionId, messageId, scopedText, settings.provider === 'deepseek' && !externalEngine() ? localFallback : () => {
+      live.playCompleted(sessionId, messageId, scopedText, () => {
         if (localFallback !== undefined) localFallback()
         else void playback.toggle(sessionId, messageId, scopedText, automatic, undefined, 'mp3')
       })

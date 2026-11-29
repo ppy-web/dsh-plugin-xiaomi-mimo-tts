@@ -2,8 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import {
   BREEZE_TTS_MODEL,
-  DEEPSEEK_TTS_MODEL,
-  DEEPSEEK_VOICES,
   DOUBAO_TTS_MODELS,
   STUDIO_DEFAULT_PAUSE_MS,
   STUDIO_MAX_LINE_CHARACTERS,
@@ -384,10 +382,6 @@ export class HostSpeechStudioService {
       model = BREEZE_TTS_MODEL
       voice = selectVoice(settings.breezeVoice)
       if (!voice) throw new TtsProviderError('voice-required', 'Select a Breeze voice.', 400)
-    } else if (provider === 'deepseek') {
-      model = DEEPSEEK_TTS_MODEL
-      voice = selectVoice(settings.deepseekVoice)
-      if (!DEEPSEEK_VOICES.includes(voice as typeof DEEPSEEK_VOICES[number])) throw new TtsProviderError('voice-unavailable', 'Invalid DeepSeek voice.', 400)
     } else if (provider === 'moss') {
       model = 'moss-tts-nano'
       voice = selectVoice(settings.mossVoice)

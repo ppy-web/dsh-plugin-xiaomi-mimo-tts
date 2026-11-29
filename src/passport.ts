@@ -6,13 +6,13 @@ import z from '@deepseek-ai/schemastery'
 import { readFileSync } from 'node:fs'
 import { PassportBridge } from './passport/bridge.js'
 import { PassportSession } from './passport/session.js'
-import { DEFAULT_PASSPORT_SETTINGS as defaults, isPassportAccessToken, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, PASSPORT_ASR_TEST_ROUTE, PASSPORT_ASR_PROVIDERS, PASSPORT_NUMBER_FIELDS, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE } from './types/passport.js'
+import { DEFAULT_PASSPORT_SETTINGS as defaults, isPassportAccessToken, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, PASSPORT_ASR_TEST_ROUTE, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE } from './types/passport.js'
 import type { PassportSettings } from './types/passport.js'
 import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './host/http.js'
 import { registerStaticAsset } from './host/assets.js'
 import { PASSPORT_ASR_ERROR_CODES } from './passport/asr-error.js'
 import { passportAddresses } from './passport/network.js'
-import { hostRecognizer } from './passport/recognition.js'
+import { hostRecognizer, hostRecognitionChoices } from './passport/recognition.js'
 
 export { PassportBridge } from './passport/bridge.js'
 export type { PassportOptions, PassportSessionPort } from './passport/bridge.js'
@@ -26,7 +26,7 @@ export const inject: string[] = []
 const messages = (language: string) => JSON.parse(readFileSync(new URL(`./locale/passport/${language}.json`, import.meta.resolve('dsh-xiaomi-tts/package.json')), 'utf8')).config
 const ranges = PASSPORT_NUMBER_FIELDS
 export const Config = z.object({
-  asrProvider: z.union(PASSPORT_ASR_PROVIDERS).default('host').volatile(),
+  asrProvider: z.string().min(1).max(256).default('host').volatile(),
   host: z.string().default(defaults.host).volatile(),
   port: z.number().step(ranges.port.step).min(ranges.port.min).max(ranges.port.max).default(defaults.port).volatile(),
   accessToken: z.string().max(192).pattern(/^\S*$/u).role('secret').default(defaults.accessToken).volatile(),
@@ -45,6 +45,8 @@ export type Config = ReturnType<typeof Config>
 
 /** Optional Host-only transport. No client or provider-specific registration is required. */
 export function apply(ctx: Context, config: Config): void {
+  const asrProvider = () => resolvePassportAsrProvider(config.asrProvider.get())
+  const recognizer = () => hostRecognizer(ctx.get('speechToText'), asrProvider() === 'host' ? undefined : asrProvider())
   ctx.inject(['settings'], child => {
     child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'speech-delivery-passport: custom settings page')
   })
@@ -66,9 +68,9 @@ export function apply(ctx: Context, config: Config): void {
       let source: PassportSettings['asrProvider']
       try {
         const body = await readJsonBody(req, 1024) as Record<string, unknown>
-        const selected = PASSPORT_ASR_PROVIDERS.find(provider => provider === body?.source)
-        if (!selected || Object.keys(body).length !== 1) throw new Error('invalid')
-        source = selected
+        if (typeof body?.source !== 'string' || !body.source || body.source.length > 256 || Object.keys(body).length !== 1) throw new Error('invalid')
+        source = resolvePassportAsrProvider(body.source)
+        if (source !== 'host' && !hostRecognitionChoices(ctx.get('speechToText')).some(choice => choice.id === source)) throw new Error('invalid')
       } catch { if (!res.destroyed) json(res, 400, { error: 'passport-asr-test-invalid' }); return }
       if (res.destroyed) return
       if (asrTestsClosed) { json(res, 503, { error: 'passport-asr-unavailable' }); return }
@@ -80,11 +82,9 @@ export function apply(ctx: Context, config: Config): void {
       res.once('close', close)
       let input: ReturnType<ReturnType<typeof hostRecognizer>['create']> | undefined
       try {
-        const service = child.get('passportRecognition')
-        if (source !== 'host' && !service) throw new Error('passport-asr-unavailable')
-        const recognizer = service?.recognizer(source, child.get('speechToText')) ?? hostRecognizer(child.get('speechToText'))
-        recognizer.check()
-        input = recognizer.create(controller.signal, 32000)
+        const selected = hostRecognizer(child.get('speechToText'), source === 'host' ? undefined : source)
+        selected.check()
+        input = selected.create(controller.signal, 32000)
         input.append(Buffer.alloc(32000))
         await Promise.race([
           input.finish(),
@@ -126,18 +126,16 @@ export function apply(ctx: Context, config: Config): void {
       if (req.method !== 'GET') { res.setHeader('allow', 'GET'); json(res, 405, { error: 'method-not-allowed' }); return }
       if (!sameOriginRequest(req)) { json(res, 403, { error: 'cross-origin-denied' }); return }
       res.setHeader('cache-control', 'no-store')
-      const asrProvider = config.asrProvider.get()
-      const servicesReady = ['speechSynthesis', 'agents', 'agentPresets', 'agentDefaultModel', ...(asrProvider === 'host' ? ['speechToText'] : ['passportRecognition'])].every(name => !!ctx.get(name))
+      const selectedProvider = asrProvider()
+      const servicesReady = ['speechSynthesis', 'agents', 'agentPresets', 'agentDefaultModel', 'speechToText'].every(name => !!ctx.get(name))
       let recognitionReady = false
       try {
-        if (asrProvider !== 'host' && !ctx.get('passportRecognition')) throw new Error('passport-asr-unavailable')
-        const recognizer = ctx.get('passportRecognition')?.recognizer(asrProvider, ctx.get('speechToText')) ?? hostRecognizer(ctx.get('speechToText'))
-        recognizer.check(); recognitionReady = true
+        recognizer().check(); recognitionReady = true
       } catch {}
       json(res, 200, { configured: isPassportAccessToken(config.accessToken.get()),
         listening: connection?.status.listening ?? false, connected: connection?.status.connected ?? false, activity: connection?.status.activity,
-        servicesReady, recognitionReady, asrProvider,
-        recognitionChoices: ctx.get('passportRecognition')?.choices().map(choice => choice.id === 'host' ? { ...choice, configured: !!ctx.get('speechToText') } : choice),
+        servicesReady, recognitionReady, asrProvider: selectedProvider,
+        recognitionChoices: hostRecognitionChoices(ctx.get('speechToText')),
         host: config.host.get(), port: config.port.get(), addresses: passportAddresses(), error: lastError,
         sessionError: connection?.status.connected ? undefined : sessionError })
     } }))
@@ -166,11 +164,11 @@ export function apply(ctx: Context, config: Config): void {
         if (disposed || requested !== generation) return
         sessionError = undefined
         const settings = Object.fromEntries(Object.keys(defaults).map(key => [key, config[key]!.get()])) as unknown as PassportSettings
+        settings.asrProvider = asrProvider()
         // An unconfigured component still owns editable settings, but exposes no network listener.
         if (!isPassportAccessToken(settings.accessToken)) return
-        if (settings.asrProvider === 'host' && !child.get('speechToText')) return
-        if (settings.asrProvider !== 'host' && !child.get('passportRecognition')) return
-        const recognition = child.get('passportRecognition')?.recognizer(settings.asrProvider, child.get('speechToText')) ?? hostRecognizer(child.get('speechToText'))
+        if (!child.get('speechToText')) return
+        const recognition = recognizer()
         const session = new PassportSession(child, settings.agentPreset, settings.cwd, undefined, settings.sessionRevision)
         const bridge = new PassportBridge(settings, session, recognition, child.speechSynthesis,
           code => { sessionError = code; child.logger.warn(`Passport: ${code}`) },
@@ -206,12 +204,8 @@ export function apply(ctx: Context, config: Config): void {
     child.effect(() => ctx.on('loader/volatile-update', update))
     child.on('session/event', (source, event) => current?.bridge.observe(source, event))
     child.inject(['speechToText'], recognitionCtx => {
-      if (config.asrProvider.get() === 'host') update()
-      recognitionCtx.effect(() => () => { if (config.asrProvider.get() === 'host') update() })
-    })
-    child.inject(['passportRecognition'], recognitionCtx => {
-      if (config.asrProvider.get() !== 'host') update()
-      recognitionCtx.effect(() => () => { if (config.asrProvider.get() !== 'host') update() })
+      update()
+      recognitionCtx.effect(() => () => update())
     })
     update()
   })

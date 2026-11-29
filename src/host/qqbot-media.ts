@@ -1,5 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
+import type { ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -9,11 +12,16 @@ import { TtsProviderError } from './provider-error.js'
 import { SPEECH_FILE_TTL_MS } from './speech-files.js'
 import { DEFAULT_WHALE_SETTINGS, type WhalePersona } from '../types/whale.js'
 import { buildWhalePersona, whalePackageRoot, type WhaleMeme } from './whale-persona.js'
-import { QQBOT_FILE_TOOL, qqbotDeliverySignals } from './qqbot-delivery-signal.js'
+import { QQBOT_FILE_TOOL, trackQqbotDelivery } from './qqbot-delivery-signal.js'
 import { resolveQqbotHome } from './qqbot-identity.js'
 
 export const QQBOT_MEDIA_ROOT = join(resolveQqbotHome(), 'media')
 export { loadWhaleMemes } from './whale-persona.js'
+
+/** Native roots expose the sender; PTC roots expose the program entry that calls it. */
+export function qqbotSendTool(ctx: Context, agent: Agent) {
+  return ctx.tools.get(QQBOT_FILE_TOOL, agent) ?? ctx.tools.get(RUN_CODE_NAME, agent)
+}
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -34,22 +42,35 @@ export async function sendQqbotFile(ctx: Context, path: string, context: SpeechD
     throw new TtsProviderError('qqbot-agent-required', 'Send files from a QQ agent conversation.', 400)
   }
   ctx.logger.debug(`dsh-xiaomi-tts: QQ file delivery start agent=${agent.id} file=${path}`)
-  if (!ctx.tools.get(QQBOT_FILE_TOOL, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending files.', 409)
+  const tool = qqbotSendTool(ctx, agent)
+  if (!tool) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending files.', 409)
   const pipeline = new ToolExecutionPipeline(ctx, { get: (name, scope) => ctx.tools.get(name, scope) })
   const invocationSignal = AbortSignal.any([signal])
-  if (context.validateRoute) qqbotDeliverySignals.add(invocationSignal)
+  const callId = ToolCallId(randomUUID())
+  const untrack = trackQqbotDelivery(callId, agent, context.validateRoute !== undefined)
+  const isFileCall = (exec: Readonly<ToolExecution>) => exec.agent === agent && exec.name === QQBOT_FILE_TOOL && exec.rootCallId === callId
+  let delivered: Readonly<ToolExecutionResult> | undefined
+  const offResult = ctx.on('tools/result', (exec, result) => { if (isFileCall(exec)) delivered = result }, { global: true })
+  const offValidate = ctx.on('tools/execute', async (exec, next) => {
+    if (isFileCall(exec)) await context.validateRoute?.(exec.signal)
+    return next()
+  }, { global: true })
   let result
   try {
-    const prepared = await pipeline.prepare({ callId: ToolCallId(randomUUID()), name: QQBOT_FILE_TOOL, arguments: { file_path: path }, agent, signal: invocationSignal })
+    const args = tool.name === QQBOT_FILE_TOOL ? { file_path: path } : {
+      code: `await tools.qqbot_send_file(${JSON.stringify({ file_path: path })})`,
+      description: 'Deliver the prepared file to this QQ conversation',
+    }
+    const prepared = await pipeline.prepare({ callId, name: tool.name, arguments: args, agent, signal: invocationSignal })
     if (prepared.kind === 'dispatch') await context.validateRoute?.(invocationSignal)
     const outcome = prepared.kind === 'dispatch' ? await pipeline.dispatch(prepared.exec) : prepared
     result = await pipeline.complete(prepared.exec, outcome)
-  } finally { qqbotDeliverySignals.delete(invocationSignal) }
-  if (result.isError) {
+  } finally { offValidate(); offResult(); untrack() }
+  if (result.isError || !delivered || delivered.isError) {
     ctx.logger.warn(`dsh-xiaomi-tts: QQ file delivery failed agent=${agent.id}`)
     throw new TtsProviderError('qqbot-send-failed', 'QQ delivery failed. Check QQBot logs before retrying.')
   }
-  const value = result.value as { messageId?: unknown; target?: unknown }
+  const value = delivered.value as { messageId?: unknown; target?: unknown }
   const delivery = {
     adapter: 'qqbot',
     ...(typeof value?.messageId === 'string' ? { messageId: value.messageId } : {}),
@@ -62,7 +83,7 @@ export async function sendQqbotFile(ctx: Context, path: string, context: SpeechD
 /** Only a catalog entry chosen by ID is copied; callers never supply source paths or targets. */
 export async function sendWhaleMeme(ctx: Context, meme: WhaleMeme, context: SpeechDeliveryContext, directory = QQBOT_MEDIA_ROOT): Promise<SpeechDeliveryResult> {
   context.signal.throwIfAborted()
-  if (!ctx.tools.get('qqbot_send_file', context.agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending memes.', 409)
+  if (!qqbotSendTool(ctx, context.agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending memes.', 409)
   const data = await readFile(meme.path)
   context.signal.throwIfAborted()
   await mkdir(directory, { recursive: true })

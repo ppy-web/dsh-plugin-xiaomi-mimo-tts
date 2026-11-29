@@ -159,7 +159,7 @@ function renderScriptStart(scripts) {
     t: key => key,
     roles,
     scripts,
-    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing', deepseek: 'missing' },
+    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' },
     mossEnabled: false,
     rehearsingLineId: null,
     rehearsingSequence: false,
@@ -204,7 +204,7 @@ test('StudioRolesTab renders an illustrated empty state with a new role action w
   const html = renderToStaticMarkup(createElement(StudioRolesTab, {
     t: key => key,
     roles: [],
-    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing', deepseek: 'missing' },
+    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' },
     mossEnabled: false,
     settings: {
       doubaoVoice: '',

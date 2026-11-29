@@ -11,7 +11,7 @@ const { engineStateStore } = await loadClientModule('src/client/engine-state.ts'
 function checkProviderSelection(provider, enabled) {
   const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
     value: provider, doubaoEnabled: enabled.includes('doubao'), breezeEnabled: enabled.includes('breeze'),
-    deepseekEnabled: enabled.includes('deepseek'), disabled: false, t: key => key, onChange: () => {},
+    disabled: false, t: key => key, onChange: () => {},
   }))
   const inputs = [...html.matchAll(/<input\b[^>]*>/g)].map(match => match[0])
   assert.equal(inputs.length, enabled.length)
@@ -28,17 +28,17 @@ function checkProviderSelection(provider, enabled) {
 }
 
 test('provider selector exposes one selected option in a native radio group', () => {
-  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'breeze', 'deepseek']]) {
+  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'breeze']]) {
     for (const provider of choices) checkProviderSelection(provider, choices)
   }
 })
 
-test('Breeze and DeepSeek choices are hidden until enabled', () => {
+test('Breeze choices are hidden until enabled', () => {
   const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
     value: 'xiaomi', doubaoEnabled: true, breezeEnabled: false, disabled: false, t: key => key, onChange: () => {},
   }))
   assert.equal([...html.matchAll(/<input\b[^>]*>/g)].length, 2)
-  assert.doesNotMatch(html, /value="(?:breeze|deepseek)"/)
+  assert.doesNotMatch(html, /value="breeze"/)
 })
 
 test('Doubao choice is hidden when disabled and Breeze is enabled', () => {

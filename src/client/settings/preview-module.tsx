@@ -23,7 +23,7 @@ import type { SettingsValues, SettingField } from './types.js'
 import type { Translate } from '../localization.js'
 
 export const BROADCAST_FIELDS = [
-  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'breezeEnabled', 'deepseekEnabled',
+  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'breezeEnabled',
   'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS,
 ] as const satisfies readonly SettingField[]
 
@@ -102,7 +102,7 @@ export function PreviewModule({
     : error === 'resource-unavailable' ? 'settings.previewErrorResourceUnavailable'
     : error === 'stream-buffer-limit' ? 'settings.previewErrorBufferLimit'
     : error === 'api-key-not-configured'
-    ? source === 'deepseek' ? 'settings.deepseekHostManagedUnavailable' : 'settings.previewErrorApiKeyMissing'
+    ? 'settings.previewErrorApiKeyMissing'
     : error === 'api-key-rejected'
       ? 'settings.previewErrorApiKeyRejected'
       : error === 'rate-limited'
@@ -117,10 +117,10 @@ export function PreviewModule({
   const messageKey = external && source === null ? external.ready ? 'settings.externalManaged' : 'settings.externalNotReady' : source === 'external' && status !== 'error' ? status === 'loading' ? 'settings.externalLoading' : status === 'playing' ? 'settings.externalPlaying' : 'settings.externalCompleted' : status === 'error'
     ? errorKey
     : status === 'loading'
-      ? source === 'deepseek' ? 'settings.previewLoadingDeepseek' : source === 'doubao' ? 'settings.previewLoadingDoubao' : source === 'breeze' ? 'settings.previewLoadingBreeze' : source === 'local' ? 'settings.previewLoadingLocal' : 'settings.previewLoadingMimo'
+      ? source === 'doubao' ? 'settings.previewLoadingDoubao' : source === 'breeze' ? 'settings.previewLoadingBreeze' : source === 'local' ? 'settings.previewLoadingLocal' : 'settings.previewLoadingMimo'
       : status === 'playing'
-        ? source === 'deepseek' ? 'settings.previewPlayingDeepseek' : source === 'doubao' ? 'settings.previewPlayingDoubao' : source === 'breeze' ? 'settings.previewPlayingBreeze' : source === 'local' ? 'settings.previewPlayingLocal' : 'settings.previewPlayingMimo'
-        : source === 'deepseek' ? 'settings.previewCompletedDeepseek' : source === 'doubao' ? 'settings.previewCompletedDoubao' : source === 'breeze' ? 'settings.previewCompletedBreeze' : source === 'local'
+        ? source === 'doubao' ? 'settings.previewPlayingDoubao' : source === 'breeze' ? 'settings.previewPlayingBreeze' : source === 'local' ? 'settings.previewPlayingLocal' : 'settings.previewPlayingMimo'
+        : source === 'doubao' ? 'settings.previewCompletedDoubao' : source === 'breeze' ? 'settings.previewCompletedBreeze' : source === 'local'
           ? 'settings.previewCompletedLocal'
           : source === 'mimo'
             ? 'settings.previewCompletedMimo'
@@ -151,6 +151,7 @@ export function PreviewModule({
       {ANNOUNCEMENT_SOURCE_OPTIONS.filter(option => draft.announcementSources.includes(option.id)).map(option => <span key={option.id}>{t(option.label)}</span>)}
       {draft.qqbotEnabled ? <span>{t('settings.qqbotIntegration')}</span> : null}
       {toggles.voiceRecognitionService.value ? <span>{t('settings.voiceRecognitionService')}</span> : null}
+      {toggles.voiceSynthesisService.value ? <span>{t('settings.voiceSynthesisService')}</span> : null}
       {draft.announcementSources.length === 0 && !draft.qqbotEnabled ? <span>{t('settings.announcementsNone')}</span> : null}
     </span>
       {!open && status === 'error' ? <small className="xmimo-tts-preview-summary-status xmimo-tts-failed" role="status">{t(messageKey)}</small> : null}
@@ -206,7 +207,7 @@ export function PreviewModule({
         {downloadFailed ? <small className="xmimo-tts-failed" role="alert">{t('settings.previewDownloadFailed')}</small> : null}
       </div>
       <ProviderSettings t={t} writable={writable} providerLocked={external !== null} visibleSettings={search?.visible}
-        doubaoEnabled={draft.doubaoEnabled} breezeEnabled={draft.breezeEnabled} deepseekEnabled={draft.deepseekEnabled}
+        doubaoEnabled={draft.doubaoEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />
       <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open}

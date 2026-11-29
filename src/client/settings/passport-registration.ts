@@ -23,6 +23,6 @@ export function registerPassportSettings(ctx: Context, t: Translate, changes: Sn
     name: 'plugins.row.config', key: 'dsh-xiaomi-tts#speech-delivery-passport', locale: NS,
     inject: () => ({ scope: ctx.configForms.get<PassportSettings>('speech-delivery-passport'),
       ttsScope: ctx.configForms.get<TtsSettings>(TTS_SETTINGS_NAMESPACE), t, changes,
-      openTtsSettings: () => ctx.pluginNavigation.openBundle('dsh-xiaomi-tts') }),
+      openHostAsrSettings: () => ctx.pluginNavigation.openBundle('@deepseek-ai/dsh-experimental-voice-input-bundle') }),
   }, PassportSettings)
 }

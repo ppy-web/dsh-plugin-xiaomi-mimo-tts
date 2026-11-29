@@ -1,7 +1,14 @@
-export const PASSPORT_ASR_PROVIDERS = ['host', 'xiaomi', 'doubao', 'doubao-nostream', 'deepseek'] as const
+/** Host provider ids are discovered at runtime; `host` follows its saved selection. */
+export function resolvePassportAsrProvider(value: unknown): string {
+  if (value === 'deepseek') return 'host'
+  if (value === 'xiaomi') return 'xiaomi-mimo-tts-asr'
+  if (value === 'doubao') return 'xiaomi-mimo-tts-doubao-asr'
+  if (value === 'doubao-nostream') return 'xiaomi-mimo-tts-doubao-utterance-asr'
+  return typeof value === 'string' && value.length > 0 ? value : 'host'
+}
 
 export interface PassportSettings {
-  asrProvider: typeof PASSPORT_ASR_PROVIDERS[number]
+  asrProvider: string
   host: string
   port: number
   accessToken: string
@@ -46,7 +53,7 @@ export interface PassportPreset { id: string; name?: string; unavailable?: boole
 
 export interface PassportConnectionStatus {
   asrProvider?: PassportSettings['asrProvider']
-  recognitionChoices?: { id: PassportSettings['asrProvider']; configured: boolean }[]
+  recognitionChoices?: { id: string; name: string; configured: boolean }[]
   configured: boolean
   listening: boolean
   connected: boolean

@@ -1,6 +1,6 @@
 import type { TtsFormat, TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel, TtsReadScope, TtsVoiceDesignPlaybackMode } from './models.js'
 import type { SoundPack } from './sound.js'
-import type { DeepSeekVoice, DoubaoTtsModel, TtsProvider } from './providers.js'
+import type { DoubaoTtsModel, TtsProvider } from './providers.js'
 import {
   DEFAULT_MAX_MP3_AUDIO_BYTES,
   DEFAULT_MAX_PAUSED_PCM_BYTES,
@@ -28,6 +28,7 @@ export interface TtsSettings {
   acceptExternalProviders?: boolean
   avoidHostReadAloud?: boolean
   voiceRecognitionService?: boolean
+  voiceSynthesisService?: boolean
   qqbotEnabled?: boolean
   qqbotMaxAutoCharacters?: number
   qqbotMaxDurationSeconds?: number
@@ -39,9 +40,6 @@ export interface TtsSettings {
   doubaoVoice?: string
   doubaoClonedVoice?: string
   doubaoInstruction?: string
-  deepseekEnabled?: boolean
-  deepseekApiKey?: string
-  deepseekVoice?: DeepSeekVoice
   breezeEnabled?: boolean
   breezeApiKey?: string
   breezeVoice?: string
@@ -96,6 +94,7 @@ export interface ResolvedTtsSettings {
   acceptExternalProviders: boolean
   avoidHostReadAloud: boolean
   voiceRecognitionService: boolean
+  voiceSynthesisService: boolean
   qqbotEnabled: boolean
   qqbotMaxAutoCharacters: number
   qqbotMaxDurationSeconds: number
@@ -107,9 +106,6 @@ export interface ResolvedTtsSettings {
   doubaoVoice: string
   doubaoClonedVoice: string
   doubaoInstruction: string
-  deepseekEnabled: boolean
-  deepseekApiKey: string
-  deepseekVoice: DeepSeekVoice
   breezeEnabled: boolean
   breezeApiKey: string
   breezeVoice: string
@@ -163,6 +159,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   acceptExternalProviders: true,
   avoidHostReadAloud: true,
   voiceRecognitionService: true,
+  voiceSynthesisService: true,
   qqbotEnabled: false,
   qqbotMaxAutoCharacters: 0,
   qqbotMaxDurationSeconds: 0,
@@ -174,9 +171,6 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   doubaoVoice: 'zh_female_vv_uranus_bigtts',
   doubaoClonedVoice: '',
   doubaoInstruction: '',
-  deepseekEnabled: false,
-  deepseekApiKey: '',
-  deepseekVoice: 'stella',
   breezeEnabled: false,
   breezeApiKey: '',
   breezeVoice: 'voc_rh6e8hdbraz6',
@@ -228,7 +222,6 @@ export function resolveTtsBaseURL(apiKey: string, configuredBaseURL: string): st
 /** Local validation before a saved key is used with its provider. */
 export function isSupportedTtsApiKey(apiKey: string, provider: TtsProvider = 'xiaomi'): boolean {
   const normalized = apiKey.trim()
-  if (provider === 'deepseek') return /^[A-Za-z0-9._~+/-]+=*$/u.test(normalized)
   if (provider === 'doubao' || provider === 'breeze') return normalized.length > 0 && !/[\r\n]/u.test(normalized)
   return normalized.startsWith('sk-') || normalized.startsWith('tp-')
 }

@@ -6,6 +6,7 @@ import { observeSpeech, qqSpeechPolicy, registerSpeak, speechOwner } from '../sp
 import { abortable } from './abortable.js'
 import type { QqIdentityReader } from './qqbot-identity.js'
 import { QQBOT_FILE_TOOL } from './qqbot-delivery-signal.js'
+import { qqbotSendTool } from './qqbot-media.js'
 import { TtsProviderError } from './provider-error.js'
 
 interface QqbotSpeech {
@@ -23,12 +24,12 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
   const speech = ctx.speechSynthesis
   const input = new WeakMap<Agent, { turn: number; candidate: boolean; pending?: Promise<boolean> }>()
   const session = observeSpeech(ctx, qqSpeechPolicy(ctx, true), { accepts: (agent, source) => agent.session === source, global: true })
-  const available = (agent: Agent) => session.admitted(agent) && speech.hasDelivery('qqbot') && !!ctx.tools.get(QQBOT_FILE_TOOL, agent)
+  const available = (agent: Agent) => session.admitted(agent) && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
   const lifecycle = new AbortController()
   ctx.effect(() => () => lifecycle.abort())
   const reasonForUnavailable = (agent: Agent): string => {
     if (!speech.hasDelivery('qqbot')) return 'delivery-unavailable'
-    if (!ctx.tools.get(QQBOT_FILE_TOOL, agent)) return 'send-tool-unavailable'
+    if (!qqbotSendTool(ctx, agent)) return 'send-tool-unavailable'
     if (!input.get(agent)?.candidate) return 'no-qq-input'
     return 'not-admitted'
   }
