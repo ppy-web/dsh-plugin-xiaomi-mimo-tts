@@ -48,6 +48,10 @@ export const FISH_VOICE_PRESETS = [
   { value: 'fbe02f8306fc4d3d915e9871722a39d5', name: '嘉岚3.0', language: 'zh' },
   { value: '6ce7ea8ada884bf3889fa7c7fb206691', name: '茉莉', language: 'zh' },
   { value: '72c76aac8453436fb6b5b9bad5dd81f4', name: '影视解说', language: 'zh' },
+  { value: 'f06eb73a578f496ab334493d5fd4b4d0', name: '乌萨奇', language: 'zh' },
+  { value: 'aebaa2305aa2452fbdc8f41eec852a79', name: '雷军', language: 'zh' },
+  { value: 'e228d9fee8d14bf2b891fa38bd115d0a', name: '余承东', language: 'zh' },
+  { value: '918a8277663d476b95e2c4867da0f6a6', name: '蒋介石', language: 'zh' },
 ] as const
 
 /** Display name for a Fish Audio voice ID; blank uses the default system voice. */
