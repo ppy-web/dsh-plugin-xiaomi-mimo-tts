@@ -1,6 +1,7 @@
 import type { ResolvedTtsSettings } from '../shared.js'
 import { parseSseRecords } from '../utils/index.js'
 import { streamXiaomi } from './xiaomi.js'
+import { streamFish } from './fish.js'
 import { streamBreeze, evenPcmChunks } from './breeze.js'
 import { synthesizeDoubao } from './doubao.js'
 import { PcmQueue } from './pcm-queue.js'
@@ -18,6 +19,11 @@ export async function streamSynthesis(settings: ResolvedTtsSettings, text: strin
     void task.then(() => queue.end(), error => queue.end(error))
     try { for await (const chunk of queue) await consume(chunk); await task }
     finally { controller.abort(); await task.catch(() => {}) }
+    return
+  }
+  if (settings.provider === 'fish') {
+    const response = await streamFish(settings, text, signal)
+    for await (const chunk of evenPcmChunks(response.body!)) await consume(chunk)
     return
   }
   if (settings.provider === 'breeze') {

@@ -51,9 +51,12 @@ test('MOSS availability is independent from cloud providers and respects read-on
 
 test('provider controls cap enabled cloud providers at three and keep the remaining optional provider on', () => {
   for (const optional of [
-    { doubaoEnabled: true, breezeEnabled: false },
-    { doubaoEnabled: false, breezeEnabled: true },
-    { doubaoEnabled: true, breezeEnabled: true },
+    { doubaoEnabled: true, fishEnabled: false, breezeEnabled: false },
+    { doubaoEnabled: false, fishEnabled: true, breezeEnabled: false },
+    { doubaoEnabled: false, fishEnabled: false, breezeEnabled: true },
+    { doubaoEnabled: true, fishEnabled: true, breezeEnabled: false },
+    { doubaoEnabled: true, fishEnabled: false, breezeEnabled: true },
+    { doubaoEnabled: false, fishEnabled: true, breezeEnabled: true },
   ]) {
     const calls = []
     const controls = switches(ProviderSettings({
@@ -72,7 +75,7 @@ test('provider controls cap enabled cloud providers at three and keep the remain
       const change = calls[count]
       if (change) checks.set(change.provider, control)
     }
-    for (const [provider, field] of [['doubao', 'doubaoEnabled'], ['breeze', 'breezeEnabled']]) {
+    for (const [provider, field] of [['doubao', 'doubaoEnabled'], ['fish', 'fishEnabled'], ['breeze', 'breezeEnabled']]) {
       const control = checks.get(provider)
       assert.ok(control, `expected a switch for ${provider}`)
       assert.equal(control.props.checked, optional[field])

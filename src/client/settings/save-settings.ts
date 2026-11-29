@@ -6,13 +6,13 @@ import { resolveTtsSettings } from '../../utils/settings.js'
 import type { DraftChanges, SettingsValues, EditableSettingField } from './types.js'
 import { settingsValueEqual } from './scope.js'
 
-export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['showInSidebar', 'showInHostSettings', 'showFeatureGuide', 'acceptExternalProviders', 'avoidHostReadAloud', 'voiceSynthesisService', 'voiceRecognitionService', 'qqbotEnabled', 'announcementSources', 'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'doubaoEnabled', 'breezeEnabled', 'breezeVoice', 'breezeInstruction', 'instruction', 'enabled', 'autoPlay', 'showReadingCaptions', 'showAudioResponse', 'showCustomPortraits', 'showAvatarStyle', 'audioResponseStyle', 'importantAnnouncementsFirst', 'voiceVolume', 'voiceRate', 'readScope', 'avatarStyle', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'soundEnabled', 'soundVolume', 'soundPack', 'taskSounds', 'clickSounds']
+export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['showInSidebar', 'showInHostSettings', 'showFeatureGuide', 'acceptExternalProviders', 'avoidHostReadAloud', 'voiceSynthesisService', 'voiceRecognitionService', 'qqbotEnabled', 'announcementSources', 'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'doubaoEnabled', 'fishEnabled', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeVoice', 'breezeInstruction', 'instruction', 'enabled', 'autoPlay', 'showReadingCaptions', 'showAudioResponse', 'showCustomPortraits', 'showAvatarStyle', 'audioResponseStyle', 'importantAnnouncementsFirst', 'voiceVolume', 'voiceRate', 'readScope', 'avatarStyle', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'soundEnabled', 'soundVolume', 'soundPack', 'taskSounds', 'clickSounds']
 
-const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], ['breeze', 'breezeApiKey']] as const
+const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], ['fish', 'fishApiKey'], ['breeze', 'breezeApiKey']] as const
 
 export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected' | 'provider-count'
 
-export const BUILTIN_SETTING_FIELDS = new Set<string>(['provider', 'apiKey', 'doubaoEnabled', 'doubaoApiKey', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'breezeEnabled', 'breezeApiKey', 'breezeVoice', 'breezeInstruction', 'instruction', 'model', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt'])
+export const BUILTIN_SETTING_FIELDS = new Set<string>(['provider', 'apiKey', 'doubaoEnabled', 'doubaoApiKey', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'fishEnabled', 'fishApiKey', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeApiKey', 'breezeVoice', 'breezeInstruction', 'instruction', 'model', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt'])
 
 /** A failed draft write with a stable code, so the settings card never matches messages. */
 export class SaveSettingsError extends Error {
@@ -28,7 +28,7 @@ export function validateSettingsDraft(draft: SettingsValues): 'voice-required' |
 }
 
 /** Commit the draft atomically so credentials and provider selection change together. */
-export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: SettingsValues, changes: DraftChanges, keys: { xiaomi: string; doubao: string; breeze: string }, external = false, openApiToken = ''): Promise<void> {
+export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: SettingsValues, changes: DraftChanges, keys: { xiaomi: string; doubao: string; fish?: string; breeze: string }, external = false, openApiToken = ''): Promise<void> {
   if (external) changes = Object.fromEntries(Object.entries(changes).filter(([field]) => !BUILTIN_SETTING_FIELDS.has(field)))
   const invalid = external ? null : validateSettingsDraft(draft)
   if (invalid) throw new SaveSettingsError(invalid)

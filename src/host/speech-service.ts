@@ -256,7 +256,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       if (request.signal?.aborted) throw new TtsProviderError('tts-canceled', 'Speech synthesis canceled.', 499)
       if (error instanceof CompleteAudioResponseError) throw new TtsProviderError(error.code)
       if (controller.signal.aborted) throw new TtsProviderError(this.disposed ? 'speech-service-disposed' : 'tts-timeout', 'Speech synthesis stopped.', 504)
-      const detail = safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey])
+      const detail = safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.fishApiKey, settings.breezeApiKey])
       throw new TtsProviderError(detail.error, detail.message, error instanceof TtsProviderError ? error.status : 502)
     } finally {
       clearTimeout(timeout)

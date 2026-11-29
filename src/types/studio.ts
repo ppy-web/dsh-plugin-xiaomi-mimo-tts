@@ -1,5 +1,5 @@
 import { TTS_VOICE_DESIGN_PRESETS } from './models.js'
-import { BREEZE_TTS_MODEL } from './providers.js'
+import { BREEZE_TTS_MODEL, FISH_TTS_MODELS, FISH_VOICE_PRESETS } from './providers.js'
 import type { TtsProvider } from './providers.js'
 import { battleThroughHeavensRoles } from '../studio-presets/battle-through-heavens.js'
 
@@ -267,6 +267,19 @@ export function createBuiltinStudioRoles(now = Date.now()): StudioRole[] {
       voice: 'voc_reys5un5t4ed',
       speechInstruction: '温和理性，条理清晰',
       voiceRate: 0.95,
+      builtin: true,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'builtin-fish-soft',
+      name: '清澜 · 柔和双语',
+      color: '#14b8a6',
+      provider: 'fish',
+      model: FISH_TTS_MODELS[0],
+      voice: FISH_VOICE_PRESETS[0].value,
+      speechInstruction: '自然柔和，中英切换流畅',
+      voiceRate: 1,
       builtin: true,
       createdAt: now,
       updatedAt: now,

@@ -47,6 +47,7 @@ export function StudioDirectorPromptModal({
   const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(() => ({
     cloned: { history: readVoiceIdHistory('cloned'), names: readVoiceIdNames('cloned') },
     standard: { history: readVoiceIdHistory('standard'), names: readVoiceIdNames('standard') },
+    fish: { history: readVoiceIdHistory('fish'), names: readVoiceIdNames('fish') },
     breeze: { history: readVoiceIdHistory('breeze'), names: readVoiceIdNames('breeze') },
   }), [voiceIdRev])
 

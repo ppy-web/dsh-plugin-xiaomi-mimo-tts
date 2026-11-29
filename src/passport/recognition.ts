@@ -5,9 +5,10 @@ import type { ResolvedTtsSettings } from '../types/settings.js'
 import { pcmWave } from './audio.js'
 import { recognitionError } from './asr-error.js'
 import { DoubaoRecognition } from './doubao-asr.js'
+import { transcribeFish } from './fish-asr.js'
 import type { WebSocket } from 'ws'
 
-export type RecognitionSource = 'host' | 'xiaomi' | 'doubao' | 'doubao-nostream'
+export type RecognitionSource = 'host' | 'xiaomi' | 'doubao' | 'doubao-nostream' | 'fish'
 export interface RecognitionInput {
   append(pcm: Buffer): void
   finish(): Promise<string>
@@ -104,11 +105,12 @@ export class PassportRecognition implements PassportRecognitionService {
       { id: 'xiaomi', configured: !!settings.apiKey.trim() },
       { id: 'doubao', configured: doubao },
       { id: 'doubao-nostream', configured: doubao },
+      { id: 'fish', configured: !!settings.fishApiKey.trim() },
     ]
   }
   recognizer(source: RecognitionSource, host?: Pick<SpeechToText, 'snapshot' | 'resolve' | 'transcribe'>): PassportRecognizer {
     if (source === 'host') return hostRecognizer(host)
-    const key = () => (source === 'xiaomi' ? this.current().apiKey : this.current().doubaoApiKey).trim()
+    const key = () => (source === 'xiaomi' ? this.current().apiKey : source === 'fish' ? this.current().fishApiKey : this.current().doubaoApiKey).trim()
     const check = () => {
       if (!this.enabled()) throw new Error(this.disposed ? 'passport-asr-unavailable' : 'passport-asr-disabled')
       if (!key()) throw new Error('passport-asr-key-required')
@@ -126,6 +128,8 @@ export class PassportRecognition implements PassportRecognitionService {
         input = new DoubaoRecognition(savedKey, activeSignal, maxBytes, this.doubaoPlan, plan => {
           if (this.doubaoKey === savedKey) this.doubaoPlan = plan
         }, this.connectDoubao, source === 'doubao-nostream' ? 'nostream' : 'async')
+      } else if (source === 'fish') {
+        input = bufferedRecognition(activeSignal, maxBytes, pcm => transcribeFish(savedKey, pcm, this.current().requestTimeoutMs, activeSignal))
       } else input = bufferedRecognition(activeSignal, maxBytes, async pcm => {
         const timeout = AbortSignal.timeout(this.current().requestTimeoutMs)
         const requestSignal = AbortSignal.any([activeSignal, timeout])

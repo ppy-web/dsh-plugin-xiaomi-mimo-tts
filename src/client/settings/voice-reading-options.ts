@@ -6,7 +6,7 @@
  * unit tests, so it only depends on shared preset data and the locale key type.
  */
 
-import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
+import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
 import type { ResolvedTtsSettings, TtsReadScope } from '../shared.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import type { VoiceIdHistoryKind } from './voice-id-history.js'
@@ -18,11 +18,11 @@ export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStat
   if (apiKeyStatus === 'missing') return 'settings.voiceReadingWarningApiKeyMissing'
   if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'
   if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
-  if (!ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'
+  if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'
   return null
 }
 
-export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice'
+export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
 
 export interface VoiceReadingChoice {
   value: string
@@ -63,11 +63,20 @@ function voiceChoices(presets: readonly VoiceReadingChoice[], current: string, l
 
 export function buildVoiceReadingVoiceSource(
   settings: Pick<ResolvedTtsSettings, 'provider' | 'model' | 'voice' | 'voiceDesignPrompt' | 'doubaoModel'
-    | 'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice'>,
+    | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'>,
   clonedVoiceHistory: readonly string[] = [],
   library: VoiceIdLibrary = {},
   t?: Translate,
 ): VoiceReadingVoiceSource {
+  if (settings.provider === 'fish') return {
+    field: 'fishVoice',
+    value: settings.fishVoice,
+    choices: [
+      { value: '', label: t ? t('settings.fishDefaultVoice') : '默认声线' },
+      ...voiceChoices(FISH_VOICE_PRESETS.map(voice => ({ value: voice.value, label: voice.name })), settings.fishVoice, library, 'fish'),
+    ],
+    hintKey: 'settings.voiceReadingHintFish',
+  }
   if (settings.provider === 'breeze') return {
     field: 'breezeVoice',
     value: settings.breezeVoice,

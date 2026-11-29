@@ -11,6 +11,7 @@ import { synthesisOptions, validateSynthesisSettings, completeAudioFormat, Compl
 import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { DoubaoSession, synthesizeDoubao } from './doubao.js'
 import { streamXiaomi } from './xiaomi.js'
+import { streamFish } from './fish.js'
 import { streamBreeze, evenPcmChunks } from './breeze.js'
 import { supportsDuplexTts, TTS_PROVIDERS } from '../types/providers.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
@@ -18,7 +19,7 @@ import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthe
 
 function responseError(res: ServerResponse, error: unknown, settings: ResolvedTtsSettings, provider: SpeechProviderId = settings.provider): void {
   if (res.destroyed || res.writableEnded) return
-  const detail = error instanceof CompleteAudioResponseError ? { error: error.code, message: error.code } : safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey])
+  const detail = error instanceof CompleteAudioResponseError ? { error: error.code, message: error.code } : safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.fishApiKey, settings.breezeApiKey])
   if (res.headersSent) {
     res.end(`data: ${JSON.stringify({ error: detail.message })}\n\n`)
   } else json(res, error instanceof TtsProviderError ? error.status : 502, { ...detail, provider })
@@ -100,7 +101,13 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
             } })
             forward('data: [DONE]\n\n')
           } else {
-            if (settings.provider === 'breeze') {
+            if (settings.provider === 'fish') {
+              const upstream = await streamFish(settings, text, controller.signal)
+              begin()
+              for await (const chunk of evenPcmChunks(upstream.body!)) {
+                forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: chunk.toString('base64') } } }] })}\n\n`)
+              }
+            } else if (settings.provider === 'breeze') {
               const upstream = await streamBreeze(settings, text, controller.signal)
               begin()
               for await (const chunk of evenPcmChunks(upstream.body!)) {
@@ -172,7 +179,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
         const fail = (error: unknown) => {
           if (state === 'ended') return
           state = 'ended'
-          send({ type: 'error', provider: settings.provider, ...safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.breezeApiKey]) })
+          send({ type: 'error', provider: settings.provider, ...safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.fishApiKey, settings.breezeApiKey]) })
           close()
         }
         ws.on('error', () => { controller.abort() })

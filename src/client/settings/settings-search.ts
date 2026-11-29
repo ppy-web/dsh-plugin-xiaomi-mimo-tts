@@ -50,6 +50,7 @@ const ENTRIES = {
   preview: { group: 'preview', terms: ['settings.previewText', 'settings.previewPlay', 'settings.previewPresets', 'settings.previewDownload'] },
   xiaomiEnabled: { group: 'providers', terms: ['settings.providerXiaomi'] },
   doubaoEnabled: { group: 'providers', terms: ['settings.providerDoubao'], aliases: 'Doubao Seed' },
+  fishEnabled: { group: 'providers', terms: ['settings.providerFish', 'settings.fishEnabled'], aliases: 'Fish Audio 鱼声' },
   breezeEnabled: { group: 'providers', terms: ['settings.breezeEnabled'] },
   mossEnabled: { group: 'providers', terms: ['settings.mossProvider'] },
   'settings.acceptExternalProviders': { group: 'providers', terms: ['settings.acceptExternalProviders', 'settings.acceptExternalProvidersHint'] },
@@ -94,7 +95,7 @@ type SearchContext = {
 }
 
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
-const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', breeze: 'settings.providerBreeze' } as const
+const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', fish: 'settings.providerFish', breeze: 'settings.providerBreeze' } as const
 const normalize = (text: string): string => text.normalize('NFKC').toLowerCase()
 
 type Prerequisite = { message: LocaleKey; controls: readonly SearchSetting[] }
@@ -126,7 +127,7 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
     if (id === 'externalVoice' && !externalName) continue
     if (id === 'clonedVoice' && (externalName || provider !== 'doubao')) continue
     if (id === 'voiceDesign' && (externalName || provider !== 'xiaomi')) continue
-    if (id === 'instruction' && !externalName && (provider === 'doubao' && doubaoClone)) continue
+    if (id === 'instruction' && !externalName && ((provider === 'doubao' && doubaoClone) || provider === 'fish')) continue
     const ownTerms = normalize([
       ...entry.terms.map(t), entry.aliases,
       ...((id === 'provider' || id === 'apiKey') ? [providerName] : []),

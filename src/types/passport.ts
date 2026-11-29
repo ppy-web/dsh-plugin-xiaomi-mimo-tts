@@ -1,6 +1,7 @@
 /** Host provider ids are discovered at runtime; `host` follows its saved selection. */
 export function resolvePassportAsrProvider(value: unknown): string {
   if (value === 'deepseek') return 'host'
+  if (value === 'fish') return 'xiaomi-mimo-tts-fish-asr'
   if (value === 'xiaomi') return 'xiaomi-mimo-tts-asr'
   if (value === 'doubao') return 'xiaomi-mimo-tts-doubao-asr'
   if (value === 'doubao-nostream') return 'xiaomi-mimo-tts-doubao-utterance-asr'

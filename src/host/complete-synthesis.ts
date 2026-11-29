@@ -4,6 +4,7 @@ import type { ResolvedTtsSettings } from '../shared.js'
 import { synthesizeDoubao, wrapPcmWav } from './doubao.js'
 import type { DoubaoSessionOptions } from './doubao.js'
 import { synthesizeXiaomi } from './xiaomi.js'
+import { synthesizeFish } from './fish.js'
 import { synthesizeBreeze } from './breeze.js'
 import { TtsProviderError } from './provider-error.js'
 import { completeAudioLimit, synthesisOptions, validateSynthesisSettings } from './validation.js'
@@ -29,6 +30,7 @@ export async function synthesizeCompleteAudio(settings: ResolvedTtsSettings, tex
   controller.signal.throwIfAborted()
   const limit = completeAudioLimit(settings, format)
   if (settings.provider === 'xiaomi') return synthesizeXiaomi(settings, text, format, limit, controller)
+  if (settings.provider === 'fish') return synthesizeFish(settings, text, format, limit, controller.signal)
   if (settings.provider === 'breeze') return synthesizeBreeze(settings, text, format, limit, controller.signal)
   const chunks: Buffer[] = []
   let size = 0

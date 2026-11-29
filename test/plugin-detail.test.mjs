@@ -112,7 +112,7 @@ test('live Key status changes refresh only the provider whose status changed', t
   const requests = mockRequests(t)
   const scope = source({ status: 'ready', revision: 1 })
   const store = new ApiKeyStatusStore()
-  const statuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' }
+  const statuses = { xiaomi: 'recognized', doubao: 'missing', fish: 'missing', breeze: 'missing' }
   store.acceptHostStatuses(statuses)
   const dispose = bindApiKeyStatus(scope, source(false), store)
   const observed = []

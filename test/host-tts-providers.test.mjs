@@ -62,7 +62,7 @@ test('the main plugin registers independent Host providers and live toggles pres
     await ctx.loader.root.update([{ id: 'voice-studio', name: 'dsh-xiaomi-tts', config: {} }])
     await ctx.loader.await(); await settle()
     const ids = () => host.snapshot().providers.map(provider => provider.id)
-    const expected = ['xiaomi-mimo-tts', 'xiaomi-mimo-tts-doubao', 'xiaomi-mimo-tts-breeze']
+    const expected = ['xiaomi-mimo-tts', 'xiaomi-mimo-tts-doubao', 'xiaomi-mimo-tts-fish', 'xiaomi-mimo-tts-breeze']
     for (const id of expected) assert.ok(ids().includes(id))
     const entry = ctx.loader.resolve('voice-studio'), fiber = entry.fiber
     await entry.update({ config: { voiceSynthesisService: false } })

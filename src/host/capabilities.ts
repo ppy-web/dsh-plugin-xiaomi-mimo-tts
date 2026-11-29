@@ -1,7 +1,7 @@
 import type { SpeechCapabilities, SpeechModelCapabilities } from '../host-api.js'
 import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 import { TTS_VOICES } from '../types/models.js'
-import { BREEZE_TTS_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
+import { BREEZE_TTS_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { DOUBAO_VOICE_PRESETS } from '../doubao-voices.js'
 import { TtsProviderError } from './provider-error.js'
@@ -34,6 +34,13 @@ export function speechCapabilities(settings: ResolvedTtsSettings): SpeechCapabil
           voices: model === 'seed-tts-2.0' ? DOUBAO_VOICE_PRESETS.map(voice => ({ id: voice.value, name: voice.name })) : [],
           customVoice: true, voiceDesign: false, speechInstruction: model === 'seed-tts-2.0',
           audioTags: false, voiceRate: true, streaming: true, duplex: true,
+        }))
+      } else if (id === 'fish') {
+        models = FISH_TTS_MODELS.map(model => ({
+          id: model,
+          voices: FISH_VOICE_PRESETS.map(voice => ({ id: voice.value, name: voice.name })),
+          customVoice: true, voiceDesign: false, speechInstruction: false,
+          audioTags: false, voiceRate: true, streaming: true, duplex: false,
         }))
       } else {
         models = [{

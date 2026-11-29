@@ -167,7 +167,7 @@ export class LiveSpeechController {
 
   setVoiceRate(value: number): void {
     this.voiceRate = normalizeVoiceRate(value)
-    if (this.selection.provider === 'doubao' || this.selection.provider === 'breeze') this.selection = { ...this.selection, voiceRate: this.voiceRate }
+    if (this.selection.provider !== 'xiaomi') this.selection = { ...this.selection, voiceRate: this.voiceRate }
   }
 
   async pause(sessionId: string): Promise<boolean> {
@@ -520,7 +520,7 @@ export class LiveSpeechController {
       }, this.selection)
       complete = true
       if (this.isCurrentStream(generation, signal)) recording.save(this.history, {
-        text: sentence, source: 'conversation',
+        text: sentence, source: 'conversation', voiceRateApplied: !externalEngine() && usesCloudVoiceRate(this.selection.provider),
         ...(sessionId === null ? {} : { sessionId }),
         ...(messageId === null ? {} : { messageId }),
       })

@@ -28,7 +28,7 @@ export function speechOwner(exec: ToolRunContext): Agent {
 
 const selection = {
   text: { type: 'string', description: 'Text to read. Preserve the requested content; do not add narration.' },
-  provider: { type: 'string', enum: TTS_PROVIDERS, description: 'Omit to use the saved Host provider. After a synthesis failure, retry once with another configured provider (xiaomi, doubao or breeze); its saved model, voice and credentials apply.' },
+  provider: { type: 'string', enum: TTS_PROVIDERS, description: 'Omit to use the saved Host provider. After a synthesis failure, retry once with another configured provider (xiaomi, doubao, fish or breeze); its saved model, voice and credentials apply.' },
   model: { type: 'string' },
   voice: { type: 'string' },
   speechInstruction: { type: 'string', description: 'Optional natural-language emotion, tone, dialect or delivery style for this call, written in the language of the text. Saved voice and model stay unchanged.' },

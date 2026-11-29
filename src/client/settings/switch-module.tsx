@@ -78,10 +78,11 @@ function CharacterToggle({ kind, checked, disabled, label, stateLabel, tooltip, 
   </Tooltip>
 }
 
-function ProviderToggle({ t, provider, doubaoEnabled, breezeEnabled, minimal, writable, switching, customPortrait, onChange, onExternalChange }: {
+function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, minimal, writable, switching, customPortrait, onChange, onExternalChange }: {
   t: Translate
   provider: TtsProvider
   doubaoEnabled: boolean
+  fishEnabled?: boolean
   breezeEnabled: boolean
   minimal: boolean
   writable: boolean
@@ -106,7 +107,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, breezeEnabled, minimal, wr
       back: turns % 2 === 1 ? image : portrait.back,
     })
   }
-  const nextProvider = nextTtsProvider(provider, doubaoEnabled, breezeEnabled)
+  const nextProvider = nextTtsProvider(provider, doubaoEnabled, fishEnabled, breezeEnabled)
   const nextExternal = external ? nextExternalConfiguration(external) : undefined
   const label = external?.name ?? t(providerLabelKey(provider))
   const nextLabel = nextExternal?.name ?? t(providerLabelKey(nextProvider))
@@ -180,6 +181,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, breezeEnabled, minimal, wr
 
 export interface SwitchModuleProps {
   doubaoEnabled: boolean
+  fishEnabled?: boolean
   breezeEnabled: boolean
   t: Translate
   provider: TtsProvider
@@ -195,7 +197,7 @@ export interface SwitchModuleProps {
   onSoundEnabledChange: (next: boolean) => void
 }
 
-export function SwitchModule({ t, provider, doubaoEnabled, breezeEnabled, enabled, autoPlay, soundEnabled, showCustomPortraits = false, minimal, writable, onProviderChange, onEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
+export function SwitchModule({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, enabled, autoPlay, soundEnabled, showCustomPortraits = false, minimal, writable, onProviderChange, onEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
   const { result } = useSettingsSearch()
   const portraits = usePortraitManifest()
   const slotPortrait = (slot: Parameters<typeof portraitView>[1]): PortraitView | null => (showCustomPortraits ? portraitView(portraits, slot) : null)
@@ -213,7 +215,7 @@ export function SwitchModule({ t, provider, doubaoEnabled, breezeEnabled, enable
       <CharacterToggle kind="voice" checked={enabled} disabled={!writable} label={t(minimal ? 'settings.enabled' : enabled ? 'settings.enabledOnLabel' : 'settings.enabledOffLabel')} stateLabel={t(enabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.voiceToggleTooltip')} customPortrait={slotPortrait('voice')} minimal={minimal} onChange={onEnabledChange} />
       <CharacterToggle kind="autoplay" checked={enabled && autoPlay} disabled={!writable} label={t(minimal ? 'settings.autoPlay' : enabled && autoPlay ? 'settings.autoPlayOnLabel' : 'settings.autoPlayOffLabel')} stateLabel={t(enabled && autoPlay ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.autoPlayToggleTooltip')} customPortrait={slotPortrait('autoplay')} minimal={minimal} onChange={onAutoPlayChange} />
       <CharacterToggle kind="sound" checked={soundEnabled} disabled={!writable} label={t(minimal ? 'settings.soundEffectsTitle' : soundEnabled ? 'settings.soundEffectsOnLabel' : 'settings.soundEffectsOffLabel')} stateLabel={t(soundEnabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.soundToggleTooltip')} customPortrait={slotPortrait('sound')} minimal={minimal} onChange={onSoundEnabledChange} />
-      <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} breezeEnabled={breezeEnabled} minimal={minimal} writable={writable} switching={switching} customPortrait={slotPortrait('provider')} onChange={onProviderChange} onExternalChange={changeExternal} />
+      <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled} minimal={minimal} writable={writable} switching={switching} customPortrait={slotPortrait('provider')} onChange={onProviderChange} onExternalChange={changeExternal} />
     </div>
     {switchFailed ? <p className="xmimo-tts-failed" role="alert">{t('settings.externalSwitchFailed')}</p> : null}
   </section>

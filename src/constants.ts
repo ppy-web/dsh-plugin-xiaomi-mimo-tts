@@ -53,6 +53,7 @@ export const TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts
 export const TTS_PROVIDER_CHARACTER_ASSET_ROUTES = {
   xiaomi: '/plugins/xiaomi-mimo-tts/provider-mimo.webp',
   doubao: '/plugins/xiaomi-mimo-tts/provider-doubao.webp',
+  fish: '/plugins/xiaomi-mimo-tts/provider-fish.webp',
   breeze: '/plugins/xiaomi-mimo-tts/provider-breeze.webp',
 } as const
 
@@ -62,6 +63,7 @@ export const TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE = '/plugins/xiaomi-mimo
 export const TTS_PROVIDER_LOGO_ASSET_ROUTES = {
   xiaomi: '/plugins/xiaomi-mimo-tts/provider-mimo-logo.png',
   doubao: '/plugins/xiaomi-mimo-tts/provider-doubao-logo.png',
+  fish: '/plugins/xiaomi-mimo-tts/provider-fish-logo.png',
   breeze: '/plugins/xiaomi-mimo-tts/provider-breeze-logo.png',
 } as const
 

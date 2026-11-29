@@ -9,6 +9,7 @@ const SOURCES: readonly { source: CloudSource; id: string; name: string }[] = [
   { source: 'xiaomi', id: 'xiaomi-mimo-tts-asr', name: 'Xiaomi MiMo ASR' },
   { source: 'doubao', id: 'xiaomi-mimo-tts-doubao-asr', name: 'Doubao real-time ASR' },
   { source: 'doubao-nostream', id: 'xiaomi-mimo-tts-doubao-utterance-asr', name: 'Doubao utterance ASR' },
+  { source: 'fish', id: 'xiaomi-mimo-tts-fish-asr', name: 'Fish Audio ASR' },
 ]
 const MAX_PCM_BYTES = 4 * 1024 * 1024
 const SAFE_ERRORS = new Set(['passport-asr-disabled', 'passport-asr-key-required', 'passport-asr-auth-failed', 'passport-asr-permission-denied',

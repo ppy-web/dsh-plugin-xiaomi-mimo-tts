@@ -1,8 +1,9 @@
 import { STUDIO_DEFAULT_PAUSE_MS, createBuiltinStudioRoles } from './types/studio.js'
 import type { StudioRole, StudioScript } from './types/studio.js'
+import { FISH_TTS_MODELS, FISH_VOICE_PRESETS } from './types/providers.js'
 import { battleThroughHeavens } from './studio-presets/battle-through-heavens.js'
 
-export const STUDIO_BUILTIN_CATALOG_VERSION = 7
+export const STUDIO_BUILTIN_CATALOG_VERSION = 8
 
 type PresetLine = readonly [roleId: string, text: string, pauseAfterMs?: number, speechInstruction?: string]
 
@@ -272,7 +273,24 @@ export function migrateBuiltinStudioPresets(
 ): { roles: StudioRole[]; scripts: StudioScript[] } {
   if (previousVersion >= STUDIO_BUILTIN_CATALOG_VERSION) return { roles, scripts }
   const builtinRoles = createBuiltinStudioRoles(now)
+  const fishBuiltin = builtinRoles.find(item => item.id === 'builtin-fish-soft')
   roles = roles.map(role => {
+    if (previousVersion < 8 && (role.provider as string) === 'deepseek') {
+      const migratedRole: StudioRole = {
+        ...role,
+        provider: 'fish',
+        model: FISH_TTS_MODELS[0],
+        voice: FISH_VOICE_PRESETS[0].value,
+      }
+      if (fishBuiltin && role.id === 'builtin-stella' && role.builtin && role.createdAt === role.updatedAt) {
+        return {
+          ...migratedRole,
+          name: fishBuiltin.name,
+          ...(fishBuiltin.speechInstruction ? { speechInstruction: fishBuiltin.speechInstruction } : {}),
+        }
+      }
+      return migratedRole
+    }
     if (!role.builtin || role.createdAt !== role.updatedAt) return role
     const upgradePodcast = previousVersion < 3 && role.id === podcastHost
       && role.provider === 'xiaomi' && role.model === 'mimo-v2.5-tts'
@@ -305,6 +323,14 @@ export function migrateBuiltinStudioPresets(
   const cast = new Set(missingScripts.flatMap(script => script.lines.map(line => line.roleId)))
   const reusedRoleIds = new Map<string, string>()
   const missingRoles: StudioRole[] = []
+  if (
+    previousVersion < 8
+    && fishBuiltin
+    && !roles.some(role => role.provider === 'fish' || role.id === fishBuiltin.id)
+  ) {
+    missingRoles.push(fishBuiltin)
+    existingRoles.add(fishBuiltin.id)
+  }
   for (const role of builtinRoles) {
     if (!cast.has(role.id) || existingRoles.has(role.id)) continue
     const match = roles.find(saved => saved.name === role.name && saved.provider === role.provider

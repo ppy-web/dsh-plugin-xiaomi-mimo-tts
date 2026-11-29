@@ -60,14 +60,14 @@ export function registerStudioTools(
 
   register({
     name: 'studio_save_role',
-    description: 'Create or update a reusable Recording Studio cast role bound to any supported Host voice engine (xiaomi, doubao, breeze, moss, or external:*). Prefer reusing existing roles from studio_inspect instead of creating duplicates; omit id only for genuinely new characters (a matching existing role name updates that role in place).',
+    description: 'Create or update a reusable Recording Studio cast role bound to any supported Host voice engine (xiaomi, doubao, fish, breeze, moss, or external:*). Prefer reusing existing roles from studio_inspect instead of creating duplicates; omit id only for genuinely new characters (a matching existing role name updates that role in place).',
     parameters: {
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Optional existing role ID to update.' },
         name: { type: 'string', description: 'Display name of the character (1..32 chars).' },
         color: { type: 'string', description: 'Optional hex accent color like #3b82f6.' },
-        provider: { type: 'string', description: 'Voice engine: xiaomi, doubao, breeze, moss, or external:<id>.' },
+        provider: { type: 'string', description: 'Voice engine: xiaomi, doubao, fish, breeze, moss, or external:<id>.' },
         model: { type: 'string', description: 'Optional model ID for the chosen provider.' },
         voice: { type: 'string', description: 'Voice preset or custom voice ID.' },
         voiceDesignPrompt: { type: 'string', description: 'Voice description when using Xiaomi mimo-v2.5-tts-voicedesign.' },

@@ -93,11 +93,11 @@ const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, d
 })
 
 function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
-  const { enabled, autoPlay, provider, doubaoEnabled, breezeEnabled, doubaoModel, doubaoVoice,
-    doubaoClonedVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
+  const { enabled, autoPlay, provider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
+    doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
     avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds } = resolvedSettingsSnapshot(snapshot)
-  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, provider, doubaoEnabled, breezeEnabled,
-    doubaoModel, doubaoVoice, doubaoClonedVoice, breezeVoice, model, voice,
+  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, provider, doubaoEnabled, fishEnabled, breezeEnabled,
+    doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice,
     voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
 }
 
@@ -109,7 +109,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
   const snapshot = useSettingsSlice(scope, selectReadingSettings)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const voiceRevision = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
-  const library = useMemo(() => Object.fromEntries((['standard', 'cloned', 'breeze'] as const).map(kind => [kind, { history: readVoiceIdHistory(kind), names: readVoiceIdNames(kind) }])), [voiceRevision])
+  const library = useMemo(() => Object.fromEntries((['standard', 'cloned', 'fish', 'breeze'] as const).map(kind => [kind, { history: readVoiceIdHistory(kind), names: readVoiceIdNames(kind) }])), [voiceRevision])
   const canWrite = useCallback(() => {
     const { status, writable } = scope.getSnapshot()
     return status === 'ready' && writable && !changes.getSnapshot()
@@ -121,10 +121,10 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
   useEffect(() => { if (writableNow) void writes.flush() }, [writableNow, writes])
   const { patch, failed } = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
   const settings = useMemo(() => resolveTtsSettings({ ...snapshot, ...patch }), [snapshot, patch])
-  const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, breezeVoice } = settings
+  const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice } = settings
   const source = useMemo(() => buildVoiceReadingVoiceSource({
-    provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, breezeVoice,
-  }, [], library, t), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, breezeVoice, library, t])
+    provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice,
+  }, [], library, t), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice, library, t])
   const voiceOptions = useMemo(() => {
     const voiceDesign = source.field === 'voiceDesignPrompt'
     const voiceProvider = voiceDesign ? 'xiaomi-design' : provider
@@ -185,7 +185,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
       <VoiceReadingHeaderActions t={t} openPluginSettings={openPluginSettings} />
     </div>
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
-    <VoiceReadingProvider value={settings.provider} doubaoEnabled={settings.doubaoEnabled} breezeEnabled={settings.breezeEnabled} disabled={disabled} t={t} onChange={provider => {
+    <VoiceReadingProvider value={settings.provider} doubaoEnabled={settings.doubaoEnabled} fishEnabled={settings.fishEnabled} breezeEnabled={settings.breezeEnabled} disabled={disabled} t={t} onChange={provider => {
       writes.write([{ op: 'set', path: ['provider'], value: provider }])
     }} />
     {ready ? <VoiceReadingWarning active={!changing} settings={settings} t={t} openPluginSettings={openPluginSettings} /> : null}

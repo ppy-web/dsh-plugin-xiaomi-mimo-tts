@@ -38,8 +38,9 @@ export function useStudioProviderKeyStatuses(active = true): StudioProviderKeyMa
   useEngineState()
   const xiaomi = useSingleKeyStatus(active, 'xiaomi')
   const doubao = useSingleKeyStatus(active, 'doubao')
+  const fish = useSingleKeyStatus(active, 'fish')
   const breeze = useSingleKeyStatus(active, 'breeze')
-  return { xiaomi, doubao, breeze }
+  return { xiaomi, doubao, fish, breeze }
 }
 
 /** Determine whether a Studio role's voice engine is ready to use, or disabled due to missing API key / engine. */

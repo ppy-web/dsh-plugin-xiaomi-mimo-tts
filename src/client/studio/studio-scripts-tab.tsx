@@ -68,6 +68,7 @@ function makeLineId(): string {
 function engineLabel(provider: StudioRoleProvider, t: Translate): string {
   if (provider === 'xiaomi') return t('settings.providerXiaomi')
   if (provider === 'doubao') return t('settings.providerDoubao')
+  if (provider === 'fish') return t('settings.providerFish')
   if (provider === 'breeze') return t('settings.providerBreeze')
   if (provider === 'moss') return 'MOSS'
   const external = externalEngine()

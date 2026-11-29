@@ -1,4 +1,4 @@
-import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, breezeVoiceLabel } from '../../shared.js'
+import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, breezeVoiceLabel, fishVoiceLabel } from '../../shared.js'
 import type { ResolvedTtsSettings, StudioRole } from '../../shared.js'
 import type { VoiceIdHistoryKind } from '../settings/voice-id-history.js'
 
@@ -25,10 +25,11 @@ export interface StudioVoiceDesignChoice {
 
 export type StudioRoleSettingsSlice = Pick<
   ResolvedTtsSettings,
-  'doubaoVoice' | 'doubaoClonedVoice' | 'breezeVoice' | 'mossVoice' | 'mossVoiceName' | 'voiceDesignPrompt' | 'voiceDesignCustomPrompt'
+  'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice' | 'mossVoice' | 'mossVoiceName' | 'voiceDesignPrompt' | 'voiceDesignCustomPrompt'
 >
 
 const DOUBAO_PRESET_IDS = new Set<string>(DOUBAO_VOICE_PRESETS.map(item => item.value))
+const FISH_PRESET_IDS = new Set<string>(FISH_VOICE_PRESETS.map(item => item.value))
 const BREEZE_PRESET_IDS = new Set<string>(BREEZE_VOICE_PRESETS.map(item => item.value))
 
 export function findVoiceDesignPresetByPrompt(prompt?: string): typeof TTS_VOICE_DESIGN_PRESETS[number] | undefined {
@@ -151,6 +152,50 @@ export function buildBreezePresetChoices(library: StudioVoiceIdLibrary): StudioV
   })
 }
 
+export function buildFishCustomVoiceChoices(
+  library: StudioVoiceIdLibrary,
+  settings: Pick<StudioRoleSettingsSlice, 'fishVoice'>,
+  roles: readonly StudioRole[],
+): StudioVoiceChoice[] {
+  const fishVoice = (settings.fishVoice ?? '').trim()
+  const settingsCustom = fishVoice && !FISH_PRESET_IDS.has(fishVoice)
+    ? fishVoice
+    : undefined
+  const roleCustom = roles
+    .filter(role => role.provider === 'fish' && role.voice.trim() && !FISH_PRESET_IDS.has(role.voice.trim()))
+    .map(role => role.voice)
+  const ids = collectUniqueIds([
+    ...library.fish.history,
+    settingsCustom,
+    ...roleCustom,
+  ])
+  return ids.map(id => ({
+    id,
+    label: formatCustomVoiceLabel(id, library.fish.names),
+    custom: true,
+  }))
+}
+
+export function buildFishPresetChoices(library: StudioVoiceIdLibrary): StudioVoiceChoice[] {
+  return [
+    { id: '', label: '默认声线' },
+    ...FISH_VOICE_PRESETS.map(preset => {
+      const remark = Object.hasOwn(library.fish.names, preset.value)
+        ? library.fish.names[preset.value]?.trim()
+        : ''
+      return {
+        id: preset.value,
+        label: remark || preset.name,
+      }
+    }),
+  ]
+}
+
+export function isBuiltinFishVoice(id: string): boolean {
+  const trimmed = id.trim()
+  return trimmed === '' || FISH_PRESET_IDS.has(trimmed)
+}
+
 export function isBuiltinDoubaoVoice(id: string): boolean {
   return DOUBAO_PRESET_IDS.has(id.trim())
 }
@@ -171,6 +216,13 @@ export function resolveStudioRoleVoiceLabel(role: StudioRole, library?: StudioVo
     if (remark) return remark
     const preset = DOUBAO_VOICE_PRESETS.find(v => v.value === role.voice)
     if (preset) return preset.name
+  }
+  if (role.provider === 'fish') {
+    const remark = library?.fish?.names && Object.hasOwn(library.fish.names, role.voice)
+      ? library.fish.names[role.voice]?.trim()
+      : ''
+    if (remark) return remark
+    return fishVoiceLabel(role.voice)
   }
   if (role.provider === 'breeze') {
     const remark = library?.breeze?.names && Object.hasOwn(library.breeze.names, role.voice)

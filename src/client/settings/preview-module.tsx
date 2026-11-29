@@ -23,7 +23,7 @@ import type { SettingsValues, SettingField } from './types.js'
 import type { Translate } from '../localization.js'
 
 export const BROADCAST_FIELDS = [
-  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'breezeEnabled',
+  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled',
   'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS,
 ] as const satisfies readonly SettingField[]
 
@@ -117,11 +117,10 @@ export function PreviewModule({
   const messageKey = external && source === null ? external.ready ? 'settings.externalManaged' : 'settings.externalNotReady' : source === 'external' && status !== 'error' ? status === 'loading' ? 'settings.externalLoading' : status === 'playing' ? 'settings.externalPlaying' : 'settings.externalCompleted' : status === 'error'
     ? errorKey
     : status === 'loading'
-      ? source === 'doubao' ? 'settings.previewLoadingDoubao' : source === 'breeze' ? 'settings.previewLoadingBreeze' : source === 'local' ? 'settings.previewLoadingLocal' : 'settings.previewLoadingMimo'
+      ? source === 'doubao' ? 'settings.previewLoadingDoubao' : source === 'fish' ? 'settings.previewLoadingFish' : source === 'breeze' ? 'settings.previewLoadingBreeze' : source === 'local' ? 'settings.previewLoadingLocal' : 'settings.previewLoadingMimo'
       : status === 'playing'
-        ? source === 'doubao' ? 'settings.previewPlayingDoubao' : source === 'breeze' ? 'settings.previewPlayingBreeze' : source === 'local' ? 'settings.previewPlayingLocal' : 'settings.previewPlayingMimo'
-        : source === 'doubao' ? 'settings.previewCompletedDoubao' : source === 'breeze' ? 'settings.previewCompletedBreeze' : source === 'local'
-          ? 'settings.previewCompletedLocal'
+        ? source === 'doubao' ? 'settings.previewPlayingDoubao' : source === 'fish' ? 'settings.previewPlayingFish' : source === 'breeze' ? 'settings.previewPlayingBreeze' : source === 'local' ? 'settings.previewPlayingLocal' : 'settings.previewPlayingMimo'
+        : source === 'doubao' ? 'settings.previewCompletedDoubao' : source === 'fish' ? 'settings.previewCompletedFish' : source === 'breeze' ? 'settings.previewCompletedBreeze' : source === 'local' ? 'settings.previewCompletedLocal'
           : source === 'mimo'
             ? 'settings.previewCompletedMimo'
             : 'settings.previewHint'
@@ -207,7 +206,7 @@ export function PreviewModule({
         {downloadFailed ? <small className="xmimo-tts-failed" role="alert">{t('settings.previewDownloadFailed')}</small> : null}
       </div>
       <ProviderSettings t={t} writable={writable} providerLocked={external !== null} visibleSettings={search?.visible}
-        doubaoEnabled={draft.doubaoEnabled} breezeEnabled={draft.breezeEnabled}
+        doubaoEnabled={draft.doubaoEnabled} fishEnabled={draft.fishEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />
       <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open}

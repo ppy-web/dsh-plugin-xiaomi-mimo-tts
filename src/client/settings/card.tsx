@@ -9,6 +9,7 @@ import { RiSwitchFill } from 'react-icons/ri'
 import {
   DOUBAO_VOICE_PRESETS,
   TTS_VOICE_DESIGN_PRESETS,
+  fishVoiceLabel,
   breezeVoiceLabel,
   getSoundEffectsModeFlags,
   isSupportedTtsApiKey,
@@ -91,7 +92,7 @@ function layerSettings(value: unknown): TtsSettings | undefined {
 }
 
 const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoClonedVoice',
-  'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction'])
+  'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction'])
 
 function pickSettings<K extends EditableSettingField>(settings: DraftSettings, fields: readonly K[]): Pick<DraftSettings, K> {
   return Object.fromEntries(fields.map(field => [field, settings[field]])) as Pick<DraftSettings, K>
@@ -227,7 +228,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     return values.enabled ? values : { ...values, autoPlay: false }
   }, [snapshot, edits.values])
   const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
-    mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, breezeEnabled,
+    mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
     avatarStyle, showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'
   const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
@@ -349,7 +350,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const resetField = (field: EditableSettingField): void => {
     previewPlayer.stop()
     const base = resolveTtsSettings(layerSettings(scope.getSnapshot().base))
-    const next = field === 'provider' && !availableTtsProviders(doubaoEnabled, breezeEnabled).includes(base.provider)
+    const next = field === 'provider' && !availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled).includes(base.provider)
       ? 'xiaomi' : field === 'localVoiceEngine' && !mossEnabled ? 'browser' : base[field]
     edit({ [field]: next }, 'clear')
     if (field === 'mossEnabled' && !base.mossEnabled && localVoiceEngine === 'moss') edit({ localVoiceEngine: 'browser' })
@@ -465,7 +466,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next })
     },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) {
-      const count = availableTtsProviders(doubaoEnabled, breezeEnabled).length
+      const count = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled).length
       if (next ? count >= 3 : count <= 2) return
       previewPlayer.stop()
       edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) })
@@ -552,27 +553,31 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       }
     }
     const providerLabel = provider === 'doubao' ? t('settings.providerDoubao')
+      : provider === 'fish' ? t('settings.providerFish')
         : provider === 'breeze' ? t('settings.providerBreeze')
           : t('settings.providerXiaomi')
     const voiceDesignPreset = TTS_VOICE_DESIGN_PRESETS.find(item => item.prompt === draft.voiceDesignPrompt)
     const voiceLabel = provider === 'doubao'
         ? (draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice || t('settings.doubaoVoiceId')
           : DOUBAO_VOICE_PRESETS.find(item => item.value === draft.doubaoVoice)?.name ?? draft.doubaoVoice)
-        : provider === 'breeze'
-          ? breezeVoiceLabel(draft.breezeVoice)
-          : model === 'mimo-v2.5-tts-voicedesign'
-            ? voiceDesignPreset?.label ?? t('settings.customVoiceOption')
-            : draft.voice
+        : provider === 'fish'
+          ? (draft.fishVoice.trim() ? fishVoiceLabel(draft.fishVoice) : t('settings.fishDefaultVoice'))
+          : provider === 'breeze'
+            ? breezeVoiceLabel(draft.breezeVoice)
+            : model === 'mimo-v2.5-tts-voicedesign'
+              ? voiceDesignPreset?.label ?? t('settings.customVoiceOption')
+              : draft.voice
     const avatarId = provider === 'doubao' ? (draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice : draft.doubaoVoice)
+      : provider === 'fish' ? draft.fishVoice
         : provider === 'breeze' ? draft.breezeVoice
           : model === 'mimo-v2.5-tts-voicedesign' ? (voiceDesignPreset?.label ?? draft.voiceDesignPrompt) : draft.voice
-    const supportsInstruction = (provider !== 'doubao' || draft.doubaoModel === 'seed-tts-2.0')
+    const supportsInstruction = (provider !== 'doubao' || draft.doubaoModel === 'seed-tts-2.0') && provider !== 'fish'
     const activeInstruction = provider === 'breeze' ? draft.breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : draft.instruction
     const instructionLabel = supportsInstruction ? speechInstructionLabel(provider, activeInstruction, t) : null
     return {
       voiceLabel,
       providerLabel,
-      avatar: avatarId.trim() ? { provider, id: avatarId, model: provider === 'xiaomi' ? model : provider === 'doubao' ? draft.doubaoModel : undefined } : undefined,
+      avatar: avatarId.trim() ? { provider, id: avatarId, model: provider === 'xiaomi' ? model : provider === 'doubao' ? draft.doubaoModel : provider === 'fish' ? draft.fishModel : undefined } : undefined,
       instructionLabel,
       instructionTitle: supportsInstruction && activeInstruction.trim() ? activeInstruction.trim() : undefined,
       rateLabel,
@@ -651,6 +656,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         </ul> : null}
         <SettingsSwitches
           doubaoEnabled={draft.doubaoEnabled}
+          fishEnabled={draft.fishEnabled}
           breezeEnabled={draft.breezeEnabled}
 
           t={t}

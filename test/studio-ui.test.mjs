@@ -159,7 +159,7 @@ function renderScriptStart(scripts) {
     t: key => key,
     roles,
     scripts,
-    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' },
+    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', fish: 'missing', breeze: 'missing' },
     mossEnabled: false,
     rehearsingLineId: null,
     rehearsingSequence: false,
@@ -204,11 +204,12 @@ test('StudioRolesTab renders an illustrated empty state with a new role action w
   const html = renderToStaticMarkup(createElement(StudioRolesTab, {
     t: key => key,
     roles: [],
-    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' },
+    keyStatuses: { xiaomi: 'recognized', doubao: 'missing', fish: 'missing', breeze: 'missing' },
     mossEnabled: false,
     settings: {
       doubaoVoice: '',
       doubaoClonedVoice: '',
+      fishVoice: '',
       breezeVoice: '',
       mossVoice: '',
       mossVoiceName: '',
@@ -224,6 +225,33 @@ test('StudioRolesTab renders an illustrated empty state with a new role action w
   assert.match(html, /<img\b/)
   assert.ok(html.includes('studio.roles.empty'))
   assert.match(html, /<button\b[^>]*>[\s\S]*studio\.roles\.new[\s\S]*<\/button>/)
+})
+
+test('StudioRolesTab renders Fish Audio roles with their display provider name', () => {
+  studioWorkspaceStore.reset()
+  const fishRole = createBuiltinStudioRoles(1_760_000_000_000).find(role => role.provider === 'fish')
+  assert.ok(fishRole)
+  const html = renderToStaticMarkup(createElement(StudioRolesTab, {
+    t: key => key,
+    roles: [fishRole],
+    keyStatuses: { xiaomi: 'missing', doubao: 'missing', fish: 'recognized', breeze: 'missing' },
+    mossEnabled: false,
+    settings: {
+      doubaoVoice: '',
+      doubaoClonedVoice: '',
+      fishVoice: '',
+      breezeVoice: '',
+      mossVoice: '',
+      mossVoiceName: '',
+      voiceDesignPrompt: '',
+      voiceDesignCustomPrompt: '',
+    },
+    onSampleRole: () => {},
+    onError: () => {},
+  }))
+
+  assert.ok(html.includes(fishRole.name))
+  assert.match(html, /Fish Audio/)
 })
 
 test('StudioScriptsTab places cast replacement and line search in the same blocks toolbar', t => {

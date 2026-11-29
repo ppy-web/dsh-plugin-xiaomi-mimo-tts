@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import {
   BREEZE_TTS_MODEL,
   DOUBAO_TTS_MODELS,
+  FISH_TTS_MODELS,
   STUDIO_DEFAULT_PAUSE_MS,
   STUDIO_MAX_LINE_CHARACTERS,
   STUDIO_MAX_LINES_PER_SCRIPT,
@@ -378,6 +379,10 @@ export class HostSpeechStudioService {
       if (!DOUBAO_TTS_MODELS.includes(model as typeof DOUBAO_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Invalid Doubao model.', 400)
       voice = selectVoice(model === 'seed-icl-2.0' ? settings.doubaoClonedVoice : settings.doubaoVoice)
       if (!voice) throw new TtsProviderError('voice-required', 'Select or enter a Doubao voice ID.', 400)
+    } else if (provider === 'fish') {
+      if (!model) model = settings.fishModel
+      if (!FISH_TTS_MODELS.includes(model as typeof FISH_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Invalid Fish Audio model.', 400)
+      voice = selectVoice(settings.fishVoice)
     } else if (provider === 'breeze') {
       model = BREEZE_TTS_MODEL
       voice = selectVoice(settings.breezeVoice)
@@ -758,7 +763,7 @@ export class HostSpeechStudioService {
       })).data
     }
 
-    if (!line.model || (line.model !== 'mimo-v2.5-tts-voicedesign' && !line.voice.trim())) {
+    if (!line.model || (line.provider !== 'fish' && line.model !== 'mimo-v2.5-tts-voicedesign' && !line.voice.trim())) {
       throw new TtsProviderError('voice-required', 'Select a model and voice for this role.', 400)
     }
     if (line.provider === 'xiaomi' && line.model === 'mimo-v2.5-tts-voicedesign' && !line.voiceDesignPrompt?.trim()) {

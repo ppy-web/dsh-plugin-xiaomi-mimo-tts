@@ -85,13 +85,13 @@ test('rapid service toggles wait for withdrawal and never change the Host select
   await settle()
   assert.equal(providers.size, 0)
   enabled = true; update(); await settle()
-  assert.equal(providers.size, 3)
+  assert.equal(providers.size, 4)
   blockRemoval = true; enabled = false; update(); await settle()
   assert.equal(providers.size, 0)
   enabled = true; update(); await settle()
   assert.equal(providers.size, 0)
   blockRemoval = false; release(); await settle()
-  assert.equal(providers.size, 3)
+  assert.equal(providers.size, 4)
   assert.deepEqual(selection, { providerId: 'xiaomi-mimo-tts-asr', language: 'auto' })
   await cleanup()
   assert.equal(providers.size, 0)
@@ -107,8 +107,8 @@ test('the main plugin contributes and withdraws recognition providers with the H
   })
   const fiber = ctx.plugin({ apply, Config }, {})
   try {
-    for (let i = 0; i < 50 && providers.size < 3; i += 1) await settle()
-    assert.deepEqual([...providers.keys()].sort(), ['xiaomi-mimo-tts-asr', 'xiaomi-mimo-tts-doubao-asr', 'xiaomi-mimo-tts-doubao-utterance-asr'])
+    for (let i = 0; i < 50 && providers.size < 4; i += 1) await settle()
+    assert.deepEqual([...providers.keys()].sort(), ['xiaomi-mimo-tts-asr', 'xiaomi-mimo-tts-doubao-asr', 'xiaomi-mimo-tts-doubao-utterance-asr', 'xiaomi-mimo-tts-fish-asr'])
     await fiber.dispose()
     assert.equal(providers.size, 0)
   } finally { await ctx.fiber.dispose() }
@@ -130,9 +130,9 @@ test('saved service toggle registers and withdraws providers without restarting 
     assert.equal(providers.size, 0)
     await entry.update({ config: { voiceRecognitionService: true } })
     await ctx.loader.await()
-    for (let i = 0; i < 50 && providers.size < 3; i += 1) await settle()
+    for (let i = 0; i < 50 && providers.size < 4; i += 1) await settle()
     assert.equal(entry.fiber, fiber)
-    assert.equal(providers.size, 3)
+    assert.equal(providers.size, 4)
     const deepseek = 'xiaomi-mimo-tts-deepseek-asr'
     await entry.update({ config: { voiceRecognitionService: true } })
     await ctx.loader.await()
@@ -191,7 +191,7 @@ test('the shared switch withdraws Host providers and stops active Passport cloud
     const deadline = Date.now() + 5000
     while (!await check()) { assert.ok(Date.now() < deadline, 'recognition lifecycle did not settle'); await new Promise(resolve => setTimeout(resolve, 10)) }
   }
-  await until(async () => providers.size === 3 && (await status()).listening)
+  await until(async () => providers.size === 4 && (await status()).listening)
   const device = new WebSocket(`ws://127.0.0.1:${port}/api/realtime`, { headers: { authorization: 'Bearer 1234' } })
   await once(device, 'open')
   const mainEntry = ctx.loader.resolve('test-speech'), mainFiber = mainEntry.fiber
@@ -211,7 +211,7 @@ test('the shared switch withdraws Host providers and stops active Passport cloud
   upstream.resolve(Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'late' } }] }))
   await mainEntry.update({ config: mainConfig })
   await ctx.loader.await()
-  await until(async () => providers.size === 3 && (await status()).listening && (await status()).recognitionReady)
+  await until(async () => providers.size === 4 && (await status()).listening && (await status()).recognitionReady)
   assert.equal(device.readyState, WebSocket.OPEN)
   device.terminate()
 })

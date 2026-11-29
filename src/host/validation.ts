@@ -1,5 +1,5 @@
 import type { ResolvedTtsSettings } from '../types/index.js'
-import { TTS_MODELS, TTS_VOICES, DOUBAO_TTS_MODELS, isSupportedTtsApiKey, ttsApiKey, ttsSelection, normalizeVoiceRate } from '../shared.js'
+import { TTS_MODELS, TTS_VOICES, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, isSupportedTtsApiKey, ttsApiKey, ttsSelection, normalizeVoiceRate } from '../shared.js'
 import { TTS_PROVIDERS } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import { TtsProviderError } from './provider-error.js'
@@ -16,6 +16,13 @@ export function synthesisOptions(options: ResolvedTtsSettings, body: SynthesizeB
     if (body.voice !== undefined && (typeof body.voice !== 'string' || body.voice.trim().length === 0)) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
     const doubaoModel = (body.model ?? options.doubaoModel) as typeof DOUBAO_TTS_MODELS[number]
     return { ...options, provider, doubaoModel, ...(typeof body.voiceRate === 'number' ? { voiceRate: normalizeVoiceRate(body.voiceRate) } : {}), ...(typeof body.speechInstruction === 'string' ? { doubaoInstruction: body.speechInstruction.trim() } : {}), ...(typeof body.voice === 'string' ? { [doubaoModel === 'seed-icl-2.0' ? 'doubaoClonedVoice' : 'doubaoVoice']: body.voice.trim() } : {}) }
+  }
+  if (provider === 'fish') {
+    if (body.voiceRate !== undefined && (typeof body.voiceRate !== 'number' || !Number.isFinite(body.voiceRate) || body.voiceRate < 0.5 || body.voiceRate > 2)) throw new TtsProviderError('invalid-voice-rate', 'Speech speed must be between 0.5 and 2.', 400)
+    if (body.model !== undefined && !FISH_TTS_MODELS.includes(body.model as typeof FISH_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Select a Fish Audio model.', 400)
+    if (body.voice !== undefined && typeof body.voice !== 'string') throw new TtsProviderError('invalid-voice', 'Voice ID must be a string.', 400)
+    const fishModel = (body.model ?? options.fishModel) as typeof FISH_TTS_MODELS[number]
+    return { ...options, provider: 'fish', fishModel, ...(typeof body.voiceRate === 'number' ? { voiceRate: normalizeVoiceRate(body.voiceRate) } : {}), ...(typeof body.voice === 'string' ? { fishVoice: body.voice.trim() } : {}) }
   }
   if (provider === 'breeze') {
     if (body.voiceRate !== undefined && (typeof body.voiceRate !== 'number' || !Number.isFinite(body.voiceRate) || body.voiceRate < 0.5 || body.voiceRate > 2)) throw new TtsProviderError('invalid-voice-rate', 'Speech speed must be between 0.5 and 2.', 400)
@@ -39,7 +46,7 @@ export function validateSynthesisSettings(settings: ResolvedTtsSettings): void {
   const key = ttsApiKey(settings)
   if (!key) throw new TtsProviderError('api-key-not-configured', 'Configure the selected provider API key.', 409)
   if (!isSupportedTtsApiKey(key, settings.provider)) throw new TtsProviderError('api-key-rejected', 'Unsupported API key format.', 400)
-  if (!ttsSelection(settings).voice.trim()) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
+  if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
 }
 
 export type CompleteAudioFormat = 'mp3' | 'wav'

@@ -5,7 +5,7 @@ import type { PlaybackStatus, PlaybackView } from './types.js'
 import { applyMediaVoiceRate } from './voice-rate.js'
 import { playSegmentAudio, prefetchSegmentAudio } from './segmented-audio.js'
 import type { AudioHistory } from '../history/audio-history.js'
-import { ttsSelection } from '../../types/providers.js'
+import { ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
 import type { ResolvedTtsSettings } from '../../types/settings.js'
 import { externalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
@@ -66,7 +66,7 @@ export class PlaybackController {
 
   setVoiceRate(value: number): void {
     this.voiceRate = normalizeVoiceRate(value)
-    if (this.selection?.provider === 'doubao' || this.selection?.provider === 'breeze') this.selection = { ...this.selection, voiceRate: this.voiceRate }
+    if (this.selection && this.selection.provider !== 'xiaomi') this.selection = { ...this.selection, voiceRate: this.voiceRate }
   }
 
   interrupt(): void {
@@ -283,7 +283,7 @@ export class PlaybackController {
     this.stopCurrent()
     this.captions?.clear(this)
     const selection = this.selection
-    const voiceRateApplied = !externalEngine() && (selection?.provider === 'doubao' || selection?.provider === 'breeze')
+    const voiceRateApplied = !externalEngine() && selection !== undefined && usesCloudVoiceRate(selection.provider)
     const voiceRate = voiceRateApplied ? 1 : this.voiceRate
     const generation = ++this.generation
     const controller = new AbortController()

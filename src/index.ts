@@ -45,7 +45,7 @@ import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
-import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, ttsApiKey } from './shared.js'
+import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ttsApiKey } from './shared.js'
 import type { ResolvedTtsSettings } from './shared.js'
 
 /** Cordis plugin identifier. */
@@ -78,6 +78,10 @@ export const Config = z.object({
   doubaoVoice: z.string().default(DEFAULT_TTS_SETTINGS.doubaoVoice).volatile(),
   doubaoClonedVoice: z.string().default('').volatile(),
   doubaoInstruction: z.string().default(DEFAULT_TTS_SETTINGS.doubaoInstruction).volatile(),
+  fishEnabled: z.boolean().default(true).volatile(),
+  fishApiKey: z.string().role('secret').default('').volatile(),
+  fishModel: z.union(FISH_TTS_MODELS).default(DEFAULT_TTS_SETTINGS.fishModel).volatile(),
+  fishVoice: z.string().default(DEFAULT_TTS_SETTINGS.fishVoice).volatile(),
   // Retired credentials stay schema-marked so old profiles cannot expose them through settings snapshots.
   breezeEnabled: z.boolean().default(false).volatile(),
   breezeApiKey: z.string().role('secret').default(DEFAULT_TTS_SETTINGS.breezeApiKey).volatile(),
@@ -142,6 +146,9 @@ const FIELD_DESCRIPTIONS = {
   doubaoModel: { zh: '豆包模型', en: 'Doubao model' },
   doubaoVoice: { zh: '豆包音色', en: 'Doubao voice' },
   doubaoClonedVoice: { zh: '豆包复刻音色', en: 'Cloned voice ID' },
+  fishEnabled: { zh: '启用鱼声 Fish Audio', en: 'Enable Fish Audio' },
+  fishModel: { zh: '鱼声模型', en: 'Fish Audio model' },
+  fishVoice: { zh: '鱼声音色', en: 'Fish Audio voice' },
   breezeEnabled: { zh: '启用 Breeze', en: 'Enable Breeze' },
   breezeVoice: { zh: 'Breeze 音色', en: 'Breeze voice' },
   breezeInstruction: { zh: 'Breeze 语音指令', en: 'Breeze instruction' },
@@ -162,6 +169,9 @@ const MOBILE_VISIBLE_FIELDS = new Set<keyof Config>([
   'doubaoModel',
   'doubaoVoice',
   'doubaoClonedVoice',
+  'fishEnabled',
+  'fishModel',
+  'fishVoice',
   'breezeEnabled',
   'breezeVoice',
   'breezeInstruction',

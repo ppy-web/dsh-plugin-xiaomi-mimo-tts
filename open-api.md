@@ -50,12 +50,12 @@ export async function apply(ctx: Context) {
 | 字段 | 类型与含义 |
 | --- | --- |
 | `text` | 必填字符串，按所选供应商规则清理后合成。 |
-| `provider` | 可选 `xiaomi` / `doubao` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎，外部接管优先。显式指定内置供应商时使用其保存配置。 |
+| `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎，外部接管优先。显式指定内置供应商时使用其保存配置。 |
 | `engineRevision` | 可选引擎状态版本。浏览器请求携带此值；过期返回 `speech-engine-changed`，不会改用其他引擎执行。 |
-| `model` / `voice` | 可选模型或音色覆盖；省略时使用所选供应商保存的值。Breeze 固定为 `breeze-tts-2`。 |
-| `speechInstruction` | 本次语气、情绪、方言等自然语言指令，不写回设置；支持小米、豆包标准音色和 Breeze。空字符串清除本次请求的默认指令。 |
+| `model` / `voice` | 可选模型或音色覆盖；省略时使用所选供应商保存的值。Fish Audio 支持 `s2.1-pro-free`（默认）、`s2.1-pro` 与 `drama-3`，`voice` 留空时使用默认声线。Breeze 固定为 `breeze-tts-2`。 |
+| `speechInstruction` | 本次语气、情绪、方言等自然语言指令，不写回设置；支持小米、豆包标准音色和 Breeze（Fish Audio 不使用此字段）。空字符串清除本次请求的默认指令。 |
 | `voiceDesignPrompt` | 小米 VoiceDesign 的本次声音描述。 |
-| `voiceRate` | 豆包、Breeze 的服务端语速，范围 0.5–2。 |
+| `voiceRate` | 豆包、Fish Audio、Breeze 的服务端语速，范围 0.5–2。 |
 | `format` | `mp3` / `wav` / `silk`。内置供应商沿用宿主配置。 |
 | `maxDurationMs` | 可选正数，要求 WAV / SILK；在交付前检查真实时长，超限拒绝，不截断。 |
 | `signal` | 宿主插件传入的 `AbortSignal`，用于取消。 |
@@ -143,7 +143,7 @@ Authorization: Bearer <openApiToken>
 | `streaming` | 现有 Web SSE 接口是否支持该模型的流式输出。 |
 | `duplex` | 现有 WebSocket 接口是否支持持续输入文字，支持豆包。 |
 
-查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。豆包和 Breeze 的显示开关控制选择界面，宿主与 Open API 中显式指定的供应商使用独立保存的配置。浏览器本地语音和 MOSS 由客户端提供。
+查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。豆包、Fish Audio 与 Breeze 的显示开关控制选择界面，宿主与 Open API 中显式指定的供应商使用独立保存的配置。浏览器本地语音和 MOSS 由客户端提供。
 
 小米的 `selectedModel` 可能是用于浏览器策略的 `browser-local-fallback`；它不是独立云端模型，不列入 `models`。宿主完整合成会按现有逻辑使用 MiMo 预置模型，调用方也可显式选择清单中的模型。
 

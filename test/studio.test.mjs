@@ -32,6 +32,7 @@ import { listenLoopback } from './helpers/loopback.mjs'
 
 const { decodeWavMono16, encodeWavMono16, stitchWavSegments } = await loadClientModule('src/host/wav-stitcher.ts')
 const { StudioDiskStore } = await loadClientModule('src/host/studio-store.ts')
+const { FISH_TTS_MODELS, FISH_VOICE_PRESETS } = await loadClientModule('src/types/providers.ts')
 const { HostSpeechStudioService } = await loadClientModule('src/host/studio-service.ts')
 const { HostSpeechService } = await loadClientModule('src/host/speech-service.ts')
 const { registerStudioRoutes } = await loadClientModule('src/host/studio-routes.ts')
@@ -1679,17 +1680,98 @@ test('fresh Studio roles cover supported cloud providers and show credential ava
   try {
     const store = new StudioDiskStore(dir)
     const loaded = await store.load()
-    for (const provider of ['breeze', 'doubao', 'xiaomi']) {
+    for (const provider of ['breeze', 'doubao', 'fish', 'xiaomi']) {
       assert.ok(loaded.roles.some(role => role.provider === provider && role.voice))
     }
 
-    const statuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'unrecognized' }
+    const statuses = { xiaomi: 'recognized', doubao: 'missing', fish: 'recognized', breeze: 'unrecognized' }
     assert.equal(resolveStudioProviderAvailability('xiaomi', statuses, false).available, true)
     assert.equal(resolveStudioProviderAvailability('doubao', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('doubao', statuses, false).reasonKey, 'studio.roles.apiKeyMissing')
+    assert.equal(resolveStudioProviderAvailability('fish', statuses, false).available, true)
+    assert.equal(resolveStudioProviderAvailability('fish', { ...statuses, fish: 'missing' }, false).reasonKey, 'studio.roles.apiKeyMissing')
     assert.equal(resolveStudioProviderAvailability('breeze', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('moss', statuses, false).available, false)
     assert.equal(resolveStudioProviderAvailability('moss', statuses, true).available, true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('Studio upgrades legacy DeepSeek roles to Fish Audio without breaking existing script references and seeds a Fish role when missing', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-studio-fish-migration-'))
+  try {
+    const store = new StudioDiskStore(dir)
+    const legacyRoles = [
+      {
+        id: 'builtin-stella',
+        name: 'Stella · 清澈双语',
+        color: '#14b8a6',
+        provider: 'deepseek',
+        model: 'deepseek-tts',
+        voice: 'stella',
+        speechInstruction: 'old deepseek note',
+        voiceRate: 1,
+        builtin: true,
+        createdAt: 100,
+        updatedAt: 100,
+      },
+      {
+        id: 'custom-deepseek-role',
+        name: '自定义旧角色',
+        color: '#3b82f6',
+        provider: 'deepseek',
+        model: 'deepseek-tts',
+        voice: 'stella',
+        voiceRate: 1.1,
+        createdAt: 100,
+        updatedAt: 200,
+      },
+    ]
+    const legacyScripts = [
+      {
+        id: 'legacy-script',
+        title: '旧剧本',
+        lines: [
+          { id: 'l1', roleId: 'builtin-stella', text: '第一句', pauseAfterMs: 400 },
+          { id: 'l2', roleId: 'custom-deepseek-role', text: '第二句', pauseAfterMs: 400 },
+        ],
+        createdAt: 100,
+        updatedAt: 200,
+      },
+    ]
+    await writeFile(store.manifestPath, JSON.stringify({
+      version: 1, builtinCatalogVersion: 7, roles: legacyRoles, scripts: legacyScripts, tasks: [],
+    }))
+
+    const migrated = await store.load()
+    const migratedRoles = new Map(migrated.roles.map(role => [role.id, role]))
+    for (const id of ['builtin-stella', 'custom-deepseek-role']) {
+      const role = migratedRoles.get(id)
+      assert.ok(role)
+      assert.equal(role.provider, 'fish')
+      assert.equal(role.model, FISH_TTS_MODELS[0])
+      assert.equal(role.voice, FISH_VOICE_PRESETS[0].value)
+    }
+    assert.equal(migratedRoles.get('custom-deepseek-role')?.name, '自定义旧角色')
+    assert.deepEqual(migrated.scripts.find(s => s.id === 'legacy-script')?.lines.map(l => l.roleId), ['builtin-stella', 'custom-deepseek-role'])
+
+    // Upgrading from v7 without any DeepSeek/Fish role still introduces the built-in Fish role.
+    const noFishDir = await mkdtemp(join(tmpdir(), 'dsh-studio-fish-seed-'))
+    try {
+      const noFishStore = new StudioDiskStore(noFishDir)
+      await writeFile(noFishStore.manifestPath, JSON.stringify({
+        version: 1,
+        builtinCatalogVersion: 7,
+        roles: createBuiltinStudioRoles(1).filter(role => role.provider !== 'fish'),
+        scripts: [],
+        tasks: [],
+      }))
+      const seeded = await noFishStore.load()
+      assert.ok(seeded.roles.some(role => role.provider === 'fish' && role.builtin))
+    } finally {
+      await rm(noFishDir, { recursive: true, force: true })
+    }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -1756,17 +1838,19 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
     { id: 'dup-a', name: '陈默', color: '#3b82f6', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '苏打', voiceRate: 1, createdAt: 1, updatedAt: 1 },
     { id: 'dup-b', name: '陈默', color: '#f59e0b', provider: 'doubao', model: 'seed-icl-2.0', voice: 'S_clone_1', voiceRate: 1, createdAt: 1, updatedAt: 1 },
   ]
-  const keyStatuses = { xiaomi: 'recognized', doubao: 'missing', breeze: 'missing' }
+  const keyStatuses = { xiaomi: 'recognized', doubao: 'missing', fish: 'missing', breeze: 'missing' }
   const voiceIdLibrary = {
     cloned: { history: ['S_clone_1'], names: { S_clone_1: '专属克隆音' } },
     standard: { history: [], names: {} },
+    fish: { history: [], names: {} },
     breeze: { history: [], names: {} },
   }
 
   const inspected = inspectDirectorPromptRoles(roles, { keyStatuses, mossEnabled: false, voiceIdLibrary })
   const suspense = builtin.find(role => role.id === 'builtin-suspense')
   const doubaoRole = builtin.find(role => role.id === 'builtin-empress')
-  assert.ok(suspense && doubaoRole)
+  const fishRole = builtin.find(role => role.provider === 'fish')
+  assert.ok(suspense && doubaoRole && fishRole)
   assert.ok(inspected.ready.length > 0 && inspected.unavailable.length > 0)
   assert.ok(inspected.ready.every(item => item.role.provider === 'xiaomi'))
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-bingtang')?.capability, 'instruction-and-xiaomi-tags')
@@ -1774,10 +1858,31 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-podcast-host')?.voiceLabel, '梁文峰')
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-suspense')?.capability, 'instruction-only')
   assert.equal(inspected.all.find(item => item.role.id === 'builtin-thinker')?.capability, 'instruction-and-breeze-tags')
+  assert.equal(inspected.all.find(item => item.role.id === fishRole.id)?.capability, 'text-and-pause')
+  assert.ok(inspected.all.find(item => item.role.id === fishRole.id)?.providerLabel.includes('Fish Audio'))
   assert.equal(inspected.all.find(item => item.role.id === 'dup-b')?.capability, 'text-and-pause')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-b')?.voiceLabel, '专属克隆音')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-a')?.speakerToken, '陈默{dup-a}')
   assert.equal(inspected.all.find(item => item.role.id === 'dup-b')?.speakerToken, '陈默{dup-b}')
+
+  const fishReadyPromptZh = buildDirectorPrompt(roles, {
+    keyStatuses: { xiaomi: 'missing', doubao: 'missing', fish: 'recognized', breeze: 'missing' },
+    mossEnabled: false,
+    voiceIdLibrary,
+    castScope: 'ready',
+    locale: 'zh',
+  })
+  assert.ok(fishReadyPromptZh.includes(fishRole.name))
+  assert.ok(fishReadyPromptZh.includes('Fish Audio'))
+  const fishReadyPromptEn = buildDirectorPrompt(roles, {
+    keyStatuses: { xiaomi: 'missing', doubao: 'missing', fish: 'recognized', breeze: 'missing' },
+    mossEnabled: false,
+    voiceIdLibrary,
+    castScope: 'ready',
+    locale: 'en',
+  })
+  assert.ok(fishReadyPromptEn.includes(fishRole.name))
+  assert.ok(fishReadyPromptEn.includes('Fish Audio'))
 
   // Ready-only scope filters out unconfigured providers while preserving ready roles and copy-ready delivery rules.
   const readyPrompt = buildDirectorPrompt(roles, { keyStatuses, mossEnabled: false, voiceIdLibrary, castScope: 'ready' })
@@ -1799,7 +1904,7 @@ test('buildDirectorPrompt aligns cast readiness, per-engine capabilities, duplic
   assert.ok(allPrompt.includes('专属克隆音'))
 
   // When no provider is ready yet, ready scope falls back to listing the full cast instead of an empty roster.
-  const noneReady = { xiaomi: 'missing', doubao: 'missing', breeze: 'missing' }
+  const noneReady = { xiaomi: 'missing', doubao: 'missing', fish: 'missing', breeze: 'missing' }
   const fallbackPrompt = buildDirectorPrompt(builtin, { keyStatuses: noneReady, mossEnabled: false, castScope: 'ready' })
   assert.ok(fallbackPrompt.includes('陆远山 · 纪录片旁白'))
   assert.ok(fallbackPrompt.includes(doubaoRole.name))

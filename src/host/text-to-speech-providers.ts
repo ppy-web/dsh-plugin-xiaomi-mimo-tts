@@ -5,7 +5,7 @@ import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 import { DOUBAO_VOICE_PRESETS } from '../doubao-voices.js'
 import { playbackPcm } from '../passport/audio.js'
 import { TTS_VOICES } from '../types/models.js'
-import { BREEZE_VOICE_PRESETS, ttsSelection } from '../types/providers.js'
+import { BREEZE_VOICE_PRESETS, FISH_VOICE_PRESETS, ttsSelection } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
@@ -14,11 +14,12 @@ import { TtsProviderError } from './provider-error.js'
 import { streamSynthesis } from './stream-synthesis.js'
 import { validateSynthesisSettings } from './validation.js'
 
-type Source = 'xiaomi' | 'doubao' | 'breeze'
+type Source = 'xiaomi' | 'doubao' | 'fish' | 'breeze'
 type Subscribe = (listener: () => void) => () => void
 const SOURCES = [
   { source: 'xiaomi', id: 'xiaomi-mimo-tts', name: 'Xiaomi MiMo' },
   { source: 'doubao', id: 'xiaomi-mimo-tts-doubao', name: 'Doubao' },
+  { source: 'fish', id: 'xiaomi-mimo-tts-fish', name: 'Fish Audio' },
   { source: 'breeze', id: 'xiaomi-mimo-tts-breeze', name: 'Breeze' },
 ] as const
 const FAILURE_CODES: Readonly<Record<string, SynthesisFailureCode>> = {
@@ -47,7 +48,8 @@ function voices(settings: ResolvedTtsSettings): string[] {
   const saved = ttsSelection(settings).voice.trim()
   const presets = settings.provider === 'xiaomi' ? [...TTS_VOICES]
     : settings.provider === 'doubao' ? settings.doubaoModel === 'seed-icl-2.0' ? [] : DOUBAO_VOICE_PRESETS.map(voice => voice.value)
-      : BREEZE_VOICE_PRESETS.map(voice => voice.value)
+      : settings.provider === 'fish' ? ['default', ...FISH_VOICE_PRESETS.map(voice => voice.value)]
+        : BREEZE_VOICE_PRESETS.map(voice => voice.value)
   const offered = [...new Set([saved, ...presets].filter(Boolean))]
   // The registry requires a non-empty roster even while a cloned voice is unconfigured.
   return offered.length ? offered : ['default']
@@ -94,7 +96,8 @@ export function textToSpeechProvider(source: Source, current: () => ResolvedTtsS
         validateSynthesisSettings(settings)
         if (!voices(settings).includes(input.voice)) throw new TtsProviderError('voice-unavailable', undefined, 400)
         const design = source === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign'
-        const prepared = prepareSpeechRequest(settings, { text: input.text, ...design ? {} : { voice: input.voice } })
+        const voice = source === 'fish' && input.voice === 'default' ? '' : input.voice
+        const prepared = prepareSpeechRequest(settings, { text: input.text, ...design ? {} : { voice } })
         const queue = new PcmQueue(settings.maxPausedPcmBytes, signal)
         let size = 0
         const consume = async (bytes: Uint8Array): Promise<void> => {

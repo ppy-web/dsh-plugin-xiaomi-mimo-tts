@@ -7,6 +7,7 @@ import {
   BREEZE_VOICE_PRESETS,
   DOUBAO_TTS_MODELS,
   DOUBAO_VOICE_PRESETS,
+  FISH_TTS_MODELS,
   STUDIO_ROLE_COLORS,
   TTS_MODELS,
   TTS_PROVIDERS,
@@ -38,10 +39,13 @@ import {
   buildDoubaoClonedVoiceChoices,
   buildDoubaoStandardCustomVoiceChoices,
   buildDoubaoStandardPresetChoices,
+  buildFishCustomVoiceChoices,
+  buildFishPresetChoices,
   buildXiaomiVoiceDesignChoices,
   findVoiceDesignPresetByPrompt,
   isBuiltinBreezeVoice,
   isBuiltinDoubaoVoice,
+  isBuiltinFishVoice,
   resolveStudioRoleVoiceLabel,
 } from './studio-voice-options.js'
 import type { StudioRoleSettingsSlice, StudioVoiceChoice, StudioVoiceIdLibrary } from './studio-voice-options.js'
@@ -66,6 +70,7 @@ type RoleDraft = StudioRoleDraft
 const PROVIDER_DISPLAY: Record<string, string> = {
   xiaomi: 'Xiaomi MiMo',
   doubao: 'Doubao (豆包)',
+  fish: 'Fish Audio (鱼声)',
   breeze: 'Breeze Blue',
   moss: 'MOSS-Nano (本地)',
 }
@@ -77,6 +82,7 @@ function providerLabel(provider: StudioRoleProvider, external: ReturnType<typeof
 function defaultModelFor(provider: StudioRoleProvider, externalModel?: string): string {
   if (provider === 'xiaomi') return 'mimo-v2.5-tts'
   if (provider === 'doubao') return 'seed-tts-2.0'
+  if (provider === 'fish') return FISH_TTS_MODELS[0]
   if (provider === 'breeze') return BREEZE_TTS_MODEL
   if (provider === 'moss') return 'moss-tts-nano'
   return externalModel ?? ''
@@ -85,6 +91,7 @@ function defaultModelFor(provider: StudioRoleProvider, externalModel?: string): 
 function defaultVoiceFor(provider: StudioRoleProvider, mossVoice: string, externalVoice?: string): string {
   if (provider === 'xiaomi') return TTS_VOICES[0]
   if (provider === 'doubao') return DOUBAO_VOICE_PRESETS[0]?.value ?? ''
+  if (provider === 'fish') return ''
   if (provider === 'breeze') return BREEZE_VOICE_PRESETS[0]?.value ?? ''
   if (provider === 'moss') return mossVoice
   return externalVoice ?? ''
@@ -120,6 +127,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
   const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(() => ({
     cloned: { history: readVoiceIdHistory('cloned'), names: readVoiceIdNames('cloned') },
     standard: { history: readVoiceIdHistory('standard'), names: readVoiceIdNames('standard') },
+    fish: { history: readVoiceIdHistory('fish'), names: readVoiceIdNames('fish') },
     breeze: { history: readVoiceIdHistory('breeze'), names: readVoiceIdNames('breeze') },
   }), [voiceIdRev])
   const roleCards = useMemo(() => roles.map(role => ({
@@ -159,6 +167,14 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
   )
   const breezeCustomChoices = useMemo(
     () => buildBreezeCustomVoiceChoices(voiceIdLibrary, settings, roles),
+    [voiceIdLibrary, settings, roles],
+  )
+  const fishPresetChoices = useMemo(
+    () => buildFishPresetChoices(voiceIdLibrary),
+    [voiceIdLibrary],
+  )
+  const fishCustomChoices = useMemo(
+    () => buildFishCustomVoiceChoices(voiceIdLibrary, settings, roles),
     [voiceIdLibrary, settings, roles],
   )
   const voiceDesign = editing?.provider === 'xiaomi' && editing.model === 'mimo-v2.5-tts-voicedesign'
@@ -209,7 +225,8 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
   const openEdit = (role: StudioRole): void => {
     setError(null)
     setCustomVoiceMode(false)
-    const initialCustom = (role.provider === 'breeze' && !isBuiltinBreezeVoice(role.voice))
+    const initialCustom = (role.provider === 'fish' && !isBuiltinFishVoice(role.voice))
+      || (role.provider === 'breeze' && !isBuiltinBreezeVoice(role.voice))
       || (role.provider === 'doubao' && role.model === 'seed-tts-2.0' && !isBuiltinDoubaoVoice(role.voice))
     setVoiceSource(initialCustom ? 'custom' : 'preset')
     lastPresetVoiceRef.current = initialCustom ? '' : role.voice
@@ -247,7 +264,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
   const save = async (): Promise<void> => {
     if (!editing || !editing.name.trim()) return
     const trimmedVoice = editing.voice.trim()
-    if (!voiceDesign && !trimmedVoice) return
+    if (!voiceDesign && editing.provider !== 'fish' && !trimmedVoice) return
     const avail = resolveStudioProviderAvailability(editing.provider, keyStatuses, mossEnabled)
     if (!avail.available) {
       setError(t('studio.roles.apiKeyMissingHint'))
@@ -273,6 +290,8 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
           writeVoiceIdHistory('cloned', rememberVoiceId(readVoiceIdHistory('cloned'), trimmedVoice))
         } else if (editing.provider === 'doubao' && (voiceSource === 'custom' || !isBuiltinDoubaoVoice(trimmedVoice))) {
           writeVoiceIdHistory('standard', rememberVoiceId(readVoiceIdHistory('standard'), trimmedVoice))
+        } else if (editing.provider === 'fish' && (voiceSource === 'custom' || !isBuiltinFishVoice(trimmedVoice))) {
+          writeVoiceIdHistory('fish', rememberVoiceId(readVoiceIdHistory('fish'), trimmedVoice))
         } else if (editing.provider === 'breeze' && (voiceSource === 'custom' || !isBuiltinBreezeVoice(trimmedVoice))) {
           writeVoiceIdHistory('breeze', rememberVoiceId(readVoiceIdHistory('breeze'), trimmedVoice))
         }
@@ -321,16 +340,19 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
     : null
 
   const supportsVoiceSourceToggle = editing !== null && (
-    editing.provider === 'breeze'
+    editing.provider === 'fish'
+    || editing.provider === 'breeze'
     || (editing.provider === 'doubao' && editing.model === 'seed-tts-2.0')
   )
 
   const activeVoiceSource: 'preset' | 'custom' = editing && supportsVoiceSourceToggle
     ? (voiceSource === 'custom'
       || (editing.voice.trim().length > 0 && (
-        editing.provider === 'breeze'
-          ? !isBuiltinBreezeVoice(editing.voice)
-          : !isBuiltinDoubaoVoice(editing.voice)
+        editing.provider === 'fish'
+          ? !isBuiltinFishVoice(editing.voice)
+          : editing.provider === 'breeze'
+            ? !isBuiltinBreezeVoice(editing.voice)
+            : !isBuiltinDoubaoVoice(editing.voice)
       ))
       ? 'custom'
       : 'preset')
@@ -340,6 +362,18 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
     if (!editing || next === activeVoiceSource) return
     setVoiceSource(next)
     setCustomVoiceMode(false)
+    if (editing.provider === 'fish') {
+      if (next === 'custom') {
+        if (isBuiltinFishVoice(editing.voice)) lastPresetVoiceRef.current = editing.voice
+        setEditing({ ...editing, voice: fishCustomChoices[0]?.id ?? '' })
+      } else {
+        const restored = isBuiltinFishVoice(lastPresetVoiceRef.current)
+          ? lastPresetVoiceRef.current
+          : ''
+        setEditing({ ...editing, voice: restored })
+      }
+      return
+    }
     if (editing.provider === 'breeze') {
       if (next === 'custom') {
         if (isBuiltinBreezeVoice(editing.voice)) lastPresetVoiceRef.current = editing.voice
@@ -474,7 +508,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                 type="button"
                 variant="primary"
                 size="sm"
-                disabled={saving || !editing.name.trim() || (voiceDesign ? !editing.voiceDesignPrompt.trim() : !editing.voice.trim()) || !editingProviderAvail?.available}
+                disabled={saving || !editing.name.trim() || (voiceDesign ? !editing.voiceDesignPrompt.trim() : editing.provider !== 'fish' && !editing.voice.trim()) || !editingProviderAvail?.available}
                 onClick={() => { void save() }}
               >
                 {t('studio.roles.save')}
@@ -509,14 +543,14 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
               />
             </div>
 
-            {editing.provider === 'xiaomi' || editing.provider === 'doubao' || externalModels?.length ? (
+            {editing.provider === 'xiaomi' || editing.provider === 'doubao' || editing.provider === 'fish' || externalModels?.length ? (
               <div className="xmimo-studio-field">
                 <label>{t('studio.roles.model')}</label>
                 <VoiceReadingSelect
                   label={t('studio.roles.model')}
                   value={editing.model}
                   options={externalModels?.map(model => ({ id: model.id, label: model.name }))
-                    ?? (editing.provider === 'xiaomi' ? TTS_MODELS.filter(m => m !== 'browser-local-fallback') : DOUBAO_TTS_MODELS)
+                    ?? (editing.provider === 'xiaomi' ? TTS_MODELS.filter(m => m !== 'browser-local-fallback') : editing.provider === 'fish' ? FISH_TTS_MODELS : DOUBAO_TTS_MODELS)
                       .map(model => ({ id: model, label: model }))}
                   disabled={false}
                   align="start"
@@ -614,6 +648,20 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                   className="xmimo-studio-select-pill"
                   onSelect={voice => setEditing({ ...editing, voice })}
                 />
+              ) : editing.provider === 'fish' ? (
+                activeVoiceSource === 'custom'
+                  ? renderCustomVoiceField(fishCustomChoices, t('settings.fishVoiceHint'))
+                  : (
+                    <VoiceReadingSelect
+                      label={t('studio.roles.voice')}
+                      value={editing.voice}
+                      options={fishPresetChoices.map(v => ({ id: v.id, label: v.label }))}
+                      disabled={false}
+                      align="start"
+                      className="xmimo-studio-select-pill"
+                      onSelect={voice => setEditing({ ...editing, voice })}
+                    />
+                  )
               ) : editing.provider === 'breeze' ? (
                 activeVoiceSource === 'custom'
                   ? renderCustomVoiceField(breezeCustomChoices, t('settings.breezeVoiceHint'))

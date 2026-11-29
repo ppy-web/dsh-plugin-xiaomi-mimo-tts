@@ -2,27 +2,40 @@ import type { TtsModel } from './models.js'
 import type { ResolvedTtsSettings } from './settings.js'
 import { normalizeVoiceRate } from '../utils/encoding.js'
 
-export const TTS_PROVIDERS = ['xiaomi', 'doubao', 'breeze'] as const
+export const TTS_PROVIDERS = ['xiaomi', 'doubao', 'fish', 'breeze'] as const
 export type TtsProvider = typeof TTS_PROVIDERS[number]
 
-export const OPTIONAL_TTS_PROVIDERS = ['doubao', 'breeze'] as const
+export const OPTIONAL_TTS_PROVIDERS = ['doubao', 'fish', 'breeze'] as const
 export type OptionalTtsProvider = typeof OPTIONAL_TTS_PROVIDERS[number]
 export const TTS_PROVIDER_SWITCH = {
-  doubao: 'doubaoEnabled', breeze: 'breezeEnabled',
+  doubao: 'doubaoEnabled', fish: 'fishEnabled', breeze: 'breezeEnabled',
 } as const
 
 /** Available choices, in the order used by the provider switch. */
-export function availableTtsProviders(doubaoEnabled: boolean, breezeEnabled: boolean): TtsProvider[] {
-  const enabled = { doubao: doubaoEnabled, breeze: breezeEnabled }
+export function availableTtsProviders(doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean): TtsProvider[] {
+  const enabled = { doubao: doubaoEnabled, fish: fishEnabled, breeze: breezeEnabled }
   return ['xiaomi', ...OPTIONAL_TTS_PROVIDERS.filter(provider => enabled[provider])]
 }
 
-export function nextTtsProvider(provider: TtsProvider, doubaoEnabled: boolean, breezeEnabled: boolean): TtsProvider {
-  const options = availableTtsProviders(doubaoEnabled, breezeEnabled)
+export function nextTtsProvider(provider: TtsProvider, doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean): TtsProvider {
+  const options = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled)
   return options[(options.indexOf(provider) + 1) % options.length]!
 }
 export const DOUBAO_TTS_MODELS = ['seed-tts-2.0', 'seed-icl-2.0'] as const
 export type DoubaoTtsModel = typeof DOUBAO_TTS_MODELS[number]
+export const FISH_TTS_MODELS = ['s2.1-pro-free', 's2.1-pro', 'drama-3'] as const
+export type FishTtsModel = typeof FISH_TTS_MODELS[number]
+export const FISH_VOICE_PRESETS = [
+  { value: 'ca3007f96ae7499ab87d27ea3599956a', name: '柔和女声', language: 'zh/en' },
+  { value: '9a9cf47702da476aa4629e2506d4a857', name: '活力男声', language: 'zh/en' },
+] as const
+
+/** Display name for a Fish Audio voice ID; blank uses the default system voice. */
+export function fishVoiceLabel(voiceId: string): string {
+  const trimmed = voiceId.trim()
+  if (!trimmed) return '默认声线'
+  return FISH_VOICE_PRESETS.find(voice => voice.value === trimmed)?.name ?? voiceId
+}
 export const BREEZE_TTS_MODEL = 'breeze-tts-2' as const
 // Official public catalog: https://breezeblue.ai/zh/voice-library (verified 2026-11-02)
 export const BREEZE_VOICE_PRESETS = [
@@ -67,10 +80,12 @@ export function breezeVoiceLabel(voiceId: string): string {
 export type TtsSelection =
   | { provider: 'xiaomi'; model: TtsModel; voice: string; voiceDesignPrompt: string; speechInstruction?: string }
   | { provider: 'doubao'; model: DoubaoTtsModel; voice: string; voiceRate?: number; speechInstruction?: string }
+  | { provider: 'fish'; model: FishTtsModel; voice: string; voiceRate?: number }
   | { provider: 'breeze'; model: typeof BREEZE_TTS_MODEL; voice: string; voiceRate?: number; speechInstruction?: string }
 
 export function ttsSelection(settings: ResolvedTtsSettings): TtsSelection {
   if (settings.provider === 'doubao') return { provider: 'doubao', model: settings.doubaoModel, voice: settings.doubaoModel === 'seed-icl-2.0' ? settings.doubaoClonedVoice : settings.doubaoVoice, voiceRate: normalizeVoiceRate(settings.voiceRate), ...(settings.doubaoModel === 'seed-tts-2.0' ? { speechInstruction: settings.doubaoInstruction.trim() } : {}) }
+  if (settings.provider === 'fish') return { provider: 'fish', model: settings.fishModel, voice: settings.fishVoice, voiceRate: normalizeVoiceRate(settings.voiceRate) }
   if (settings.provider === 'breeze') return { provider: 'breeze', model: BREEZE_TTS_MODEL, voice: settings.breezeVoice, voiceRate: normalizeVoiceRate(settings.voiceRate), speechInstruction: settings.breezeInstruction.trim() }
   return { provider: 'xiaomi', model: settings.model, voice: settings.voice, voiceDesignPrompt: settings.voiceDesignPrompt, speechInstruction: settings.instruction.trim() }
 }
@@ -93,15 +108,18 @@ export function supportsDuplexTts(provider: TtsProvider): provider is 'doubao' {
 }
 
 export function usesCloudVoiceRate(provider: TtsProvider): boolean {
-  return provider === 'doubao' || provider === 'breeze'
+  return provider === 'doubao' || provider === 'fish' || provider === 'breeze'
 }
 
 export function supportsRealtimeTts(settings: ResolvedTtsSettings): boolean {
-  if (settings.provider === 'doubao' || settings.provider === 'breeze') return true
+  if (settings.provider === 'doubao' || settings.provider === 'fish' || settings.provider === 'breeze') return true
   return settings.provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts'
 }
 
 export function ttsApiKey(settings: ResolvedTtsSettings): string {
-  const key = settings.provider === 'doubao' ? settings.doubaoApiKey : settings.provider === 'breeze' ? settings.breezeApiKey : settings.apiKey
+  const key = settings.provider === 'doubao' ? settings.doubaoApiKey
+    : settings.provider === 'fish' ? settings.fishApiKey
+      : settings.provider === 'breeze' ? settings.breezeApiKey
+        : settings.apiKey
   return key.trim()
 }

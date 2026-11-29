@@ -87,6 +87,7 @@ function formatProviderLabel(role: StudioRole, locale: DirectorPromptLocale, ext
     }
     return locale === 'en' ? 'Doubao Standard 2.0' : '豆包标准 2.0'
   }
+  if (role.provider === 'fish') return locale === 'en' ? `Fish Audio (${role.model})` : `Fish Audio 鱼声 (${role.model})`
   if (role.provider === 'breeze') return 'Breeze'
   if (role.provider === 'moss') return locale === 'en' ? 'MOSS Local' : 'MOSS 本地'
   return externalEngineName?.trim() || role.provider.slice('external:'.length)
@@ -323,7 +324,7 @@ export function buildDirectorPrompt(
       '  - Xiaomi MiMo preset (`mimo-v2.5-tts`): supports line-level `(...)` emotion instructions AND restrained inline audible cues like `(chuckle)`, `(sigh)`, `(deep breath)` (only audible vocal cues, never silent body actions; singing requires `(sing)` at line start).',
       '  - Breeze: supports line-level `(...)` emotion instructions AND preset inline tags only—English parentheses like `(chuckles)`, `(sighs)`, `(whispers)`, `(inhales)`, `(clears throat)` or Chinese brackets like `[轻笑]`, `[叹气]`, `[耳语]`. Never invent non-preset bracket tags.',
       '  - Xiaomi VoiceDesign (`mimo-v2.5-tts-voicedesign`) & Doubao Standard (`seed-tts-2.0`): put emotion/delivery ONLY in the speaker `(...)` instruction before the colon; NEVER place inline tags inside spoken dialogue.',
-      '  - Doubao Voice Cloning (`seed-icl-2.0`) / MOSS Local: focus on natural spoken phrasing, punctuation rhythm, and `[pause ...]` silence rather than emotion overrides or inline tags.',
+      '  - Fish Audio / Doubao Voice Cloning (`seed-icl-2.0`) / MOSS Local: focus on natural spoken phrasing, punctuation rhythm, and `[pause ...]` silence rather than emotion overrides or inline tags.',
       '',
       '## 5. Audio-First Writing & Studio Plain-Text Syntax',
       '- Write natural spoken lines for original scripts. For faithful adaptations, keep the spoken text intact and put any added direction in the optional speaker instruction. Keep each line on one row.',
@@ -367,7 +368,7 @@ export function buildDirectorPrompt(
     '  - 小米 MiMo 预置（`mimo-v2.5-tts`）：支持行首 `（）` 情绪指令，也可在台词正文克制点缀听得见的音频标签，如 `(轻笑)`、`[叹气]`、`（深呼吸）`、`（声音颤抖）`（绝不写无声肢体动作，不堆砌；唱歌须把 `(唱歌)` 放句首）。',
     '  - Breeze：支持行首 `（）` 情绪指令，正文仅可使用固定音频标签（中文方括号如 `[笑]`、`[轻笑]`、`[叹气]`、`[吸气]`、`[耳语]`、`[清嗓]`、`[抽泣]`、`[冷笑]`；英文圆括号如 `(chuckles)`、`(sighs)`、`(whispers)`），严禁编造清单外方括号标签。',
     '  - 小米音色设计（`mimo-v2.5-tts-voicedesign`）与豆包标准（`seed-tts-2.0`）：情绪与语气只写在角色名后的 `（）` 情绪指令中，严禁在台词正文内插入 `[轻笑]`、`(叹气)` 等括号标签。',
-    '  - 豆包声音复刻（`seed-icl-2.0`） / 本地 MOSS：不依赖单句情绪覆盖与正文标签，专注打磨口语节奏、标点呼吸与 `[停顿 Xs]` 留白。',
+    '  - Fish Audio 鱼声 / 豆包声音复刻（`seed-icl-2.0`） / 本地 MOSS：不依赖单句情绪覆盖与正文标签，专注打磨口语节奏、标点呼吸与 `[停顿 Xs]` 留白。',
     '',
     '## 五、录音棚纯文本格式',
     '- 原创台词保持口语自然。忠实改编时保留可朗读的原文，新增的表演提示放入情绪字段。单句正文内部不换行。',

@@ -20,8 +20,8 @@ import { ttsSelection } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
 import { engineText, engineMaxTextLength, externalFallbackText, externalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
-import type { TtsProvider, DoubaoTtsModel } from '../../types/providers.js'
-import { supportsDuplexTts } from '../../types/providers.js'
+import { supportsDuplexTts, usesCloudVoiceRate } from '../../types/providers.js'
+import type { TtsProvider, DoubaoTtsModel, FishTtsModel } from '../../types/providers.js'
 import { DuplexPcmStream, DuplexPcmError } from './duplex-pcm.js'
 import { fetchMossAudio } from '../moss-service.js'
 import { playMossAudio } from './moss-playback.js'
@@ -30,7 +30,7 @@ import type { ExternalSpeechSelection } from '../../host-api.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
 
 export type PreviewStatus = 'idle' | 'loading' | 'playing' | 'error'
-export type PreviewSource = 'mimo' | 'doubao' | 'breeze' | 'external' | 'local' | null
+export type PreviewSource = 'mimo' | 'doubao' | 'fish' | 'breeze' | 'external' | 'local' | null
 export type PreviewError = 'api-key-not-configured' | 'api-key-rejected' | 'rate-limited' | 'timeout' | 'local-voice-unavailable' | 'autoplay-blocked' | 'request-failed' | 'save-key-first' | 'voice-required' | 'voice-unavailable' | 'resource-unavailable' | 'stream-buffer-limit'
 
 export interface PreviewView {
@@ -52,6 +52,8 @@ export interface PreviewSettings {
   doubaoVoice?: string
   doubaoClonedVoice?: string
   doubaoInstruction?: string
+  fishModel?: FishTtsModel
+  fishVoice?: string
   maxTextLength?: number
   breezeVoice?: string
   breezeInstruction?: string
@@ -350,6 +352,11 @@ export class PreviewPlayer {
       }
       return
     }
+    if (settings.provider === 'fish') {
+      this.pcm.setPlaybackRate(1)
+      await this.playPcm(text, settings, generation)
+      return
+    }
     if (settings.provider === 'breeze') {
       this.pcm.setPlaybackRate(1)
       this.publish('loading', 'breeze')
@@ -379,7 +386,7 @@ export class PreviewPlayer {
     const blob = await response.blob()
     if (generation !== this.generation) return
     if (capture && blob.size > 0) this.setRecording({ blob, text, format })
-    const voiceRateApplied = !externalEngine() && settings.provider === 'breeze'
+    const voiceRateApplied = !externalEngine() && usesCloudVoiceRate(settings.provider ?? 'xiaomi')
     void this.history?.add({ blob, text, format, source: 'preview', voiceRateApplied })
     this.request = null
     await this.playBlob(blob, generation, source, voiceRateApplied ? 1 : this.voiceRate)
@@ -430,7 +437,7 @@ export class PreviewPlayer {
   }
 
   private async playPcm(text: string, settings: PreviewSettings, generation: number, combinedRecording?: PcmRecording): Promise<void> {
-    this.publish('loading', externalEngine() ? 'external' : 'mimo')
+    this.publish('loading', externalEngine() ? 'external' : settings.provider === 'fish' ? 'fish' : 'mimo')
     const controller = new AbortController()
     this.request = controller
     this.requestBusy = true
@@ -473,7 +480,7 @@ export class PreviewPlayer {
         if (!combinedRecording) {
           const blob = recording.toWav()
           if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
-          recording.save(this.history, { text, source: 'preview' })
+          recording.save(this.history, { text, source: 'preview', voiceRateApplied: !externalEngine() && usesCloudVoiceRate(settings.provider ?? 'xiaomi') })
         }
       }
     } finally {

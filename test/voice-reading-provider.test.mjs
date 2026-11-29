@@ -10,7 +10,7 @@ const { engineStateStore } = await loadClientModule('src/client/engine-state.ts'
 
 function checkProviderSelection(provider, enabled) {
   const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
-    value: provider, doubaoEnabled: enabled.includes('doubao'), breezeEnabled: enabled.includes('breeze'),
+    value: provider, doubaoEnabled: enabled.includes('doubao'), fishEnabled: enabled.includes('fish'), breezeEnabled: enabled.includes('breeze'),
     disabled: false, t: key => key, onChange: () => {},
   }))
   const inputs = [...html.matchAll(/<input\b[^>]*>/g)].map(match => match[0])
@@ -28,24 +28,26 @@ function checkProviderSelection(provider, enabled) {
 }
 
 test('provider selector exposes one selected option in a native radio group', () => {
-  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'breeze']]) {
+  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'fish'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'fish', 'breeze'], ['xiaomi', 'breeze']]) {
     for (const provider of choices) checkProviderSelection(provider, choices)
   }
 })
 
 test('Breeze choices are hidden until enabled', () => {
   const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
-    value: 'xiaomi', doubaoEnabled: true, breezeEnabled: false, disabled: false, t: key => key, onChange: () => {},
+    value: 'xiaomi', doubaoEnabled: true, fishEnabled: true, breezeEnabled: false, disabled: false, t: key => key, onChange: () => {},
   }))
-  assert.equal([...html.matchAll(/<input\b[^>]*>/g)].length, 2)
+  assert.equal([...html.matchAll(/<input\b[^>]*>/g)].length, 3)
+  assert.match(html, /value="fish"/)
   assert.doesNotMatch(html, /value="breeze"/)
 })
 
 test('Doubao choice is hidden when disabled and Breeze is enabled', () => {
   const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
-    value: 'breeze', doubaoEnabled: false, breezeEnabled: true, disabled: false, t: key => key, onChange: () => {},
+    value: 'breeze', doubaoEnabled: false, fishEnabled: true, breezeEnabled: true, disabled: false, t: key => key, onChange: () => {},
   }))
   assert.match(html, /value="xiaomi"/)
+  assert.match(html, /value="fish"/)
   assert.match(html, /value="breeze"/)
   assert.doesNotMatch(html, /value="doubao"/)
 })
@@ -62,7 +64,7 @@ test('external takeover disables the built-in provider choices', () => {
     formats: ['wav'], maxTextLength: 1000, streaming: false })
   try {
     const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
-      value: 'xiaomi', doubaoEnabled: true, breezeEnabled: true, disabled: false,
+      value: 'xiaomi', doubaoEnabled: true, fishEnabled: false, breezeEnabled: true, disabled: false,
       t: key => key === 'settings.externalTakeover' ? 'External takeover active' : key, onChange: () => {},
     }))
     assert.match(html, /<fieldset\b[^>]*disabled=""/)

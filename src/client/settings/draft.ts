@@ -3,7 +3,7 @@ import { BUILTIN_SETTING_FIELDS } from './save-settings.js'
 import type { DraftChange, DraftChanges, EditableSettingField, SettingField, SettingsValues } from './types.js'
 
 export type DraftSettings = SettingsValues
-export type ApiKeys = Record<'xiaomi' | 'doubao' | 'breeze', string>
+export type ApiKeys = Record<'xiaomi' | 'doubao' | 'fish' | 'breeze', string>
 
 /** Unsaved edits layered over the values the Host already accepts. */
 export interface DraftEdits {
@@ -19,6 +19,7 @@ export type DraftKind = DraftChange['kind']
 export const API_KEY_STATE = {
   apiKey: 'xiaomi',
   doubaoApiKey: 'doubao',
+  fishApiKey: 'fish',
   breezeApiKey: 'breeze',
 } as const
 
@@ -27,6 +28,7 @@ export type ApiKeyField = keyof typeof API_KEY_STATE
 export const API_KEY_BY_PROVIDER = {
   xiaomi: 'apiKey',
   doubao: 'doubaoApiKey',
+  fish: 'fishApiKey',
   breeze: 'breezeApiKey',
 } as const satisfies Record<typeof API_KEY_STATE[ApiKeyField], ApiKeyField>
 
@@ -34,7 +36,7 @@ export function isApiKeyField(field: SettingField): field is ApiKeyField {
   return field in API_KEY_STATE
 }
 
-export const EMPTY_DRAFT: DraftEdits = { values: {}, changes: {}, keys: { xiaomi: '', doubao: '', breeze: '' } }
+export const EMPTY_DRAFT: DraftEdits = { values: {}, changes: {}, keys: { xiaomi: '', doubao: '', fish: '', breeze: '' } }
 
 export function hasLayerField(value: unknown, field: string): boolean {
   return isRecord(value) && Object.hasOwn(value, field)

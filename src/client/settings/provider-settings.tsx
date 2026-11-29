@@ -16,6 +16,7 @@ export interface ProviderSettingsProps {
   writable: boolean
   providerLocked?: boolean
   doubaoEnabled: boolean
+  fishEnabled?: boolean
   breezeEnabled: boolean
   mossEnabled: boolean
   acceptExternalProviders: boolean
@@ -26,16 +27,16 @@ export interface ProviderSettingsProps {
 }
 
 export function ProviderSettings({
-  t, writable, providerLocked = false, doubaoEnabled, breezeEnabled = false,
+  t, writable, providerLocked = false, doubaoEnabled, fishEnabled = true, breezeEnabled = false,
   mossEnabled, onMossEnabledChange, onProviderEnabledChange, visibleSettings,
   acceptExternalProviders, onAcceptExternalProvidersChange,
 }: ProviderSettingsProps): ReactElement {
   const providerWritable = writable && !providerLocked
-  const count = availableTtsProviders(doubaoEnabled, breezeEnabled).length
+  const count = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled).length
   const locked = (enabled: boolean): boolean => !providerWritable || (enabled ? count <= 2 : count >= 3)
   const hide = (...ids: SearchSetting[]): boolean => visibleSettings !== undefined && !ids.some(id => visibleSettings.has(id))
-  const showLimit = count >= 3 && providerWritable && !hide('doubaoEnabled', 'breezeEnabled')
-  return <section className="xmimo-tts-format xmimo-tts-provider-settings xmimo-tts-switch-grid" aria-label={t('settings.provider')} hidden={hide('xiaomiEnabled', 'doubaoEnabled', 'breezeEnabled', 'mossEnabled', 'settings.acceptExternalProviders')}>
+  const showLimit = count >= 3 && providerWritable && !hide('doubaoEnabled', 'fishEnabled', 'breezeEnabled')
+  return <section className="xmimo-tts-format xmimo-tts-provider-settings xmimo-tts-switch-grid" aria-label={t('settings.provider')} hidden={hide('xiaomiEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'settings.acceptExternalProviders')}>
     <SettingFieldHeading label={t('settings.provider')} suffix={<>
       <FieldInfo label={t('settings.provider')} text={t('settings.providerMinimum')} />
       <a className="xmimo-tts-api-key-link" href={SPEECH_PROVIDER_ADAPTER_URL} target="_blank" rel="noopener noreferrer">{t('settings.externalProviderAdapter')} ↗</a>
@@ -47,6 +48,10 @@ export function ProviderSettings({
     <div className="xmimo-tts-announcement-source" hidden={hide('doubaoEnabled')}>
       <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.doubao)} alt="" /><span>DouBao Seed</span></span>
       <Switch checked={doubaoEnabled} disabled={locked(doubaoEnabled)} label="DouBao Seed" onChange={next => onProviderEnabledChange('doubao', next)} />
+    </div>
+    <div className="xmimo-tts-announcement-source" hidden={hide('fishEnabled')}>
+      <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.fish)} alt="" /><span>{t('settings.providerFish')}</span></span>
+      <Switch checked={fishEnabled} disabled={locked(fishEnabled)} label={t('settings.fishEnabled')} onChange={next => onProviderEnabledChange('fish', next)} />
     </div>
     <div className="xmimo-tts-announcement-source" hidden={hide('breezeEnabled')}>
       <span className="xmimo-tts-provider-settings-brand">

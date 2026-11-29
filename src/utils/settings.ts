@@ -1,5 +1,5 @@
 import type { TtsSettings, ResolvedTtsSettings } from '../types/index.js'
-import { AUDIO_RESPONSE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
+import { AUDIO_RESPONSE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
 import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
@@ -32,8 +32,8 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
   const mossBaseURL = typeof resolved.mossBaseURL === 'string' && resolved.mossBaseURL.trim().length > 0
     ? resolved.mossBaseURL.trim().replace(/\/+$/u, '')
     : DEFAULT_MOSS_BASE_URL
-  const optional = OPTIONAL_TTS_PROVIDERS.filter(provider => provider === 'doubao'
-    ? resolved.doubaoEnabled !== false : resolved[TTS_PROVIDER_SWITCH[provider]] === true)
+  const optional = OPTIONAL_TTS_PROVIDERS.filter(provider => provider === 'breeze'
+    ? resolved.breezeEnabled === true : resolved[TTS_PROVIDER_SWITCH[provider]] !== false)
   if (optional.length === 0) optional.push('doubao')
   if (optional.length > 2) {
     const index = optional.findLastIndex(provider => provider !== resolved.provider)
@@ -51,6 +51,10 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     announcementSources: ANNOUNCEMENT_SOURCES.filter(source => (Array.isArray(value?.announcementSources) ? value.announcementSources : DEFAULT_TTS_SETTINGS.announcementSources).includes(source)),
     breezeEnabled: optional.includes('breeze'),
     doubaoEnabled: optional.includes('doubao'),
+    fishEnabled: optional.includes('fish'),
+    fishApiKey: typeof resolved.fishApiKey === 'string' ? resolved.fishApiKey : '',
+    fishModel: FISH_TTS_MODELS.includes(resolved.fishModel) ? resolved.fishModel : DEFAULT_TTS_SETTINGS.fishModel,
+    fishVoice: typeof resolved.fishVoice === 'string' ? resolved.fishVoice : '',
     provider: optional.some(provider => provider === resolved.provider) ? resolved.provider : 'xiaomi',
     instruction: typeof resolved.instruction === 'string' ? resolved.instruction : DEFAULT_TTS_SETTINGS.instruction,
     doubaoInstruction: typeof resolved.doubaoInstruction === 'string' ? resolved.doubaoInstruction : '',
