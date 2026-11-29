@@ -72,7 +72,6 @@ export function buildVoiceReadingVoiceSource(
     field: 'fishVoice',
     value: settings.fishVoice,
     choices: [
-      { value: '', label: t ? t('settings.fishDefaultVoice') : '默认声线' },
       ...voiceChoices(FISH_VOICE_PRESETS.map(voice => ({ value: voice.value, label: voice.name })), settings.fishVoice, library, 'fish'),
     ],
     hintKey: 'settings.voiceReadingHintFish',

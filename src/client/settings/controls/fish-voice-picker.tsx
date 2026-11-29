@@ -21,7 +21,6 @@ export function FishVoicePicker({ value, disabled, t, onChange }: {
   useEffect(() => { if (known) setCustom(false) }, [known])
   const customSelected = custom || !known
   const customLabel = t('settings.fishCustomVoice')
-  const defaultLabel = t('settings.fishDefaultVoice')
   const presets: VoicePickerPreset[] = [
     {
       id: CUSTOM_VOICE,
@@ -30,13 +29,6 @@ export function FishVoicePicker({ value, disabled, t, onChange }: {
       summary: t('settings.fishCustomVoiceHint'),
       fullWidth: true,
       avatar: <VoiceAvatar voice={known || !trimmed ? undefined : { provider: 'fish', id: trimmed }} label={customLabel} fallback="+" />,
-    },
-    {
-      id: '__default__',
-      value: '',
-      label: defaultLabel,
-      summary: t('settings.fishDefaultVoiceHint'),
-      avatar: <VoiceAvatar label={defaultLabel} fallback="F" />,
     },
     ...FISH_VOICE_PRESETS.map(voice => ({
       id: voice.value,

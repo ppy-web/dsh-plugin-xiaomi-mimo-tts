@@ -57,7 +57,7 @@ test('Fish Audio complete synthesis sends Bearer auth, model header, optional re
   assert.equal(calls[0].body.format, 'wav')
   assert.equal(calls[0].body.sample_rate, 24000)
   assert.equal(calls[0].body.prosody.speed, 1.3)
-  assert.equal('reference_id' in calls[0].body, false)
+  assert.equal(calls[0].body.reference_id, '74c6aba5cbf94a15bbdc547ffce5cb38')
 
   const customVoice = resolveTtsSettings({
     provider: 'fish',

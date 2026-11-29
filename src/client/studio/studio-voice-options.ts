@@ -177,18 +177,15 @@ export function buildFishCustomVoiceChoices(
 }
 
 export function buildFishPresetChoices(library: StudioVoiceIdLibrary): StudioVoiceChoice[] {
-  return [
-    { id: '', label: '默认声线' },
-    ...FISH_VOICE_PRESETS.map(preset => {
-      const remark = Object.hasOwn(library.fish.names, preset.value)
-        ? library.fish.names[preset.value]?.trim()
-        : ''
-      return {
-        id: preset.value,
-        label: remark || preset.name,
-      }
-    }),
-  ]
+  return FISH_VOICE_PRESETS.map(preset => {
+    const remark = Object.hasOwn(library.fish.names, preset.value)
+      ? library.fish.names[preset.value]?.trim()
+      : ''
+    return {
+      id: preset.value,
+      label: remark || preset.name,
+    }
+  })
 }
 
 export function isBuiltinFishVoice(id: string): boolean {

@@ -182,7 +182,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   fishEnabled: true,
   fishApiKey: '',
   fishModel: 's2.1-pro-free',
-  fishVoice: '',
+  fishVoice: '74c6aba5cbf94a15bbdc547ffce5cb38',
   breezeEnabled: false,
   breezeApiKey: '',
   breezeVoice: 'voc_rh6e8hdbraz6',

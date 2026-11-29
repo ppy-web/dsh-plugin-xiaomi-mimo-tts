@@ -118,7 +118,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 - **小米**：内置音色 `mimo-v2.5-tts`；音色设计 `mimo-v2.5-tts-voicedesign` 支持预设或描述。
 - **豆包**：标准合成 `seed-tts-2.0`；声音复刻 `seed-icl-2.0` 需先[创建音色](https://console.volcengine.com/speech/new/experience/clone?projectName=default)并填写 ID。需开通对应资源，Agent Plan 使用专属 Key，Coding Plan 不含语音模型。
-- **Fish Audio 鱼声**：支持 TTS 朗读（`24 kHz` 流式 PCM / WAV / MP3）与 ASR 语音识别（`transcribe-1-pro`），共用同一把 API Key，默认开启。TTS 默认使用免费模型 `s2.1-pro-free`，也可切换 `s2.1-pro` 或 `drama-3`；音色支持默认声线（`reference_id` 留空）、内置预设与自定义克隆/公共 `reference_id`，支持云端 0.5–2× 语速调节。可在 [Fish Audio API Keys](https://fish.audio/?aff=EYEI4TKZPE26I) 创建密钥。
+- **Fish Audio 鱼声**：支持 TTS 朗读（`24 kHz` 流式 PCM / WAV / MP3）与 ASR 语音识别（`transcribe-1-pro`），共用同一把 API Key，默认开启。TTS 默认使用免费模型 `s2.1-pro-free`，也可切换 `s2.1-pro` 或 `drama-3`；音色内置雨桐、子轩、派蒙、雷电将军、钟离等 22 个预设（默认雨桐），也支持自定义克隆/公共 `reference_id`，支持云端 0.5–2× 语速调节。可在 [Fish Audio API Keys](https://fish.audio/?aff=EYEI4TKZPE26I) 创建密钥。
 - **Breeze**：使用 Breeze Developer API 的 `breeze-tts-2`，填写 `brz_` API Key 和 `voc_` Voice ID；支持预置音色、自定义 Voice ID、语音指令和 0.5–2× 语速。Breeze 单次文本按 1000 字分段，API Key 在 [Breeze Developer](https://breezeblue.ai/app/developer/api-keys) 创建。Breeze 自动播报会在回复生成期间按语义分段请求云端 PCM 音频流，收到音频即可播放；手动朗读也使用音频流，并按朗读范围播放，保留正文中的声音标签。语速由 Breeze 云端应用，不会在浏览器重复加速。
 
 试听使用当前语速和语音指令草稿，豆包标准音色的指令也会传入本次试听。Breeze 下载音频与试听使用同一份已应用语速的合成结果，历史回放保持 1× 播放，避免再次变速。QQ 等渠道显式切换服务商发送长文时，按本次服务商的文本上限分段。

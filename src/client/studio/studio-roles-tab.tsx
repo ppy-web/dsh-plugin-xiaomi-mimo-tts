@@ -8,6 +8,7 @@ import {
   DOUBAO_TTS_MODELS,
   DOUBAO_VOICE_PRESETS,
   FISH_TTS_MODELS,
+  FISH_VOICE_PRESETS,
   STUDIO_ROLE_COLORS,
   TTS_MODELS,
   TTS_PROVIDERS,
@@ -91,7 +92,7 @@ function defaultModelFor(provider: StudioRoleProvider, externalModel?: string): 
 function defaultVoiceFor(provider: StudioRoleProvider, mossVoice: string, externalVoice?: string): string {
   if (provider === 'xiaomi') return TTS_VOICES[0]
   if (provider === 'doubao') return DOUBAO_VOICE_PRESETS[0]?.value ?? ''
-  if (provider === 'fish') return ''
+  if (provider === 'fish') return FISH_VOICE_PRESETS[0].value
   if (provider === 'breeze') return BREEZE_VOICE_PRESETS[0]?.value ?? ''
   if (provider === 'moss') return mossVoice
   return externalVoice ?? ''

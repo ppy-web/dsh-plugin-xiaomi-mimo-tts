@@ -26,8 +26,28 @@ export type DoubaoTtsModel = typeof DOUBAO_TTS_MODELS[number]
 export const FISH_TTS_MODELS = ['s2.1-pro-free', 's2.1-pro', 'drama-3'] as const
 export type FishTtsModel = typeof FISH_TTS_MODELS[number]
 export const FISH_VOICE_PRESETS = [
-  { value: 'ca3007f96ae7499ab87d27ea3599956a', name: '柔和女声', language: 'zh/en' },
-  { value: '9a9cf47702da476aa4629e2506d4a857', name: '活力男声', language: 'zh/en' },
+  { value: '74c6aba5cbf94a15bbdc547ffce5cb38', name: '雨桐', language: 'zh' },
+  { value: '5d29a99739c14d4ca3e4fe42193105b2', name: '子轩', language: 'zh' },
+  { value: '7f92f8afb8ec43bf81429cc1c9199cb1', name: 'AD学姐', language: 'zh' },
+  { value: 'efc1ce3726a64bbc947d53a1465204aa', name: '派蒙', language: 'zh' },
+  { value: 'f6ce6be14f7e46cdbde6e755860ae9b8', name: '雷电将军', language: 'zh' },
+  { value: '5a9fc65e513245698fe1f9f77617b849', name: '八重神子', language: 'zh' },
+  { value: '8413d380d1d54f7599d9b68b5cc1faea', name: '纳西妲', language: 'zh' },
+  { value: '4753a1ccefa945eda02809ce52970572', name: '钟离', language: 'zh' },
+  { value: '20643195c6ed4d60b4fdbe12cb3a6873', name: '流浪者', language: 'zh' },
+  { value: 'c028181136d145a5b335c3c5c8f6d61f', name: '御姐', language: 'zh' },
+  { value: '06b31e4aacb64ff59b4ad2c81f5352c4', name: '魅惑耳语', language: 'zh' },
+  { value: '460cc7c87ab34e86af76c0d9cb81caaa', name: '李白', language: 'zh' },
+  { value: '8bbf820dbec3435cad0c73cf3866c024', name: '朵莉亚', language: 'zh' },
+  { value: '0dc128ae10c84dbbae618f8b16fae04d', name: '孙尚香', language: 'zh' },
+  { value: '8cffbeb8db414a8ba11bc89d24f392c8', name: '少司缘', language: 'zh' },
+  { value: '7120a3d7498f404ca83844507b243a25', name: '大肥鱼空灵版', language: 'zh' },
+  { value: '901be428c02c44a6b42127df1385658e', name: '卡夫卡', language: 'zh' },
+  { value: '91648d8a8d9841c5a1c54fb18e54ab04', name: '潘天鸿Tim', language: 'zh' },
+  { value: '0f08cacd3e354471a4b94dd00b4cc4a3', name: '曼波', language: 'zh' },
+  { value: 'fbe02f8306fc4d3d915e9871722a39d5', name: '嘉岚3.0', language: 'zh' },
+  { value: '6ce7ea8ada884bf3889fa7c7fb206691', name: '茉莉', language: 'zh' },
+  { value: '72c76aac8453436fb6b5b9bad5dd81f4', name: '影视解说', language: 'zh' },
 ] as const
 
 /** Display name for a Fish Audio voice ID; blank uses the default system voice. */
