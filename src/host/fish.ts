@@ -8,6 +8,25 @@ const ERROR_BODY_LIMIT = 64 * 1024
 const FISH_TTS_ENDPOINT = 'https://api.fish.audio/v1/tts'
 const FISH_SAMPLE_RATE = 24000
 
+/**
+ * Fish streams WAV with placeholder RIFF and data lengths (for example 0xFFFFFF24 and 0xFFFFFF00).
+ * Strict WAV readers, including the SILK encoder used for QQ delivery, reject those and must see real sizes.
+ */
+function repairStreamingWav(audio: Buffer): Buffer {
+  if (!hasWavHeader(audio)) return audio
+  const out = Buffer.from(audio)
+  out.writeUInt32LE(out.length - 8, 4)
+  let position = 12
+  while (position + 8 <= out.length) {
+    const kind = out.toString('ascii', position, position + 4)
+    const size = out.readUInt32LE(position + 4)
+    if (kind === 'data') { out.writeUInt32LE(out.length - (position + 8), position + 4); break }
+    if (size === 0 || position + 8 + size > out.length) break
+    position += 8 + size + (size % 2)
+  }
+  return out
+}
+
 async function upstreamError(response: Response): Promise<never> {
   let code = `HTTP_${response.status}`
   let message = `Fish Audio TTS request failed (HTTP ${response.status})`
@@ -64,11 +83,12 @@ export async function synthesizeFish(
     await response.body.cancel().catch(() => {})
     throw new TtsProviderError('audio-too-large', 'Fish Audio exceeds the configured limit.', 413)
   }
-  const audio = await readLimitedResponseBytes(
+  const raw = await readLimitedResponseBytes(
     response,
     limit,
     () => new TtsProviderError('audio-too-large', 'Fish Audio exceeds the configured limit.', 413),
   )
+  const audio = format === 'wav' ? repairStreamingWav(raw) : raw
   const valid = format === 'wav' ? hasWavHeader(audio) : hasMp3Header(audio)
   if (!valid) throw new TtsProviderError('invalid-audio-format', 'Fish Audio returned an invalid audio format.')
   return audio

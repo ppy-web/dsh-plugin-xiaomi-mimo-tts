@@ -74,6 +74,24 @@ test('Fish Audio complete synthesis sends Bearer auth, model header, optional re
   assert.equal(calls[1].body.prosody.speed, 0.8)
 })
 
+test('Fish Audio repairs placeholder WAV lengths so SILK delivery can encode the result', async t => {
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original })
+  const pcm = Buffer.from(Array.from({ length: 480 }, (_, i) => (i * 7) & 0xff))
+  const wav = makeWavBytes(pcm)
+  // Fish streams WAV with placeholder sizes; the SILK encoder rejects those unless they are repaired.
+  wav.writeUInt32LE(0xffffff24, 4)
+  wav.writeUInt32LE(0xffffff00, 40)
+  globalThis.fetch = async () => new Response(wav, { status: 200 })
+  const settings = resolveTtsSettings({ provider: 'fish', fishApiKey: 'fish-key' })
+  const audio = await synthesizeFish(settings, '你好', 'wav', 1024 * 1024, new AbortController().signal)
+  assert.equal(audio.readUInt32LE(4), audio.length - 8)
+  assert.equal(audio.readUInt32LE(40), audio.length - 44)
+  const { encode } = await import('silk-wasm')
+  const silk = await encode(audio, 0)
+  assert.ok(silk.data.length > 0)
+})
+
 test('Fish Audio streaming requests 24 kHz PCM and keeps chunks 16-bit aligned', async t => {
   const original = globalThis.fetch
   t.after(() => { globalThis.fetch = original })
