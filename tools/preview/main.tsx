@@ -201,7 +201,7 @@ function PreviewApp() {
         </div>
       </main>
     </div>
-    {activeView !== 'live2d' ? <Live2dWidget locale={locale} /> : null}
+    {activeView !== 'live2d' && activeView !== 'components' ? <Live2dWidget locale={locale} /> : null}
     {mobile && navigationOpen ? <Modal open headless title={copy.navigation} onClose={() => setNavigationOpen(false)} className="preview-mobile-sidebar">
       <div id="preview-mobile-navigation"><PreviewSidebar {...sidebarProps} onClose={() => setNavigationOpen(false)} /></div>
     </Modal> : null}
