@@ -62,6 +62,7 @@ export interface StudioRolesTabProps {
   keyStatuses: StudioProviderKeyMap
   mossEnabled: boolean
   settings: StudioRoleSettingsSlice
+  playingRoleId: string | null
   onSampleRole: (role: StudioRole) => void
   onError: (message: string) => void
 }
@@ -108,7 +109,7 @@ function firstAvailableProvider(keyStatuses: StudioProviderKeyMap, mossEnabled: 
   return 'xiaomi'
 }
 
-export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, onSampleRole, onError }: StudioRolesTabProps): ReactElement {
+export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, playingRoleId, onSampleRole, onError }: StudioRolesTabProps): ReactElement {
   const mossVoice = settings.mossVoice
   const external = externalEngine()
   const editing = useStudioWorkspaceState().roleDraft
@@ -807,6 +808,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
           <div className="xmimo-studio-role-grid">
             {visibleRoles.map(({ role, providerName, voiceLabel }) => {
               const avail = resolveStudioRoleAvailability(role, keyStatuses, mossEnabled)
+              const playing = playingRoleId === role.id
               const enabled = role.enabled !== false
               const toggleLabel = t(enabled ? 'studio.roles.disable' : 'studio.roles.enable')
               const matchedDesignPreset = role.provider === 'xiaomi' && role.model === 'mimo-v2.5-tts-voicedesign'
@@ -843,9 +845,10 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, o
                           variant="ghost"
                           size="sm"
                           className="xmimo-studio-icon-btn"
+                          data-playing={playing ? 'true' : undefined}
                           disabled={!avail.available}
-                          aria-label={t('studio.roles.testListen')}
-                          title={!avail.available ? t(avail.reasonKey ?? 'studio.roles.apiKeyMissing') : t('studio.roles.testListen')}
+                          aria-label={t(playing ? 'studio.roles.testListening' : 'studio.roles.testListen')}
+                          title={!avail.available ? t(avail.reasonKey ?? 'studio.roles.apiKeyMissing') : t(playing ? 'studio.roles.testListening' : 'studio.roles.testListen')}
                           onClick={() => onSampleRole(role)}
                         >
                           <RiVolumeUpLine size={14} aria-hidden="true" />

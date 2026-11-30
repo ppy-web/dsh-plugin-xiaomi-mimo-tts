@@ -370,32 +370,67 @@
   padding: 0;
 }
 
+.xmimo-voice-reading-provider-wrap {
+  margin-top: 9px;
+}
+
+.xmimo-voice-reading-provider-surface {
+  position: relative;
+  isolation: isolate;
+}
+
 .xmimo-voice-reading-provider-options {
-  display: grid;
-  margin-top: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --xmimo-provider-fade-left: 0px;
+  --xmimo-provider-fade-right: 0px;
+  display: flex;
   gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding: 3px;
+  scrollbar-width: none;
 }
 
-.xmimo-voice-reading-provider-options-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.xmimo-voice-reading-provider-options::-webkit-scrollbar {
+  display: none;
 }
 
-.xmimo-voice-reading-provider-options-three .xmimo-voice-reading-provider-face {
+.xmimo-voice-reading-provider-options[data-overflow-left='true'] {
+  --xmimo-provider-fade-left: 20px;
+}
+
+.xmimo-voice-reading-provider-options[data-overflow-right='true'] {
+  --xmimo-provider-fade-right: 20px;
+}
+
+.xmimo-voice-reading-provider-options:is([data-overflow-left='true'], [data-overflow-right='true']) {
+  mask-image: linear-gradient(to right, transparent, #000 var(--xmimo-provider-fade-left), #000 calc(100% - var(--xmimo-provider-fade-right)), transparent);
+}
+
+.xmimo-voice-reading-provider-options-many .xmimo-voice-reading-provider-face {
   gap: 6px;
   padding-inline: 6px;
   font-size: clamp(11px, 2.4vw, 16px);
 }
 
-.xmimo-voice-reading-provider-options-three .xmimo-voice-reading-provider-face img {
+.xmimo-voice-reading-provider-options-many .xmimo-voice-reading-provider-face img {
   width: 26px;
   height: 26px;
 }
 
 .xmimo-voice-reading-provider-option {
   position: relative;
+  flex: 1 0 160px;
   min-width: 0;
   cursor: pointer;
+}
+
+.xmimo-voice-reading-provider-status {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  margin: 4px 0;
 }
 
 .xmimo-voice-reading-provider-option input {
@@ -487,9 +522,7 @@
 }
 
 /* One foreground foil covers the whole disabled provider group during takeover. */
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options {
-  position: relative;
-  isolation: isolate;
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface {
   border-radius: var(--dsw-radius-md, 12px);
   transition: transform 220ms cubic-bezier(.16, 1, .3, 1);
 }
@@ -518,29 +551,33 @@
   line-height: 20px;
 }
 
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options[data-xmimo-holo-active] {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface[data-xmimo-holo-active] {
   transform: perspective(900px) translateY(-1px) rotateX(var(--xmimo-holo-rx, 0deg)) rotateY(var(--xmimo-holo-ry, 0deg));
 }
 
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options[data-xmimo-holo-active]::before {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface[data-xmimo-holo-active]::before {
   opacity: .32;
 }
 
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options[data-xmimo-holo-active]::after {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface[data-xmimo-holo-active]::after {
   opacity: .8;
 }
 
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options[data-xmimo-holo-active] .xmimo-voice-reading-takeover-notice {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface[data-xmimo-holo-active] .xmimo-voice-reading-takeover-notice {
   opacity: 1;
 }
 
+@media (hover: none) {
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-takeover-notice { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) and (hover: hover) and (pointer: fine) {
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options:hover::before { opacity: .32; }
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options:hover::after { opacity: .8; }
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options:hover .xmimo-voice-reading-takeover-notice { opacity: 1; }
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options,
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::before,
-  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::after,
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface:hover::before { opacity: .32; }
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface:hover::after { opacity: .8; }
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface:hover .xmimo-voice-reading-takeover-notice { opacity: 1; }
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface,
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::before,
+  .xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::after,
   .xmimo-voice-reading-takeover-notice { transition: none; }
 }
 

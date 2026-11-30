@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Children, isValidElement } from 'react'
+import { Children, createElement, isValidElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { Switch } from './fixtures/plain-text.ts'
 import { loadClientModule } from './helpers/client-modules.mjs'
 
 const { ProviderSettings } = await loadClientModule('src/client/settings/provider-settings.tsx')
+const { SwitchModule } = await loadClientModule('src/client/settings/switch-module.tsx')
+const { engineStateStore } = await loadClientModule('src/client/engine-state.ts')
 
 const externalSwitchProps = { acceptExternalProviders: true, onAcceptExternalProvidersChange() {} }
 
@@ -49,14 +52,16 @@ test('MOSS availability is independent from cloud providers and respects read-on
   }
 })
 
-test('provider controls cap enabled cloud providers at three and keep the remaining optional provider on', () => {
+test('all optional cloud providers can be switched independently while Xiaomi remains enabled', () => {
   for (const optional of [
+    { doubaoEnabled: false, fishEnabled: false, breezeEnabled: false },
     { doubaoEnabled: true, fishEnabled: false, breezeEnabled: false },
     { doubaoEnabled: false, fishEnabled: true, breezeEnabled: false },
     { doubaoEnabled: false, fishEnabled: false, breezeEnabled: true },
     { doubaoEnabled: true, fishEnabled: true, breezeEnabled: false },
     { doubaoEnabled: true, fishEnabled: false, breezeEnabled: true },
     { doubaoEnabled: false, fishEnabled: true, breezeEnabled: true },
+    { doubaoEnabled: true, fishEnabled: true, breezeEnabled: true },
   ]) {
     const calls = []
     const controls = switches(ProviderSettings({
@@ -65,7 +70,6 @@ test('provider controls cap enabled cloud providers at three and keep the remain
       onMossEnabledChange: () => {},
       onProviderEnabledChange: (provider, enabled) => calls.push({ provider, enabled }),
     }))
-    const optionalCount = Object.values(optional).filter(Boolean).length
     assert.equal(controls.find(control => control.props.label === 'settings.acceptExternalProviders').props.disabled, false)
     assert.ok(controls.some(control => control.props.label === 'XiaoMi Mimo' && control.props.checked && control.props.disabled))
     const checks = new Map()
@@ -79,8 +83,39 @@ test('provider controls cap enabled cloud providers at three and keep the remain
       const control = checks.get(provider)
       assert.ok(control, `expected a switch for ${provider}`)
       assert.equal(control.props.checked, optional[field])
-      assert.equal(control.props.disabled, optional[field] ? optionalCount === 1 : optionalCount === 2)
+      assert.equal(control.props.disabled, false)
       assert.equal(calls.find(call => call.provider === provider).enabled, !optional[field])
     }
+  }
+})
+
+test('the workbench provider switch stops offering a built-in cycle when only Xiaomi remains', () => {
+  const props = {
+    t: key => key, provider: 'xiaomi', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false,
+    enabled: true, autoPlay: false, soundEnabled: false, minimal: true, writable: true,
+    onProviderChange() {}, onEnabledChange() {}, onAutoPlayChange() {}, onSoundEnabledChange() {},
+  }
+  const button = html => [...html.matchAll(/<button\b[^>]*>/g)].map(match => match[0])
+    .find(tag => tag.includes('aria-label="settings.provider:'))
+  const single = button(renderToStaticMarkup(createElement(SwitchModule, props)))
+  assert.ok(single)
+  assert.match(single, /\bdisabled(?:\s|=|>)/)
+  assert.doesNotMatch(single, /settings\.switchProvider/)
+  const multiple = button(renderToStaticMarkup(createElement(SwitchModule, { ...props, breezeEnabled: true })))
+  assert.ok(multiple)
+  assert.doesNotMatch(multiple, /\bdisabled(?:\s|=|>)/)
+  assert.match(multiple, /settings\.switchProvider/)
+
+  engineStateStore.accept({ provider: 'external:test', revision: 10, name: 'External one', ready: true,
+    formats: ['wav'], maxTextLength: 1000, streaming: false, configurationSwitchable: true,
+    configurationId: 'first', configurations: [{ id: 'first', name: 'External one' }, { id: 'second', name: 'External two' }] })
+  try {
+    const external = button(renderToStaticMarkup(createElement(SwitchModule, props)))
+    assert.ok(external)
+    assert.doesNotMatch(external, /\bdisabled(?:\s|=|>)/)
+    assert.match(external, /External two/)
+  } finally {
+    engineStateStore.accept({ provider: 'xiaomi', revision: 11, name: 'Xiaomi', ready: true,
+      formats: ['wav'], maxTextLength: 1000, streaming: false })
   }
 })

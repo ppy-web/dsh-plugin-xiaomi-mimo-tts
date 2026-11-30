@@ -28,9 +28,19 @@ function checkProviderSelection(provider, enabled) {
 }
 
 test('provider selector exposes one selected option in a native radio group', () => {
-  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'fish'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'fish', 'breeze'], ['xiaomi', 'breeze']]) {
+  for (const choices of [['xiaomi', 'doubao'], ['xiaomi', 'doubao', 'fish'], ['xiaomi', 'doubao', 'breeze'], ['xiaomi', 'fish', 'breeze'], ['xiaomi', 'breeze'], ['xiaomi', 'doubao', 'fish', 'breeze']]) {
     for (const provider of choices) checkProviderSelection(provider, choices)
   }
+})
+
+test('the single built-in provider is identified without a provider selector', () => {
+  const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
+    value: 'xiaomi', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false,
+    disabled: false, t: key => key, onChange: () => {},
+  }))
+  assert.match(html, /role="status"/)
+  assert.ok(html.includes('settings.providerXiaomi'))
+  assert.doesNotMatch(html, /<input\b/)
 })
 
 test('Breeze choices are hidden until enabled', () => {
@@ -75,6 +85,44 @@ test('external takeover disables the built-in provider choices', () => {
     assert.ok(html.includes('External takeover active'))
   } finally {
     engineStateStore.accept({ provider: 'xiaomi', revision: 2, name: 'Xiaomi', ready: true,
+      formats: ['wav'], maxTextLength: 1000, streaming: false })
+  }
+})
+
+test('external takeover remains visible when Xiaomi is the only enabled built-in provider', () => {
+  engineStateStore.accept({ provider: 'external:test', revision: 3, name: 'External', ready: true,
+    formats: ['wav'], maxTextLength: 1000, streaming: false })
+  try {
+    const html = renderToStaticMarkup(createElement(VoiceReadingProvider, {
+      value: 'xiaomi', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false,
+      disabled: false, t: key => key === 'settings.externalManaged' ? 'External takeover active' : key, onChange: () => {},
+    }))
+    assert.match(html, /role="status"/)
+    assert.ok(html.includes('External'))
+    assert.ok(html.includes('External takeover active'))
+    assert.doesNotMatch(html, /<input\b/)
+  } finally {
+    engineStateStore.accept({ provider: 'xiaomi', revision: 4, name: 'Xiaomi', ready: true,
+      formats: ['wav'], maxTextLength: 1000, streaming: false })
+  }
+})
+
+test('the single-provider status reports an unavailable or disconnected external engine', () => {
+  const external = { provider: 'external:test', revision: 5, name: 'External', ready: false,
+    formats: ['wav'], maxTextLength: 1000, streaming: false }
+  const render = () => renderToStaticMarkup(createElement(VoiceReadingProvider, {
+    value: 'xiaomi', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false,
+    disabled: false, t: key => key, onChange: () => {},
+  }))
+  try {
+    engineStateStore.accept(external)
+    assert.ok(render().includes('settings.externalNotReady'))
+    engineStateStore.accept({ ...external, ready: true })
+    assert.ok(render().includes('settings.externalManaged'))
+    engineStateStore.accept({})
+    assert.ok(render().includes('settings.externalDisconnected'))
+  } finally {
+    engineStateStore.accept({ provider: 'xiaomi', revision: 6, name: 'Xiaomi', ready: true,
       formats: ['wav'], maxTextLength: 1000, streaming: false })
   }
 })

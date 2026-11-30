@@ -237,7 +237,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const apiKey = apiKeys[keyProvider]
   const apiKeyField = API_KEY_BY_PROVIDER[keyProvider]
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
-  const [saveError, setSaveError] = useState<'api-key-rejected' | 'host-rejected' | 'provider-count' | 'unknown' | null>(null)
+  const [saveError, setSaveError] = useState<'api-key-rejected' | 'host-rejected' | 'unknown' | null>(null)
   const saveInFlight = useRef(false)
   const [openPanel, setOpenPanel] = useState<'mixer' | 'sound' | 'broadcast' | 'studio' | null>(null)
   const togglePanel = (panel: 'mixer' | 'sound' | 'broadcast' | 'studio'): void => setOpenPanel(current => current === panel ? null : panel)
@@ -385,7 +385,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       else await withSidebarLoading(sidebar, t, commit)
     } catch (error) {
       const code = error instanceof SaveSettingsError ? error.code : null
-      setSaveError(code === 'api-key-rejected' || code === 'host-rejected' || code === 'provider-count' ? code : 'unknown')
+      setSaveError(code === 'api-key-rejected' || code === 'host-rejected' ? code : 'unknown')
       setState('failed')
     } finally { saveInFlight.current = false }
   }
@@ -466,8 +466,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next })
     },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) {
-      const count = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled).length
-      if (next ? count >= 3 : count <= 2) return
       previewPlayer.stop()
       edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) })
     },
@@ -825,7 +823,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             </div>
             {!snapshot.writable ? <span>{t('settings.readOnly')}</span> : null}
             {validationError !== null ? <span role="alert" className="xmimo-tts-failed">{t('settings.doubaoVoiceRequired')}</span> : null}
-            {state === 'failed' ? <span className="xmimo-tts-failed" role="status">{t(saveError === 'api-key-rejected' ? 'settings.apiKeyUnsupported' : saveError === 'host-rejected' ? 'settings.saveRejected' : saveError === 'provider-count' ? 'settings.providerMinimum' : 'settings.failed')}</span> : null}
+            {state === 'failed' ? <span className="xmimo-tts-failed" role="status">{t(saveError === 'api-key-rejected' ? 'settings.apiKeyUnsupported' : saveError === 'host-rejected' ? 'settings.saveRejected' : 'settings.failed')}</span> : null}
             <div className="xmimo-tts-card-action-buttons">
               {state === 'saved' && !dirty ? <span role="status">{t('settings.saved')}</span> : null}
               {dirty ? <Button type="button" variant="outline" size="sm" className="xmimo-tts-discard" disabled={!writable || state === 'saving'} onClick={discard}>

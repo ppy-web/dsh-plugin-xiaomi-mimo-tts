@@ -93,6 +93,15 @@
   border-inline-start: 3px solid var(--xmimo-ui-brand);
 }
 
+.xmimo-studio-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: min(36dvh, 22rem);
+  margin: 0;
+  color: var(--xmimo-ui-text-muted);
+}
+
 .xmimo-studio-panel {
   display: flex;
   flex-direction: column;
@@ -756,6 +765,10 @@
   min-width: 28px;
   height: 28px;
   padding: 0;
+}
+
+.xmimo-studio-role-actions .xmimo-studio-icon-btn[data-playing='true'] {
+  color: var(--xmimo-ui-brand, #4f6ef7);
 }
 
 .xmimo-studio-role-meta {

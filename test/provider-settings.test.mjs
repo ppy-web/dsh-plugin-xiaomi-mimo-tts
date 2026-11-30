@@ -37,22 +37,45 @@ test('Breeze must be enabled before it can be selected and the setting persists'
   assert.equal(scope.user.provider, 'xiaomi')
 })
 
-test('provider availability controls selection and always keeps an optional provider available', () => {
+test('provider availability supports every combination while Xiaomi remains available', () => {
   for (const [doubaoEnabled, fishEnabled, breezeEnabled, expected] of [
+    [false, false, false, ['xiaomi']],
     [true, false, false, ['xiaomi', 'doubao']],
     [false, true, false, ['xiaomi', 'fish']],
     [false, false, true, ['xiaomi', 'breeze']],
     [true, true, false, ['xiaomi', 'doubao', 'fish']],
     [true, false, true, ['xiaomi', 'doubao', 'breeze']],
     [false, true, true, ['xiaomi', 'fish', 'breeze']],
+    [true, true, true, ['xiaomi', 'doubao', 'fish', 'breeze']],
   ]) {
     const resolved = resolveTtsSettings({ doubaoEnabled, fishEnabled, breezeEnabled })
     assert.deepEqual(availableTtsProviders(resolved.doubaoEnabled, resolved.fishEnabled, resolved.breezeEnabled), expected)
     for (let i = 0; i < expected.length; i++) assert.equal(nextTtsProvider(expected[i], doubaoEnabled, fishEnabled, breezeEnabled), expected[(i + 1) % expected.length])
   }
-  assert.equal(resolveTtsSettings({ doubaoEnabled: false, fishEnabled: false, breezeEnabled: false }).doubaoEnabled, true)
   assert.equal(resolveTtsSettings({ doubaoEnabled: false, fishEnabled: true, breezeEnabled: true, provider: 'doubao' }).provider, 'xiaomi')
   assert.equal(resolveTtsSettings({ doubaoEnabled: true, fishEnabled: true, breezeEnabled: false, provider: 'breeze' }).provider, 'xiaomi')
+})
+
+test('saving one or all providers preserves credentials and falls back from a disabled selection', async () => {
+  const scope = form({
+    provider: 'breeze', doubaoEnabled: true, fishEnabled: true, breezeEnabled: true,
+    apiKey: 'sk-xiaomi', doubaoApiKey: 'doubao-key', fishApiKey: 'fish-key', breezeApiKey: 'breeze-key',
+  })
+  const switches = { doubaoEnabled: { kind: 'set' }, fishEnabled: { kind: 'set' }, breezeEnabled: { kind: 'set' } }
+  const single = resolveTtsSettings({ ...scope.user, doubaoEnabled: false, fishEnabled: false, breezeEnabled: false })
+  await saveSettingsDraft(scope, single, switches, { xiaomi: '', doubao: '', fish: '', breeze: '' })
+  assert.equal(scope.user.provider, 'xiaomi')
+  assert.deepEqual(availableTtsProviders(scope.user.doubaoEnabled, scope.user.fishEnabled, scope.user.breezeEnabled), ['xiaomi'])
+  assert.equal(scope.writes.length, 1)
+  assert.deepEqual([scope.user.apiKey, scope.user.doubaoApiKey, scope.user.fishApiKey, scope.user.breezeApiKey],
+    ['sk-xiaomi', 'doubao-key', 'fish-key', 'breeze-key'])
+
+  const all = resolveTtsSettings({ ...scope.user, doubaoEnabled: true, fishEnabled: true, breezeEnabled: true, provider: 'fish' })
+  await saveSettingsDraft(scope, all, { ...switches, provider: { kind: 'set' } }, { xiaomi: '', doubao: '', fish: '', breeze: '' })
+  const restored = resolveTtsSettings(scope.user)
+  assert.deepEqual(availableTtsProviders(restored.doubaoEnabled, restored.fishEnabled, restored.breezeEnabled), ['xiaomi', 'doubao', 'fish', 'breeze'])
+  assert.equal(restored.provider, 'fish')
+  assert.equal(scope.writes.length, 2)
 })
 
 test('provider availability persists atomically without deleting credentials', async () => {

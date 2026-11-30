@@ -413,10 +413,13 @@ test('WAV-only preview uses external audio with browser playback rate and real h
 
 test('external takeover saves global settings without writing or validating built-in drafts', async () => {
   const writes = []
-  const saved = resolveTtsSettings({ provider: 'doubao' })
+  const saved = resolveTtsSettings({ provider: 'doubao', doubaoEnabled: true, fishEnabled: true, breezeEnabled: true })
   const scope = { getSnapshot: () => ({ value: saved, user: {} }), async mutate(ops) { writes.push(...ops); return true } }
-  const draft = { ...saved, doubaoVoice: '', voiceVolume: 0.5 }
-  await saveSettingsDraft(scope, draft, { voiceVolume: { kind: 'set' }, doubaoVoice: { kind: 'set' }, apiKey: { kind: 'set' } }, { xiaomi: 'invalid key', doubao: '', breeze: '' }, true)
+  const draft = { ...saved, doubaoVoice: '', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false, voiceVolume: 0.5 }
+  await saveSettingsDraft(scope, draft, {
+    voiceVolume: { kind: 'set' }, doubaoVoice: { kind: 'set' }, apiKey: { kind: 'set' },
+    doubaoEnabled: { kind: 'set' }, fishEnabled: { kind: 'set' }, breezeEnabled: { kind: 'set' },
+  }, { xiaomi: 'invalid key', doubao: '', breeze: '' }, true)
   assert.deepEqual(writes, [{ op: 'set', path: ['voiceVolume'], value: 0.5 }])
 })
 

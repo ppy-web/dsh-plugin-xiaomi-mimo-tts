@@ -111,8 +111,11 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
   const nextExternal = external ? nextExternalConfiguration(external) : undefined
   const label = external?.name ?? t(providerLabelKey(provider))
   const nextLabel = nextExternal?.name ?? t(providerLabelKey(nextProvider))
-  const switchLabel = external && !nextExternal ? `${label} · ${t('settings.externalManaged')}` : `${t('settings.provider')}: ${label} · ${t('settings.switchProvider')}: ${nextLabel}`
-  const disabled = !writable || switching || (external !== null && (!nextExternal || view.status !== 'ready'))
+  const hasNextProvider = external ? Boolean(nextExternal) : nextProvider !== provider
+  const switchLabel = external && !nextExternal ? `${label} · ${t('settings.externalManaged')}` : hasNextProvider
+    ? `${t('settings.provider')}: ${label} · ${t('settings.switchProvider')}: ${nextLabel}`
+    : `${t('settings.provider')}: ${label}`
+  const disabled = !writable || switching || !hasNextProvider || (external !== null && view.status !== 'ready')
   const change = (): void => {
     if (disabled) return
     if (external && nextExternal) onExternalChange(external, nextExternal.id)
@@ -128,6 +131,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
     size="sm"
     className="xmimo-tts-minimal-control xmimo-tts-provider-button"
     hidden={hide('provider')}
+    data-single-provider={!external && !hasNextProvider ? 'true' : undefined}
     data-xmimo-sound-toggle="provider"
     aria-label={switchLabel}
     title={switchLabel}
@@ -136,7 +140,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
     onClick={change}
   >
     <span>{label}</span>
-    {switchIcon}
+    {hasNextProvider || external ? switchIcon : null}
   </Button>
 
   return <Tooltip label={label} side="top" gap={4} portal>
@@ -146,6 +150,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
       hidden={hide('provider')}
       data-provider={provider}
       data-external={external ? 'true' : undefined}
+      data-single-provider={!external && !hasNextProvider ? 'true' : undefined}
       data-xmimo-sound-toggle="provider"
       data-xmimo-holo-preset="shards"
       aria-label={switchLabel}
@@ -172,7 +177,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
             </span>
           </span>}
         <canvas className="xmimo-tts-holo-canvas" aria-hidden="true" />
-        <span className="xmimo-tts-character-state xmimo-tts-provider-state">{switchIcon}</span>
+        {hasNextProvider || external ? <span className="xmimo-tts-character-state xmimo-tts-provider-state">{switchIcon}</span> : null}
       </span>
       <span className="xmimo-tts-holo-shadow" aria-hidden="true" />
     </button>

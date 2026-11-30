@@ -2,7 +2,6 @@ import type { ReactElement } from 'react'
 import { Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RiPlugLine } from 'react-icons/ri'
 import { TTS_MOSS_LOGO_ASSET_ROUTE, TTS_PROVIDER_LOGO_ASSET_ROUTES } from '../shared.js'
-import { availableTtsProviders } from '../../types/providers.js'
 import type { OptionalTtsProvider } from '../../types/providers.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
@@ -32,10 +31,7 @@ export function ProviderSettings({
   acceptExternalProviders, onAcceptExternalProvidersChange,
 }: ProviderSettingsProps): ReactElement {
   const providerWritable = writable && !providerLocked
-  const count = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled).length
-  const locked = (enabled: boolean): boolean => !providerWritable || (enabled ? count <= 2 : count >= 3)
   const hide = (...ids: SearchSetting[]): boolean => visibleSettings !== undefined && !ids.some(id => visibleSettings.has(id))
-  const showLimit = count >= 3 && providerWritable && !hide('doubaoEnabled', 'fishEnabled', 'breezeEnabled')
   return <section className="xmimo-tts-format xmimo-tts-provider-settings xmimo-tts-switch-grid" aria-label={t('settings.provider')} hidden={hide('xiaomiEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'settings.acceptExternalProviders')}>
     <SettingFieldHeading label={t('settings.provider')} suffix={<>
       <FieldInfo label={t('settings.provider')} text={t('settings.providerMinimum')} />
@@ -47,19 +43,18 @@ export function ProviderSettings({
     </div>
     <div className="xmimo-tts-announcement-source" hidden={hide('doubaoEnabled')}>
       <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.doubao)} alt="" /><span>DouBao Seed</span></span>
-      <Switch checked={doubaoEnabled} disabled={locked(doubaoEnabled)} label="DouBao Seed" onChange={next => onProviderEnabledChange('doubao', next)} />
+      <Switch checked={doubaoEnabled} disabled={!providerWritable} label="DouBao Seed" onChange={next => onProviderEnabledChange('doubao', next)} />
     </div>
     <div className="xmimo-tts-announcement-source" hidden={hide('fishEnabled')}>
       <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.fish)} alt="" /><span>{t('settings.providerFish')}</span></span>
-      <Switch checked={fishEnabled} disabled={locked(fishEnabled)} label={t('settings.fishEnabled')} onChange={next => onProviderEnabledChange('fish', next)} />
+      <Switch checked={fishEnabled} disabled={!providerWritable} label={t('settings.fishEnabled')} onChange={next => onProviderEnabledChange('fish', next)} />
     </div>
     <div className="xmimo-tts-announcement-source" hidden={hide('breezeEnabled')}>
       <span className="xmimo-tts-provider-settings-brand">
         <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.breeze)} alt="" /><span>Breeze Blue</span>
       </span>
-      <Switch checked={breezeEnabled} disabled={locked(breezeEnabled)} label={t('settings.breezeEnabled')} onChange={next => onProviderEnabledChange('breeze', next)} />
+      <Switch checked={breezeEnabled} disabled={!providerWritable} label={t('settings.breezeEnabled')} onChange={next => onProviderEnabledChange('breeze', next)} />
     </div>
-    {showLimit ? <small role="status">{t('settings.providerLimit')}</small> : null}
     <div className="xmimo-tts-announcement-source" data-studio-moss-setting hidden={hide('mossEnabled')}>
       <span className="xmimo-tts-provider-settings-brand xmimo-tts-provider-settings-local">
         <img src={hostRoute(TTS_MOSS_LOGO_ASSET_ROUTE)} alt="" />

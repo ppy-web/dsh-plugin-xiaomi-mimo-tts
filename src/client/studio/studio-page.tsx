@@ -8,6 +8,7 @@ import type { SpeechActivity } from '../announcements/speech-activity.js'
 import { isSpeechBusy } from '../announcements/speech-activity.js'
 import type { Translate } from '../localization.js'
 import { PreviewPlayer } from '../playback/preview-player.js'
+import type { PreviewStatus } from '../playback/preview-player.js'
 import { STUDIO_PAGE_STYLES } from '../style/studio-styles.js'
 import { useClientStyle } from '../style/inject.js'
 import { useWarningToast } from '../use-warning-toast.js'
@@ -66,12 +67,22 @@ export function StudioPage({
   const [launchingDirector, setLaunchingDirector] = useState(false)
   const [directorNotice, setDirectorNotice] = useState<string | null>(null)
   const [showDeleteError, deleteErrorToast] = useWarningToast()
+  const [showPreviewError, previewErrorToast] = useWarningToast()
   const [rehearsingLineId, setRehearsingLineId] = useState<string | null>(null)
   const [rehearsingSequence, setRehearsingSequence] = useState(false)
-  const [previewFailed, setPreviewFailed] = useState(false)
+  const [samplingRoleId, setSamplingRoleId] = useState<string | null>(null)
+  const [previewStatus, setPreviewStatus] = useState<PreviewStatus>('idle')
+  const previousPreviewStatus = useRef<PreviewStatus>('idle')
   const rehearsalRunRef = useRef(0)
 
-  const [player] = useState(() => new PreviewPlayer(view => setPreviewFailed(view.status === 'error')))
+  const [player] = useState(() => new PreviewPlayer(view => setPreviewStatus(view.status)))
+
+  useEffect(() => {
+    if (previewStatus === 'error' && previousPreviewStatus.current !== 'error') {
+      showPreviewError(t('studio.error.preview'))
+    }
+    previousPreviewStatus.current = previewStatus
+  }, [previewStatus, showPreviewError, t])
 
   useEffect(() => { player.setVolume(volume) }, [player, volume])
 
@@ -80,6 +91,7 @@ export function StudioPage({
     player.stop()
     setRehearsingLineId(null)
     setRehearsingSequence(false)
+    setSamplingRoleId(null)
   }, [player])
 
   useEffect(() => speechActivity?.register(
@@ -101,8 +113,12 @@ export function StudioPage({
   const handleSampleRole = useCallback((role: StudioRole): void => {
     stopRehearsal()
     if (!beforePlayback()) return
+    const runId = rehearsalRunRef.current
     const sample = sampleText?.trim() || t('settings.previewDefaultText')
-    void playOneUtterance(sample, role)
+    setSamplingRoleId(role.id)
+    void playOneUtterance(sample, role).finally(() => {
+      if (rehearsalRunRef.current === runId) setSamplingRoleId(null)
+    })
   }, [stopRehearsal, beforePlayback, sampleText, t, playOneUtterance])
 
   const handlePreviewLine = useCallback((line: StudioLine, role: StudioRole): void => {
@@ -225,7 +241,7 @@ export function StudioPage({
       {studio.status === 'demo' ? (
         <div className="xmimo-studio-banner" role="status">{t('studio.previewDemoBanner')}</div>
       ) : null}
-      {studio.status === 'loading' ? <p role="status">{t('studio.state.loading')}</p> : null}
+      {studio.status === 'loading' ? <p className="xmimo-studio-loading" role="status">{t('studio.state.loading')}</p> : null}
       {studio.status === 'error' ? (
         <div className="xmimo-studio-banner" role="status">
           <span>{studio.errorCode === 'studio-store-busy' || studio.errorCode === 'studio-store-corrupt'
@@ -236,7 +252,7 @@ export function StudioPage({
           </Button>
         </div>
       ) : null}
-      {previewFailed ? <p className="xmimo-tts-failed" role="alert">{t('studio.error.preview')}</p> : null}
+      {previewErrorToast}
       {deleteErrorToast}
 
       {studio.revision === 0 ? null : <div role="tabpanel" id={tabsId + '-' + tab + '-panel'} aria-labelledby={tabsId + '-' + tab}>
@@ -260,6 +276,7 @@ export function StudioPage({
           keyStatuses={keyStatuses}
           mossEnabled={savedMossEnabled}
           settings={settings}
+          playingRoleId={previewStatus === 'playing' ? samplingRoleId : null}
           onSampleRole={handleSampleRole}
           onError={showDeleteError}
         /> : <StudioTasksTab

@@ -34,11 +34,6 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     : DEFAULT_MOSS_BASE_URL
   const optional = OPTIONAL_TTS_PROVIDERS.filter(provider => provider === 'breeze'
     ? resolved.breezeEnabled === true : resolved[TTS_PROVIDER_SWITCH[provider]] !== false)
-  if (optional.length === 0) optional.push('doubao')
-  if (optional.length > 2) {
-    const index = optional.findLastIndex(provider => provider !== resolved.provider)
-    optional.splice(index, 1)
-  }
   return {
     ...resolved,
     showInSidebar: resolved.showInSidebar === true,

@@ -36,7 +36,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '03 · API Key',
         summary: '密钥只在点击“保存”时写入 DSH。',
         items: [
-          { label: '服务商与获取 API Key', detail: '点击翻转卡片切换已启用的服务商。小米始终开启，豆包默认开启，Breeze 默认关闭，最多启用三家。小米、豆包和 Breeze 独立保存密钥和音色。' },
+          { label: '服务商与获取 API Key', detail: '点击翻转卡片切换已启用的服务商。小米始终开启，豆包和 Fish Audio 默认开启，Breeze 默认关闭；其余供应商可按需全部开启或关闭。各服务商独立保存密钥和音色。' },
           { label: '密钥输入框', detail: '在密码框中输入当前服务商的新 API Key。输入内容会被隐藏；输入后不会立即保存。清空输入草稿不会修改已保存密钥。' },
           { label: '密钥状态', detail: '提示会区分读取中、未配置、格式已识别、格式异常、Host 状态不可用和待保存。格式识别不等于连接已验证；保存后请用播报台确认。' },
         ],
@@ -167,7 +167,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '03 · API Key',
         summary: 'The key is written to DSH only when Save is clicked.',
         items: [
-          { label: 'Provider and API key', detail: 'Flip the card to switch between enabled providers. Xiaomi is always on and Doubao starts on. Breeze starts off. You can enable up to three providers. Xiaomi, Doubao and Breeze keep their own keys and voices.' },
+          { label: 'Provider and API key', detail: 'Flip the card to switch between enabled providers. Xiaomi is always on; Doubao and Fish Audio start on, while Breeze starts off. All optional providers can be enabled or disabled independently, and each keeps its own keys and voices.' },
           { label: 'Key input', detail: 'Enter the selected provider’s new key in the password field. It stays hidden and is not saved immediately. Erasing the draft leaves the saved key intact.' },
           { label: 'Key status', detail: 'The status distinguishes loading, missing, recognized format, unrecognized format, unavailable Host state, and unsaved changes. A recognized prefix is not a connection check; use Broadcast Desk after saving.' },
         ],

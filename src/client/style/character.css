@@ -102,8 +102,8 @@
 /* Share the foil face and rim with the externally managed provider group. */
 .xmimo-tts-character-control::before,
 .xmimo-tts-character-control::after,
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::before,
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::after {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::before,
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -116,7 +116,7 @@
 }
 
 .xmimo-tts-character-control::before,
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::before {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::before {
   background-image:
     radial-gradient(ellipse at var(--xmimo-holo-x, 50%) var(--xmimo-holo-y, 35%), rgba(255, 255, 255, .9), rgba(255, 255, 255, .15) 30%, transparent 65%),
     linear-gradient(115deg, #79e8e6, #9ba8ff 18%, #efb6e8 36%, #ffe0a8 52%, #9debd5 68%, #94beff 84%, #e4bcf5);
@@ -126,7 +126,7 @@
 }
 
 .xmimo-tts-character-control::after,
-.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-options::after {
+.xmimo-voice-reading-provider[data-external] .xmimo-voice-reading-provider-surface::after {
   padding: 1px;
   background: radial-gradient(ellipse at var(--xmimo-holo-x, 50%) var(--xmimo-holo-y, 35%), #fff, #a4edff 25%, rgba(241, 180, 233, .75) 45%, transparent 75%);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -307,7 +307,9 @@
   opacity: .48
 }
 
-.xmimo-tts-provider-toggle:disabled[data-external] {
+.xmimo-tts-provider-toggle:disabled[data-external],
+.xmimo-tts-provider-toggle:disabled[data-single-provider='true'],
+button.xmimo-tts-provider-button:disabled[data-single-provider='true'] {
   cursor: default;
   filter: none;
   opacity: 1

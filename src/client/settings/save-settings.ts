@@ -10,7 +10,7 @@ export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['showIn
 
 const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], ['fish', 'fishApiKey'], ['breeze', 'breezeApiKey']] as const
 
-export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected' | 'provider-count'
+export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected'
 
 export const BUILTIN_SETTING_FIELDS = new Set<string>(['provider', 'apiKey', 'doubaoEnabled', 'doubaoApiKey', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'fishEnabled', 'fishApiKey', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeApiKey', 'breezeVoice', 'breezeInstruction', 'instruction', 'model', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt'])
 
@@ -47,7 +47,6 @@ export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: S
     if (change?.kind === 'clear') return base?.[field] ?? DEFAULT_TTS_SETTINGS[field]
     return acceptedValues[field]
   })
-  if (switchesChanged && (available.length < 1 || available.length > 2)) throw new SaveSettingsError('provider-count')
   if (changes.provider?.kind === 'set' && selected !== 'xiaomi' && !available.includes(TTS_PROVIDER_SWITCH[selected])) throw new SaveSettingsError('host-rejected')
   const overridden = (field: string) => snapshot.user !== null && typeof snapshot.user === 'object' && Object.hasOwn(snapshot.user, field)
   const ops: Parameters<ConfigForm<TtsSettings>['mutate']>[0][number][] = []
@@ -62,7 +61,7 @@ export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: S
   for (const field of EDITABLE_SETTING_FIELDS) {
     if (field !== 'provider') write(field, draft[field])
   }
-  // Fix excess or missing saved switches when saving a new provider selection.
+  // Keep normalized switch values consistent when saving a provider selection.
   if (switchesChanged || changes.provider) {
     for (const field of switchFields) {
       const raw = snapshot.value?.[field] ?? DEFAULT_TTS_SETTINGS[field]

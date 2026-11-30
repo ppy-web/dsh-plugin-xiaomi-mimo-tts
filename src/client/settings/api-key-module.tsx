@@ -123,10 +123,10 @@ export function ApiKeyModule({ t, provider, value, message, status, invalid, mis
       <small
         id={messageId}
         data-tone={tone}
-        className={`xmimo-tts-api-key-message${invalid ? ' xmimo-tts-api-key-warning' : ''}${minimal && !invalid && !external ? ' xmimo-tts-visually-hidden' : ''}`}
+        className={`xmimo-tts-status-badge xmimo-tts-api-key-message${invalid ? ' xmimo-tts-api-key-warning' : ''}${minimal && !invalid && !external ? ' xmimo-tts-visually-hidden' : ''}`}
         role={invalid ? 'alert' : 'status'}
       >
-        <span className="xmimo-tts-api-key-status-dot" aria-hidden="true" />
+        <span className="xmimo-tts-status-dot" aria-hidden="true" />
         <span>{message}</span>
       </small>
     </form>
