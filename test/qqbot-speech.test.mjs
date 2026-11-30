@@ -18,6 +18,9 @@ import * as qqbotSpeech from '../lib/qqbot.js'
 import * as speechAgent from '../lib/speech-agent.js'
 import * as whaleAgent from '../lib/whale-agent.js'
 import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { dirname } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { loadClientModule } from './helpers/client-modules.mjs'
 import { readFileSync } from 'node:fs'
 import * as yaml from 'js-yaml'
@@ -178,11 +181,18 @@ test('the Host advertises QQ voice capabilities for the lifetime of the relay', 
 test('QQ speech follows an existing preset, preserves desktop delivery and rejects stale QQ routes', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-qq-bridge-'))
   const mapping = join(directory, 'model-prefs.json')
-  const ctx = new Context(), sends = [], deliveries = [], scopes = []
+  const ctx = new Context(), sends = [], deliveries = [], scopes = [], speechRequests = []
   const failure = Promise.withResolvers()
-  let adapter, automatic = true, duringSynthesis
-  ctx.provide('systemPrompt', { tools() {}, section() {}, context() {} })
+  let adapter, automatic = true, duringSynthesis, fishEnabled = false
+  const require = createRequire(import.meta.url)
+  const modulePath = require.resolve('@deepseek-ai/dsh-system-prompt', { paths: [dirname(require.resolve('@deepseek-ai/dsh-agent'))] })
+  const { default: SystemPrompt } = await import(pathToFileURL(modulePath).href)
   ctx.provide('whaleSettings', { current: () => ({ persona: qqbotSpeech.DEFAULT_WHALE_PERSONA, memory: { enabled: false } }) })
+  ctx.provide('qqbotSpeechRules', { current: () => ({ maxAutoCharacters: 0, maxDurationMs: 0, providers: { fish: fishEnabled }, voices: [
+    { id: 'moli', name: '茉莉', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '茉莉', voiceDesignPrompt: '', configurationId: '' },
+    { id: 'fish-voice', name: '隐藏声音', provider: 'fish', model: 's2.1-pro', voice: 'fish-secret-id', voiceDesignPrompt: '', configurationId: '' },
+    { id: 'designed', name: '设计声音', provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign', voice: '', voiceDesignPrompt: 'private voice description', configurationId: '' },
+  ] }) })
   ctx.provide('speechSynthesis', {
     registerDelivery(value) {
       // Keep the actual QQ adapter and sender pipeline with an isolated media directory.
@@ -194,6 +204,7 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     isAutomaticDeliveryEnabled: id => id === 'qqbot' && automatic,
     async deliver(request, id, context) {
       if (id === 'file') return { adapter: 'file', path: '/fixture.wav' }
+      speechRequests.push(request)
       await context.validateRoute?.(context.signal)
       await adapter.check(context)
       await duringSynthesis?.()
@@ -204,6 +215,7 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     await ctx.plugin(Loader).await()
     await ctx.plugin(Sessions).await()
     await ctx.plugin(Projections).await()
+    await ctx.plugin(SystemPrompt, { includeHarnessIdentity: false }).await()
     await ctx.plugin(Agents).await()
     await ctx.plugin(ToolsService).await()
     ctx.tools.setRoot(new NativeToolRegistry())
@@ -260,10 +272,12 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
       agent.session.append('turn/start', { turn })
       const events = agentEvents(ctx, agent)
       events.emit('agent/inbox/claimed', { turn, message })
-      await events.waterfall('agent/pre-step', { turn, step: 1, messages: [message], signal, modelSelection }, async () => ({ kind: 'enter', messages: [message] }))
+      // The real agent captures tools and begins prompt assembly before pre-step.
       const toolStep = ToolStep.capture(ctx.tools, agent)
+      const prompt = await ctx.systemPrompt.assemble({ scope: agent, agent, toolStep })
+      await events.waterfall('agent/pre-step', { turn, step: 1, messages: [message], signal, modelSelection }, async () => ({ kind: 'enter', messages: [message] }))
       return {
-        toolStep,
+        toolStep, prompt,
         async speak(text, options = {}) {
           const { results: [{ result }] } = await ctx.tools.execute({
             calls: [{ type: 'tool-call', id: randomUUID(), name: 'speak', arguments: JSON.stringify({ text, ...options }) }],
@@ -286,6 +300,8 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     const hasSpeak = step => step.declarations.some(tool => tool.name === 'speak')
     let turn = await start(qq)
     assert.ok(hasSpeak(turn.toolStep))
+    assert.ok(turn.toolStep.declarations.some(tool => tool.name === 'qqbot_voice'), 'the first model step must receive voice selection')
+    assert.ok(turn.prompt.contexts.some(part => part.text.includes('茉莉') && part.text.includes('moli')), 'other presets receive the current voice catalog')
     turn.finish('普通预设自动传声')
     await delivered(1)
     assert.deepEqual(sends, [{ agent: qq, text: '普通预设自动传声' }])
@@ -300,6 +316,10 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     await delivered(3)
     assert.equal(sends[2].text, '已有 QQ 交付配置')
     turn = await start(builtIn)
+    const systemText = turn.prompt.sections.map(part => part.text).join('\n')
+    assert.ok(systemText.includes('茉莉') && systemText.includes('moli'), 'the QQ persona includes the allowed catalog in its system prompt')
+    assert.ok(systemText.includes('设计声音'))
+    assert.ok(!systemText.includes('隐藏声音') && !systemText.includes('fish-secret-id') && !systemText.includes('private voice description'))
     turn.finish('内置预设也只发送一次')
     await delivered(4)
     assert.deepEqual(sends[3], { agent: builtIn, text: '内置预设也只发送一次' })
@@ -313,8 +333,14 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     for (const agent of [desktop, child]) {
       turn = await start(agent)
       assert.equal(hasSpeak(turn.toolStep), false)
+      assert.equal(turn.toolStep.declarations.some(tool => tool.name === 'qqbot_voice'), false)
+      assert.ok([...turn.prompt.sections, ...turn.prompt.contexts].every(part => !part.text.includes('设计声音')))
       turn.finish('不发送到 QQ')
     }
+    turn = await start(builtIn, { kind: 'user', rpcId: randomUUID() })
+    assert.equal(turn.toolStep.declarations.some(tool => tool.name === 'qqbot_voice'), false)
+    assert.ok(turn.prompt.sections.every(part => !part.text.includes('设计声音')), 'desktop turns must not receive the QQ catalog')
+    turn.finish()
     turn = await start(qq, { kind: 'user', rpcId: randomUUID() })
     assert.equal(hasSpeak(turn.toolStep), false)
     turn.finish('桌面回复')
@@ -385,6 +411,46 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
         assert.deepEqual(sends.slice(before), [{ agent, text }])
       }
     }
+    turn = await start(builtIn)
+    assert.ok(turn.toolStep.declarations.some(tool => tool.name === 'qqbot_voice'))
+    for (const args of [{ action: 'select', scope: 'turn', voiceId: 'moli' }]) {
+      const { results: [{ result }] } = await ctx.tools.execute({
+        calls: [{ type: 'tool-call', id: randomUUID(), name: 'qqbot_voice', arguments: JSON.stringify(args) }],
+        agent: builtIn, signal: new AbortController().signal, toolStep: turn.toolStep,
+      })
+      assert.equal(result.isError, false)
+    }
+    let beforeDelivered = deliveries.length
+    turn.finish('选定的音色')
+    await delivered(beforeDelivered + 1)
+    assert.equal(speechRequests.at(-1).voice, '茉莉')
+    turn = await start(builtIn)
+    const { results: [{ result: selected }] } = await ctx.tools.execute({
+      calls: [{ type: 'tool-call', id: randomUUID(), name: 'qqbot_voice', arguments: JSON.stringify({ action: 'select', scope: 'turn', voiceId: 'moli' }) }],
+      agent: builtIn, signal: new AbortController().signal, toolStep: turn.toolStep,
+    })
+    assert.equal(selected.isError, false)
+    beforeDelivered = deliveries.length
+    assert.equal((await turn.speak('直接用选定声音说话')).isError, false)
+    turn.finish()
+    await delivered(beforeDelivered + 1)
+    assert.equal(speechRequests.at(-1).voice, '茉莉', 'manual speech uses the selected voice, not only a style instruction')
+    turn = await start(builtIn)
+    beforeDelivered = deliveries.length
+    turn.finish('下一轮恢复默认')
+    await delivered(beforeDelivered + 1)
+    assert.equal(speechRequests.at(-1).voice, undefined)
+    fishEnabled = true
+    turn = await start(builtIn)
+    assert.ok(turn.prompt.sections.some(part => part.text.includes('隐藏声音')), 'provider changes must appear in the next prompt')
+    turn.finish()
+    let liftVoiceRestriction
+    await builtIn.ctx.inject(['tools'], child => { liftVoiceRestriction = child.tools.restrict({ deny: ['qqbot_voice'] }) })
+    turn = await start(builtIn)
+    assert.equal(turn.toolStep.declarations.some(tool => tool.name === 'qqbot_voice'), false)
+    assert.ok(turn.prompt.sections.every(part => !part.text.includes('设计声音')), 'a restricted tool must not be advertised in the system prompt')
+    turn.finish()
+    liftVoiceRestriction()
     assert.deepEqual(await readdir(directory), ['model-prefs.json'])
     await plugin.dispose()
     assert.equal(ctx.speechSynthesis.conversationDelivery('qqbot'), undefined)

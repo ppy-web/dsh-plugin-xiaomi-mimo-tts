@@ -47,6 +47,7 @@ import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
 import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ttsApiKey } from './shared.js'
 import type { ResolvedTtsSettings } from './shared.js'
+import type { QqbotVoice } from './types/qqbot-voice.js'
 
 /** Cordis plugin identifier. */
 export const name = 'xiaomi-mimo-tts'
@@ -58,6 +59,12 @@ export const inject = ['webServer']
 export const XIAOMI_MIMO_TTS_SETTINGS_NAMESPACE = TTS_SETTINGS_NAMESPACE
 
 /** Validated Host settings schema. */
+const QqbotVoiceSchema: z<QqbotVoice> = z.object({
+  id: z.string().min(1).max(200), name: z.string().min(1).max(200), provider: z.string().min(1).max(200),
+  model: z.string().min(1).max(200), voice: z.string().max(200).default(''),
+  voiceDesignPrompt: z.string().max(4096).default(''), configurationId: z.string().max(200).default(''),
+}) as z<QqbotVoice>
+
 export const Config = z.object({
   openApiToken: z.string().role('secret').default('').volatile(),
   showInSidebar: z.boolean().default(false).volatile(),
@@ -70,6 +77,7 @@ export const Config = z.object({
   qqbotEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.qqbotEnabled).volatile(),
   qqbotMaxAutoCharacters: z.number().step(1).min(0).max(QQBOT_SPEECH_LIMITS.qqbotMaxAutoCharacters).default(0).volatile(),
   qqbotMaxDurationSeconds: z.number().step(1).min(0).max(QQBOT_SPEECH_LIMITS.qqbotMaxDurationSeconds).default(0).volatile(),
+  qqbotVoices: z.array(QqbotVoiceSchema).default([]).volatile(),
   announcementSources: z.array(z.union(ANNOUNCEMENT_SOURCES)).default(DEFAULT_TTS_SETTINGS.announcementSources).volatile(),
   provider: z.union(TTS_PROVIDERS).default(DEFAULT_TTS_SETTINGS.provider).volatile(),
   doubaoEnabled: z.boolean().default(true).volatile(),
@@ -198,6 +206,7 @@ export function readConfig(config: Config): ResolvedTtsSettings {
     avatarStyle: values.avatarStyle === 'greyscale' ? 'default' : values.avatarStyle,
     readScope: values.readScope === 'first-segment' ? 'concise' : values.readScope,
     announcementSources: [...config.announcementSources.get()],
+    qqbotVoices: config.qqbotVoices.get().map(voice => ({ ...voice })) as ResolvedTtsSettings['qqbotVoices'],
   }
 }
 

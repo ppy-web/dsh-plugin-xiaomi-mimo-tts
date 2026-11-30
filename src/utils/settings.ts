@@ -3,6 +3,7 @@ import { AUDIO_RESPONSE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, T
 import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
+import { normalizeQqbotVoices } from '../types/qqbot-voice.js'
 
 export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsSettings {
   const resolved = { ...DEFAULT_TTS_SETTINGS, ...value }
@@ -43,6 +44,7 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     voiceRecognitionService: resolved.voiceRecognitionService !== false,
     voiceSynthesisService: resolved.voiceSynthesisService !== false,
     qqbotEnabled: resolved.qqbotEnabled === true,
+    qqbotVoices: normalizeQqbotVoices(resolved.qqbotVoices),
     announcementSources: ANNOUNCEMENT_SOURCES.filter(source => (Array.isArray(value?.announcementSources) ? value.announcementSources : DEFAULT_TTS_SETTINGS.announcementSources).includes(source)),
     breezeEnabled: optional.includes('breeze'),
     doubaoEnabled: optional.includes('doubao'),

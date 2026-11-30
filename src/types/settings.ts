@@ -1,6 +1,7 @@
 import type { TtsFormat, TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel, TtsReadScope, TtsVoiceDesignPlaybackMode } from './models.js'
 import type { SoundPack } from './sound.js'
 import type { DoubaoTtsModel, FishTtsModel, TtsProvider } from './providers.js'
+import type { QqbotVoice } from './qqbot-voice.js'
 import {
   DEFAULT_MAX_MP3_AUDIO_BYTES,
   DEFAULT_MAX_PAUSED_PCM_BYTES,
@@ -32,6 +33,7 @@ export interface TtsSettings {
   qqbotEnabled?: boolean
   qqbotMaxAutoCharacters?: number
   qqbotMaxDurationSeconds?: number
+  qqbotVoices?: QqbotVoice[]
   announcementSources?: AnnouncementSourceId[]
   provider?: TtsProvider
   doubaoEnabled?: boolean
@@ -102,6 +104,7 @@ export interface ResolvedTtsSettings {
   qqbotEnabled: boolean
   qqbotMaxAutoCharacters: number
   qqbotMaxDurationSeconds: number
+  qqbotVoices: QqbotVoice[]
   announcementSources: AnnouncementSourceId[]
   provider: TtsProvider
   doubaoEnabled: boolean
@@ -171,6 +174,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   qqbotEnabled: false,
   qqbotMaxAutoCharacters: 0,
   qqbotMaxDurationSeconds: 0,
+  qqbotVoices: [],
   announcementSources: ['question-titles'],
   provider: 'xiaomi',
   doubaoEnabled: true,

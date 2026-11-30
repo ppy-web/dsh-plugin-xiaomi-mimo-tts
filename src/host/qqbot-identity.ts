@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
+import { readFileSync, statSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -33,13 +34,7 @@ const TRANSIENT_MAPPING_ERRORS = new Set(['ENOENT', 'EPERM', 'EBUSY'])
 export class QqIdentityReader {
   private cached: CachedIdentityMapping | undefined
   constructor(readonly path = join(resolveQqbotHome(), 'model-prefs.json')) {}
-  private async readMappingOnce(signal?: AbortSignal): Promise<CachedIdentityMapping> {
-    const info = await stat(this.path)
-    signal?.throwIfAborted()
-    if (info.size > 8 * 1024 * 1024) throw new Error('oversized mapping')
-    if (this.cached && this.cached.mtimeMs === info.mtimeMs && this.cached.size === info.size) return this.cached
-    const data = await readFile(this.path, { encoding: 'utf8', signal })
-    signal?.throwIfAborted()
+  private parseMapping(data: string, info: { mtimeMs: number; size: number }): CachedIdentityMapping {
     if (Buffer.byteLength(data) > 8 * 1024 * 1024) throw new Error('oversized mapping')
     const value = JSON.parse(data) as { sessionIds?: Record<string, unknown> }
     if (!value.sessionIds || typeof value.sessionIds !== 'object' || Array.isArray(value.sessionIds)) throw new Error('missing mapping')
@@ -53,6 +48,32 @@ export class QqIdentityReader {
     }
     this.cached = { mtimeMs: info.mtimeMs, size: info.size, identities: [...unique.values()], sessions }
     return this.cached
+  }
+  private async readMappingOnce(signal?: AbortSignal): Promise<CachedIdentityMapping> {
+    const info = await stat(this.path)
+    signal?.throwIfAborted()
+    if (info.size > 8 * 1024 * 1024) throw new Error('oversized mapping')
+    if (this.cached && this.cached.mtimeMs === info.mtimeMs && this.cached.size === info.size) return this.cached
+    const data = await readFile(this.path, { encoding: 'utf8', signal })
+    signal?.throwIfAborted()
+    return this.parseMapping(data, info)
+  }
+  private conversation(mapping: CachedIdentityMapping, sessionId: string): QqConversation {
+    const matched = mapping.sessions.get(sessionId)
+    if (matched === undefined) return { kind: 'dsh' }
+    return matched === 'ambiguous' ? { kind: 'unknown', reason: 'invalid' } : { kind: 'qqbot', identity: matched }
+  }
+  /** The model captures tools synchronously when it claims an input. */
+  inspectSync(sessionId: string): QqConversation {
+    try {
+      const info = statSync(this.path)
+      if (info.size > 8 * 1024 * 1024) throw new Error('oversized mapping')
+      const mapping = this.cached && this.cached.mtimeMs === info.mtimeMs && this.cached.size === info.size
+        ? this.cached : this.parseMapping(readFileSync(this.path, 'utf8'), info)
+      return this.conversation(mapping, sessionId)
+    } catch (error) {
+      return { kind: 'unknown', reason: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'invalid' }
+    }
   }
   private async readMapping(signal?: AbortSignal): Promise<CachedIdentityMapping> {
     for (let attempt = 0; ; attempt++) {
@@ -74,15 +95,11 @@ export class QqIdentityReader {
   }
   async inspect(sessionId: string, signal?: AbortSignal): Promise<QqConversation> {
     try {
-      const mapping = await this.readMapping(signal)
-      const matched = mapping.sessions.get(sessionId)
-      if (matched === undefined) return { kind: 'dsh' }
-      if (matched !== 'ambiguous') return { kind: 'qqbot', identity: matched }
+      return this.conversation(await this.readMapping(signal), sessionId)
     } catch (error) {
       signal?.throwIfAborted()
       return { kind: 'unknown', reason: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'invalid' }
     }
-    return { kind: 'unknown', reason: 'invalid' }
   }
   async resolve(sessionId: string): Promise<QqIdentity> {
     const result = await this.inspect(sessionId)

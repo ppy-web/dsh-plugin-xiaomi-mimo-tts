@@ -20,10 +20,13 @@ import { PassportRecognition } from '../passport/recognition.js'
 import { HostSpeechStudioService } from './studio-service.js'
 import { StudioDiskStore } from './studio-store.js'
 import type { ExternalSpeechConfigurationChange, SpeechProviderId } from '../host-api.js'
+import type { QqbotVoice } from '../types/qqbot-voice.js'
+import { isSupportedTtsApiKey } from '../types/settings.js'
+import { markSynthesisBeforeDelivery } from './delivery-error.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number } }
+    qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number; voices: readonly QqbotVoice[]; providers?: Partial<Record<TtsProvider, boolean>> } }
   }
 }
 
@@ -332,6 +335,8 @@ export class HostSpeechService implements SpeechSynthesisService {
     const engineRevision = this.external.revision
     const offEngine = request.provider === undefined || request.provider.startsWith('external:') || request.engineRevision !== undefined
       ? this.subscribeEngine(() => controller.abort(new TtsProviderError('speech-engine-changed', undefined, 409))) : () => {}
+    let synthesizing = false
+    let dispatchStarted = false
     try {
       if (id === 'file') {
         const artifact = await this.exportAudio({ ...request, signal })
@@ -342,6 +347,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       await context.validateRoute?.(signal)
       await adapter.check?.({ ...context, signal })
       signal.throwIfAborted()
+      synthesizing = true
       const selected = this.resolveProvider(request)
       const external = selected.startsWith('external:') ? this.external.state(this.current()) : undefined
       const settings = external ? this.current() : synthesisOptions(this.current(), { ...request, provider: selected })
@@ -362,6 +368,7 @@ export class HostSpeechService implements SpeechSynthesisService {
           const queue = new PcmQueue(settings.maxPausedPcmBytes, signal)
           const producing = this.streamPcm({ ...request, provider: selected, engineRevision, text: chunk, signal }, bytes => queue.write(bytes))
           void producing.then(() => queue.end(), error => queue.end(error))
+          dispatchStarted = true
           try { result = await adapter.sendStream(queue, { ...context, signal }); await producing }
           finally { controller.abort(); await producing.catch(() => {}) }
           continue
@@ -369,9 +376,13 @@ export class HostSpeechService implements SpeechSynthesisService {
         const audio = await this.synthesize({ ...request, provider: selected, engineRevision, text: chunk, format: adapter.format, signal })
         signal.throwIfAborted()
         if (this.disposed || this.adapters.get(id) !== adapter) throw new TtsProviderError('speech-delivery-unavailable')
+        dispatchStarted = true
         result = await adapter.send(audio, { ...context, signal })
       }
       return result!
+    } catch (error) {
+      if (id === 'qqbot' && synthesizing && !dispatchStarted && !signal.aborted) markSynthesisBeforeDelivery(error)
+      throw error
     } finally {
       offEngine()
       jobs.delete(controller)
@@ -404,10 +415,16 @@ export default class SpeechHost {
     ctx.provide('speechStudio', studio)
     const recognition = new PassportRecognition(config.current)
     ctx.provide('passportRecognition', recognition)
-    ctx.provide('qqbotSpeechRules', { current: () => ({
-      maxAutoCharacters: config.current().qqbotMaxAutoCharacters ?? 0,
-      maxDurationMs: (config.current().qqbotMaxDurationSeconds ?? 0) * 1000,
-    }) })
+    ctx.provide('qqbotSpeechRules', { current: () => {
+      const settings = config.current()
+      const providers = Object.fromEntries(TTS_PROVIDERS.map(provider => {
+        const enabled = provider === 'xiaomi' || provider === 'doubao' && settings.doubaoEnabled
+          || provider === 'fish' && settings.fishEnabled || provider === 'breeze' && settings.breezeEnabled
+        return [provider, !!enabled && isSupportedTtsApiKey(ttsApiKey({ ...settings, provider }), provider)]
+      })) as Record<TtsProvider, boolean>
+      return { maxAutoCharacters: settings.qqbotMaxAutoCharacters ?? 0,
+        maxDurationMs: (settings.qqbotMaxDurationSeconds ?? 0) * 1000, voices: settings.qqbotVoices ?? [], providers }
+    } })
     const update = () => {
       const settings = config.current()
       service.setAutomaticDeliveryEnabled('qqbot', settings.qqbotEnabled === true)

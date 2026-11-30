@@ -1,9 +1,16 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { prepareTtsText } from '../shared.js'
+import { prepareTtsText, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
 import type { SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
 import type { SpeechMode, SpeechModeStore } from './speech-mode-store.js'
 import { TtsProviderError } from './provider-error.js'
+import { synthesisFailedBeforeDelivery } from './delivery-error.js'
+
+export interface SessionVoiceResolution {
+  selection?: Pick<SpeechRequest, 'provider' | 'model' | 'voice' | 'voiceDesignPrompt'>
+  fallback?: boolean
+  externalInstructions?: { supported: boolean; allowed?: readonly string[]; clearSaved: boolean }
+}
 
 interface SessionState {
   agent: Agent
@@ -30,6 +37,8 @@ export interface SessionSpeechOptions {
   sourceControlled?: boolean
   /** Wait for the current turn to be admitted to this delivery channel. */
   turnScoped?: boolean
+  /** Resolve a trusted channel-specific voice for the current turn. */
+  voiceForTurn?: (agent: Agent, turn: number, signal: AbortSignal) => Promise<SessionVoiceResolution | undefined>
 }
 
 /** Live events only. Never reconstruct audio jobs from historical transcripts. */
@@ -109,7 +118,7 @@ export class SessionSpeech {
       : request
     try {
       const context: SpeechDeliveryContext = { agent, signal, ...(state.validateRoute ? { validateRoute: state.validateRoute } : {}) }
-      const result = await this.track(state, this.service.deliver({ ...selection, format: 'wav', ...this.requestPolicy(), signal }, this.options.delivery, context))
+      const result = await this.track(state, this.deliver(agent, state.turn, { ...selection, format: 'wav', ...this.requestPolicy(), signal }, context))
       signal.throwIfAborted()
       this.delivered(agent, result, false)
       return result
@@ -169,7 +178,7 @@ export class SessionSpeech {
         await state.ready
         const automatic = this.options.sourceControlled ? this.service.isAutomaticDeliveryEnabled(this.options.delivery) : state.mode === 'auto'
         if (controller.signal.aborted || this.disposed || !automatic || state.manual || !this.service.hasDelivery(this.options.delivery)) return
-        const result = await this.service.deliver({ text, format: 'wav', ...this.requestPolicy(), signal: controller.signal }, this.options.delivery, {
+        const result = await this.deliver(agent, event.data.turn, { text, format: 'wav', ...this.requestPolicy(), signal: controller.signal }, {
           agent, signal: controller.signal, ...(this.options.sourceControlled ? { automatic: true } : {}), ...(validateRoute ? { validateRoute } : {}),
         })
         controller.signal.throwIfAborted()
@@ -178,6 +187,33 @@ export class SessionSpeech {
       void this.track(state, run()).catch(error => {
         if (!controller.signal.aborted) this.failed(error instanceof TtsProviderError ? error.code : 'speech-delivery-failed', agent, true)
       })
+    }
+  }
+
+  private async deliver(agent: Agent, turn: number, request: SpeechRequest, context: SpeechDeliveryContext): Promise<SpeechDeliveryResult> {
+    // An explicit provider is the existing manual retry path and uses that provider's saved voice.
+    const resolution = request.provider === undefined ? await this.options.voiceForTurn?.(agent, turn, context.signal) : undefined
+    context.signal.throwIfAborted()
+    const fallback = (): Promise<SpeechDeliveryResult> => {
+      const { provider: _provider, model: _model, voice: _voice, voiceDesignPrompt: _design, speechInstruction: _instruction, ...base } = request
+      const source = resolution?.selection
+      const plain = source?.provider === 'xiaomi' && source.model === 'mimo-v2.5-tts'
+        ? stripXiaomiAudioTags(request.text)
+        : stripXiaomiAudioTags(stripBreezeAudioTags(request.text), true)
+      return this.service.deliver({ ...base, text: `所选音色暂不可用，接下来使用默认音色。${prepareTtsText(plain)}` }, this.options.delivery, context)
+    }
+    if (resolution?.fallback) return fallback()
+    if (!resolution?.selection) return this.service.deliver(request, this.options.delivery, context)
+    const selectedRequest = { ...request, ...resolution.selection }
+    const instructions = resolution.externalInstructions
+    if (instructions && (!instructions.supported
+      || request.speechInstruction !== undefined && instructions.allowed !== undefined && !instructions.allowed.includes(request.speechInstruction)
+      || instructions.clearSaved && request.speechInstruction === undefined)) selectedRequest.speechInstruction = ''
+    try {
+      return await this.service.deliver(selectedRequest, this.options.delivery, context)
+    } catch (error) {
+      if (context.signal.aborted || !synthesisFailedBeforeDelivery(error)) throw error
+      return fallback()
     }
   }
 

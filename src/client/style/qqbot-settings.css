@@ -128,6 +128,38 @@
 .xmimo-qq-memory-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .xmimo-qq-memory-row input { min-width: 0; }
 .xmimo-qq-memory-kind { color: var(--xmimo-ui-text-muted); font-size: 12px; }
+.xmimo-qq-voice-transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: stretch; }
+.xmimo-qq-transfer-panel { min-width: 0; overflow: hidden; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-control-surface); }
+.xmimo-qq-transfer-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-transfer-title h5 { margin: 0; font-size: 13px; font-weight: 650; }
+.xmimo-qq-transfer-title > span { color: var(--xmimo-ui-text-muted); font-variant-numeric: tabular-nums; }
+.xmimo-qq-transfer-toolbar { display: flex; flex-direction: column; gap: 9px; padding: 10px 12px 8px; }
+.xmimo-qq-transfer-toolbar > input, .xmimo-qq-transfer-selected > span > input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-surface)); color: var(--xmimo-ui-text); font: inherit; }
+.xmimo-qq-transfer-toolbar > input { min-height: 34px; padding: 6px 8px; }
+.xmimo-qq-transfer-toolbar > input::placeholder { color: var(--xmimo-ui-text-muted); }
+.xmimo-qq-transfer-select-all { display: flex; align-items: center; gap: 8px; color: var(--xmimo-ui-text-muted); cursor: pointer; }
+.xmimo-qq-transfer-list { box-sizing: border-box; height: 260px; overflow: auto; margin: 0; padding: 0 12px; list-style: none; border-top: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-transfer-list > li + li { border-top: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-transfer-row { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 48px; padding: 7px 0; }
+label.xmimo-qq-transfer-row { cursor: pointer; }
+.xmimo-qq-transfer-row > input[type="checkbox"] { flex: none; margin: 0; }
+.xmimo-qq-transfer-row > span { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.xmimo-qq-transfer-row strong { font-weight: 600; }
+.xmimo-qq-transfer-row small { color: var(--xmimo-ui-text-muted); line-height: 1.35; }
+.xmimo-qq-transfer-selected > span > input { padding: 5px 7px; }
+.xmimo-qq-transfer-empty { padding: 16px 0; color: var(--xmimo-ui-text-muted); }
+.xmimo-qq-transfer-actions { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.xmimo-qq-transfer-actions button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-control-surface); color: var(--xmimo-ui-text); font: inherit; font-size: 19px; cursor: pointer; }
+.xmimo-qq-transfer-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.xmimo-qq-transfer-panel :is(input, button):focus-visible, .xmimo-qq-transfer-actions button:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
+@container (max-width: 560px) {
+  .xmimo-qq-voice-transfer { grid-template-columns: minmax(0, 1fr); }
+  .xmimo-qq-transfer-actions { flex-direction: row; }
+  .xmimo-qq-transfer-actions button { width: 44px; height: 44px; }
+  .xmimo-qq-transfer-actions button span { transform: rotate(90deg); }
+  .xmimo-qq-transfer-toolbar > input { min-height: 40px; }
+  .xmimo-qq-transfer-list { height: 200px; }
+}
 .xmimo-qq-footer {
   position: sticky;
   z-index: 1;

@@ -17,7 +17,7 @@ export const inject = ['tools']
 
 /** The QQ-only preset owns its persona and tools; speech routing never reads memory mappings. */
 export function apply(ctx: Context): void {
-  const allowed = new Set(['speak', 'synthesize_speech', 'qqbot_memory', 'qqbot_send_meme', 'qqbot_send_file'])
+  const allowed = new Set(['speak', 'synthesize_speech', 'qqbot_memory', 'qqbot_voice', 'qqbot_send_meme', 'qqbot_send_file'])
   ctx.tools.guard(exec => !exec.agent || exec.agent.session.header.origin === 'subagent'
     ? 'A QQ conversation is required.'
     : allowed.has(exec.name) || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.')
@@ -26,13 +26,19 @@ export function apply(ctx: Context): void {
 }
 
 function registerQqbotFeatures(ctx: Context): void {
+  const persona = cachedWhalePersona('qq', () => ctx.qqbotSettings.current())
   ctx.systemPrompt.section({
     name: 'deployment:persona-prefix',
     order: ctx.systemPrompt.getSectionOrder?.('DEPLOYMENT_PERSONA_PREFIX') ?? 0,
     complete: true,
     interpolate: false,
-    text: cachedWhalePersona('qq', () => ctx.qqbotSettings.current()),
+    text: ({ agent, toolStep }) => {
+      const voices = agent ? ctx.get('qqbotSpeech')?.voicePrompt(agent, toolStep) : ''
+      return voices ? `${persona()}\n\n${voices}` : persona()
+    },
   })
+  // This preset adds the catalog to its complete system section instead.
+  ctx.systemPrompt.context({ name: 'xiaomi:qqbot-voice-catalog', order: 311, required: true, interpolate: false, text: '' })
   ctx.systemPrompt.context({
     name: 'xiaomi:qqbot-memory', order: 300, required: true, interpolate: false,
     text: ({ agent }) => agent ? ctx.qqbotCompanion.context(agent) : '',
@@ -42,11 +48,12 @@ function registerQqbotFeatures(ctx: Context): void {
     text: ({ agent }) => {
       const speech = ctx.get('speechSynthesis')
       const bridge = ctx.get('qqbotSpeech')
-      if (agent && bridge && (!bridge.admitted(agent) || !speech?.hasDelivery('qqbot'))) return ''
+      if (agent && bridge && (!bridge.visible(agent) || !speech?.hasDelivery('qqbot'))) return ''
       const provider = speech?.currentProvider?.() ?? 'xiaomi'
-      return JSON.stringify({ automaticSpeech: speech?.isAutomaticDeliveryEnabled?.('qqbot') === true, delivery: 'qqbot', provider, voice: 'saved-host-settings' })
+      return JSON.stringify({ automaticSpeech: speech?.isAutomaticDeliveryEnabled?.('qqbot') === true, delivery: 'qqbot', provider, voice: 'selected-qq-voice-or-saved-host-settings' })
         + '\n'
-        + 'automaticSpeech 为 true 时，输出最终正文，宿主在本轮成功结束后自动发送语音，不要另调 speak；但用户明确要求本轮换一种语气、情绪、方言或表达方式时例外：调用 speak 并传入 speechInstruction，它会取代本轮自动语音。为 false 时普通聊天回复文字。用户明确要求语音时调用 speak，传正文；若同时指定了语气、情绪、方言或表达方式，再传 speechInstruction（与正文同语言，简洁描述），仍沿用已保存的服务商、模型和音色。合成失败且尚未发送音频时，允许增加 provider 参数，在 xiaomi、doubao、fish 与 breeze 之间切换服务商重试一次（仅使用已配置的服务商），新服务商支持语音指令时保留 speechInstruction；移除原供应商标签，再按新供应商能力决定是否添加标签。所选服务商已保存的模型和音色不变。'
+        + '用户指定音色时，先按当前可选音色列表调用 qqbot_voice 的 select，再朗读；自动朗读和 speak 都会使用该选择。'
+        + 'automaticSpeech 为 true 时，输出最终正文，宿主在本轮成功结束后自动发送语音，不要另调 speak；但用户明确要求本轮换一种语气、情绪、方言或表达方式时例外：调用 speak 并传入 speechInstruction，它会取代本轮自动语音。为 false 时普通聊天回复文字。用户明确要求语音时调用 speak，传正文；若同时指定了语气、情绪、方言或表达方式，再传 speechInstruction（与正文同语言，简洁描述），使用 QQ 已选音色或宿主默认音色。合成失败且尚未发送音频时，允许增加 provider 参数，在 xiaomi、doubao、fish 与 breeze 之间切换服务商重试一次（仅使用已配置的服务商），新服务商支持语音指令时保留 speechInstruction；移除原供应商标签，再按新供应商能力决定是否添加标签。所选服务商已保存的模型和音色不变。'
         + (provider === 'breeze'
           ? '当前服务商是 Breeze：仅在 speak 的 text 中，可按实际情绪或动作在自然停顿处加入 speak 工具说明里 Breeze audio tags 清单中的标签，每次少量、不要堆叠；中文正文用方括号标签，英文正文用圆括号标签，不混用，只使用清单内的精确拼写。普通聊天回复和自动语音正文都不要写标签。'
           : provider === 'xiaomi' && speech?.supportsAudioTags?.() === true

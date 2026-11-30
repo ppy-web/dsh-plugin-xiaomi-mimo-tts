@@ -260,10 +260,13 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 | --- | --- |
 | `synthesize_speech` | 生成 MP3 / WAV / SILK，返回 `{ path, format, size }`，不会自行发送到聊天，也不会生成下载 URL。 |
 | `speak` | 在已接入传声筒的 QQ 回合中发送语音，其他会话按预设配置交付。返回 `{ adapter, path?, messageId?, target? }`，默认 `file` 适配器导出 WAV。 |
+| `qqbot_voice` | 已核验 QQ 回合中以 `action: list/status/select/reset` 管理管理员允许的音色；`select` 使用列表返回的 `voiceId`，`select/reset` 的 `scope` 为 `turn` 或 `conversation`。 |
 | `speech_mode` | `mode` 为 `manual` / `auto` / `status`，控制当前会话的通用自动语音。QQ 自动发送使用宿主的 QQ Bot 来源开关。 |
 | `studio_inspect` / `studio_save_role` / `studio_save_script` / `studio_import_script` / `studio_task_control` | 通过宿主 `/director` 斜杠指令按会话渐进披露（亦可通过 `dsh-xiaomi-tts/studio-agent` 单独组合），用于查询已配置引擎与录音棚状态、维护全局角色库与多角色剧本，以及启停或查询常驻后台合成任务。 |
 
 QQ 的 `speak` 接受 `text` 和可选的 `provider`、`speechInstruction`、`replyWithText`。语音发送成功后默认结束本轮；用户同时要求文字时，传 `replyWithText: true` 留出文字回复。其他会话的工具还允许模型、音色等参数。切换供应商重试需使用另一供应商已保存的凭据，不能借导出接口绕过渠道权限。
+
+QQ 的 `speak` 和自动发送使用 `qqbot_voice` 在该回合或私聊／群选定的音色，否则使用宿主默认音色。工具只返回管理员允许的名称、ID、供应商和模型，不返回密钥或音色设计提示词；音色无法使用且尚未开始发送时，会尝试默认音色并在语音中说明。
 
 ## 宿主会话语音能力
 

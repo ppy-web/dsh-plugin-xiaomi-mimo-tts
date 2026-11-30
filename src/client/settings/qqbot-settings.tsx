@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -11,6 +11,7 @@ import { saveQqSpeechDraft, validQqSpeechDraft, type QqSpeechDraft } from './qqb
 import { loadQqMemory, updateQqMemory, type QqMemoryPeer } from './qqbot-memory.js'
 import type { WhaleSettings } from '../../types/whale.js'
 import { WhalePersonaSettings } from './whale-settings.js'
+import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<TtsSettings>
@@ -46,8 +47,8 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeec
     finally { setMemoryBusy(false) }
   }
   useEffect(() => { refreshMemory() }, [])
-  const resolved = resolveTtsSettings(snapshot.value)
-  const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds }
+  const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
+  const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
   const value = draft?.value ?? accepted
   const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
   const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(value)
@@ -82,6 +83,7 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeec
       <p className="xmimo-qq-hint">{t('qq.limitsHint')}</p>
       <p className="xmimo-qq-hint">{t('qq.ruleHint')}</p>
     </section>
+    <QqbotVoicePicker value={value.qqbotVoices ?? []} settings={resolved} disabled={disabled} t={t} onChange={voices => edit('qqbotVoices', voices)} />
     <section aria-label={t('qq.memory')}>
       <div className="xmimo-qq-heading"><h4>{t('qq.memory')}</h4></div>
       <p className="xmimo-qq-hint">{t('qq.memoryHint')}</p>

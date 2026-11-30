@@ -207,6 +207,65 @@ for (const provider of ['xiaomi', 'doubao']) test(`QQ can retry a failed ${provi
   })
 })
 
+test('a selected QQ voice falls back to the saved voice only before delivery', async () => {
+  await withXiaomi(async ({ service, requests, settings }) => {
+    const sent = [], agent = { id: 'qq-selected', session: { header: {} } }
+    service.registerDelivery({ id: 'qqbot', format: 'wav', async send(audio) { sent.push(audio); return { adapter: 'qqbot' } } })
+    const speech = new SessionSpeech(service, {}, {
+      delivery: 'qqbot', defaultMode: 'manual', maxAutoCharacters: 0, maxDurationMs: 0, sourceControlled: true,
+      voiceForTurn: async () => ({ selection: { provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '茉莉' } }),
+    }, () => {}, () => {})
+    try {
+      await speech.say(agent, { text: '你好，[轻笑]世界。' })
+      assert.equal(sent.length, 1)
+      assert.deepEqual(requests.map(request => request.audio.voice), ['茉莉', settings.voice])
+      const fallback = requests[1].messages.at(-1).content
+      assert.ok(fallback.includes('默认音色') && fallback.includes('你好') && fallback.includes('世界'))
+      assert.ok(!fallback.includes('轻笑'))
+      assert.equal(settings.voice, '冰糖')
+    } finally { await speech.dispose() }
+  }, (_req, res, body) => {
+    res.setHeader('content-type', 'application/json')
+    if (body.audio.voice === '茉莉') { res.statusCode = 503; res.end(JSON.stringify({ error: 'voice unavailable' })) }
+    else res.end(JSON.stringify({ choices: [{ message: { audio: { data: wav().toString('base64') } } }] }))
+  })
+})
+
+test('QQ voice fallback never retries a partially sent passage or an uncertain send', async () => {
+  let requestCount = 0
+  await withXiaomi(async ({ service, requests, settings }) => {
+    settings.maxTextLength = 4
+    const sent = [], agent = { id: 'qq-partial', session: { header: {} } }
+    service.registerDelivery({ id: 'qqbot', format: 'wav', async send(audio) { sent.push(audio); return { adapter: 'qqbot' } } })
+    const speech = new SessionSpeech(service, {}, {
+      delivery: 'qqbot', defaultMode: 'manual', maxAutoCharacters: 0, maxDurationMs: 0, sourceControlled: true,
+      voiceForTurn: async () => ({ selection: { provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '茉莉' } }),
+    }, () => {}, () => {})
+    try {
+      await assert.rejects(speech.say(agent, { text: '第一句。第二句。' }))
+      assert.equal(sent.length, 1)
+      assert.ok(requests.length >= 2)
+      assert.ok(requests.every(request => request.audio.voice === '茉莉'))
+    } finally { await speech.dispose() }
+  }, (_req, res) => {
+    requestCount++
+    res.setHeader('content-type', 'application/json')
+    if (requestCount > 1) { res.statusCode = 503; res.end(JSON.stringify({ error: 'unavailable' })) }
+    else res.end(JSON.stringify({ choices: [{ message: { audio: { data: wav().toString('base64') } } }] }))
+  })
+
+  await withXiaomi(async ({ service, requests }) => {
+    const agent = { id: 'qq-unknown-send', session: { header: {} } }
+    service.registerDelivery({ id: 'qqbot', format: 'wav', async send() { throw new Error('unknown delivery outcome') } })
+    const speech = new SessionSpeech(service, {}, {
+      delivery: 'qqbot', defaultMode: 'manual', maxAutoCharacters: 0, maxDurationMs: 0, sourceControlled: true,
+      voiceForTurn: async () => ({ selection: { provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '茉莉' } }),
+    }, () => {}, () => {})
+    try { await assert.rejects(speech.say(agent, { text: '只发一次。' })); assert.equal(requests.length, 1) }
+    finally { await speech.dispose() }
+  })
+})
+
 test('validation rejects empty or excessive text before spending a provider request', async () => {
   await withXiaomi(async ({ service, requests, settings }) => {
     settings.maxTextLength = 3

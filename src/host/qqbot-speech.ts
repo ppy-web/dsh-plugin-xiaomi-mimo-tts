@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { RUN_CODE_NAME, type ToolStep } from '@deepseek-ai/dsh-tools'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import type { SpeechDeliveryResult, SpeechRequest } from '../host-api.js'
 import { observeSpeech, qqSpeechPolicy, registerSpeak, speechOwner } from '../speech-agent.js'
@@ -8,9 +9,14 @@ import type { QqIdentityReader } from './qqbot-identity.js'
 import { QQBOT_FILE_TOOL } from './qqbot-delivery-signal.js'
 import { qqbotSendTool } from './qqbot-media.js'
 import { TtsProviderError } from './provider-error.js'
+import { qqCompanionNamespace } from './qqbot-identity.js'
+import { QqVoiceStore } from './qqbot-voice-store.js'
+import { QqVoices, type QqVoiceInput } from './qqbot-voices.js'
 
 interface QqbotSpeech {
   admitted(agent: Agent, turn?: number): boolean
+  visible(agent: Agent): boolean
+  voicePrompt(agent: Agent, toolStep?: ToolStep): string
   say(agent: Agent, request: SpeechRequest): Promise<SpeechDeliveryResult>
 }
 
@@ -22,8 +28,16 @@ export const QQ_PRESET_ID = 'qq-speech-assistant'
 
 export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): void {
   const speech = ctx.speechSynthesis
-  const input = new WeakMap<Agent, { turn: number; candidate: boolean; pending?: Promise<boolean> }>()
-  const session = observeSpeech(ctx, qqSpeechPolicy(ctx, true), { accepts: (agent, source) => agent.session === source, global: true })
+  const input = new WeakMap<Agent, { turn: number; candidate: boolean; verifiedKey?: string; pending?: Promise<boolean> }>()
+  const policy = qqSpeechPolicy(ctx, true)
+  let voices: QqVoices
+  policy.voiceForTurn = (agent, turn, signal) => voices.resolve(agent, turn, signal)
+  const session = observeSpeech(ctx, policy, { accepts: (agent, source) => agent.session === source, global: true })
+  voices = new QqVoices(new QqVoiceStore(qqCompanionNamespace(ctx, 'speech-delivery-qqbot')), identity, speech,
+    () => ctx.get('qqbotSpeechRules')?.current().voices ?? [],
+    (agent, turn) => ctx.agents.get(agent.id) === agent && session.admitted(agent) && session.admitted(agent, turn),
+    provider => provider.startsWith('external:') || ctx.get('qqbotSpeechRules')?.current().providers?.[provider as 'xiaomi' | 'doubao' | 'fish' | 'breeze'] !== false)
+  ctx.effect(() => () => voices.dispose())
   const available = (agent: Agent) => session.admitted(agent) && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
   const lifecycle = new AbortController()
   ctx.effect(() => () => lifecycle.abort())
@@ -44,8 +58,6 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     }
     return session.say(agent, request)
   }
-  ctx.provide('qqbotSpeech', { admitted: (agent, turn) => session.admitted(agent, turn), say })
-
   const recordInput = (agent: Agent, turn: number, message: { source: { kind: string } }): boolean => {
     const existing = input.get(agent)
     if (agent.session.header.origin === 'subagent' || (existing?.turn ?? -1) > turn) return false
@@ -55,16 +67,20 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     if (existing?.turn === turn) {
       if (isRpcUser) {
         existing.candidate = false
+        delete existing.verifiedKey
         delete existing.pending
         session.revoke(agent, turn)
-      } else if (isPlainQqUser && !existing.candidate) {
+      } else if (isPlainQqUser) {
+        const route = identity.inspectSync(agent.id)
         existing.candidate = true
-        delete existing.pending
+        if (route.kind === 'qqbot') existing.verifiedKey = route.identity.key
+        else delete existing.verifiedKey
       }
       return existing.candidate
     }
     // QQBot 0.5.x submits a plain user message; the DSH Web/API prompt carries rpcId.
-    input.set(agent, { turn, candidate: isPlainQqUser })
+    const route = isPlainQqUser ? identity.inspectSync(agent.id) : undefined
+    input.set(agent, { turn, candidate: isPlainQqUser, ...(route?.kind === 'qqbot' ? { verifiedKey: route.identity.key } : {}) })
     return isPlainQqUser
   }
 
@@ -73,9 +89,44 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     registerSpeak(ctx, (request, exec) => say(speechOwner(exec), request), true, speakRegistry)
     ctx.tools.include(speakRegistry)
   }
-  const syncSpeak = (agent: Agent): void => {
-    speakRegistry?.set(agent, available(agent) ? ['speak'] : [])
+  const voiceRegistry = new AgentToolRegistry()
+  voiceRegistry.register({
+    name: 'qqbot_voice',
+    description: 'List or choose the voices allowed by the QQ relay owner. Use the ID from the current voice catalog or call list. Select scope turn for this reply only, or conversation for future replies in this QQ private chat or group. Reset with the same scope to use the Host default. Never guess an ID; ask the user if names are ambiguous. Select before speaking; automatic and speak delivery both use the selection.',
+    parameters: { type: 'object', properties: {
+      action: { type: 'string', enum: ['list', 'status', 'select', 'reset'] },
+      scope: { type: 'string', enum: ['turn', 'conversation'] },
+      voiceId: { type: 'string', maxLength: 200 },
+    }, required: ['action'], additionalProperties: false },
+    output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
+    async execute(args, exec) {
+      const agent = speechOwner(exec)
+      if (!available(agent)) await admit(agent, AbortSignal.any([exec.signal, lifecycle.signal]))
+      const turn = input.get(agent)?.turn
+      if (turn === undefined) throw new TtsProviderError('qqbot-voice-unavailable')
+      return voices.execute(agent, turn, args as QqVoiceInput, exec.signal)
+    },
+  })
+  ctx.tools.include(voiceRegistry)
+  const visible = (agent: Agent): boolean => {
+    const claimed = input.get(agent)
+    return !!claimed?.candidate && !!claimed.verifiedKey && agent.session.header.origin !== 'subagent'
+      && ctx.agents.get(agent.id) === agent && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
   }
+  const syncSpeak = (agent: Agent): void => {
+    speakRegistry?.set(agent, visible(agent) ? ['speak'] : [])
+    voiceRegistry.set(agent, visible(agent) ? ['qqbot_voice'] : [])
+  }
+  const voicePrompt = (agent: Agent, toolStep?: ToolStep): string => {
+    if (!visible(agent)) return ''
+    const declared = toolStep?.agent === agent
+      ? toolStep.declarations.some(tool => tool.name === 'qqbot_voice' || tool.name === RUN_CODE_NAME)
+      : !!ctx.tools.get('qqbot_voice', agent) || !!ctx.tools.get(RUN_CODE_NAME, agent)
+    if (!declared) return ''
+    return '当前 QQ 会话可选音色（仅包含已启用且可用的声音）：' + JSON.stringify(voices.catalog())
+      + '\n用户明确指定声音时，在 speak 或最终回复之前调用 qqbot_voice 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。'
+  }
+  ctx.provide('qqbotSpeech', { admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, say })
 
   // Remember claimed inputs in this turn before the loop resolves its tool set.
   // A QQ steer arriving mid-turn during a desktop-started turn switches ownership
@@ -97,7 +148,7 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
       syncSpeak(agent)
     }
   }, { global: true })
-  ctx.on('agent/disposed', ({ agent }) => { input.delete(agent) })
+  ctx.on('agent/disposed', ({ agent }) => { input.delete(agent); voices.release(agent) })
   async function admit(agent: Agent, signal: AbortSignal): Promise<boolean> {
     signal.throwIfAborted()
     if (available(agent)) {
@@ -161,14 +212,19 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     child.systemPrompt.context({
       name: 'xiaomi:qqbot-speech', order: 310, required: true, interpolate: false,
       text: ({ agent, toolStep }) => {
-        if (!agent || !available(agent)) return ''
+        if (!agent || !visible(agent)) return ''
         const automatic = speech.isAutomaticDeliveryEnabled('qqbot')
         const speak = toolStep !== undefined && toolStep.agent === agent
           ? toolStep.declarations.find(tool => tool.name === 'speak')
           : ctx.tools.get('speak', agent)
         return (automatic ? 'QQ 会自动朗读本轮的最终回复。普通聊天直接输出正文。' : '')
           + (speak ? '用户要求语音时直接调用 speak，把完整语音正文放在 text，不要先发文字铺垫。自动朗读开启时，用户明确指定语气、情绪或方言也可调用 speak，并传入 speechInstruction。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。' : '')
+          + '用户指定音色时，按可用音色列表先调用 qqbot_voice 选择，再朗读；自动朗读和 speak 都会使用选择。'
       },
+    })
+    child.systemPrompt.context({
+      name: 'xiaomi:qqbot-voice-catalog', order: 311, required: true, interpolate: false,
+      text: ({ agent, toolStep }) => agent ? voicePrompt(agent, toolStep) : '',
     })
   })
 }

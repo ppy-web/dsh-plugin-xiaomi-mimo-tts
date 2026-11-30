@@ -23,6 +23,8 @@ export { QqCompanion } from './host/qqbot-companion.js'
 export { QqMemoryStore, parseQqIdentity } from './host/qqbot-memory.js'
 export { QqIdentityReader, resolveQqbotHome } from './host/qqbot-identity.js'
 export { QqMemoryAdmin } from './host/qqbot-memory-admin.js'
+export { QqVoiceStore } from './host/qqbot-voice-store.js'
+export { QqVoices } from './host/qqbot-voices.js'
 export { DEFAULT_WHALE_PERSONA } from './types/whale.js'
 
 export const name = 'speech-delivery-qqbot'
