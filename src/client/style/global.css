@@ -215,6 +215,12 @@
   vertical-align: middle;
 }
 
+:is(.xmimo-tts-details, .xmimo-tts-broadcast, .xmimo-tts-studio-module, .xmimo-tts-sound-effects) .xmimo-ui-module-title > span:not(.xmimo-ui-module-subtitle) {
+  font-family: 'Xmimo Voice Studio', ui-rounded, system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+}
+
 .xmimo-ui-module-subtitle {
   color: var(--xmimo-ui-text-muted);
   font-size: 12px;
@@ -263,18 +269,16 @@
 
 /* Interactive summaries sit beside a trigger whose hit area fills the header. */
 .xmimo-ui-interactive-heading {
+  width: 100%;
   min-height: 26px;
 }
 
 .xmimo-ui-module-title-toggle {
   box-sizing: border-box;
-  position: absolute;
-  z-index: 1;
-  inset: 0;
   width: 100%;
   border: 0;
   border-radius: calc(var(--xmimo-ui-module-radius) - 1px);
-  padding: var(--xmimo-ui-module-padding);
+  padding: 0;
   color: inherit;
   background: transparent;
   font: inherit;
@@ -282,6 +286,13 @@
   display: flex;
   align-items: flex-start;
   cursor: pointer;
+}
+
+.xmimo-ui-module-title-toggle::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
 }
 
 .xmimo-ui-module-head {
@@ -329,8 +340,7 @@
   white-space: nowrap;
 }
 
-:is(.xmimo-tts-details, .xmimo-tts-broadcast, .xmimo-tts-studio-module, .xmimo-tts-sound-effects) .xmimo-ui-module-toggle,
-:is(.xmimo-tts-details, .xmimo-tts-broadcast, .xmimo-tts-studio-module, .xmimo-tts-sound-effects) .xmimo-ui-module-title-toggle {
+:is(.xmimo-tts-details, .xmimo-tts-broadcast, .xmimo-tts-studio-module, .xmimo-tts-sound-effects) .xmimo-ui-module-toggle {
   padding-block: 12px;
 }
 
