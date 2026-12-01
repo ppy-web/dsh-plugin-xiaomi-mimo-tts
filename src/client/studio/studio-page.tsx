@@ -25,6 +25,7 @@ export interface StudioPageProps {
   volume: number
   settings: ResolvedTtsSettings
   savedMossEnabled?: boolean
+  savedDirectorModeEnabled?: boolean
   sampleText?: string | undefined
   tab?: StudioTabId
   initialTab?: StudioTabId
@@ -41,6 +42,7 @@ export function StudioPage({
   volume,
   settings,
   savedMossEnabled = settings.mossEnabled,
+  savedDirectorModeEnabled = settings.directorModeEnabled,
   sampleText,
   tab: controlledTab,
   initialTab = 'scripts',
@@ -214,10 +216,10 @@ export function StudioPage({
                 <RiFileTextLine size={15} aria-hidden="true" />
                 <span>{t('studio.copyDirectorPrompt')}</span>
               </Button>
-              <Button type="button" variant="primary" size="sm" disabled={launchingDirector} onClick={() => { void writeWithDsh() }}>
+              {savedDirectorModeEnabled ? <Button type="button" variant="primary" size="sm" disabled={launchingDirector} onClick={() => { void writeWithDsh() }}>
                 <RiSparkling2Line size={15} aria-hidden="true" />
                 <span>{t(launchingDirector ? 'studio.writingWithDsh' : 'studio.writeWithDsh')}</span>
-              </Button>
+              </Button> : null}
             </div>
           ) : null}
         </div>

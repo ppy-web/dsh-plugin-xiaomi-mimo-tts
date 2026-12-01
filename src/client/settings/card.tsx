@@ -601,6 +601,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       volume={voiceVolume}
       settings={{ ...resolvedSettingsSnapshot(scope.getSnapshot()), ...draft }}
       savedMossEnabled={snapshot.mossEnabled}
+      savedDirectorModeEnabled={snapshot.directorModeEnabled}
       sampleText={previewText}
       tab={studioTab}
       onTabChange={next => { studioWorkspaceStore.setOpenTab(next) }}

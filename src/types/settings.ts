@@ -28,6 +28,7 @@ export interface TtsSettings {
   showFeatureGuide?: boolean
   acceptExternalProviders?: boolean
   avoidHostReadAloud?: boolean
+  directorModeEnabled?: boolean
   voiceRecognitionService?: boolean
   voiceSynthesisService?: boolean
   qqbotEnabled?: boolean
@@ -99,6 +100,7 @@ export interface ResolvedTtsSettings {
   showFeatureGuide: boolean
   acceptExternalProviders: boolean
   avoidHostReadAloud: boolean
+  directorModeEnabled: boolean
   voiceRecognitionService: boolean
   voiceSynthesisService: boolean
   qqbotEnabled: boolean
@@ -169,6 +171,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   showFeatureGuide: true,
   acceptExternalProviders: true,
   avoidHostReadAloud: true,
+  directorModeEnabled: true,
   voiceRecognitionService: true,
   voiceSynthesisService: true,
   qqbotEnabled: false,

@@ -130,6 +130,25 @@ function replayDirectorState(session: Session): DirectorSessionState {
   return { active, entered }
 }
 
+/** Follow the saved Host setting without restarting the plugin or other Studio services. */
+export function manageStudioDirectorCommand(ctx: Context, enabled: () => boolean, subscribe: (update: () => void) => () => void): void {
+  ctx.effect(() => {
+    let remove: (() => void) | undefined
+    const update = (): void => {
+      if (enabled()) {
+        if (!remove) remove = registerStudioDirectorCommand(ctx)
+      } else {
+        const previous = remove
+        remove = undefined
+        previous?.()
+      }
+    }
+    const unsubscribe = subscribe(update)
+    try { update() } catch (error) { unsubscribe(); throw error }
+    return () => { unsubscribe(); remove?.(); remove = undefined }
+  }, 'xiaomi-mimo-tts: studio director command')
+}
+
 /**
  * Declare the Host `/director` slash command alongside progressive-disclosure
  * Studio tools and conditional director system prompt sections.
