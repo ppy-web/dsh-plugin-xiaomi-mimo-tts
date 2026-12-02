@@ -149,6 +149,9 @@ export function StudioTasksTab({
             </span>
             <strong>{task.title}</strong>
             <small className="xmimo-studio-task-meta">
+              {task.origin?.kind === 'novel'
+                ? <span>{t('studio.tasks.novelOrigin').replace('{book}', () => task.origin?.bookTitle || task.title)}</span>
+                : null}
               <time dateTime={timestamp.toISOString()}>{dateFormat.format(timestamp)}</time>
               {completed && task.durationMs !== undefined ? <span>{historyTime(task.durationMs / 1000)}</span> : null}
               {completed && task.audioSize ? <span>WAV · {historyFileSize(task.audioSize)}</span> : null}

@@ -19,6 +19,7 @@ import { PcmQueue } from './pcm-queue.js'
 import { PassportRecognition } from '../passport/recognition.js'
 import { HostSpeechStudioService } from './studio-service.js'
 import { StudioDiskStore } from './studio-store.js'
+import type { StudioLlmRoute } from './studio-chapter-adapter.js'
 import type { ExternalSpeechConfigurationChange, SpeechProviderId } from '../host-api.js'
 import type { QqbotVoice } from '../types/qqbot-voice.js'
 import { isSupportedTtsApiKey } from '../types/settings.js'
@@ -406,12 +407,19 @@ export class HostSpeechService implements SpeechSynthesisService {
 }
 
 export default class SpeechHost {
-  constructor(ctx: Context, config: { current: () => ResolvedTtsSettings; updates?: (listener: () => void) => (() => void) }) {
+  constructor(ctx: Context, config: {
+    current: () => ResolvedTtsSettings
+    updates?: (listener: () => void) => (() => void)
+    chapterModel?: () => StudioLlmRoute | undefined
+  }) {
     const service = new HostSpeechService(config.current)
     ctx.provide('speechSynthesis', service)
     const profileBase = (ctx.get('profileContext') as { dir?: string } | undefined)?.dir ?? ctx.get('loader')?.config.baseUrl
     const store = profileBase ? StudioDiskStore.forProfile(profileBase) : new StudioDiskStore()
-    const studio = new HostSpeechStudioService(service, config.current, store, undefined, message => ctx.logger.warn(message))
+    const studio = new HostSpeechStudioService(service, config.current, store, undefined, message => ctx.logger.warn(message), {
+      getLlm: () => ctx.get('llm'),
+      getDefaultModel: () => config.chapterModel?.() ?? ctx.get('agentDefaultModel')?.currentSelection(),
+    })
     ctx.provide('speechStudio', studio)
     const recognition = new PassportRecognition(config.current)
     ctx.provide('passportRecognition', recognition)

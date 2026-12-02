@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import { stat } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { open, stat } from 'node:fs/promises'
 import {
   BREEZE_TTS_MODEL,
   DOUBAO_TTS_MODELS,
@@ -25,6 +25,13 @@ import type {
   ResolvedTtsSettings,
   StudioLine,
   StudioLineInput,
+  StudioAdHocVoiceDesign,
+  StudioChapterAdaptationInput,
+  StudioChapterAdaptationEvent,
+  StudioOriginMetadata,
+  StudioReadinessSnapshot,
+  StudioRoleLineAudio,
+  StudioRoleLineRequest,
   StudioRole,
   StudioRoleInput,
   StudioRoleProvider,
@@ -36,18 +43,23 @@ import type {
   TtsProvider,
 } from '../shared.js'
 import { materializeStudioScript } from '../text/studio-script-parser.js'
-import type { SpeechSynthesisService, StudioDirectorReceipt } from '../host-api.js'
+import type { SpeechCapabilities, SpeechStudioService, SpeechSynthesisService, StudioDirectorReceipt } from '../host-api.js'
+import { abortable } from './abortable.js'
 import { synthesizeMoss } from './moss.js'
 import { TtsProviderError } from './provider-error.js'
 import { StudioDiskStore, studioLineCacheKey } from './studio-store.js'
 import type { StudioDirectorRecord, StudioRecords } from './studio-store.js'
-import { decodeWavMono16, stitchWavSegments } from './wav-stitcher.js'
+import { decodeWavMono16, encodeWavMono16, stitchWavSegments } from './wav-stitcher.js'
+import { readyRoleOf, VOICE_DESIGN_MODEL } from './studio-role-profile.js'
+import { streamStudioChapter } from './studio-chapter-adapter.js'
+import type { StudioChapterRuntime } from './studio-chapter-adapter.js'
 
 export interface StudioStartTaskInput {
   scriptId?: string
   title?: string
   lines?: StudioLineInput[]
   autoStart?: boolean
+  origin?: StudioOriginMetadata
 }
 
 export interface StudioImportScriptInput {
@@ -60,6 +72,44 @@ export interface StudioImportScriptInput {
 
 const SAFE_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/u
 const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/u
+
+function cleanOrigin(input: StudioOriginMetadata | undefined): StudioOriginMetadata | undefined {
+  if (!input) return
+  if (input.kind === 'manual') return { kind: 'manual' }
+  if (input.kind !== 'novel' || typeof input.bookKey !== 'string' || !input.bookKey.trim()
+    || input.bookKey.length > 4096 || input.chapterIndex === undefined || !Number.isSafeInteger(input.chapterIndex) || input.chapterIndex < 0) {
+    throw new TtsProviderError('invalid-request', 'Invalid Studio novel origin.', 400)
+  }
+  const { bookKey, chapterIndex, bookTitle, chapterTitle, chapterContentHash } = input
+  return {
+    kind: 'novel', bookKey, chapterIndex,
+    ...(typeof bookTitle === 'string' ? { bookTitle: bookTitle.trim().slice(0, 200) } : {}),
+    ...(typeof chapterTitle === 'string' ? { chapterTitle: chapterTitle.trim().slice(0, 200) } : {}),
+    ...(typeof chapterContentHash === 'string' && /^[a-f0-9]{64}$/u.test(chapterContentHash) ? { chapterContentHash } : {}),
+  }
+}
+
+function cleanVoiceDesign(input: StudioAdHocVoiceDesign): StudioAdHocVoiceDesign {
+  const name = typeof input.name === 'string' ? input.name.trim().slice(0, 60) : ''
+  const voiceDesignPrompt = typeof input.voiceDesignPrompt === 'string' ? input.voiceDesignPrompt.trim().slice(0, 500) : ''
+  if (!name || !voiceDesignPrompt) throw new TtsProviderError('voice-required', 'Enter a name and Xiaomi voice design prompt.', 400)
+  return {
+    name, voiceDesignPrompt,
+    ...(typeof input.color === 'string' && SAFE_COLOR_PATTERN.test(input.color) ? { color: input.color } : {}),
+    ...(typeof input.speechInstruction === 'string' && input.speechInstruction.trim()
+      ? { speechInstruction: input.speechInstruction.trim().slice(0, 300) } : {}),
+    ...(input.voiceRate !== undefined ? { voiceRate: normalizeVoiceRate(input.voiceRate) } : {}),
+  }
+}
+
+function designedRole(id: string, design: StudioAdHocVoiceDesign): StudioRole {
+  return {
+    id, name: design.name, color: design.color ?? pickStudioRoleColor(0),
+    provider: 'xiaomi', model: VOICE_DESIGN_MODEL, voice: '', voiceDesignPrompt: design.voiceDesignPrompt,
+    ...(design.speechInstruction ? { speechInstruction: design.speechInstruction } : {}),
+    voiceRate: design.voiceRate ?? 1, createdAt: 0, updatedAt: 0,
+  }
+}
 
 function cleanId(id?: string): string {
   if (id !== undefined) {
@@ -95,12 +145,34 @@ function studioTaskLine(line: StudioLine, role: StudioRole): StudioTaskLine {
     voiceRate: role.voiceRate,
     text: line.text,
     pauseAfterMs: line.pauseAfterMs,
+    ...(line.sourceParagraphIndex === undefined ? {} : { sourceParagraphIndex: line.sourceParagraphIndex }),
+    ...(line.sourceSpeaker === undefined ? {} : { sourceSpeaker: line.sourceSpeaker }),
     status: 'pending',
   }
 }
 
 function studioPlaybackRate(line: StudioTaskLine): number {
   return TTS_PROVIDERS.some(provider => provider === line.provider && usesCloudVoiceRate(provider)) ? 1 : line.voiceRate
+}
+
+function studioEffectiveRole(role: StudioRole, requested: string | undefined, capabilities: SpeechCapabilities, settings: ResolvedTtsSettings): StudioRole {
+  const ready = readyRoleOf(role, capabilities, settings)
+  if (!ready.ready) throw new TtsProviderError(ready.unavailableReason ?? 'studio-provider-unavailable', undefined, 409)
+  const engine = role.provider.startsWith('external:') ? capabilities.engine : undefined
+  const selection = engine?.selection
+  const model = engine?.models?.find(item => item.id === (role.model || selection?.model))
+  const accepts = (instruction: string | undefined) => ready.supportsSpeechInstruction && !!instruction
+    && (!model?.instructions || model.instructions.some(entry => entry.id === instruction))
+  const proposed = requested?.trim().slice(0, 300)
+  const instruction = accepts(proposed) ? proposed : accepts(role.speechInstruction) ? role.speechInstruction
+    : role.model || role.voice ? undefined : selection?.speechInstruction
+  const selected = {
+    ...role,
+    ...(model && selection ? { model: role.model || selection.model, voice: role.voice || selection.voice } : {}),
+  }
+  if (instruction) selected.speechInstruction = instruction
+  else delete selected.speechInstruction
+  return selected
 }
 
 interface StudioRun {
@@ -111,7 +183,7 @@ interface StudioRun {
   finish: () => void
 }
 
-export class HostSpeechStudioService {
+export class HostSpeechStudioService implements SpeechStudioService {
   private roles: StudioRole[] = []
   private scripts: StudioScript[] = []
   private tasks: StudioTask[] = []
@@ -127,6 +199,7 @@ export class HostSpeechStudioService {
   private active: StudioRun | undefined
   private changes: Promise<void> = Promise.resolve()
   private readonly listeners = new Set<() => void>()
+  private readonly lifetime = new AbortController()
 
   constructor(
     private readonly speech: SpeechSynthesisService,
@@ -134,6 +207,7 @@ export class HostSpeechStudioService {
     private readonly store = new StudioDiskStore(),
     private readonly synthesizeMossAudio: typeof synthesizeMoss = synthesizeMoss,
     private readonly warn: (message: string) => void = () => {},
+    private readonly chapterRuntime: StudioChapterRuntime = {},
   ) {}
 
   subscribe = (listener: () => void): (() => void) => {
@@ -229,6 +303,38 @@ export class HostSpeechStudioService {
       maxStorageBytes: this.store.maxStorageBytes,
       storageRoot: this.store.root,
     })
+  }
+
+  async readiness(): Promise<StudioReadinessSnapshot> {
+    await this.ensureLoaded()
+    const settings = resolveTtsSettings(this.currentSettings())
+    const capabilities = this.speech.capabilities()
+    const roles = this.roles.map(role => readyRoleOf(role, capabilities, settings))
+    const readyRoleCount = roles.filter(role => role.ready).length
+    const route = this.chapterRuntime.getDefaultModel?.()
+    return {
+      ready: readyRoleCount > 0,
+      readyRoleCount, totalEnabledRoleCount: roles.filter(({ role }) => role.enabled !== false).length,
+      ...(readyRoleCount ? {} : { unavailableReason: 'studio-no-ready-roles' }),
+      hasVoiceDesign: readyRoleOf(designedRole('adhoc', { name: 'Voice Design', voiceDesignPrompt: 'Narrate clearly' }), capabilities, settings).ready,
+      hasLlmAdapter: !!(this.chapterRuntime.getLlm?.() && route?.provider && route.model),
+      directorModeEnabled: settings.directorModeEnabled,
+      roles,
+    }
+  }
+
+  async listReadyRoles() {
+    return (await this.readiness()).roles.filter(role => role.ready)
+  }
+
+  async *streamChapterAdaptation(input: StudioChapterAdaptationInput): AsyncIterable<StudioChapterAdaptationEvent> {
+    const signal = this.signalFor(input.signal)
+    signal.throwIfAborted()
+    yield* streamStudioChapter({ ...input, signal }, await abortable(this.readiness(), signal), this.chapterRuntime)
+  }
+
+  private signalFor(signal?: AbortSignal): AbortSignal {
+    return signal ? AbortSignal.any([signal, this.lifetime.signal]) : this.lifetime.signal
   }
 
   private findDirectorRequest(requestId: string): StudioDirectorRecord | undefined {
@@ -450,7 +556,7 @@ export class HostSpeechStudioService {
     })
   }
 
-  private normalizeLines(inputs: readonly StudioLineInput[], roles = this.roles): StudioLine[] {
+  private normalizeLines(inputs: readonly StudioLineInput[], roles = this.roles, previous: readonly StudioLine[] = []): StudioLine[] {
     if (!Array.isArray(inputs) || inputs.length === 0) {
       throw new TtsProviderError('studio-lines-required', 'Add at least one script line.', 400)
     }
@@ -458,10 +564,14 @@ export class HostSpeechStudioService {
       throw new TtsProviderError('studio-line-limit-exceeded', `A script may contain at most ${STUDIO_MAX_LINES_PER_SCRIPT} lines.`, 413)
     }
     const roleIds = new Set(roles.map(role => role.id))
+    const oldLines = new Map(previous.map(line => [line.id, line]))
     return inputs.map(item => {
       if (!item || typeof item !== 'object') throw new TtsProviderError('invalid-request', 'Invalid script line.', 400)
       const roleId = typeof item.roleId === 'string' ? item.roleId.trim() : ''
-      if (!roleId || !roleIds.has(roleId)) throw new TtsProviderError('studio-role-not-found', 'Line references an unknown Studio role.', 400)
+      const old = item.id ? oldLines.get(item.id) : undefined
+      const design = item.adHocVoiceDesign ?? (old && old.roleId === roleId ? old.adHocVoiceDesign : undefined)
+      if (!roleId || (!roleIds.has(roleId) && !design)) throw new TtsProviderError('studio-role-not-found', 'Line references an unknown Studio role.', 400)
+      if (design) cleanId(roleId)
       const text = typeof item.text === 'string' ? item.text.trim() : ''
       if (!text) throw new TtsProviderError('text-required', 'Line text cannot be empty.', 400)
       if (Array.from(text).length > STUDIO_MAX_LINE_CHARACTERS) {
@@ -470,12 +580,22 @@ export class HostSpeechStudioService {
       const speechInstruction = typeof item.speechInstruction === 'string' && item.speechInstruction.trim()
         ? item.speechInstruction.trim().slice(0, 300)
         : undefined
+      const sourceParagraphIndex = item.sourceParagraphIndex ?? (old && old.text === text ? old.sourceParagraphIndex : undefined)
+      const speaker = item.sourceSpeaker ?? old?.sourceSpeaker
+      const sourceSpeaker = speaker && typeof speaker.key === 'string' && typeof speaker.name === 'string'
+        && typeof speaker.color === 'string' && SAFE_COLOR_PATTERN.test(speaker.color)
+        ? { key: speaker.key.slice(0, 80), name: speaker.name.slice(0, 60), color: speaker.color }
+        : undefined
       return {
         id: cleanId(item.id),
         roleId,
         text,
         ...(speechInstruction ? { speechInstruction } : {}),
         pauseAfterMs: normalizeStudioPauseMs(item.pauseAfterMs, STUDIO_DEFAULT_PAUSE_MS),
+        ...(sourceParagraphIndex !== undefined && Number.isSafeInteger(sourceParagraphIndex) && sourceParagraphIndex >= 0
+          ? { sourceParagraphIndex } : {}),
+        ...(sourceSpeaker ? { sourceSpeaker } : {}),
+        ...(design ? { adHocVoiceDesign: cleanVoiceDesign(design) } : {}),
       }
     })
   }
@@ -488,7 +608,8 @@ export class HostSpeechStudioService {
     if (!existing && this.scripts.length >= STUDIO_MAX_SCRIPTS) {
       throw new TtsProviderError('studio-script-limit-exceeded', 'Maximum number of Studio scripts reached.', 409)
     }
-    const lines = this.normalizeLines(input.lines, roles)
+    const lines = this.normalizeLines(input.lines, roles, existing?.lines)
+    const origin = cleanOrigin(input.origin ?? existing?.origin)
     const now = Date.now()
     const description = typeof input.description === 'string' && input.description.trim()
       ? input.description.trim().slice(0, 240)
@@ -497,6 +618,7 @@ export class HostSpeechStudioService {
       id,
       title,
       ...(description ? { description } : {}),
+      ...(origin ? { origin } : {}),
       lines,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -557,34 +679,9 @@ export class HostSpeechStudioService {
         const existing = request.recordings.find(recording => recording.scriptId === input.scriptId)
         if (existing) return structuredClone(this.findTask(existing.taskId))
       }
-      if (this.tasks.length >= STUDIO_MAX_TASKS) {
-        throw new TtsProviderError('studio-task-limit-exceeded', 'Delete old Studio tasks before starting new ones.', 409)
-      }
       const script = input.scriptId ? this.scripts.find(item => item.id === input.scriptId) : undefined
       if (input.scriptId && !script) throw new TtsProviderError('studio-script-not-found', 'Studio script not found.', 404)
-      if (!script && !input.lines) throw new TtsProviderError('invalid-request', 'Provide a scriptId or lines to start a Studio task.', 400)
-      const lines = script?.lines ?? this.normalizeLines(input.lines!)
-      if (!lines.length) throw new TtsProviderError('studio-lines-required', 'Add at least one script line.', 400)
-      const title = (typeof input.title === 'string' ? input.title.trim().slice(0, 80) : '') || script?.title || '未命名剧集'
-      const roles = new Map(this.roles.map(role => [role.id, role]))
-      const taskLines = lines.map(line => {
-        const role = roles.get(line.roleId)
-        if (!role) throw new TtsProviderError('studio-role-not-found', 'Assign every line to an existing Studio role before recording.', 400)
-        return studioTaskLine(line, role)
-      })
-      const now = Date.now()
-      const task: StudioTask = {
-        id: randomUUID(),
-        ...(script ? { scriptId: script.id } : {}),
-        title,
-        status: input.autoStart === false ? 'paused' : 'queued',
-        createdAt: now,
-        updatedAt: now,
-        totalLines: taskLines.length,
-        completedLines: 0,
-        failedLines: 0,
-        lines: taskLines,
-      }
+      const task = this.prepareTask(input, script)
       await this.commit({
         tasks: [task, ...this.tasks],
         ...(request && script ? this.directorRequestChange({
@@ -596,6 +693,59 @@ export class HostSpeechStudioService {
     })
     if (task.status === 'queued') this.kickWorker()
     return task
+  }
+
+  private prepareTask(input: StudioStartTaskInput, script?: StudioScript): StudioTask {
+    if (this.tasks.length >= STUDIO_MAX_TASKS) {
+      throw new TtsProviderError('studio-task-limit-exceeded', 'Delete old Studio tasks before starting new ones.', 409)
+    }
+    if (!script && !input.lines) throw new TtsProviderError('invalid-request', 'Provide a scriptId or lines to start a Studio task.', 400)
+    const lines = script?.lines ?? this.normalizeLines(input.lines!)
+    if (!lines.length) throw new TtsProviderError('studio-lines-required', 'Add at least one script line.', 400)
+    const title = (typeof input.title === 'string' ? input.title.trim().slice(0, STUDIO_MAX_SCRIPT_TITLE_LENGTH) : '') || script?.title || '未命名剧集'
+    const origin = cleanOrigin(script?.origin ?? input.origin)
+    const roles = new Map(this.roles.map(role => [role.id, role]))
+    const capabilities = origin?.kind === 'novel' ? this.speech.capabilities() : undefined
+    const settings = resolveTtsSettings(this.currentSettings())
+    const taskLines = lines.map(line => {
+      const role = line.adHocVoiceDesign ? designedRole(line.roleId, line.adHocVoiceDesign) : roles.get(line.roleId)
+      if (!role) throw new TtsProviderError('studio-role-not-found', 'Assign every line to an existing Studio role before recording.', 400)
+      if (capabilities) {
+        const { speechInstruction, ...source } = line
+        return studioTaskLine(source, studioEffectiveRole(role, speechInstruction, capabilities, settings))
+      }
+      return studioTaskLine(line, role)
+    })
+    const now = Date.now()
+    return {
+      id: randomUUID(),
+      ...(script ? { scriptId: script.id } : {}),
+      ...(origin ? { origin } : {}),
+      title,
+      status: input.autoStart === false ? 'paused' : 'queued',
+      createdAt: now, updatedAt: now,
+      totalLines: taskLines.length,
+      completedLines: 0,
+      failedLines: 0,
+      lines: taskLines,
+    }
+  }
+
+  async saveAndStartArchive(input: StudioScriptInput): Promise<{ script: StudioScript; task: StudioTask }> {
+    const result = await this.mutate(async () => {
+      const origin = cleanOrigin(input.origin)
+      if (origin?.kind !== 'novel') throw new TtsProviderError('invalid-request', 'A novel origin is required for a chapter archive.', 400)
+      const id = 'novel-' + createHash('sha256').update(JSON.stringify([origin, input.lines])).digest('hex')
+      const saved = this.scripts.find(script => script.id === id)
+      const existing = saved && this.tasks.find(task => task.scriptId === id && task.status !== 'canceled')
+      if (saved && existing) return structuredClone({ script: saved, task: existing })
+      const { script, scripts } = saved ? { script: saved, scripts: this.scripts } : this.prepareScript({ ...input, id, origin })
+      const task = this.prepareTask({}, script)
+      await this.commit({ scripts, tasks: [task, ...this.tasks] })
+      return structuredClone({ script, task })
+    })
+    if (result.task.status === 'queued') this.kickWorker()
+    return result
   }
 
   private stopRun(run: StudioRun, mode: 'pause' | 'cancel'): void {
@@ -712,6 +862,50 @@ export class HostSpeechStudioService {
     return { path, size: info.size, task: structuredClone(task) }
   }
 
+  async findCompletedTaskByOrigin(bookKey: string, chapterIndex: number, chapterContentHash?: string): Promise<StudioTask | undefined> {
+    await this.ensureLoaded()
+    const matches = this.tasks.filter(({ status, origin }) => status === 'completed' && origin?.kind === 'novel'
+      && origin.bookKey === bookKey && origin.chapterIndex === chapterIndex
+      && (chapterContentHash === undefined || chapterContentHash === origin.chapterContentHash))
+      .sort((a, b) => (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt))
+    for (const task of matches) {
+      if (await stat(this.store.outputPath(task.id)).then(info => info.isFile(), () => false)) return structuredClone(task)
+    }
+  }
+
+  async getTaskLineAudio(taskId: string, lineIndex: number): Promise<Buffer> {
+    await this.ensureLoaded()
+    const task = this.findTask(taskId)
+    const line = task.lines[lineIndex]
+    const unavailable = () => new TtsProviderError('studio-audio-unavailable', 'Studio line audio is not available.', 404)
+    if (!line || line.status !== 'completed' || task.status === 'canceled') throw unavailable()
+    if (task.status !== 'completed') {
+      const wav = await this.store.readLineCache(taskId, lineIndex, studioLineCacheKey(line))
+      if (wav) return stitchWavSegments([{ wav, pauseAfterMs: 0, speed: studioPlaybackRate(line) }]).wav
+    }
+    const archive = await this.getTaskAudioFile(taskId)
+    const archivedLine = archive.task.lines[lineIndex]
+    if (archivedLine?.startMs === undefined || archivedLine.durationMs === undefined) throw unavailable()
+    const file = await open(archive.path, 'r')
+    try {
+      // Studio archives use the canonical PCM header produced by encodeWavMono16.
+      const header = Buffer.alloc(44)
+      if ((await file.read(header, 0, header.length, 0)).bytesRead !== header.length
+        || header.toString('ascii', 36, 40) !== 'data') throw unavailable()
+      const sampleRate = header.readUInt32LE(24)
+      if (sampleRate < 16_000 || sampleRate > 48_000) throw unavailable()
+      const start = Math.round(sampleRate * archivedLine.startMs / 1000)
+      const frames = Math.min(Math.floor((archive.size - header.length) / 2) - start,
+        Math.max(1, Math.round(sampleRate * archivedLine.durationMs / 1000)))
+      if (start < 0 || frames <= 0) throw unavailable()
+      const samples = Buffer.alloc(frames * 2)
+      if ((await file.read(samples, 0, samples.length, header.length + start * 2)).bytesRead !== samples.length) throw unavailable()
+      return encodeWavMono16(new Int16Array(samples.buffer, samples.byteOffset, frames), sampleRate)
+    } finally {
+      await file.close()
+    }
+  }
+
   private kickWorker(): void {
     if (this.worker !== null || this.disposed) return
     this.worker = this.runWorkerLoop().then(
@@ -738,7 +932,56 @@ export class HostSpeechStudioService {
     return stitchWavSegments([{ wav, pauseAfterMs: 0, speed: studioPlaybackRate(selected) }]).wav
   }
 
+  private async prepareRoleLine(request: StudioRoleLineRequest) {
+    const signal = this.signalFor(request.signal)
+    signal.throwIfAborted()
+    await abortable(this.ensureLoaded(), signal)
+    if (!request.adHocVoiceDesign && !request.roleId) throw new TtsProviderError('studio-role-not-found', undefined, 404)
+    const role = request.adHocVoiceDesign
+      ? designedRole('adhoc', cleanVoiceDesign(request.adHocVoiceDesign))
+      : this.roles.find(item => item.id === request.roleId)
+    if (!role) throw new TtsProviderError('studio-role-not-found', undefined, 404)
+    const settings = resolveTtsSettings(this.currentSettings())
+    const capabilities = this.speech.capabilities()
+    const text = typeof request.text === 'string' ? request.text.trim() : ''
+    if (!text) throw new TtsProviderError('text-required', undefined, 400)
+    if (Array.from(text).length > STUDIO_MAX_LINE_CHARACTERS) throw new TtsProviderError('text-too-long', undefined, 413)
+    const external = role.provider.startsWith('external:')
+    const engine = external ? capabilities.engine : undefined
+    const selectedRole = studioEffectiveRole(role, request.speechInstruction, capabilities, settings)
+    const line = studioTaskLine({ id: 'line', roleId: role.id, text, pauseAfterMs: 0 }, selectedRole)
+    const mp3 = role.provider !== 'moss' && studioPlaybackRate(line) === 1 && capabilities.formats.includes('mp3')
+      && (!external || engine?.formats.includes('mp3'))
+    const format = request.format === 'mp3' && mp3 ? 'mp3' : 'wav'
+    const endpoint = role.provider === 'xiaomi' ? settings.baseURL : role.provider === 'moss' ? settings.mossBaseURL : undefined
+    const voiceFingerprint = createHash('sha256').update(JSON.stringify([
+      line.provider, line.model, line.voice, line.voiceDesignPrompt, line.speechInstruction, line.voiceRate,
+      format, endpoint, engine?.configurationId, engine?.revision, engine ? this.instanceId : undefined,
+    ])).digest('hex')
+    return { line, signal, format, voiceFingerprint } as const
+  }
+
+  async roleLineFingerprint(request: StudioRoleLineRequest): Promise<string> {
+    return (await this.prepareRoleLine(request)).voiceFingerprint
+  }
+
+  async synthesizeRoleLine(request: StudioRoleLineRequest): Promise<StudioRoleLineAudio> {
+    const { line, signal, format, voiceFingerprint } = await this.prepareRoleLine(request)
+    const data = await abortable(this.synthesizeLineAudio(line, signal, format), signal)
+    signal.throwIfAborted()
+    if (format === 'mp3') return { data, format, contentType: 'audio/mpeg', voiceFingerprint, roleVoiceRateApplied: true }
+    const stitched = stitchWavSegments([{ wav: data, pauseAfterMs: 0, speed: studioPlaybackRate(line) }])
+    return {
+      data: stitched.wav, format, contentType: 'audio/wav', durationMs: stitched.durationMs,
+      voiceFingerprint, roleVoiceRateApplied: true,
+    }
+  }
+
   private async synthesizeLineWav(line: StudioTaskLine, signal: AbortSignal): Promise<Buffer> {
+    return this.synthesizeLineAudio(line, signal, 'wav')
+  }
+
+  private async synthesizeLineAudio(line: StudioTaskLine, signal: AbortSignal, format: 'wav' | 'mp3'): Promise<Buffer> {
     if (line.provider === 'moss') {
       const settings = resolveTtsSettings(this.currentSettings())
       if (!settings.mossEnabled) throw new TtsProviderError('moss-disabled', 'Enable MOSS local voice before recording MOSS roles.', 409)
@@ -752,7 +995,7 @@ export class HostSpeechStudioService {
       })
     }
 
-    const request = { text: line.text, provider: line.provider, format: 'wav' as const, signal }
+    const request = { text: line.text, provider: line.provider, format, signal }
     if (line.provider.startsWith('external:')) {
       const selection = line.model || line.voice || line.speechInstruction
       return (await this.speech.synthesize({
@@ -819,9 +1062,72 @@ export class HostSpeechStudioService {
     await this.updateStorage()
   }
 
+  private async recordLines(task: StudioTask, run: StudioRun): Promise<Buffer[]> {
+    const { signal } = run.controller
+    const buffers: Buffer[] = []
+    const pending = task.lines.map((line, index) => ({ line, index }))
+    const active = new Map<StudioRoleProvider, Promise<void>>()
+    const record = async (line: StudioTaskLine, index: number) => {
+      const key = studioLineCacheKey(line)
+      let wav = await this.store.readLineCache(task.id, index, key)
+      if (wav) {
+        try { decodeWavMono16(wav) }
+        catch {
+          await this.store.clearLineCache(task.id, index)
+          wav = null
+        }
+      }
+      signal.throwIfAborted()
+      if (!wav) {
+        await this.serialize(async () => {
+          signal.throwIfAborted()
+          line.status = 'running'
+          task.updatedAt = Date.now()
+          await this.commitTask(task)
+        })
+        signal.throwIfAborted()
+        wav = await abortable(this.synthesizeLineWav(line, signal), signal)
+        decodeWavMono16(wav)
+      }
+      const audio = wav
+      await this.serialize(async () => {
+        signal.throwIfAborted()
+        if (line.status === 'running') {
+          // The storage limit measures all lines. Keep that check and the file write serialized.
+          await this.store.writeLineCache(task.id, index, key, audio)
+          await this.updateStorage()
+        }
+        buffers[index] = audio
+        if (line.status === 'completed') return
+        line.status = 'completed'
+        delete line.errorCode
+        task.completedLines = task.lines.filter(item => item.status === 'completed').length
+        task.updatedAt = Date.now()
+        await this.commitTask(task)
+      })
+    }
+    while (pending.length && !signal.aborted) {
+      const next = pending.findIndex(({ line }) => !active.has(line.provider))
+      if (next === -1 || active.size >= 2) {
+        await Promise.race(active.values())
+        continue
+      }
+      const { line, index } = pending.splice(next, 1)[0]!
+      const job = record(line, index).catch(error => {
+        if (signal.aborted) return
+        line.status = 'failed'
+        line.errorCode = error instanceof TtsProviderError ? error.code : 'speech-synthesis-failed'
+        run.controller.abort(error)
+      }).finally(() => { active.delete(line.provider) })
+      active.set(line.provider, job)
+    }
+    await Promise.all(active.values())
+    signal.throwIfAborted()
+    return buffers
+  }
+
   private async processTask(task: StudioTask, run: StudioRun): Promise<void> {
     const { signal } = run.controller
-    let currentLine: StudioTaskLine | undefined
     let stagedOutput = false
     try {
       signal.throwIfAborted()
@@ -829,41 +1135,7 @@ export class HostSpeechStudioService {
       task.updatedAt = Date.now()
       await this.serialize(() => this.commitTask(task))
 
-      const buffers: Buffer[] = []
-      for (const [index, line] of task.lines.entries()) {
-        signal.throwIfAborted()
-        currentLine = line
-        const key = studioLineCacheKey(line)
-        let wav = await this.store.readLineCache(task.id, index, key)
-        if (wav) {
-          try { decodeWavMono16(wav) }
-          catch {
-            await this.store.clearLineCache(task.id, index)
-            wav = null
-          }
-        }
-        signal.throwIfAborted()
-        if (!wav) {
-          line.status = 'running'
-          task.updatedAt = Date.now()
-          await this.serialize(() => this.commitTask(task))
-          signal.throwIfAborted()
-          wav = await this.synthesizeLineWav(line, signal)
-          signal.throwIfAborted()
-          decodeWavMono16(wav)
-          await this.store.writeLineCache(task.id, index, key, wav)
-          await this.updateStorage()
-        }
-        buffers.push(wav)
-        if (line.status !== 'completed') {
-          line.status = 'completed'
-          delete line.errorCode
-          task.completedLines = task.lines.filter(item => item.status === 'completed').length
-          task.updatedAt = Date.now()
-          await this.serialize(() => this.commitTask(task))
-        }
-        currentLine = undefined
-      }
+      const buffers = await this.recordLines(task, run)
 
       signal.throwIfAborted()
       const stitched = stitchWavSegments(task.lines.map((line, index) => ({
@@ -899,11 +1171,12 @@ export class HostSpeechStudioService {
       await this.serialize(async () => {
         if (stagedOutput) await this.cleanFiles(() => this.store.removeTaskOutput(task.id))
         const stop = run.stop
-        const code = error instanceof TtsProviderError ? error.code : currentLine ? 'speech-synthesis-failed' : 'studio-stitch-failed'
-        if (currentLine && currentLine.status !== 'completed') {
-          currentLine.status = stop ? 'pending' : 'failed'
-          if (stop) delete currentLine.errorCode
-          else currentLine.errorCode = code
+        const code = error instanceof TtsProviderError ? error.code
+          : task.lines.find(line => line.status === 'failed')?.errorCode ?? 'studio-stitch-failed'
+        for (const line of task.lines) {
+          if (line.status !== 'running' && !(stop && line.status === 'failed')) continue
+          line.status = 'pending'
+          delete line.errorCode
         }
         task.status = stop === 'cancel' ? 'canceled' : stop === 'pause' ? 'paused' : 'failed'
         if (stop) delete task.errorCode
@@ -928,6 +1201,7 @@ export class HostSpeechStudioService {
   dispose(): Promise<void> {
     if (this.disposal) return this.disposal
     this.disposed = true
+    this.lifetime.abort(new TtsProviderError('speech-service-disposed', undefined, 503))
     if (this.active) this.stopRun(this.active, 'pause')
     return this.disposal = this.finishDisposal()
   }

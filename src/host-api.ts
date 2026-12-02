@@ -12,21 +12,15 @@ import type {
   StudioTask,
   StudioTaskLine,
   StudioTaskStatus,
+  StudioChapterAdaptationInput,
+  StudioChapterAdaptationEvent,
+  StudioReadyRole,
+  StudioReadinessSnapshot,
+  StudioRoleLineAudio,
+  StudioRoleLineRequest,
 } from './types/studio.js'
 
-export type {
-  StudioLine,
-  StudioLineInput,
-  StudioRole,
-  StudioRoleInput,
-  StudioRoleProvider,
-  StudioScript,
-  StudioScriptInput,
-  StudioSnapshot,
-  StudioTask,
-  StudioTaskLine,
-  StudioTaskStatus,
-}
+export type * from './types/studio.js'
 
 export { TtsProviderError } from './host/provider-error.js'
 
@@ -282,6 +276,14 @@ export interface SpeechStudioService {
   deleteTask(taskId: string): Promise<void>
   previewLine(input: StudioLineInput, signal: AbortSignal): Promise<Buffer>
   getTaskAudioFile(taskId: string): Promise<{ path: string; size: number; task: StudioTask }>
+  readiness(): Promise<StudioReadinessSnapshot>
+  listReadyRoles(): Promise<StudioReadyRole[]>
+  roleLineFingerprint(request: StudioRoleLineRequest): Promise<string>
+  synthesizeRoleLine(request: StudioRoleLineRequest): Promise<StudioRoleLineAudio>
+  streamChapterAdaptation(input: StudioChapterAdaptationInput): AsyncIterable<StudioChapterAdaptationEvent>
+  saveAndStartArchive(input: StudioScriptInput): Promise<{ script: StudioScript; task: StudioTask }>
+  findCompletedTaskByOrigin(bookKey: string, chapterIndex: number, chapterContentHash?: string): Promise<StudioTask | undefined>
+  getTaskLineAudio(taskId: string, lineIndex: number): Promise<Buffer>
 }
 
 declare module '@deepseek-ai/cordis' {

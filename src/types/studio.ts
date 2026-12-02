@@ -62,6 +62,9 @@ export interface StudioLine {
   text: string
   speechInstruction?: string
   pauseAfterMs: number
+  sourceParagraphIndex?: number
+  sourceSpeaker?: StudioSourceSpeaker
+  adHocVoiceDesign?: StudioAdHocVoiceDesign
 }
 
 export interface StudioLineInput {
@@ -70,12 +73,27 @@ export interface StudioLineInput {
   text: string
   speechInstruction?: string
   pauseAfterMs?: number
+  sourceParagraphIndex?: number
+  sourceSpeaker?: StudioSourceSpeaker
+  adHocVoiceDesign?: StudioAdHocVoiceDesign
 }
+
+export interface StudioOriginMetadata {
+  kind: 'manual' | 'novel'
+  bookKey?: string
+  bookTitle?: string
+  chapterIndex?: number
+  chapterTitle?: string
+  chapterContentHash?: string
+}
+
+export interface StudioSourceSpeaker { key: string; name: string; color: string }
 
 export interface StudioScript {
   id: string
   title: string
   description?: string
+  origin?: StudioOriginMetadata
   lines: StudioLine[]
   createdAt: number
   updatedAt: number
@@ -85,6 +103,7 @@ export interface StudioScriptInput {
   id?: string
   title: string
   description?: string
+  origin?: StudioOriginMetadata
   lines: StudioLineInput[]
 }
 
@@ -104,6 +123,8 @@ export interface StudioTaskLine {
   voiceRate: number
   text: string
   pauseAfterMs: number
+  sourceParagraphIndex?: number
+  sourceSpeaker?: StudioSourceSpeaker
   status: StudioTaskLineStatus
   durationMs?: number
   startMs?: number
@@ -114,6 +135,7 @@ export interface StudioTaskLine {
 export interface StudioTask {
   id: string
   scriptId?: string
+  origin?: StudioOriginMetadata
   title: string
   status: StudioTaskStatus
   createdAt: number
@@ -138,6 +160,109 @@ export interface StudioSnapshot {
   maxStorageBytes: number
   storageRoot?: string
 }
+
+export type StudioVoiceGender = 'female' | 'male' | 'neutral'
+export type StudioVoiceAge = 'child' | 'youth' | 'adult' | 'elder'
+
+export interface StudioRoleProfile {
+  gender: StudioVoiceGender
+  age: StudioVoiceAge
+  isNarrator: boolean
+  tags: string[]
+}
+
+export interface StudioReadyRole {
+  role: StudioRole
+  ready: boolean
+  unavailableReason?: string
+  supportsSpeechInstruction: boolean
+  supportsAudioTags: boolean
+  profile: StudioRoleProfile
+}
+
+export interface StudioReadinessSnapshot {
+  ready: boolean
+  readyRoleCount: number
+  totalEnabledRoleCount: number
+  unavailableReason?: string
+  hasVoiceDesign: boolean
+  hasLlmAdapter: boolean
+  directorModeEnabled: boolean
+  roles: StudioReadyRole[]
+}
+
+export interface StudioAdHocVoiceDesign {
+  name: string
+  voiceDesignPrompt: string
+  color?: string
+  speechInstruction?: string
+  voiceRate?: number
+}
+
+export interface StudioRoleLineRequest {
+  roleId?: string
+  adHocVoiceDesign?: StudioAdHocVoiceDesign
+  text: string
+  speechInstruction?: string
+  format?: 'wav' | 'mp3'
+  signal?: AbortSignal
+}
+
+export interface StudioRoleLineAudio {
+  data: Buffer
+  format: 'wav' | 'mp3'
+  contentType: string
+  durationMs?: number
+  voiceFingerprint: string
+  roleVoiceRateApplied: boolean
+}
+
+export interface StudioChapterCastEntry {
+  speakerKey: string
+  displayName: string
+  aliases?: string[]
+  gender?: StudioVoiceGender
+  age?: StudioVoiceAge
+  styleHint?: string
+  roleId: string
+  adHocVoiceDesignPrompt?: string
+  color: string
+  locked?: boolean
+}
+
+export interface StudioChapterAdaptationInput {
+  bookTitle?: string
+  chapterTitle?: string
+  paragraphs: readonly string[]
+  startParagraph?: number
+  endParagraph?: number
+  precedingContext?: readonly string[]
+  existingCast?: readonly StudioChapterCastEntry[]
+  narratorRoleId?: string
+  strategy?: 'auto' | 'llm' | 'heuristic'
+  llmRoute?: { provider: string; model: string }
+  signal?: AbortSignal
+}
+
+export interface StudioChapterCue {
+  index: number
+  paragraphIndex: number
+  speakerKey: string
+  roleName: string
+  roleId: string
+  adHocVoiceDesignPrompt?: string
+  roleColor: string
+  text: string
+  speechInstruction?: string
+  pauseAfterMs: number
+  fallback?: boolean
+}
+
+export type StudioChapterAdaptationEvent =
+  | { type: 'cast'; cast: StudioChapterCastEntry[] }
+  | { type: 'cue'; cue: StudioChapterCue }
+  | { type: 'degraded'; reason: string }
+  | { type: 'done'; totalCues: number; strategyUsed: 'llm' | 'heuristic' }
 
 export function pickStudioRoleColor(index: number): string {
   return STUDIO_ROLE_COLORS[((index % STUDIO_ROLE_COLORS.length) + STUDIO_ROLE_COLORS.length) % STUDIO_ROLE_COLORS.length]!

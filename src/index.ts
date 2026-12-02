@@ -74,6 +74,8 @@ export const Config = z.object({
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
   avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
+  studioChapterLlmProvider: z.string().max(160).default('').volatile(),
+  studioChapterLlmModel: z.string().max(200).default('').volatile(),
   voiceRecognitionService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceRecognitionService).volatile(),
   voiceSynthesisService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceSynthesisService).volatile(),
   qqbotEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.qqbotEnabled).volatile(),
@@ -220,6 +222,11 @@ export function apply(ctx: Context, config: Config): void {
     host.plugin(SpeechHost, {
       current,
       updates: subscribeEngineUpdates,
+      chapterModel: () => {
+        const provider = config.studioChapterLlmProvider.get().trim()
+        const model = config.studioChapterLlmModel.get().trim()
+        return provider && model ? { provider, model } : undefined
+      },
     })
   })
   ctx.inject(['speechSynthesis'], host => {

@@ -403,3 +403,12 @@ async function configure(selection: ExternalSpeechSelection, { signal }: { signa
 当适配器声明至少两项且支持切换时，顶部卡片按列表顺序循环切换。切换立即保存到适配器，更新引擎版本并取消旧任务；失败保留当前显示并提示重试。旧适配器或单项列表保持只读。现有模型、音色、指令仍使用草稿与保存机制。
 
 切换复用 `configureProvider({ provider, engineRevision, configurationId, signal? })` 与同源 `POST /plugins/xiaomi-mimo-tts/engine-selection`；JSON 为 `{ provider, engineRevision, configurationId }`，不能同时提供 `selection`。原有同源校验、过期版本拒绝、超时和取消规则保持生效。
+
+## 章节演绎与归档
+
+通过 `ctx.get('speechStudio')` 读取可选服务。接入方可以检查下列方法是否存在，以兼容只支持整章批录的版本。类型由 `dsh-xiaomi-tts/host-api` 导出。
+
+- `readiness()` 读取就绪度、角色画像和能力，`listReadyRoles()` 只返回就绪角色。就绪依据本地配置和能力目录。
+- `streamChapterAdaptation(input)` 依次产生角色更新、台词、规则回退信息与完成事件。调用方提供原始段落及窗口，段号与原数组对应。输出按段校验原文，`signal` 可终止在途编排。省略 `llmRoute` 时使用录音棚配置或宿主默认模型。
+- `roleLineFingerprint(request)` 计算生效声线的缓存标识。用 `synthesizeRoleLine(request)` 合成时，回执包括相同指纹和角色基准语速的应用情况，调用方可以把用户倍速施加在播放器上。默认 WAV，在供应商和基准语速允许时可请求 MP3。角色可来自录音棚或请求内的临时小米音色设计。
+- `saveAndStartArchive(input)` 在同次写入中保存来源为 `novel` 的剧本与录制任务，可附原文指纹和每句的段号。相同内容的重复提交返回已有录制。用 `findCompletedTaskByOrigin(bookKey, chapterIndex, chapterContentHash)` 查询成品，用 `getTaskAudioFile(taskId)` 访问整章 WAV。已完成的单句可通过 `getTaskLineAudio(taskId, lineIndex)` 读取。
