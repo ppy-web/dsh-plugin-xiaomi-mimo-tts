@@ -20,6 +20,17 @@
 .xmimo-qq-settings h4 { margin: 0; font-size: 15px; font-weight: 650; }
 .xmimo-qq-hint { margin: 8px 0 14px; color: var(--xmimo-ui-text-muted); }
 .xmimo-qq-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.xmimo-qq-route-status { margin: 14px 0 18px; padding: 12px 14px; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-control-surface); }
+.xmimo-qq-route-status p { margin: 8px 0 0; }
+.xmimo-qq-route-status small, .xmimo-qq-route-status-time { color: var(--xmimo-ui-text-muted); }
+.xmimo-qq-route-status-list { display: grid; gap: 0 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 0; }
+.xmimo-qq-route-status-list > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-route-status-list dt { min-width: 0; }
+.xmimo-qq-route-status-list dd { flex: none; margin: 0; font-weight: 600; }
+.xmimo-qq-route-status-list dd[data-status="missing"] { color: var(--dsw-alias-state-warning-primary, #9a640c); }
+.xmimo-qq-route-status-list dd[data-status="unknown"] { color: var(--xmimo-ui-text-muted); }
+.xmimo-qq-route-status-hint { line-height: 1.6; }
+@container (max-width: 560px) { .xmimo-qq-route-status-list { grid-template-columns: minmax(0, 1fr); } }
 .xmimo-qq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .xmimo-qq-field { display: flex; flex-direction: column; gap: 6px; }
 .xmimo-qq-field > span { font-weight: 550; }

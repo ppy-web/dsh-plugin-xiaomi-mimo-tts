@@ -451,6 +451,53 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     assert.ok(turn.prompt.sections.every(part => !part.text.includes('设计声音')), 'a restricted tool must not be advertised in the system prompt')
     turn.finish()
     liftVoiceRestriction()
+
+    // Status reflects the declarations actually sent for verified QQ replies,
+    // including scoped restrictions and an unchanged header on the next turn.
+    automatic = false
+    const { readQqbotStatus } = await loadClientModule('src/host/qqbot-status.ts')
+    const logHeader = (agent, names) => {
+      const tools = names.map(name => ({ name, description: 'fixture', parameters: { type: 'object', properties: {} } }))
+      agent.session.append('request/header', { reason: 'change', header: { config: { provider: 'test', model: 'test' }, tools } })
+    }
+    assert.equal(readQqbotStatus(ctx).relayReady, true)
+    let liftSenderRestriction
+    await builtIn.ctx.inject(['tools'], child => { liftSenderRestriction = child.tools.restrict({ deny: ['qqbot_send_file'] }) })
+    turn = await start(builtIn)
+    logHeader(builtIn, turn.toolStep.declarations.map(tool => tool.name))
+    turn.finish('受限制的 QQ 回复')
+    let status = readQqbotStatus(ctx)
+    assert.equal(status.sender, 'available', 'global registration remains visible')
+    assert.equal(status.lastTurn.sender, 'missing')
+    assert.equal(status.lastTurn.voice, 'missing')
+    const lastVerified = status.lastTurn
+
+    turn = await start(builtIn, { kind: 'user', rpcId: randomUUID() })
+    logHeader(builtIn, ['run_code'])
+    turn.finish('桌面回复不改变 QQ 状态')
+    assert.deepEqual(readQqbotStatus(ctx).lastTurn, lastVerified)
+
+    liftSenderRestriction()
+    turn = await start(builtIn)
+    logHeader(builtIn, turn.toolStep.declarations.map(tool => tool.name))
+    turn.finish('恢复的 QQ 回复')
+    status = readQqbotStatus(ctx)
+    assert.equal(status.lastTurn.sender, 'available')
+    assert.equal(status.lastTurn.voice, 'available')
+
+    turn = await start(builtIn)
+    turn.finish('复用上一次请求头')
+    status = readQqbotStatus(ctx)
+    assert.equal(status.lastTurn.sender, 'available')
+    assert.equal(status.lastTurn.voice, 'available')
+
+    turn = await start(builtIn)
+    logHeader(builtIn, ['run_code'])
+    turn.finish('程序工具模式的 QQ 回复')
+    status = readQqbotStatus(ctx)
+    assert.equal(status.lastTurn.sender, 'unknown')
+    assert.equal(status.lastTurn.voice, 'unknown')
+
     assert.deepEqual(await readdir(directory), ['model-prefs.json'])
     await plugin.dispose()
     assert.equal(ctx.speechSynthesis.conversationDelivery('qqbot'), undefined)

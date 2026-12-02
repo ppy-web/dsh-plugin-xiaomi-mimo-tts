@@ -40,6 +40,9 @@ export const DEFAULT_MOSS_BASE_URL = 'http://127.0.0.1:18083'
 /** Same-origin route used by the QQ relay settings to inspect and edit QQ memory. */
 export const TTS_QQ_MEMORY_ROUTE = '/plugins/xiaomi-mimo-tts/qq-memory'
 
+/** Read-only diagnostics for QQ voice routing and tool availability. */
+export const TTS_QQ_STATUS_ROUTE = '/plugins/xiaomi-mimo-tts/qq-status'
+
 /** Same-origin route used by the Web client to load the MiMo brand logo. */
 export const TTS_MIMO_LOGO_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/mimo.svg'
 

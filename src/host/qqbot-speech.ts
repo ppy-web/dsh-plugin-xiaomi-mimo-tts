@@ -12,11 +12,13 @@ import { TtsProviderError } from './provider-error.js'
 import { qqCompanionNamespace } from './qqbot-identity.js'
 import { QqVoiceStore } from './qqbot-voice-store.js'
 import { QqVoices, type QqVoiceInput } from './qqbot-voices.js'
+import type { QqLastTurnStatus, QqToolStatus } from '../types/qqbot-status.js'
 
 interface QqbotSpeech {
   admitted(agent: Agent, turn?: number): boolean
   visible(agent: Agent): boolean
   voicePrompt(agent: Agent, toolStep?: ToolStep): string
+  lastTurn(): QqLastTurnStatus | null
   say(agent: Agent, request: SpeechRequest): Promise<SpeechDeliveryResult>
 }
 
@@ -29,6 +31,7 @@ export const QQ_PRESET_ID = 'qq-speech-assistant'
 export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): void {
   const speech = ctx.speechSynthesis
   const input = new WeakMap<Agent, { turn: number; candidate: boolean; verifiedKey?: string; pending?: Promise<boolean> }>()
+  let lastTurn: QqLastTurnStatus | null = null
   const policy = qqSpeechPolicy(ctx, true)
   let voices: QqVoices
   policy.voiceForTurn = (agent, turn, signal) => voices.resolve(agent, turn, signal)
@@ -126,7 +129,7 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     return '当前 QQ 会话可选音色（仅包含已启用且可用的声音）：' + JSON.stringify(voices.catalog())
       + '\n用户明确指定声音时，在 speak 或最终回复之前调用 qqbot_voice 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。'
   }
-  ctx.provide('qqbotSpeech', { admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, say })
+  ctx.provide('qqbotSpeech', { admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, lastTurn: () => lastTurn, say })
 
   // Remember claimed inputs in this turn before the loop resolves its tool set.
   // A QQ steer arriving mid-turn during a desktop-started turn switches ownership
@@ -139,10 +142,19 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     }
   }, { global: true })
   ctx.on('session/event', (source, event) => {
-    if (event.type !== 'turn/start' && event.type !== 'turn/end') return
     const agent = ctx.agents.get(source.id)
     if (!agent || agent.session !== source) return
     const claimed = input.get(agent)
+    if (event.type === 'assistant/message' && claimed?.candidate && claimed.verifiedKey && claimed.turn === event.data.turn) {
+      const route = identity.inspectSync(agent.id)
+      const header = source.requestHeader()
+      if (route.kind === 'qqbot' && route.identity.key === claimed.verifiedKey && header) {
+        const names = new Set(header.tools?.map(tool => tool.name) ?? [])
+        const state = (name: string): QqToolStatus => names.has(name) ? 'available' : names.has(RUN_CODE_NAME) ? 'unknown' : 'missing'
+        lastTurn = { time: event.time, sender: state(QQBOT_FILE_TOOL), voice: state('qqbot_voice') }
+      }
+    }
+    if (event.type !== 'turn/start' && event.type !== 'turn/end') return
     if (claimed && (claimed.turn < event.data.turn || (event.type === 'turn/end' && claimed.turn === event.data.turn))) {
       input.delete(agent)
       syncSpeak(agent)

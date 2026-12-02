@@ -12,6 +12,7 @@ import { loadQqMemory, updateQqMemory, type QqMemoryPeer } from './qqbot-memory.
 import type { WhaleSettings } from '../../types/whale.js'
 import { WhalePersonaSettings } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
+import { QqbotStatusPanel } from './qqbot-status-panel.js'
 
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<TtsSettings>
@@ -66,13 +67,17 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeec
     try { await saveQqSpeechDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') }
     catch { setState('failed') }
   }
-  if (snapshot.status !== 'ready') return <p role="status">{t('qq.unavailable')}</p>
+  if (snapshot.status !== 'ready') return <div className="xmimo-ui-scope xmimo-qq-settings">
+    <QqbotStatusPanel t={t} />
+    <p role="status">{t('qq.unavailable')}</p>
+  </div>
   return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.voice')} onSubmit={event => { event.preventDefault(); void save() }}>
     <section>
       <div className="xmimo-qq-heading"><h4>{t('qq.voice')}</h4>
         <Switch label={t('qq.automatic')} checked={value.qqbotEnabled} disabled={disabled} onChange={enabled => edit('qqbotEnabled', enabled)} />
       </div>
       <p className="xmimo-qq-hint">{t('qq.voiceHint')}</p>
+      <QqbotStatusPanel t={t} />
       <div className="xmimo-qq-grid">
         {(['qqbotMaxAutoCharacters', 'qqbotMaxDurationSeconds'] as const).map(field => <label className="xmimo-qq-field" key={field}>
           <span>{t(field === 'qqbotMaxAutoCharacters' ? 'qq.characters' : 'qq.duration')}</span>
