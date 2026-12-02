@@ -35,6 +35,8 @@ export const FISH_VOICE_PRESETS = [
   { value: '8413d380d1d54f7599d9b68b5cc1faea', name: '纳西妲', language: 'zh' },
   { value: '4753a1ccefa945eda02809ce52970572', name: '钟离', language: 'zh' },
   { value: '20643195c6ed4d60b4fdbe12cb3a6873', name: '流浪者', language: 'zh' },
+  { value: '6d7e170683ef4feb96124ed33a03a418', name: '萧炎', language: 'zh' },
+  { value: 'a2d3cb9fd5b448cf952b66194296baea', name: '萧熏儿', language: 'zh' },
   { value: 'c028181136d145a5b335c3c5c8f6d61f', name: '御姐', language: 'zh' },
   { value: '06b31e4aacb64ff59b4ad2c81f5352c4', name: '魅惑耳语', language: 'zh' },
   { value: '460cc7c87ab34e86af76c0d9cb81caaa', name: '李白', language: 'zh' },
@@ -52,6 +54,12 @@ export const FISH_VOICE_PRESETS = [
   { value: 'aebaa2305aa2452fbdc8f41eec852a79', name: '雷军', language: 'zh' },
   { value: 'e228d9fee8d14bf2b891fa38bd115d0a', name: '余承东', language: 'zh' },
   { value: '918a8277663d476b95e2c4867da0f6a6', name: '蒋介石', language: 'zh' },
+  { value: 'd7f9fafe40de426eac31d938f2bb0a54', name: '刘晓燕', language: 'zh' },
+  { value: '974cff79957e4b96b13256d90df4ff11', name: '舌尖上的中国', language: 'zh' },
+  { value: '2e576989a8f94e888bf218de90f8c19a', name: '李云龙', language: 'zh' },
+  { value: '405736979e244634914add64e37290b0', name: '麦克阿瑟', language: 'zh' },
+  { value: 'e4642e5edccd4d9ab61a69e82d4f8a14', name: '蔡徐坤', language: 'zh' },
+  { value: '54a5170264694bfc8e9ad98df7bd89c3', name: '丁真', language: 'zh' },
 ] as const
 
 /** Display name for a Fish Audio voice ID; blank uses the default system voice. */
