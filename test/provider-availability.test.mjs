@@ -7,14 +7,13 @@ import { loadClientModule } from './helpers/client-modules.mjs'
 
 const { ProviderSettings } = await loadClientModule('src/client/settings/provider-settings.tsx')
 const { SwitchModule } = await loadClientModule('src/client/settings/switch-module.tsx')
-const { engineStateStore } = await loadClientModule('src/client/engine-state.ts')
 
 const externalSwitchProps = { acceptExternalProviders: true, onAcceptExternalProvidersChange() {} }
 
-test('external takeover leaves its opt-out switch and local MOSS available', () => {
+test('external reception leaves the built-in provider switches editable', () => {
   const controls = switches(ProviderSettings({
     ...externalSwitchProps,
-    t: key => key, writable: true, providerLocked: true, doubaoEnabled: true, breezeEnabled: true, mossEnabled: false,
+    t: key => key, writable: true, doubaoEnabled: true, breezeEnabled: true, mossEnabled: false,
     onMossEnabledChange() {}, onProviderEnabledChange() {},
   }))
   const local = controls.find(control => control.props.label === 'settings.mossProvider')
@@ -22,7 +21,7 @@ test('external takeover leaves its opt-out switch and local MOSS available', () 
   assert.equal(local.props.disabled, false)
   assert.equal(external.props.checked, true)
   assert.equal(external.props.disabled, false)
-  for (const control of controls.filter(control => control !== local && control !== external)) assert.equal(control.props.disabled, true)
+  for (const control of controls.filter(control => control !== local && control !== external && control.props.label !== 'XiaoMi Mimo')) assert.equal(control.props.disabled, false)
 })
 
 function switches(node) {
@@ -106,16 +105,8 @@ test('the workbench provider switch stops offering a built-in cycle when only Xi
   assert.doesNotMatch(multiple, /\bdisabled(?:\s|=|>)/)
   assert.match(multiple, /settings\.switchProvider/)
 
-  engineStateStore.accept({ provider: 'external:test', revision: 10, name: 'External one', ready: true,
-    formats: ['wav'], maxTextLength: 1000, streaming: false, configurationSwitchable: true,
-    configurationId: 'first', configurations: [{ id: 'first', name: 'External one' }, { id: 'second', name: 'External two' }] })
-  try {
-    const external = button(renderToStaticMarkup(createElement(SwitchModule, props)))
-    assert.ok(external)
-    assert.doesNotMatch(external, /\bdisabled(?:\s|=|>)/)
-    assert.match(external, /External two/)
-  } finally {
-    engineStateStore.accept({ provider: 'xiaomi', revision: 11, name: 'Xiaomi', ready: true,
-      formats: ['wav'], maxTextLength: 1000, streaming: false })
-  }
+  const external = button(renderToStaticMarkup(createElement(SwitchModule, { ...props, externalAvailable: true, externalName: 'External one' })))
+  assert.ok(external)
+  assert.doesNotMatch(external, /\bdisabled(?:\s|=|>)/)
+  assert.match(external, /External one/)
 })

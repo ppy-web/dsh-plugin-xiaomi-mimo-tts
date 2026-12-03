@@ -1,5 +1,4 @@
 import { isRecord, settingsValueEqual } from './scope.js'
-import { BUILTIN_SETTING_FIELDS } from './save-settings.js'
 import type { DraftChange, DraftChanges, EditableSettingField, SettingField, SettingsValues } from './types.js'
 
 export type DraftSettings = SettingsValues
@@ -105,16 +104,15 @@ export function hasPendingOpenApiToken(changes: DraftChanges, openApiToken: stri
 
 /**
  * Drop the entries a successful save committed. An edit made while that save was
- * in flight replaced its change object and therefore survives, and built-in
- * fields stay untouched while an external engine owns the configuration.
+ * in flight replaced its change object and therefore survives.
  */
-export function pruneDraftEdits(current: DraftEdits, committed: DraftChanges, external: boolean): DraftEdits {
+export function pruneDraftEdits(current: DraftEdits, committed: DraftChanges): DraftEdits {
   const values = { ...current.values }
   const keys = { ...current.keys }
   const changes = { ...current.changes }
   let openApiToken = current.openApiToken
   for (const field of Object.keys(committed) as SettingField[]) {
-    if (current.changes[field] !== committed[field] || (external && BUILTIN_SETTING_FIELDS.has(field))) continue
+    if (current.changes[field] !== committed[field]) continue
     delete changes[field]
     if (field === 'openApiToken') openApiToken = undefined
     else if (isApiKeyField(field)) keys[API_KEY_STATE[field]] = ''

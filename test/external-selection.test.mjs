@@ -9,7 +9,7 @@ import { loadClientModule } from './helpers/client-modules.mjs'
 const { HostSpeechService } = await loadClientModule('src/host/speech-service.ts')
 const { registerEngineRoutes } = await loadClientModule('src/host/engine-routes.ts')
 const { engineStateStore, externalText, externalFallbackText, splitExternalText } = await loadClientModule('src/client/engine-state.ts')
-const { nextExternalConfiguration, switchExternalConfiguration } = await loadClientModule('src/client/settings/external-selection.ts')
+const { saveExternalSelection } = await loadClientModule('src/client/settings/external-selection.ts')
 
 /** An in-memory provider exercising the public contract without a real adapter dependency. */
 function configurableProvider() {
@@ -80,32 +80,21 @@ test('external selection writes cancel old synthesis, retain built-in settings a
   } finally { off(); await service.dispose() }
 })
 
-test('provider card cycles adapter configurations, cancels old audio and preserves built-in settings', async () => {
-  const settings = resolveTtsSettings({ provider: 'doubao' })
+test('external options remain editable while the built-in provider is selected and configuration switching is rejected', async () => {
+  const settings = resolveTtsSettings({ provider: 'doubao', useExternalProvider: false })
   const service = new HostSpeechService(() => settings)
   const adapter = configurableProvider()
-  let started
-  const ready = new Promise(resolve => { started = resolve })
-  adapter.synthesize = () => { started(); return new Promise(() => {}) }
-  const off = service.registerProvider(adapter)
+  const off = service.registerProvider(adapter, { activate: false })
   try {
     const before = service.engineState()
+    assert.equal(before.provider, 'doubao')
     assert.equal(JSON.stringify(before).includes('private-test-key'), false)
-    const next = nextExternalConfiguration(before)
-    assert.equal(next.id, 'secondary')
-    const pending = assert.rejects(service.synthesize({ text: 'pending' }), { code: 'speech-engine-changed' })
-    await ready
-    const after = await service.configureProvider({ provider: adapter.id, engineRevision: before.revision, configurationId: next.id })
-    await pending
-    assert.equal(after.configurationId, 'secondary')
-    assert.equal(after.selection.voice, 'second')
-    assert.equal(nextExternalConfiguration(after).id, 'primary')
-    assert.equal(settings.provider, 'doubao')
-    await assert.rejects(service.configureProvider({ provider: adapter.id, engineRevision: before.revision, configurationId: 'primary' }), { code: 'speech-engine-changed' })
-    await assert.rejects(service.configureProvider({ provider: adapter.id, engineRevision: after.revision, configurationId: 'missing' }), { code: 'external-selection-invalid' })
-    assert.equal(service.engineState().configurationId, 'secondary')
-    assert.equal(nextExternalConfiguration({ ...after, configurations: [next] }), undefined)
-    assert.equal(nextExternalConfiguration({ ...after, configurationSwitchable: false }), undefined)
+    const after = await service.configureProvider({ provider: adapter.id, engineRevision: before.revision,
+      selection: { ...before.external.selection, voice: 'second' } })
+    assert.equal(after.provider, 'doubao')
+    assert.equal(after.external.selection.voice, 'second')
+    await assert.rejects(service.configureProvider({ provider: adapter.id, engineRevision: after.revision, configurationId: 'secondary' }), { code: 'external-option-unsupported' })
+    assert.equal(adapter.getSnapshot().configurationId, 'primary')
   } finally { off(); await service.dispose() }
 })
 
@@ -150,19 +139,14 @@ test('external selection routes reject cross-origin and stale writes, then unreg
     const current = service.engineState()
     const switchBody = { provider: current.provider, engineRevision: current.revision, configurationId: 'secondary' }
     for (const headers of [{}, { origin: 'https://foreign.test' }, { origin, 'sec-fetch-site': 'cross-site' }]) assert.equal((await post(switchBody, headers)).status, 403)
-    assert.equal((await post({ ...switchBody, selection: current.selection })).status, 400)
-    assert.equal((await post({ ...switchBody, configurationId: 'missing' })).status, 400)
+    assert.equal((await post(switchBody)).status, 400)
     engineStateStore.accept(current)
     try {
       const nativeFetch = globalThis.fetch
-      globalThis.fetch = (path, init) => {
-        assert.equal(init.headers['x-dsh-speech-adapter'], '1')
-        return nativeFetch(origin + path, { ...init, headers: { ...init.headers, origin } })
-      }
-      try { await switchExternalConfiguration(current, 'secondary') } finally { globalThis.fetch = nativeFetch }
-      assert.equal(engineStateStore.getSnapshot().engine.configurationId, 'secondary')
-      assert.equal(service.engineState().configurationId, 'secondary')
-      assert.equal((await post(switchBody)).status, 409)
+      globalThis.fetch = (path, init) => nativeFetch(origin + path, { ...init, headers: { ...init.headers, origin } })
+      try { await saveExternalSelection(current, { ...current.selection, voice: 'first' }) } finally { globalThis.fetch = nativeFetch }
+      assert.equal(engineStateStore.getSnapshot().engine.selection.voice, 'first')
+      assert.equal(service.engineState().configurationId, 'primary')
     } finally { engineStateStore.accept({ provider: 'xiaomi', revision: 1, name: 'xiaomi', ready: true, formats: ['wav'], maxTextLength: 1000, streaming: true }) }
     off()
     assert.equal(service.currentProvider(), 'xiaomi')

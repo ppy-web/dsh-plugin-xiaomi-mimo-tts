@@ -1,18 +1,14 @@
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { Button, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import { nextTtsProvider, TTS_PROVIDER_CHARACTER_ASSET_ROUTES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, TTS_TOGGLE_CHARACTER_ASSET_ROUTE } from '../shared.js'
-import type { TtsProvider } from '../../types/providers.js'
+import { nextSelectableProvider, TTS_PROVIDER_CHARACTER_ASSET_ROUTES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, TTS_TOGGLE_CHARACTER_ASSET_ROUTE } from '../shared.js'
+import type { SelectableTtsProvider } from '../../types/providers.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { providerLabelKey } from './provider-label.js'
 import { useHoloHover } from './use-holo-hover.js'
 import { HOLO_RENDERER } from './holo-card-renderer.js'
-import { useEngineState } from '../use-engine-state.js'
-import { externalEngine } from '../engine-state.js'
 import { TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE } from '../shared.js'
-import type { SpeechEngineState } from '../../host-api.js'
-import { nextExternalConfiguration, switchExternalConfiguration } from './external-selection.js'
 import { useSettingsSearch } from './settings-search-context.js'
 import { portraitView, usePortraitManifest } from '../portraits/store.js'
 import type { PortraitView } from '../portraits/store.js'
@@ -78,24 +74,23 @@ function CharacterToggle({ kind, checked, disabled, label, stateLabel, tooltip, 
   </Tooltip>
 }
 
-function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, minimal, writable, switching, customPortrait, onChange, onExternalChange }: {
+function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, minimal, writable, customPortrait, onChange }: {
   t: Translate
-  provider: TtsProvider
+  provider: SelectableTtsProvider
   doubaoEnabled: boolean
   fishEnabled?: boolean
   breezeEnabled: boolean
   minimal: boolean
   writable: boolean
-  switching: boolean
+  externalAvailable: boolean
+  externalName?: string | undefined
   customPortrait: PortraitView | null
-  onChange: (provider: TtsProvider) => void
-  onExternalChange: (engine: SpeechEngineState, configurationId: string) => void
+  onChange: (provider: SelectableTtsProvider) => void
 }): ReactElement {
-  const view = useEngineState()
   const { hide } = useSettingsSearch()
-  const external = externalEngine()
-  const identity = external ? `${external.provider}/${external.configurationId ?? ''}` : provider
-  const image = external ? TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE : TTS_PROVIDER_CHARACTER_ASSET_ROUTES[provider]
+  const external = provider === 'external'
+  const identity = external ? `external/${externalName ?? ''}` : provider
+  const image = provider === 'external' ? TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE : TTS_PROVIDER_CHARACTER_ASSET_ROUTES[provider]
   const [portrait, setPortrait] = useState(() => ({ identity, turns: 0, front: image, back: image }))
   if (portrait.identity !== identity) {
     const turns = portrait.turns + 1
@@ -107,19 +102,17 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
       back: turns % 2 === 1 ? image : portrait.back,
     })
   }
-  const nextProvider = nextTtsProvider(provider, doubaoEnabled, fishEnabled, breezeEnabled)
-  const nextExternal = external ? nextExternalConfiguration(external) : undefined
-  const label = external?.name ?? t(providerLabelKey(provider))
-  const nextLabel = nextExternal?.name ?? t(providerLabelKey(nextProvider))
-  const hasNextProvider = external ? Boolean(nextExternal) : nextProvider !== provider
-  const switchLabel = external && !nextExternal ? `${label} · ${t('settings.externalManaged')}` : hasNextProvider
+  const nextProvider = nextSelectableProvider(provider, doubaoEnabled, fishEnabled, breezeEnabled, externalAvailable)
+  const label = provider === 'external' ? externalName ?? t('settings.acceptExternalProviders') : t(providerLabelKey(provider))
+  const nextLabel = nextProvider === 'external' ? externalName ?? t('settings.acceptExternalProviders') : t(providerLabelKey(nextProvider))
+  const hasNextProvider = nextProvider !== provider
+  const switchLabel = hasNextProvider
     ? `${t('settings.provider')}: ${label} · ${t('settings.switchProvider')}: ${nextLabel}`
     : `${t('settings.provider')}: ${label}`
-  const disabled = !writable || switching || !hasNextProvider || (external !== null && view.status !== 'ready')
+  const disabled = !writable || !hasNextProvider
   const change = (): void => {
     if (disabled) return
-    if (external && nextExternal) onExternalChange(external, nextExternal.id)
-    else onChange(nextProvider)
+    onChange(nextProvider)
   }
   const switchIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4" />
@@ -136,7 +129,6 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
     aria-label={switchLabel}
     title={switchLabel}
     disabled={disabled}
-    aria-busy={switching}
     onClick={change}
   >
     <span>{label}</span>
@@ -155,7 +147,6 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
       data-xmimo-holo-preset="shards"
       aria-label={switchLabel}
       disabled={disabled}
-      aria-busy={switching}
       onClick={change}
     >
       <span className="xmimo-tts-character-control">
@@ -189,39 +180,33 @@ export interface SwitchModuleProps {
   fishEnabled?: boolean
   breezeEnabled: boolean
   t: Translate
-  provider: TtsProvider
+  provider: SelectableTtsProvider
+  externalAvailable?: boolean
+  externalName?: string | undefined
   enabled: boolean
   autoPlay: boolean
   soundEnabled: boolean
   showCustomPortraits?: boolean | undefined
   minimal: boolean
   writable: boolean
-  onProviderChange: (provider: TtsProvider) => void
+  onProviderChange: (provider: SelectableTtsProvider) => void
   onEnabledChange: (next: boolean) => void
   onAutoPlayChange: (next: boolean) => void
   onSoundEnabledChange: (next: boolean) => void
 }
 
-export function SwitchModule({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, enabled, autoPlay, soundEnabled, showCustomPortraits = false, minimal, writable, onProviderChange, onEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
+export function SwitchModule({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable = false, externalName, enabled, autoPlay, soundEnabled, showCustomPortraits = false, minimal, writable, onProviderChange, onEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
   const { result } = useSettingsSearch()
   const portraits = usePortraitManifest()
   const slotPortrait = (slot: Parameters<typeof portraitView>[1]): PortraitView | null => (showCustomPortraits ? portraitView(portraits, slot) : null)
   const rowRef = useHoloHover(!minimal && writable, { tilt: 14, hoverScale: 1.035, holo: HOLO_RENDERER })
-  const [switching, setSwitching] = useState(false)
-  const [switchFailed, setSwitchFailed] = useState(false)
-  const changeExternal = (engine: SpeechEngineState, configurationId: string): void => {
-    setSwitching(true)
-    setSwitchFailed(false)
-    void switchExternalConfiguration(engine, configurationId).catch(() => setSwitchFailed(true)).finally(() => setSwitching(false))
-  }
 
   return <section hidden={result !== null && !result.groups.has('switches')} className={minimal ? 'xmimo-tts-switch-module xmimo-tts-switch-module-minimal' : 'xmimo-tts-switch-module'}>
     <div ref={rowRef} className="xmimo-tts-switch-row xmimo-ui-grid">
       <CharacterToggle kind="voice" checked={enabled} disabled={!writable} label={t(minimal ? 'settings.enabled' : enabled ? 'settings.enabledOnLabel' : 'settings.enabledOffLabel')} stateLabel={t(enabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.voiceToggleTooltip')} customPortrait={slotPortrait('voice')} minimal={minimal} onChange={onEnabledChange} />
       <CharacterToggle kind="autoplay" checked={enabled && autoPlay} disabled={!writable} label={t(minimal ? 'settings.autoPlay' : enabled && autoPlay ? 'settings.autoPlayOnLabel' : 'settings.autoPlayOffLabel')} stateLabel={t(enabled && autoPlay ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.autoPlayToggleTooltip')} customPortrait={slotPortrait('autoplay')} minimal={minimal} onChange={onAutoPlayChange} />
       <CharacterToggle kind="sound" checked={soundEnabled} disabled={!writable} label={t(minimal ? 'settings.soundEffectsTitle' : soundEnabled ? 'settings.soundEffectsOnLabel' : 'settings.soundEffectsOffLabel')} stateLabel={t(soundEnabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.soundToggleTooltip')} customPortrait={slotPortrait('sound')} minimal={minimal} onChange={onSoundEnabledChange} />
-      <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled} minimal={minimal} writable={writable} switching={switching} customPortrait={slotPortrait('provider')} onChange={onProviderChange} onExternalChange={changeExternal} />
+      <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled} externalAvailable={externalAvailable} externalName={externalName} minimal={minimal} writable={writable} customPortrait={slotPortrait('provider')} onChange={onProviderChange} />
     </div>
-    {switchFailed ? <p className="xmimo-tts-failed" role="alert">{t('settings.externalSwitchFailed')}</p> : null}
   </section>
 }

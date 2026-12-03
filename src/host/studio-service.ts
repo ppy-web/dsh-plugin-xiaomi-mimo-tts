@@ -88,6 +88,7 @@ function studioTaskLine(line: StudioLine, role: StudioRole): StudioTaskLine {
     roleName: role.name,
     roleColor: role.color,
     provider: role.provider,
+    ...(role.configurationId ? { configurationId: role.configurationId } : {}),
     model: role.model,
     voice: role.voice,
     ...(role.voiceDesignPrompt ? { voiceDesignPrompt: role.voiceDesignPrompt } : {}),
@@ -316,6 +317,7 @@ export class HostSpeechStudioService {
         name,
         color,
         provider: engine.provider,
+        ...(engine.configurationId ? { configurationId: engine.configurationId } : {}),
         model: engine.selection?.model ?? engine.models?.[0]?.id ?? '',
         voice: engine.selection?.voice ?? engine.models?.[0]?.voices[0]?.id ?? '',
         ...(engine.selection?.speechInstruction ? { speechInstruction: engine.selection.speechInstruction } : {}),
@@ -361,6 +363,7 @@ export class HostSpeechStudioService {
       : previous?.model === model ? previous.voice : fallback
     let voice: string
     let voiceDesignPrompt: string | undefined
+    let configurationId: string | undefined
 
     if (provider === 'xiaomi') {
       if (!model) model = settings.model
@@ -392,8 +395,11 @@ export class HostSpeechStudioService {
       voice = selectVoice(settings.mossVoice)
       if (!voice) throw new TtsProviderError('moss-voice-required', 'Select a MOSS voice.', 400)
     } else {
-      const engine = this.speech.engineState()
-      const selection = engine.provider === provider ? engine.selection : undefined
+      const state = this.speech.engineState()
+      const engine = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
+      const selection = engine?.provider === provider ? engine.selection : undefined
+      configurationId = input.configurationId?.trim() || previous?.configurationId || (engine?.provider === provider ? engine.configurationId : undefined)
+      if (configurationId && configurationId.length > 200) throw new TtsProviderError('invalid-request', undefined, 400)
       if (!model) model = selection?.model ?? ''
       voice = selectVoice(selection?.model === model ? selection.voice : '')
     }
@@ -403,6 +409,7 @@ export class HostSpeechStudioService {
       name,
       color,
       provider,
+      ...(configurationId ? { configurationId } : {}),
       model,
       voice,
       ...(voiceDesignPrompt ? { voiceDesignPrompt } : {}),
@@ -754,12 +761,16 @@ export class HostSpeechStudioService {
 
     const request = { text: line.text, provider: line.provider, format: 'wav' as const, signal }
     if (line.provider.startsWith('external:')) {
+      const engine = this.validateExternalLine(line)
       const selection = line.model || line.voice || line.speechInstruction
+      const model = engine.models?.find(item => item.id === line.model)
+      const instruction = line.speechInstruction ?? ''
+      const allowed = model?.speechInstruction && (!model.instructions || model.instructions.some(item => item.id === instruction))
       return (await this.speech.synthesize({
         ...request,
         ...(line.model ? { model: line.model } : {}),
         ...(line.voice ? { voice: line.voice } : {}),
-        ...(selection ? { speechInstruction: line.speechInstruction ?? '' } : {}),
+        ...(selection ? { speechInstruction: allowed ? instruction : '' } : {}),
       })).data
     }
 
@@ -781,6 +792,17 @@ export class HostSpeechStudioService {
       voiceRate: line.voiceRate,
     })
     return audio.data
+  }
+
+  private validateExternalLine(line: StudioTaskLine) {
+    const state = this.speech.engineState()
+    const engine = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
+    if (!engine || engine.provider !== line.provider || !engine.ready
+      || (engine.configurationId !== undefined && line.configurationId !== engine.configurationId)
+      || (engine.models && !engine.models.some(model => model.id === line.model && model.voices.some(voice => voice.id === line.voice)))) {
+      throw new TtsProviderError('external-provider-unavailable', undefined, 409)
+    }
+    return engine
   }
 
   private async runWorkerLoop(): Promise<void> {
@@ -833,6 +855,7 @@ export class HostSpeechStudioService {
       for (const [index, line] of task.lines.entries()) {
         signal.throwIfAborted()
         currentLine = line
+        if (line.provider.startsWith('external:')) this.validateExternalLine(line)
         const key = studioLineCacheKey(line)
         let wav = await this.store.readLineCache(task.id, index, key)
         if (wav) {

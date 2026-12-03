@@ -1,6 +1,7 @@
 import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, breezeVoiceLabel, fishVoiceLabel } from '../../shared.js'
 import type { ResolvedTtsSettings, StudioRole } from '../../shared.js'
 import type { VoiceIdHistoryKind } from '../settings/voice-id-history.js'
+import { registeredExternalEngine } from '../engine-state.js'
 
 export const CUSTOM_VOICE_DESIGN_OPTION = '__studio_custom_voice_design__'
 
@@ -202,6 +203,12 @@ export function isBuiltinBreezeVoice(id: string): boolean {
 }
 
 export function resolveStudioRoleVoiceLabel(role: StudioRole, library?: StudioVoiceIdLibrary): string {
+  if (role.provider.startsWith('external:')) {
+    const engine = registeredExternalEngine()
+    if (engine?.provider === role.provider && (!role.configurationId || role.configurationId === engine.configurationId)) {
+      return engine.models?.find(model => model.id === role.model)?.voices.find(voice => voice.id === role.voice)?.name ?? role.voice
+    }
+  }
   if (role.provider === 'xiaomi' && role.model === 'mimo-v2.5-tts-voicedesign') {
     return findVoiceDesignPresetByPrompt(role.voiceDesignPrompt)?.label ?? '音色设计'
   }

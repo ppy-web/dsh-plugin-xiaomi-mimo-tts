@@ -16,7 +16,7 @@ import {
   pickStudioRoleColor,
 } from '../../shared.js'
 import type { StudioRole, StudioRoleInput, StudioRoleProvider } from '../../shared.js'
-import { externalEngine } from '../engine-state.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import { hostRoute } from '../host-route.js'
 import type { Translate } from '../localization.js'
 import { LensSlider } from '../settings/controls/lens-slider.js'
@@ -77,7 +77,7 @@ const PROVIDER_DISPLAY: Record<string, string> = {
   moss: 'MOSS-Nano (本地)',
 }
 
-function providerLabel(provider: StudioRoleProvider, external: ReturnType<typeof externalEngine>): string {
+function providerLabel(provider: StudioRoleProvider, external: ReturnType<typeof registeredExternalEngine>): string {
   return provider === external?.provider ? external.name : (PROVIDER_DISPLAY[provider] ?? provider)
 }
 
@@ -104,14 +104,14 @@ function firstAvailableProvider(keyStatuses: StudioProviderKeyMap, mossEnabled: 
     if (resolveStudioProviderAvailability(provider, keyStatuses, mossEnabled).available) return provider
   }
   if (mossEnabled) return 'moss'
-  const ext = externalEngine()
+  const ext = registeredExternalEngine()
   if (ext?.ready) return ext.provider
   return 'xiaomi'
 }
 
 export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, playingRoleId, onSampleRole, onError }: StudioRolesTabProps): ReactElement {
   const mossVoice = settings.mossVoice
-  const external = externalEngine()
+  const external = registeredExternalEngine()
   const editing = useStudioWorkspaceState().roleDraft
   const setEditing = (next: RoleDraft | null): void => { studioWorkspaceStore.setRoleDraft(next) }
   const [voiceSource, setVoiceSource] = useState<'preset' | 'custom'>('preset')
@@ -182,6 +182,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
   const voiceDesign = editing?.provider === 'xiaomi' && editing.model === 'mimo-v2.5-tts-voicedesign'
   const externalModels = editing?.provider === external?.provider ? external?.models : undefined
   const externalVoices = externalModels?.find(model => model.id === editing?.model)?.voices
+  const externalModel = externalModels?.find(model => model.id === editing?.model)
 
   const providerOptions = useMemo<VoiceReadingSelectOption[]>(() => {
     const ids: StudioRoleProvider[] = [...TTS_PROVIDERS]
@@ -240,6 +241,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
       name: role.name,
       color: role.color,
       provider: role.provider,
+      ...(role.configurationId ? { configurationId: role.configurationId } : {}),
       model: role.model,
       voice: role.voice,
       voiceDesignPrompt: role.voiceDesignPrompt ?? '',
@@ -255,9 +257,11 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
     lastPresetVoiceRef.current = ''
     const extModel = external?.selection?.model ?? external?.models?.[0]?.id
     const extVoice = external?.selection?.voice ?? external?.models?.[0]?.voices[0]?.id
+    const { configurationId: _previousConfiguration, ...previous } = editing
     setEditing({
-      ...editing,
+      ...previous,
       provider,
+      ...(provider === external?.provider && external.configurationId ? { configurationId: external.configurationId } : {}),
       model: defaultModelFor(provider, extModel),
       voice: defaultVoiceFor(provider, mossVoice, extVoice),
     })
@@ -275,11 +279,13 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
     setSaving(true)
     setError(null)
     try {
+      const configurationId = editing.configurationId ?? (editing.provider === external?.provider ? external.configurationId : undefined)
       const payload: StudioRoleInput = {
         ...(editing.id ? { id: editing.id } : {}),
         name: editing.name.trim(),
         color: editing.color,
         provider: editing.provider,
+        ...(editing.provider.startsWith('external:') && configurationId ? { configurationId } : {}),
         model: editing.model,
         voice: trimmedVoice,
         ...(voiceDesign ? { voiceDesignPrompt: editing.voiceDesignPrompt.trim() } : {}),
@@ -759,13 +765,17 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
 
           <div className="xmimo-studio-field">
             <label>{t('studio.roles.instruction')}</label>
-            <Input
+            {externalModel?.instructions ? <VoiceReadingSelect label={t('studio.roles.instruction')} value={editing.speechInstruction} disabled={false}
+              options={[{ id: '', label: t('studio.roles.instructionPlaceholder') }, ...externalModel.instructions.map(item => ({ id: item.id, label: item.name }))]}
+              onSelect={value => setEditing({ ...editing, speechInstruction: value })} /> : <Input
               type="text"
               maxLength={300}
               value={editing.speechInstruction}
               placeholder={t('studio.roles.instructionPlaceholder')}
+              disabled={!!externalModels && !externalModel?.speechInstruction}
               onChange={e => setEditing({ ...editing, speechInstruction: e.target.value })}
-            />
+            />}
+            {externalModels && !externalModel?.speechInstruction ? <small>{t('studio.roles.externalInstructionUnsupported')}</small> : null}
           </div>
 
             {editingProviderAvail && !editingProviderAvail.available ? (

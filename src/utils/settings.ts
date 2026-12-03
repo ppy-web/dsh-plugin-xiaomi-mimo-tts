@@ -41,6 +41,7 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     showInHostSettings: resolved.showInHostSettings !== false,
     showFeatureGuide: resolved.showFeatureGuide !== false,
     acceptExternalProviders: resolved.acceptExternalProviders !== false,
+    useExternalProvider: resolved.acceptExternalProviders !== false && resolved.useExternalProvider !== false,
     directorModeEnabled: resolved.directorModeEnabled !== false,
     voiceRecognitionService: resolved.voiceRecognitionService !== false,
     voiceSynthesisService: resolved.voiceSynthesisService !== false,

@@ -23,9 +23,13 @@ test('preview takeover can be switched on and off without losing either configur
     assert.equal(external.configurable, true)
     assert.equal(scope.getSnapshot().value.provider, 'doubao')
     assert.equal(scope.getSnapshot().value.voiceVolume, 0.6)
+    await scope.set('useExternalProvider', false)
+    assert.equal(engineStateStore.getSnapshot().engine.provider, 'doubao')
+    assert.equal(engineStateStore.getSnapshot().engine.external.provider, external.provider)
+    await scope.set('useExternalProvider', true)
 
     const selection = { ...external.selection, voice: 'male_0004_a' }
-    engineStateStore.accept({ ...external, revision: external.revision + 1, selection })
+    engineStateStore.accept({ ...external, revision: external.revision + 1, selection, external: { ...external.external, revision: external.revision + 1, selection } })
     takeover.set(false)
     assert.equal(engineStateStore.getSnapshot().engine.provider, 'doubao')
     assert.equal(scope.getSnapshot().value.voiceVolume, 0.6)

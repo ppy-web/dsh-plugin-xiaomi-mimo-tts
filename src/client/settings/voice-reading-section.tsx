@@ -32,7 +32,7 @@ import { VoiceReadingWarning } from './voice-reading-warning.js'
 import { VoiceReadingProvider } from './voice-reading-provider.js'
 import { VoiceReadingSelect } from './voice-reading-select.js'
 import { useEngineState } from '../use-engine-state.js'
-import { externalEngine } from '../engine-state.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import { readMinimalMode, subscribeMinimalMode } from './minimal-mode.js'
 import { externalReadingModel, externalReadingVoice, saveExternalSelection } from './external-selection.js'
 import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
@@ -93,10 +93,10 @@ const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, d
 })
 
 function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
-  const { enabled, autoPlay, provider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
+  const { enabled, autoPlay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
     doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
     avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds } = resolvedSettingsSnapshot(snapshot)
-  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, provider, doubaoEnabled, fishEnabled, breezeEnabled,
+  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
     doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice,
     voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
 }
@@ -104,7 +104,7 @@ function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
 function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSettings, changes = IDLE_PLUGIN_CHANGES }: VoiceReadingPageProps): ReactElement | null {
   const t = useSettingsTranslation(translate, localeRevision)
   useEngineState()
-  const external = externalEngine()
+  const registeredExternal = registeredExternalEngine()
   const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const snapshot = useSettingsSlice(scope, selectReadingSettings)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
@@ -121,6 +121,8 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
   useEffect(() => { if (writableNow) void writes.flush() }, [writableNow, writes])
   const { patch, failed } = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
   const settings = useMemo(() => resolveTtsSettings({ ...snapshot, ...patch }), [snapshot, patch])
+  const externalAvailable = settings.acceptExternalProviders && registeredExternal !== null
+  const external = externalAvailable && settings.useExternalProvider ? registeredExternal : null
   const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice } = settings
   const source = useMemo(() => buildVoiceReadingVoiceSource({
     provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice,
@@ -185,8 +187,9 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
       <VoiceReadingHeaderActions t={t} openPluginSettings={openPluginSettings} />
     </div>
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
-    <VoiceReadingProvider value={settings.provider} doubaoEnabled={settings.doubaoEnabled} fishEnabled={settings.fishEnabled} breezeEnabled={settings.breezeEnabled} disabled={disabled} t={t} onChange={provider => {
-      writes.write([{ op: 'set', path: ['provider'], value: provider }])
+    <VoiceReadingProvider value={external ? 'external' : settings.provider} externalName={externalAvailable ? registeredExternal?.name : undefined} doubaoEnabled={settings.doubaoEnabled} fishEnabled={settings.fishEnabled} breezeEnabled={settings.breezeEnabled} disabled={disabled} t={t} onChange={provider => {
+      writes.write(provider === 'external' ? [{ op: 'set', path: ['useExternalProvider'], value: true }]
+        : [{ op: 'set', path: ['provider'], value: provider }, ...(registeredExternal ? [{ op: 'set' as const, path: ['useExternalProvider'] as ['useExternalProvider'], value: false }] : [])])
     }} />
     {ready ? <VoiceReadingWarning active={!changing} settings={settings} t={t} openPluginSettings={openPluginSettings} /> : null}
     {ready && !snapshot.writable && <p className="xmimo-voice-reading-notice" role="status">{t('settings.voiceReadingReadOnly')}</p>}

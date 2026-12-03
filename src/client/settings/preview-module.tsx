@@ -12,12 +12,10 @@ import { AudioTagPicker } from './controls/audio-tag-picker.js'
 import { TactileButton } from './controls/tactile-button.js'
 import { VoiceAvatar } from './controls/voice-avatar.js'
 import { ProviderSettings } from './provider-settings.js'
-import type { ExternalSpeechSelection } from '../../host-api.js'
+import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
 import type { AnnouncementSourceId } from '../../types/settings.js'
 import type { OptionalTtsProvider } from '../../types/providers.js'
 import { PREVIEW_PRESETS } from './preview-presets.js'
-import { useEngineState } from '../use-engine-state.js'
-import { externalEngine } from '../engine-state.js'
 import { HistoryDownloads } from '../history/history-list.js'
 import type { SettingsValues, SettingField } from './types.js'
 import type { Translate } from '../localization.js'
@@ -37,6 +35,7 @@ export interface PreviewVoiceSummary {
 }
 
 export interface PreviewModuleProps {
+  external?: SpeechEngineState | null | undefined
   t: Translate
   writable: boolean
   draft: Pick<SettingsValues, typeof BROADCAST_FIELDS[number]>
@@ -66,13 +65,11 @@ export interface PreviewModuleProps {
 }
 
 export function PreviewModule({
-  t, writable, draft, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
+  t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
   onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, voiceSummary,
 }: PreviewModuleProps): ReactElement {
   const { result: search, hide } = useSettingsSearch()
-  useEngineState()
-  const external = externalEngine()
   const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [downloads] = useState(() => new HistoryDownloads())
@@ -205,7 +202,7 @@ export function PreviewModule({
         <small className={status === 'error' ? 'xmimo-tts-failed' : 'xmimo-tts-preview-status'} aria-live="polite">{t(messageKey)}</small>
         {downloadFailed ? <small className="xmimo-tts-failed" role="alert">{t('settings.previewDownloadFailed')}</small> : null}
       </div>
-      <ProviderSettings t={t} writable={writable} providerLocked={external !== null} visibleSettings={search?.visible}
+      <ProviderSettings t={t} writable={writable} visibleSettings={search?.visible}
         doubaoEnabled={draft.doubaoEnabled} fishEnabled={draft.fishEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />

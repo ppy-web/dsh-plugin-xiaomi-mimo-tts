@@ -104,6 +104,17 @@ export interface SpeechEngineState {
   configurationId?: string
   configurations?: { id: string; name: string }[]
   configurationSwitchable?: boolean
+  /** Registered external provider, independent of the default reading engine. */
+  external?: ExternalSpeechEngineState
+}
+
+export interface ExternalSpeechEngineState extends Omit<SpeechEngineState, 'provider' | 'external'> {
+  provider: `external:${string}`
+}
+
+export interface RegisterExternalProviderOptions {
+  /** Activate on registration; false preserves the saved host choice. */
+  activate?: boolean
 }
 
 export type SpeechFormat = 'mp3' | 'wav' | 'silk'
@@ -228,7 +239,7 @@ export interface SpeechConversationCapability {
 }
 
 export interface SpeechSynthesisService {
-  registerProvider(provider: ExternalSpeechProvider): () => void
+  registerProvider(provider: ExternalSpeechProvider, options?: RegisterExternalProviderOptions): () => void
   engineState(): SpeechEngineState
   subscribeEngine(listener: () => void): () => void
   configureProvider(request: { provider: SpeechProviderId; engineRevision: number; signal?: AbortSignal } & ExternalSpeechConfigurationChange): Promise<SpeechEngineState>

@@ -36,7 +36,7 @@ export async function apply(ctx: Context) {
 | 方法 | 契约 |
 | --- | --- |
 | `capabilities()` | 读取当前保存的供应商、模型、音色及功能支持情况，不发起上游请求。返回结构见下方能力查询。 |
-| `currentProvider()` | 返回当前有效供应商 ID；外部接管优先，内置配置不变。 |
+| `currentProvider()` | 返回当前有效供应商 ID；用户可在内置供应商与已注册外部供应商之间选择。 |
 | `supportsAudioTags()` | 当前供应商与模型是否支持正文内音频标签。 |
 | `synthesize(request)` | 返回 `SpeechAudio`：`data: Buffer`、`text`、`provider`、`format`、`contentType`、可选 `durationMs`。不写文件。 |
 | `exportAudio(request)` | 返回 `SpeechArtifact`：`path`、`size`、`format`、`contentType`、可选 `durationMs` 与幂等的 `remove()`。不会自动生成下载 URL。 |
@@ -50,7 +50,7 @@ export async function apply(ctx: Context) {
 | 字段 | 类型与含义 |
 | --- | --- |
 | `text` | 必填字符串，按所选供应商规则清理后合成。 |
-| `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎，外部接管优先。显式指定内置供应商时使用其保存配置。 |
+| `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎。显式指定供应商时使用其保存配置，与日常选择无关。 |
 | `engineRevision` | 可选引擎状态版本。浏览器请求携带此值；过期返回 `speech-engine-changed`，不会改用其他引擎执行。 |
 | `model` / `voice` | 可选模型或音色覆盖；省略时使用所选供应商保存的值。Fish Audio 支持 `s2.1-pro-free`（默认）、`s2.1-pro` 与 `drama-3`，`voice` 留空时使用默认声线。Breeze 固定为 `breeze-tts-2`。 |
 | `speechInstruction` | 本次语气、情绪、方言等自然语言指令，不写回设置；支持小米、豆包标准音色和 Breeze（Fish Audio 不使用此字段）。空字符串清除本次请求的默认指令。 |
@@ -300,7 +300,7 @@ tts?.play('欢迎回来')
 
 供应商插件负责配置和调用上游，本插件负责播放、历史、下载、取消和渠道交付。
 
-外部插件注入 `speechSynthesis`，仅在用户打开其接管开关时注册；默认关闭。`registerProvider(adapter)` 返回幂等注销函数，用 `ctx.effect()` 绑定生命周期。注册即接管，注销恢复本插件保存的内置选择；不覆盖或迁移内置配置。仅允许一个外部注册者，冲突返回 `external-provider-conflict`。已注册但未就绪时保持接管，不静默切回内置云端服务。
+外部插件注入 `speechSynthesis`，仅在用户打开其接管开关时注册；默认关闭。`registerProvider(adapter, { activate })` 返回幂等注销函数，用 `ctx.effect()` 绑定生命周期。用户主动开启接管时传 `activate: true`，恢复已开启的插件时传 `activate: false` 以尊重上次手动选择。仅允许一个外部注册者，冲突返回 `external-provider-conflict`。已选外部供应商但未就绪时不会静默切回内置服务。
 
 ```ts
 import type { ExternalSpeechProvider } from 'dsh-xiaomi-tts/host-api'
@@ -309,7 +309,7 @@ import { TtsProviderError } from 'dsh-xiaomi-tts/host-api'
 export const inject = ['speechSynthesis']
 
 // adapter 在外部插件中实现，并读取该插件自己的配置。
-ctx.effect(() => ctx.speechSynthesis.registerProvider(adapter))
+ctx.effect(() => ctx.speechSynthesis.registerProvider(adapter, { activate: false }))
 ```
 
 `ExternalSpeechProvider` 接口：
@@ -384,7 +384,7 @@ async function configure(selection: ExternalSpeechSelection, { signal }: { signa
 
 目录由适配器提供，本插件不直接访问上游目录。`models` 最多 200 项，每个模型音色最多 2000 项；ID、显示名最多 200 字符，不能重复。`selection` 必须指向目录中存在的模型、音色。`configurationId` 标识当前供应商配置；在 供应商适配器 切换供应商时更换该值，防止 音色工坊 把另一套配置的草稿写入当前供应商。`managementBundle` 为已安装插件的 npm 包名，音色工坊通过 DSH 内部插件导航打开其设置，不新建标签页；未声明该字段的插件仍可提供 `managementPath`。`managementPath` 只接受同源 `/plugins/` 路径，不得放入上游地址、查询参数或密钥。
 
-音色工坊 从 `configure` 方法是否存在派生 `configurable`。有目录和配置能力时，复用原模型、音色及语音指令控件；变更先作为草稿，点击保存后调用 `configure`。适配器负责验证、持久化、更新快照并通知，失败必须抛出稳定错误。语音朗读设置页的外部模型、音色也使用保存/放弃操作，其他播放设置保持原行为。内置配置和未保存内置草稿独立保留。音色工坊 和 供应商适配器 的配置分别保存，外部保存失败不会继续提交本次其他设置；若外部保存成功后本插件设置保存失败，已保存的外部选择会保留，可重试其余设置。
+音色工坊 从 `configure` 方法是否存在派生 `configurable`。有目录和配置能力时，复用原模型、音色及语音指令控件；插件设置页的变更先作为草稿，点击保存后调用 `configure`。适配器负责验证、持久化、更新快照并通知，失败必须抛出稳定错误。语音朗读设置页的外部模型和音色选择立即保存。内置配置和未保存内置草稿独立保留。音色工坊 和 供应商适配器 的配置分别保存，外部保存失败不会继续提交本次其他设置；若外部保存成功后本插件设置保存失败，已保存的外部选择会保留，可重试其余设置。
 
 `speechInstruction: true` 表示支持指令；有 `instructions` 时只接受其中的值及空字符串，例如 MiniMax 的情绪。没有枚举时允许最长 4096 字符的自由文本。`audioTags` 是精确匹配的可插入标签：通用文本清理只保留当前模型声明的标签，不套用内置供应商标签规则。代码块中的标签仍被移除，本地回退移除外部标签。实际流式能力要求同时实现 `streamPcm` 且当前模型声明支持流式。
 
@@ -398,8 +398,6 @@ async function configure(selection: ExternalSpeechSelection, { signal }: { signa
 
 宿主配置 `acceptExternalProviders` 默认 `true`，对应「导播台 → 语音服务商 → 外部供应商」。保存为 `false` 后，已注册的外部适配器仍保留注册和配置，但不参与默认合成、显式外部请求、能力查询或浏览器引擎状态；正在运行的外部任务取消，恢复内置供应商。重新开启后直接使用现有注册，无需适配器重载。
 
-多供应商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项。列表最多 200 项，ID 和名称最长 200 字符；浏览器只接收这两个字段，不接收凭据、地址或供应商配置。提供可选方法 `selectConfiguration(configurationId, { signal }): Promise<void>`，在适配器中保存当前供应商并通知订阅者；供应商各自的模型、音色和密钥应保持不变。Host 根据方法是否存在派生 `configurationSwitchable`。
-
-当适配器声明至少两项且支持切换时，顶部卡片按列表顺序循环切换。切换立即保存到适配器，更新引擎版本并取消旧任务；失败保留当前显示并提示重试。旧适配器或单项列表保持只读。现有模型、音色、指令仍使用草稿与保存机制。
+多供应商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项；具体配置由适配器页面切换。`engineState().external` 和 `capabilities().providers` 在选择内置供应商时仍暴露已接入的外部引擎和目录。录音棚角色可提供 `configurationId`，防止切换外部配置后误发到其他供应商。外部模型、音色、指令可通过音色工坊设置保存；不支持通过引擎选择接口切换适配器配置。
 
 切换复用 `configureProvider({ provider, engineRevision, configurationId, signal? })` 与同源 `POST /plugins/xiaomi-mimo-tts/engine-selection`；JSON 为 `{ provider, engineRevision, configurationId }`，不能同时提供 `selection`。原有同源校验、过期版本拒绝、超时和取消规则保持生效。

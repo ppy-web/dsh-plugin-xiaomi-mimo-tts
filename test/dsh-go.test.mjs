@@ -143,6 +143,26 @@ test('read plays the host-synthesized reply with a caption', async () => {
   }
 })
 
+test('native external reading keeps supported tags intact and respects the external text limit', async () => {
+  const dshGo = fakeDshGo(), calls = []
+  const engine = { provider: 'external:test', ready: true, maxTextLength: 18, selection: { model: 'm', voice: 'v' },
+    models: [{ id: 'm', voices: [{ id: 'v' }], audioTags: [{ value: '<break time=1>', name: 'Pause' }] }] }
+  const speech = { capabilities: () => ({ provider: engine.provider, engine, formats: ['wav'], providers: [] }),
+    async synthesize(request) { calls.push(request.text); return { data: wav(20), format: 'wav' } } }
+  const dispose = registerDshGo({ dshGo, speech, current: () => settings({ provider: 'breeze' }) })
+  try {
+    assert.ok(nativeReadingText('Hello <break time=1> world.', settings({ readScope: 'concise' }), engine).includes('<break time=1>'))
+    const long = nativeReadingText(`${'你'.repeat(2998)}<break time=1>${'好'.repeat(4000)}`, settings(), engine)
+    assert.equal(long.includes('<break') && !long.includes('<break time=1>'), false)
+    const effects = await dshGo.handlers.get('read')({ sessionId: 's', message: '**Hello** <break time=1> world again' }, {})
+    await dshGo.mediaHandlers.get('speech')({ sessionId: 's' }, { key: effects[0].key, signal: new AbortController().signal })
+    assert.ok(calls.length > 1)
+    assert.ok(calls.every(text => text.length <= 18))
+    assert.equal(calls.filter(text => text.includes('<break time=1>')).length, 1)
+    assert.equal(calls.join('').includes('<break time=1>'), true)
+  } finally { dispose() }
+})
+
 test('caps, captions and the read scope keep long replies readable', async () => {
   const long = `${'这是一段比较长的回复，用来验证移动端分段朗读。'.repeat(200)}`
   const { dshGo, speech, dispose } = await setup()

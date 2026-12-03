@@ -72,6 +72,7 @@ export const Config = z.object({
   showInHostSettings: z.boolean().default(DEFAULT_TTS_SETTINGS.showInHostSettings).volatile(),
   showFeatureGuide: z.boolean().default(DEFAULT_TTS_SETTINGS.showFeatureGuide).volatile(),
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
+  useExternalProvider: z.boolean().default(DEFAULT_TTS_SETTINGS.useExternalProvider).volatile(),
   avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
   voiceRecognitionService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceRecognitionService).volatile(),
@@ -212,6 +213,14 @@ export function readConfig(config: Config): ResolvedTtsSettings {
   }
 }
 
+/** Persist an explicit takeover without requiring settings in headless profiles. */
+export function activateExternalProvider(ctx: Context, config: Config): void {
+  const settings = ctx.get('settings')
+  if (!settings?.writable || config.useExternalProvider.get() === true) return
+  void settings.mutate(TTS_SETTINGS_NAMESPACE, [{ op: 'set', path: ['useExternalProvider'], value: true }])
+    .catch(() => ctx.logger.warn('Could not persist the external speech provider selection.'))
+}
+
 /** Register the TTS settings and same-origin synthesis route. */
 export function apply(ctx: Context, config: Config): void {
   const current = () => readConfig(config)
@@ -220,6 +229,7 @@ export function apply(ctx: Context, config: Config): void {
     host.plugin(SpeechHost, {
       current,
       updates: subscribeEngineUpdates,
+      onExternalActivated: () => activateExternalProvider(ctx, config),
     })
   })
   ctx.inject(['speechSynthesis'], host => {
@@ -238,8 +248,8 @@ export function apply(ctx: Context, config: Config): void {
       subscribe: subscribeEngineUpdates,
     })
   })
-  ctx.inject(['textToSpeech'], host => {
-    registerTextToSpeechProviders(host, current, listener => ctx.on('loader/volatile-update', listener))
+  ctx.inject(['textToSpeech', 'speechSynthesis'], host => {
+    registerTextToSpeechProviders(host, current, listener => ctx.on('loader/volatile-update', listener), host.speechSynthesis)
   })
   ctx.inject(['speechStudio'], host => {
     registerStudioRoutes(host)

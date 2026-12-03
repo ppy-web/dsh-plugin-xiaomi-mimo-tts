@@ -24,7 +24,7 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { registerWhalePersonaSettings, registerQqbotSpeechSettings } from './settings/qqbot-registration.js'
 import { registerPassportSettings } from './settings/passport-registration.js'
 import { apiKeyStatusStore, bindApiKeyStatus } from './settings/api-key-status-store.js'
-import { engineStateStore } from './engine-state.js'
+import { activeEngineKey, engineStateStore, externalEngine } from './engine-state.js'
 import { PluginDetailActions, PluginDetailBadge } from './settings/plugin-detail.js'
 import { FeatureGuideController } from './settings/feature-guide.js'
 import { FeatureGuideActivation, FeatureGuideOverlay } from './settings/feature-guide-overlay.js'
@@ -225,7 +225,7 @@ export function apply(ctx: Context): void {
     const { requestTimeoutMs, maxPausedPcmBytes, maxTextLength } = settings
     return { key: ttsSelectionKey(settings), requestTimeoutMs, maxPausedPcmBytes, maxTextLength }
   }, ({ key }) => {
-    if (providerSelectionKey !== null && providerSelectionKey !== key) {
+    if (providerSelectionKey !== null && providerSelectionKey !== key && !externalEngine()) {
       live.interrupt(); playback.interrupt(); local.interrupt(); pcmService.stop()
       questionPlayback?.stop()
     }
@@ -246,7 +246,12 @@ export function apply(ctx: Context): void {
     pcmService.stop(); questionPlayback?.stop(); history.stopReplay()
   }
   ctx.effect(() => {
-    const off = engineStateStore.subscribe(stopAllPlayback)
+    let previous = activeEngineKey()
+    const off = engineStateStore.subscribe(() => {
+      const next = activeEngineKey()
+      if (next !== previous) stopAllPlayback()
+      previous = next
+    })
     const stop = engineStateStore.start(apiKeyStatusStore.acceptHostStatuses)
     return () => { off(); stop() }
   }, 'xiaomi-mimo-tts: speech engine state')

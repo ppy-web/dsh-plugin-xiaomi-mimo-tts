@@ -16,13 +16,14 @@ import {
   resolveSoundEffectsScope,
   resolveTtsSettings,
 } from '../shared.js'
-import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, BUILTIN_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
+import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
 import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits } from './draft.js'
 import type { ApiKeyField, DraftSettings } from './draft.js'
 import { useOpenApiTokenStatus } from './api-key-status-store.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
 import { useEngineState } from '../use-engine-state.js'
-import { engineStateStore, externalEngine } from '../engine-state.js'
+import { activeEngineKey, engineStateStore, registeredExternalEngine } from '../engine-state.js'
+import type { SelectableTtsProvider } from '../../types/providers.js'
 import { invalidateApiKeyStatus, useApiKeyStatus } from '../conversation/api-key-status.js'
 import type { TtsSettings, SoundEffectsScope } from '../shared.js'
 import type { Translate } from '../localization.js'
@@ -216,8 +217,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const t = useSettingsTranslation(translate, localeRevision)
   useClientStyle('workbench', WORKBENCH_CLIENT_STYLES)
   useEngineState()
-  const external = externalEngine()
-  const externalDraft = useExternalSelection(external)
+  const registeredExternal = registeredExternalEngine()
+  const externalDraft = useExternalSelection(registeredExternal)
   const snapshot = useSettingsSlice(scope, selectCardSettings)
   const changing = useSyncExternalStore(pluginChanges.subscribe, pluginChanges.getSnapshot, pluginChanges.getSnapshot)
   const writable = snapshot.writable && !changing
@@ -227,6 +228,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     const values = { ...snapshot, ...edits.values }
     return values.enabled ? values : { ...values, autoPlay: false }
   }, [snapshot, edits.values])
+  const externalAvailable = registeredExternal !== null && draft.acceptExternalProviders
+  const effectiveProvider: SelectableTtsProvider = externalAvailable && draft.useExternalProvider ? 'external' : draft.provider
+  const external = effectiveProvider === 'external' ? registeredExternal : null
   const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
     avatarStyle, showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
@@ -252,7 +256,25 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const [previewText, setPreviewText] = useState(() => t('settings.previewDefaultText'))
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
-  useEffect(() => engineStateStore.subscribe(() => previewPlayer.stop()), [previewPlayer])
+  useEffect(() => {
+    let previous = activeEngineKey()
+    let previousProvider = engineStateStore.getSnapshot().engine?.provider
+    const externalKey = (): string => {
+      const engine = registeredExternalEngine()
+      return JSON.stringify(engine && { provider: engine.provider, ready: engine.ready, selection: engine.selection,
+        configurationId: engine.configurationId, streaming: engine.streaming, maxTextLength: engine.maxTextLength })
+    }
+    let previousExternal = externalKey()
+    return engineStateStore.subscribe(() => {
+      const next = activeEngineKey(), nextExternal = externalKey()
+      const source = previewPlayer.getView().source
+      if (source === 'external' ? nextExternal !== previousExternal
+        : source && source !== 'local' && !previousProvider?.startsWith('external:') && next !== previous) previewPlayer.stop()
+      previous = next
+      previousExternal = nextExternal
+      previousProvider = engineStateStore.getSnapshot().engine?.provider
+    })
+  }, [previewPlayer])
   useEffect(() => speechActivity?.register(() => isSpeechBusy(previewPlayer.getView().status), () => previewPlayer.stop()), [speechActivity, previewPlayer])
   useEffect(() => audioFocus.subscribe(() => {
     if (!audioFocus.canPlay()) previewPlayer.stop()
@@ -285,7 +307,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const dirtyFields = (Object.keys(changes) as SettingField[]).filter(field => field !== 'openApiToken' && !isApiKeyField(field) && fieldDirty(field))
   const dirty = dirtyFields.length > 0 || apiKeyDirty || openApiDirty || externalDraft.dirty
   const validationError = external ? null : validateSettingsDraft(draft)
-  const saveableDirty = external ? externalDraft.dirty || openApiDirty || dirtyFields.some(field => !BUILTIN_SETTING_FIELDS.has(field)) : dirty
+  const saveableDirty = dirty
   const apiKeyViewState = resolveApiKeyViewState(apiKey, isSupportedTtsApiKey(apiKey, keyProvider), apiKeyStatus, apiKeyField ? changes[apiKeyField]?.kind : undefined)
   const apiKeyMessage = t(apiKeyViewState === 'loading'
       ? 'settings.apiKeyLoading'
@@ -376,8 +398,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         await saveSettingsDraft(scope, nextDraft, nextChanges, apiKeys, external !== null, openApiToken)
         if (nextChanges.openApiToken?.kind === 'set' && openApiToken.trim()) setLastSavedOpenApiToken(openApiToken.trim())
         else if (nextChanges.openApiToken?.kind === 'clear') setLastSavedOpenApiToken('')
-        if ((!external && apiKeyDirty) || openApiDirty) invalidateApiKeyStatus()
-        setEdits(current => pruneDraftEdits(current, changes, external !== null))
+        if (apiKeyDirty || openApiDirty) invalidateApiKeyStatus()
+        setEdits(current => pruneDraftEdits(current, changes))
         setState('saved')
         if (sidebar !== undefined) onSidebarChange?.(sidebar)
       }
@@ -418,10 +440,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     edit(next ? { autoPlay: true, enabled: true } : { autoPlay: false })
   }
 
-  const changeProvider = (next: typeof provider): void => {
+  const changeProvider = (next: SelectableTtsProvider): void => {
     if (soundEnabled && clickSounds) controller.play('select')
     previewPlayer.stop()
-    edit({ provider: next })
+    if (next === 'external') edit({ useExternalProvider: true })
+    else edit(registeredExternal ? { provider: next, useExternalProvider: false } : { provider: next })
   }
 
   const changeSoundScope = (scope: SoundEffectsScope): void => {
@@ -495,7 +518,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeAvatarStyle(next: DraftSettings['avatarStyle']) { change('avatarStyle', next) },
     changeShowReadingCaptions(next: boolean) { change('showReadingCaptions', next) },
     changeShowAudioResponse(next: boolean) { change('showAudioResponse', next) },
-    changeAcceptExternalProviders(next: boolean) { change('acceptExternalProviders', next) },
+    changeAcceptExternalProviders(next: boolean) { edit(next ? { acceptExternalProviders: true } : { acceptExternalProviders: false, useExternalProvider: false }) },
     changeAudioResponseStyle(next: DraftSettings['audioResponseStyle']) { change('audioResponseStyle', next) },
     changeQqbotEnabled(next: boolean) { change('qqbotEnabled', next) },
     changeAnnouncementSources(next: DraftSettings['announcementSources']) { change('announcementSources', next) },
@@ -607,8 +630,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       onTabChange={next => { studioWorkspaceStore.setOpenTab(next) }}
       onWriteWithDsh={onWriteWithDsh}
       onConfigureProvider={target => {
-        if (target === external?.provider && external.managementBundle && onOpenProviderSettings) {
-          onOpenProviderSettings(external.managementBundle)
+        if (target === registeredExternal?.provider && registeredExternal.managementBundle && onOpenProviderSettings) {
+          onOpenProviderSettings(registeredExternal.managementBundle)
           return
         }
         setStudioSetupProvider(target)
@@ -659,7 +682,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           breezeEnabled={draft.breezeEnabled}
 
           t={t}
-          provider={provider}
+          provider={effectiveProvider}
+          externalAvailable={externalAvailable}
+          externalName={registeredExternal?.name}
           enabled={enabled}
           autoPlay={autoPlay}
           soundEnabled={soundEnabled}
@@ -686,6 +711,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           </Button>
         ) : null}
         <SettingsApiKey
+          external={external}
           onOpenProviderSettings={onOpenProviderSettings}
           t={t}
           provider={keyProvider}
@@ -700,6 +726,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           onChange={actions.changeApiKey}
         />
         <SettingsDetails
+          external={external}
           draft={pickSettings(draft, DETAIL_FIELDS)}
           externalSelection={externalDraft.value}
           onExternalSelectionChange={actions.changeExternal}
@@ -721,6 +748,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           onMossVoiceChange={actions.changeMossVoice}
         />
         <SettingsBroadcast
+          external={external}
           t={t}
           writable={writable}
           draft={pickSettings(draft, BROADCAST_FIELDS)}

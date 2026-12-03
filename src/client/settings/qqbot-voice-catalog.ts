@@ -11,6 +11,7 @@ export function qqVoiceKey(voice: QqVoiceCandidate): string {
 }
 
 export function qqVoiceAvailable(voice: QqVoiceCandidate, settings: ResolvedTtsSettings, engine: SpeechEngineState | null, statuses: Record<TtsProvider, ApiKeyStatus>): boolean {
+  engine = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : null)
   if (voice.provider.startsWith('external:')) return engine?.provider === voice.provider && engine.ready
     && (engine.configurationId ?? '') === voice.configurationId && !!engine.selection
     && !!engine.models?.some(model => model.id === voice.model && model.voices.some(item => item.id === voice.voice))
@@ -27,6 +28,7 @@ export function qqVoiceAvailable(voice: QqVoiceCandidate, settings: ResolvedTtsS
 
 /** Include browser-local custom IDs in the saved Host list only after the owner selects them. */
 export function buildQqVoiceCatalog(settings: ResolvedTtsSettings, engine: SpeechEngineState | null, library: VoiceIdLibrary, roles: readonly StudioRole[] = []): QqVoiceCandidate[] {
+  engine = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : null)
   const choices = new Map<string, QqVoiceCandidate>()
   const add = (provider: QqbotVoice['provider'], model: string, voice: string, name: string, voiceDesignPrompt = '', configurationId = ''): void => {
     const item = { provider, model, voice, name, voiceDesignPrompt, configurationId }
@@ -61,7 +63,7 @@ export function buildQqVoiceCatalog(settings: ResolvedTtsSettings, engine: Speec
   }
   for (const role of roles) {
     if (role.provider === 'moss') continue
-    if (role.provider.startsWith('external:') && role.provider !== engine?.provider) continue
+    if (role.provider.startsWith('external:') && (role.provider !== engine?.provider || (engine.configurationId !== undefined && role.configurationId !== engine.configurationId))) continue
     if (role.provider === 'xiaomi' && role.model === 'mimo-v2.5-tts-voicedesign') {
       if (role.voiceDesignPrompt?.trim()) add('xiaomi', role.model, '', role.name, role.voiceDesignPrompt)
     } else if (role.voice.trim() || role.provider === 'fish') {

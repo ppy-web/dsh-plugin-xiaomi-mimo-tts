@@ -13,6 +13,7 @@ import { PcmQueue } from './pcm-queue.js'
 import { TtsProviderError } from './provider-error.js'
 import { streamSynthesis } from './stream-synthesis.js'
 import { validateSynthesisSettings } from './validation.js'
+import type { SpeechSynthesisService } from '../host-api.js'
 
 type Source = 'xiaomi' | 'doubao' | 'fish' | 'breeze'
 type Subscribe = (listener: () => void) => () => void
@@ -131,14 +132,65 @@ export function textToSpeechProvider(source: Source, current: () => ResolvedTtsS
 }
 
 /** Register without changing the Host's selection; disabling joins every withdrawn provider. */
-export function registerTextToSpeechProviders(ctx: Context, current: () => ResolvedTtsSettings, subscribe: Subscribe): void {
+export function externalTextToSpeechProvider(speech: SpeechSynthesisService, current: () => ResolvedTtsSettings, subscribe: Subscribe): SynthesisProvider {
+  const external = () => {
+    const state = speech.engineState()
+    return state.external ?? (state.provider.startsWith('external:') ? state : undefined)
+  }
+  return {
+    get info() {
+      const state = external()
+      const model = state?.models?.find(item => item.id === state.selection?.model)
+      const voices = [...new Set([state?.selection?.voice, ...(model?.voices.map(voice => voice.id) ?? [])].filter((voice): voice is string => !!voice))]
+      return { id: 'xiaomi-mimo-tts-external' as SynthesisProviderId, name: state?.name ?? 'External speech', location: 'cloud' as const,
+        audio: { encoding: 'pcm-s16le' as const, sampleRate: 24000 }, maxCharacters: state?.maxTextLength ?? current().maxTextLength,
+        voices: voices.length ? voices : ['default'] }
+    },
+    availability: {
+      snapshot() { return current().voiceSynthesisService && external()?.ready ? { phase: 'ready' } : { phase: 'failed', message: 'Configure this external speech provider in Voice Studio.' } },
+      subscribe(listener) { const offSettings = subscribe(listener), offEngine = speech.subscribeEngine(listener); return () => { offSettings(); offEngine() } },
+    },
+    async *synthesize(input, caller) {
+      caller.throwIfAborted()
+      const settings = current(), state = external()
+      if (!settings.voiceSynthesisService || !state?.ready) throw await synthesisFailure(new TtsProviderError('external-provider-unavailable', undefined, 409))
+      const model = state.models?.find(item => item.id === state.selection?.model)
+      if (model ? !model.voices.some(voice => voice.id === input.voice) : input.voice !== 'default') throw await synthesisFailure(new TtsProviderError('voice-unavailable', undefined, 400))
+      const controller = new AbortController()
+      const signal = AbortSignal.any([caller, controller.signal])
+      const queue = new PcmQueue(settings.maxPausedPcmBytes, signal)
+      const request = { text: input.text, provider: state.provider, ...(model ? { model: model.id, voice: input.voice } : {}), signal }
+      const task = (async () => {
+        if (state.streaming && model?.streaming !== false) {
+          let started = false
+          try {
+            await speech.streamPcm(request, bytes => { if (bytes.byteLength) started = true; return queue.write(bytes) })
+            return
+          } catch (error) {
+            if (started || !(error instanceof TtsProviderError) || error.code !== 'streaming-model-unsupported') throw error
+          }
+        }
+        const wave = await speech.synthesize({ ...request, format: 'wav' })
+        await queue.write(playbackPcm(wave.data, settings.maxWavAudioBytes / 48000))
+      })()
+      void task.then(() => queue.end(), error => queue.end(error))
+      try { for await (const bytes of queue) yield bytes; await task }
+      catch (error) { caller.throwIfAborted(); throw await synthesisFailure(error) }
+      finally { controller.abort(); await task.catch(() => {}) }
+    },
+  }
+}
+
+export function registerTextToSpeechProviders(ctx: Context, current: () => ResolvedTtsSettings, subscribe: Subscribe, speech?: SpeechSynthesisService): void {
   ctx.effect(() => {
     let disposed = false
     let pending = Promise.resolve()
     const registrations = new Map<Source, () => Promise<void>>()
+    let externalRegistration: (() => Promise<void>) | undefined
     const withdraw = async (): Promise<void> => {
       const active = [...registrations.values()]
       registrations.clear()
+      if (externalRegistration) { active.push(externalRegistration); externalRegistration = undefined }
       await Promise.allSettled(active.map(remove => remove()))
     }
     const update = (): void => {
@@ -148,11 +200,16 @@ export function registerTextToSpeechProviders(ctx: Context, current: () => Resol
           for (const { source } of SOURCES) {
             if (!registrations.has(source)) registrations.set(source, ctx.textToSpeech.register(textToSpeechProvider(source, current, subscribe)))
           }
+          const state = speech?.engineState()
+          const present = !!(state?.external ?? (state?.provider.startsWith('external:') ? state : undefined))
+          if (present && speech && !externalRegistration) externalRegistration = ctx.textToSpeech.register(externalTextToSpeechProvider(speech, current, subscribe))
+          if (!present && externalRegistration) { const remove = externalRegistration; externalRegistration = undefined; await remove() }
         } catch (error) { await withdraw(); throw error }
       }).catch(() => ctx.logger.error('xiaomi-mimo-tts: unable to update Host speech synthesis providers'))
     }
     const unsubscribe = subscribe(update)
+    const unsubscribeEngine = speech?.subscribeEngine(update)
     update()
-    return async () => { disposed = true; unsubscribe(); update(); await pending }
+    return async () => { disposed = true; unsubscribe(); unsubscribeEngine?.(); update(); await pending }
   }, 'xiaomi-mimo-tts: Host speech synthesis providers')
 }

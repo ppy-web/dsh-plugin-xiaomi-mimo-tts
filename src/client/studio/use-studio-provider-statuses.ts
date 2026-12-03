@@ -4,7 +4,7 @@ import type { TtsProvider } from '../../types/providers.js'
 import type { StudioRole, StudioRoleProvider } from '../../types/studio.js'
 import type { ApiKeyStatus } from '../settings/api-key-state.js'
 import { apiKeyStatusStore } from '../settings/api-key-status-store.js'
-import { externalEngine } from '../engine-state.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import { useEngineState } from '../use-engine-state.js'
 
 export type StudioProviderKeyMap = Record<TtsProvider, ApiKeyStatus>
@@ -55,7 +55,7 @@ export function resolveStudioProviderAvailability(
       : { available: false, reasonKey: 'studio.roles.mossDisabled' }
   }
   if (provider.startsWith('external:')) {
-    const ext = externalEngine()
+    const ext = registeredExternalEngine()
     return ext && ext.provider === provider && ext.ready
       ? { available: true, reasonKey: null }
       : { available: false, reasonKey: 'studio.roles.externalUnavailable' }
@@ -81,6 +81,13 @@ export function resolveStudioRoleAvailability(
   keyStatuses: StudioProviderKeyMap,
   mossEnabled: boolean,
 ): StudioRoleAvailability {
+  if (role.provider.startsWith('external:')) {
+    const external = registeredExternalEngine()
+    if (!external || (external.configurationId !== undefined && role.configurationId !== external.configurationId)
+      || (external.models && !external.models.some(model => model.id === role.model && model.voices.some(voice => voice.id === role.voice)))) {
+      return { available: false, reasonKey: 'studio.roles.externalUnavailable' }
+    }
+  }
   return role.enabled === false
     ? { available: false, reasonKey: 'studio.roles.disabled' }
     : resolveStudioProviderAvailability(role.provider, keyStatuses, mossEnabled)

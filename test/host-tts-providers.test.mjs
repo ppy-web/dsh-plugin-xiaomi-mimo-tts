@@ -5,15 +5,16 @@ import { createServer } from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import TextToSpeech, { SpeechSynthesisError } from '@deepseek-ai/dsh-text-to-speech'
-import { apply, Config } from '../lib/index.js'
+import { activateExternalProvider, apply, Config } from '../lib/index.js'
 import * as speechHost from '../lib/speech-host.js'
 import { resolveTtsSettings } from '../lib/shared.js'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { withDoubaoServer } from './helpers/doubao-server.mjs'
 
-const { textToSpeechProvider, registerTextToSpeechProviders } = await loadClientModule('src/host/text-to-speech-providers.ts')
+const { externalTextToSpeechProvider, textToSpeechProvider, registerTextToSpeechProviders } = await loadClientModule('src/host/text-to-speech-providers.ts')
 const { saveSettingsDraft } = await loadClientModule('src/client/settings/save-settings.ts')
 const { pcmWave } = await loadClientModule('src/passport/audio.ts')
+const { TtsProviderError } = await loadClientModule('src/host/provider-error.ts')
 const noUpdates = () => () => {}
 const collect = async stream => {
   const chunks = []
@@ -21,6 +22,56 @@ const collect = async stream => {
   return Buffer.concat(chunks)
 }
 const speak = (provider, voice = provider.info.voices[0], signal = new AbortController().signal) => collect(provider.synthesize({ text: 'Hello', voice }, signal))
+
+test('explicit activation persists the host choice and respects read-only settings', async () => {
+  const writes = []
+  const settings = { writable: true, async mutate(namespace, ops) { writes.push({ namespace, ops }) } }
+  const ctx = { get: name => name === 'settings' ? settings : undefined, logger: { warn: assert.fail } }
+  const config = { useExternalProvider: { get: () => false } }
+  activateExternalProvider(ctx, config)
+  await settle()
+  assert.deepEqual(writes, [{ namespace: 'xiaomi-mimo-tts', ops: [{ op: 'set', path: ['useExternalProvider'], value: true }] }])
+  settings.writable = false
+  activateExternalProvider(ctx, config)
+  await settle()
+  assert.equal(writes.length, 1)
+})
+
+test('external Host TTS follows registration and plays PCM streams or resampled WAV while the default is built-in', async () => {
+  const settings = resolveTtsSettings({ provider: 'xiaomi', useExternalProvider: false })
+  let streaming = true, registered = false, unsupported = false, catalogued = true
+  const listeners = new Set(), providers = new Map()
+  const external = () => ({ provider: 'external:test', revision: 1, name: 'Example', ready: true, formats: ['wav'], maxTextLength: 200,
+    streaming, ...(catalogued ? { selection: { model: 'm', voice: 'v' }, models: [{ id: 'm', name: 'Model', streaming, voices: [{ id: 'v', name: 'Voice' }] }] } : {}) })
+  const speech = { engineState: () => ({ provider: 'xiaomi', ...(registered ? { external: external() } : {}) }),
+    subscribeEngine(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    async streamPcm(req, consume) { assert.equal(req.provider, 'external:test'); if (unsupported) throw new TtsProviderError('streaming-model-unsupported'); await consume(Buffer.from([1, 0, 2, 0])) },
+    async synthesize(req) { assert.equal(req.provider, 'external:test'); return { data: pcmWave(Buffer.alloc(320), 16000) } } }
+  let cleanup
+  const ctx = { logger: { error: assert.fail }, effect(fn) { cleanup = fn() }, textToSpeech: { register(provider) {
+    providers.set(provider.info.id, provider); return async () => { providers.delete(provider.info.id) }
+  } } }
+  registerTextToSpeechProviders(ctx, () => settings, noUpdates, speech)
+  try {
+    await settle()
+    assert.equal(providers.has('xiaomi-mimo-tts-external'), false)
+    registered = true; for (const listener of listeners) listener(); await settle()
+    const provider = providers.get('xiaomi-mimo-tts-external')
+    assert.equal(provider.info.name, 'Example')
+    assert.equal(provider.availability.snapshot().phase, 'ready')
+    assert.deepEqual(await speak(provider), Buffer.from([1, 0, 2, 0]))
+    catalogued = false
+    assert.deepEqual(provider.info.voices, ['default'])
+    assert.deepEqual(await speak(provider), Buffer.from([1, 0, 2, 0]))
+    catalogued = true
+    unsupported = true
+    assert.equal((await speak(provider)).length, 480)
+    streaming = false
+    assert.equal((await speak(provider)).length, 480)
+    registered = false; for (const listener of listeners) listener(); await settle()
+    assert.equal(providers.has('xiaomi-mimo-tts-external'), false)
+  } finally { await cleanup() }
+})
 
 async function withXiaomi(run, respond) {
   const requests = []

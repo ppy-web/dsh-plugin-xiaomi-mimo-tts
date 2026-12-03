@@ -32,7 +32,7 @@ export interface VoiceReadingChoice {
   avatarId?: string
 }
 
-type VoiceReadingWriteField = VoiceReadingField | 'voiceDesignCustomPrompt' | 'provider' | 'enabled' | 'autoPlay'
+type VoiceReadingWriteField = VoiceReadingField | 'voiceDesignCustomPrompt' | 'provider' | 'useExternalProvider' | 'enabled' | 'autoPlay'
   | 'readScope' | 'voiceVolume' | 'voiceRate' | 'soundEnabled' | 'taskSounds' | 'clickSounds'
 
 export type VoiceReadingWriteOp = { op: 'set'; path: [VoiceReadingWriteField]; value: string | number | boolean }

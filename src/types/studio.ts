@@ -32,6 +32,7 @@ export interface StudioRole {
   name: string
   color: string
   provider: StudioRoleProvider
+  configurationId?: string
   model: string
   voice: string
   voiceDesignPrompt?: string
@@ -49,6 +50,7 @@ export interface StudioRoleInput {
   name: string
   color?: string
   provider: StudioRoleProvider
+  configurationId?: string
   model?: string
   voice?: string
   voiceDesignPrompt?: string
@@ -97,6 +99,7 @@ export interface StudioTaskLine {
   roleName: string
   roleColor: string
   provider: StudioRoleProvider
+  configurationId?: string
   model: string
   voice: string
   voiceDesignPrompt?: string

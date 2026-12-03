@@ -69,16 +69,14 @@ test('an edit made during the save survives pruning while the committed one does
   assert.deepEqual(pruned.changes, { voiceVolume: { kind: 'set' } })
 })
 
-test('an external engine owns built-in fields, so their committed drafts stay pending', () => {
+test('a successful save clears both built-in and shared committed drafts', () => {
   const edits = {
     values: { voiceVolume: 0.5, voice: '冰糖' },
     changes: { voiceVolume: { kind: 'set' }, voice: { kind: 'set' } },
     keys: { xiaomi: '', doubao: '', breeze: '' },
   }
   const committed = { ...edits.changes }
-  assert.deepEqual(pruneDraftEdits(edits, committed, true), {
-    values: { voice: '冰糖' }, changes: { voice: { kind: 'set' } }, keys: edits.keys,
-  })
+  assert.deepEqual(pruneDraftEdits(edits, committed), { values: {}, changes: {}, keys: edits.keys })
 })
 
 test('openApiToken draft tracks pending set/clear edits and clears after save', () => {

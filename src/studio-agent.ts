@@ -46,6 +46,7 @@ export function registerStudioTools(
       ])
       return {
         provider: capabilities.provider,
+        external: capabilities.engine?.external,
         providers: capabilities.providers.map(p => ({
           id: p.id,
           ready: p.ready,
@@ -68,6 +69,7 @@ export function registerStudioTools(
         name: { type: 'string', description: 'Display name of the character (1..32 chars).' },
         color: { type: 'string', description: 'Optional hex accent color like #3b82f6.' },
         provider: { type: 'string', description: 'Voice engine: xiaomi, doubao, fish, breeze, moss, or external:<id>.' },
+        configurationId: { type: 'string', description: 'External configuration ID returned by studio_inspect.' },
         model: { type: 'string', description: 'Optional model ID for the chosen provider.' },
         voice: { type: 'string', description: 'Voice preset or custom voice ID.' },
         voiceDesignPrompt: { type: 'string', description: 'Voice description when using Xiaomi mimo-v2.5-tts-voicedesign.' },
@@ -96,6 +98,7 @@ export function registerStudioTools(
         name,
         ...(typeof input.color === 'string' ? { color: input.color } : {}),
         provider: input.provider as StudioRoleProvider,
+        ...(typeof input.configurationId === 'string' ? { configurationId: input.configurationId } : {}),
         ...(typeof input.model === 'string' ? { model: input.model } : {}),
         ...(typeof input.voice === 'string' ? { voice: input.voice } : {}),
         ...(typeof input.voiceDesignPrompt === 'string' ? { voiceDesignPrompt: input.voiceDesignPrompt } : {}),

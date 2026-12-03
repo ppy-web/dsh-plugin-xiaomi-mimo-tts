@@ -82,9 +82,10 @@ async function directoryBytes(dir: string): Promise<number> {
   return total
 }
 
-export function studioLineCacheKey(line: Pick<StudioTaskLine, 'provider' | 'model' | 'voice' | 'voiceDesignPrompt' | 'speechInstruction' | 'voiceRate' | 'text'>): string {
+export function studioLineCacheKey(line: Pick<StudioTaskLine, 'provider' | 'configurationId' | 'model' | 'voice' | 'voiceDesignPrompt' | 'speechInstruction' | 'voiceRate' | 'text'>): string {
   return createHash('sha256').update(JSON.stringify({
     provider: line.provider,
+    configurationId: line.configurationId ?? '',
     model: line.model,
     voice: line.voice,
     voiceDesignPrompt: line.voiceDesignPrompt ?? '',

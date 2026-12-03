@@ -13,7 +13,6 @@ import type { SearchSetting } from './settings-search.js'
 export interface ProviderSettingsProps {
   t: Translate
   writable: boolean
-  providerLocked?: boolean
   doubaoEnabled: boolean
   fishEnabled?: boolean
   breezeEnabled: boolean
@@ -26,11 +25,11 @@ export interface ProviderSettingsProps {
 }
 
 export function ProviderSettings({
-  t, writable, providerLocked = false, doubaoEnabled, fishEnabled = true, breezeEnabled = false,
+  t, writable, doubaoEnabled, fishEnabled = true, breezeEnabled = false,
   mossEnabled, onMossEnabledChange, onProviderEnabledChange, visibleSettings,
   acceptExternalProviders, onAcceptExternalProvidersChange,
 }: ProviderSettingsProps): ReactElement {
-  const providerWritable = writable && !providerLocked
+  const providerWritable = writable
   const hide = (...ids: SearchSetting[]): boolean => visibleSettings !== undefined && !ids.some(id => visibleSettings.has(id))
   return <section className="xmimo-tts-format xmimo-tts-provider-settings xmimo-tts-switch-grid" aria-label={t('settings.provider')} hidden={hide('xiaomiEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'settings.acceptExternalProviders')}>
     <SettingFieldHeading label={t('settings.provider')} suffix={<>

@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Button, Input, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
 import { RiCheckLine, RiFileCopyLine } from 'react-icons/ri'
 import type { StudioRole } from '../../shared.js'
-import { externalEngine } from '../engine-state.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import { useEngineState } from '../use-engine-state.js'
 import type { Translate } from '../localization.js'
 import { copyText } from '../settings/copy-text.js'
@@ -42,7 +42,7 @@ export function StudioDirectorPromptModal({
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   const locale = detectPromptLocale(t)
-  const externalName = externalEngine()?.name
+  const externalName = registeredExternalEngine()?.name
   const voiceIdRev = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
   const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(() => ({
     cloned: { history: readVoiceIdHistory('cloned'), names: readVoiceIdNames('cloned') },

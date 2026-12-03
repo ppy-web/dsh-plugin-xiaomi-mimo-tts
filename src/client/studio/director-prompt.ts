@@ -11,7 +11,8 @@ import {
   resolveStudioRoleVoiceLabel,
 } from './studio-voice-options.js'
 import type { StudioVoiceIdLibrary } from './studio-voice-options.js'
-import { resolveStudioProviderAvailability } from './use-studio-provider-statuses.js'
+import { resolveStudioRoleAvailability } from './use-studio-provider-statuses.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import type { StudioProviderKeyMap } from './use-studio-provider-statuses.js'
 
 export type DirectorPromptCastScope = 'ready' | 'all'
@@ -21,6 +22,7 @@ export type DirectorPromptRoleCapability =
   | 'instruction-and-xiaomi-tags'
   | 'instruction-and-breeze-tags'
   | 'instruction-only'
+  | 'external-tags'
   | 'text-and-pause'
 
 export interface DirectorPromptBrief {
@@ -64,6 +66,12 @@ function truncateText(text: string, maxChars: number): string {
 }
 
 function resolveCapability(role: StudioRole): DirectorPromptRoleCapability {
+  if (role.provider.startsWith('external:')) {
+    const engine = registeredExternalEngine()
+    const model = engine?.provider === role.provider && (!role.configurationId || role.configurationId === engine.configurationId) ? engine.models?.find(item => item.id === role.model) : undefined
+    if (model?.audioTags?.length) return 'external-tags'
+    return model?.speechInstruction ? 'instruction-only' : 'text-and-pause'
+  }
   if (role.provider === 'xiaomi') {
     return role.model === 'mimo-v2.5-tts-voicedesign' ? 'instruction-only' : 'instruction-and-xiaomi-tags'
   }
@@ -94,6 +102,7 @@ function formatProviderLabel(role: StudioRole, locale: DirectorPromptLocale, ext
 }
 
 function formatCapabilityLabel(capability: DirectorPromptRoleCapability, locale: DirectorPromptLocale): string {
+  if (capability === 'external-tags') return locale === 'en' ? 'use only the external model’s listed audio tags' : '仅使用外部模型目录列出的音频标签'
   if (locale === 'en') {
     if (capability === 'instruction-and-xiaomi-tags') return 'emotion instructions + MiMo inline audio tags'
     if (capability === 'instruction-and-breeze-tags') return 'emotion instructions + Breeze preset audio tags'
@@ -127,7 +136,7 @@ export function inspectDirectorPromptRoles(
     const duplicate = (nameCounts.get(normalizeStudioRoleName(role.name)) ?? 0) > 1
     const speakerToken = duplicate ? `${role.name}{${role.id}}` : role.name
     const available = knownAvailability
-      ? resolveStudioProviderAvailability(role.provider, options.keyStatuses!, Boolean(options.mossEnabled)).available
+      ? resolveStudioRoleAvailability(role, options.keyStatuses!, Boolean(options.mossEnabled)).available
       : true
     const capability = resolveCapability(role)
     const isCustomVoiceDesign = role.provider === 'xiaomi'
@@ -169,6 +178,16 @@ function formatRoleBullet(info: DirectorPromptRoleInfo, locale: DirectorPromptLo
       : `默认风格：${info.role.speechInstruction.trim()}`)
   }
   parts.push(info.capabilityLabel)
+  if (info.role.provider.startsWith('external:')) {
+    const engine = registeredExternalEngine()
+    const model = engine?.provider === info.role.provider && (!engine.configurationId || engine.configurationId === info.role.configurationId)
+      ? engine.models?.find(item => item.id === info.role.model) : undefined
+    if (model) {
+      parts.push(locale === 'en' ? `speech instructions: ${model.speechInstruction ? 'supported' : 'unsupported'}` : `语音指令：${model.speechInstruction ? '支持' : '不支持'}`)
+      if (model.instructions?.length) parts.push(`${locale === 'en' ? 'allowed instructions' : '可用指令'}: ${model.instructions.map(item => item.id).join(', ')}`)
+      if (model.audioTags?.length) parts.push(`${locale === 'en' ? 'allowed audio tags' : '可用音频标签'}: ${model.audioTags.map(item => item.value).join(', ')}`)
+    }
+  }
   return locale === 'en'
     ? `- ${info.speakerToken} (${parts.join(' | ')})`
     : `- ${info.speakerToken}（${parts.join('｜')}）`
@@ -181,27 +200,27 @@ function buildExampleLines(roles: readonly DirectorPromptRoleInfo[], locale: Dir
   const secondSpeaker = second?.speakerToken ?? (locale === 'en' ? 'Heroine' : '主角')
 
   if (locale === 'en') {
-    const line1 = !first || first.capability !== 'text-and-pause'
+    const line1 = !first || first.capability !== 'text-and-pause' && !first.role.provider.startsWith('external:')
       ? `${firstSpeaker} (low, unhurried narration) [pause 0.8s]: Rain taps against the harbor glass, and the old radio booth is still lit.`
       : `${firstSpeaker} [pause 0.8s]: Rain taps against the harbor glass, and the old radio booth is still lit.`
     const line2 = second?.capability === 'instruction-and-xiaomi-tags'
       ? `${secondSpeaker} (surprised, brighter) [pause 200ms]: (chuckle) Wait—did you hear that? The tape is still rolling!`
       : second?.capability === 'instruction-and-breeze-tags'
         ? `${secondSpeaker} (surprised, brighter) [pause 200ms]: (chuckles) Wait—did you hear that? The tape is still rolling!`
-        : !second || second.capability === 'instruction-only'
+        : !second || second.capability === 'instruction-only' && !second.role.provider.startsWith('external:')
           ? `${secondSpeaker} (surprised, slightly faster) [pause 200ms]: Wait—did you hear that? The tape is still rolling!`
           : `${secondSpeaker} [pause 200ms]: Wait—did you hear that? The tape is still rolling!`
     return [`  ${line1}`, `  ${line2}`]
   }
 
-  const line1 = !first || first.capability !== 'text-and-pause'
+  const line1 = !first || first.capability !== 'text-and-pause' && !first.role.provider.startsWith('external:')
     ? `${firstSpeaker}（低沉克制，语速放缓）[停顿 0.8s]：雨夜的码头空无一人，只有旧广播站还亮着灯。`
     : `${firstSpeaker}[停顿 0.8s]：雨夜的码头空无一人，只有旧广播站还亮着灯。`
   const line2 = second?.capability === 'instruction-and-xiaomi-tags'
     ? `${secondSpeaker}（惊喜，语调上扬）[停顿 200ms]：(轻笑)你听见了吗？那段录音居然还在播！`
     : second?.capability === 'instruction-and-breeze-tags'
       ? `${secondSpeaker}（惊喜，语调上扬）[停顿 200ms]：[轻笑]你听见了吗？那段录音居然还在播！`
-      : !second || second.capability === 'instruction-only'
+      : !second || second.capability === 'instruction-only' && !second.role.provider.startsWith('external:')
         ? `${secondSpeaker}（惊喜，语速略快）[停顿 200ms]：你听见了吗？那段录音居然还在播！`
         : `${secondSpeaker}[停顿 200ms]：你听见了吗？那段录音居然还在播！`
   return [`  ${line1}`, `  ${line2}`]
@@ -321,6 +340,7 @@ export function buildDirectorPrompt(
       '- Reuse ready roles from the roster above whenever their voices fit instead of inventing redundant roles.',
       '- Copy every reused role name VERBATIM at the start of each line (including any ` · ` subtitle or `{id}` suffix, 1–32 chars, never shorten or rename) so Studio matches existing cast settings 100% on paste without spawning duplicate roles. If a new character is truly needed, list suggested voice styling outside the code block (Studio auto-creates unseen speakers on import).',
       '- Match direction syntax to each role’s engine capability so tags are never read aloud by mistake:',
+      '  - External models: follow each role’s listed instruction capability and allowed instructions; use only its listed audio tags.',
       '  - Xiaomi MiMo preset (`mimo-v2.5-tts`): supports line-level `(...)` emotion instructions AND restrained inline audible cues like `(chuckle)`, `(sigh)`, `(deep breath)` (only audible vocal cues, never silent body actions; singing requires `(sing)` at line start).',
       '  - Breeze: supports line-level `(...)` emotion instructions AND preset inline tags only—English parentheses like `(chuckles)`, `(sighs)`, `(whispers)`, `(inhales)`, `(clears throat)` or Chinese brackets like `[轻笑]`, `[叹气]`, `[耳语]`. Never invent non-preset bracket tags.',
       '  - Xiaomi VoiceDesign (`mimo-v2.5-tts-voicedesign`) & Doubao Standard (`seed-tts-2.0`): put emotion/delivery ONLY in the speaker `(...)` instruction before the colon; NEVER place inline tags inside spoken dialogue.',
@@ -365,6 +385,7 @@ export function buildDirectorPrompt(
     '- 优先直接复用上方已就绪角色，不要无故自造同定位的新角色。',
     '- 剧本每行开头的角色名必须逐字照抄上方完整角色名（保留中间的 ` · ` 与后缀，重名角色保留 `{id}`，1–32 字，不可简写或改名），确保粘贴进录音棚「纯文本互转」时 100% 命中已有角色、不产生多余默认角色。若确需新增角色，请在代码块外说明建议的声线风格（粘贴导入时录音棚会自动建角）。',
     '- 严格按角色标注的引擎能力写表现指令，避免引擎把控制标签直接念出来：',
+    '  - 外部模型：遵循角色列出的语音指令能力与可用指令，仅可使用该模型列出的音频标签。',
     '  - 小米 MiMo 预置（`mimo-v2.5-tts`）：支持行首 `（）` 情绪指令，也可在台词正文克制点缀听得见的音频标签，如 `(轻笑)`、`[叹气]`、`（深呼吸）`、`（声音颤抖）`（绝不写无声肢体动作，不堆砌；唱歌须把 `(唱歌)` 放句首）。',
     '  - Breeze：支持行首 `（）` 情绪指令，正文仅可使用固定音频标签（中文方括号如 `[笑]`、`[轻笑]`、`[叹气]`、`[吸气]`、`[耳语]`、`[清嗓]`、`[抽泣]`、`[冷笑]`；英文圆括号如 `(chuckles)`、`(sighs)`、`(whispers)`），严禁编造清单外方括号标签。',
     '  - 小米音色设计（`mimo-v2.5-tts-voicedesign`）与豆包标准（`seed-tts-2.0`）：情绪与语气只写在角色名后的 `（）` 情绪指令中，严禁在台词正文内插入 `[轻笑]`、`(叹气)` 等括号标签。',

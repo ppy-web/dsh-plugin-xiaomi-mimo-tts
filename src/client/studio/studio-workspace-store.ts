@@ -9,6 +9,7 @@ export interface StudioRoleDraft {
   name: string
   color: string
   provider: StudioRoleProvider
+  configurationId?: string
   model: string
   voice: string
   voiceDesignPrompt: string
@@ -129,6 +130,7 @@ function sanitizeRoleDraft(value: unknown): StudioRoleDraft | null {
     name: raw.name,
     color: raw.color,
     provider: raw.provider as StudioRoleProvider,
+    ...(typeof raw.configurationId === 'string' ? { configurationId: raw.configurationId } : {}),
     model: raw.model,
     voice: raw.voice,
     voiceDesignPrompt: typeof raw.voiceDesignPrompt === 'string' ? raw.voiceDesignPrompt : '',

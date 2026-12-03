@@ -15,7 +15,7 @@ import { automaticAssistantMessageId, messageText, messageTime, messageLiveIdent
 import { automaticReplyMode } from './automatic-reading.js'
 import { useApiKeySupported } from './api-key-status.js'
 import { useEngineState } from '../use-engine-state.js'
-import { engineCanRequest } from '../engine-state.js'
+import { engineCanRequest, externalEngine } from '../engine-state.js'
 import { handleReadAloudClick, playCompletedReply } from '../playback/read-aloud-playback.js'
 import { unrestrictedAudioFocus } from '../playback/tab-audio-focus.js'
 import type { AutomaticReading } from './automatic-reading.js'
@@ -87,7 +87,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   }), [legacy, messageId])
   const text = message.text
   const engineView = useEngineState()
-  const apiKeySupported = useApiKeySupported(ownsAudio && resolvedSettings.localSpeechMode !== 'disabled', resolvedSettings.provider)
+  const apiKeySupported = useApiKeySupported(ownsAudio && resolvedSettings.localSpeechMode !== 'disabled', externalEngine() ? 'external' : resolvedSettings.provider)
   const view = useSyncExternalStore(playback.subscribe, playback.getSnapshot, playback.getSnapshot)
 
   const request = {

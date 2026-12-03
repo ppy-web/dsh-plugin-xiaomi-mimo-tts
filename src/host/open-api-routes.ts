@@ -245,7 +245,7 @@ export function registerOpenApiRoutes(ctx: Context, currentToken: () => string, 
         const input = body as Record<string, unknown>
         const allowed = [
           'action', 'id', 'roleId', 'scriptId', 'taskId', 'lineIndex', 'name', 'color',
-          'provider', 'model', 'voice', 'voiceDesignPrompt', 'speechInstruction', 'voiceRate',
+          'provider', 'configurationId', 'model', 'voice', 'voiceDesignPrompt', 'speechInstruction', 'voiceRate',
           'title', 'description', 'text', 'defaultNarratorName', 'lines', 'autoStart',
         ]
         if (Object.keys(input).some(key => !allowed.includes(key))) throw new TtsProviderError('unknown-request-field', undefined, 400)
@@ -257,6 +257,7 @@ export function registerOpenApiRoutes(ctx: Context, currentToken: () => string, 
             name: typeof input.name === 'string' ? input.name : '',
             ...(typeof input.color === 'string' ? { color: input.color } : {}),
             provider: input.provider as StudioRoleInput['provider'],
+            ...(typeof input.configurationId === 'string' ? { configurationId: input.configurationId } : {}),
             ...(typeof input.model === 'string' ? { model: input.model } : {}),
             ...(typeof input.voice === 'string' ? { voice: input.voice } : {}),
             ...(typeof input.voiceDesignPrompt === 'string' ? { voiceDesignPrompt: input.voiceDesignPrompt } : {}),

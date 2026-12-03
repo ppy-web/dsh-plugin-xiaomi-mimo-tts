@@ -18,7 +18,7 @@ import type { AudioHistory } from '../history/audio-history.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { ttsSelection } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
-import { engineText, engineMaxTextLength, externalFallbackText, externalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
+import { externalFallbackText, externalEngine, registeredExternalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
 import { supportsDuplexTts, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsProvider, DoubaoTtsModel, FishTtsModel } from '../../types/providers.js'
@@ -46,6 +46,8 @@ export interface PreviewRecording {
 }
 
 export interface PreviewSettings {
+  useExternalProvider?: boolean
+  acceptExternalProviders?: boolean
   externalSelection?: ExternalSpeechSelection | undefined
   provider?: TtsProvider
   doubaoModel?: DoubaoTtsModel
@@ -68,6 +70,11 @@ export interface PreviewSettings {
   voiceDesignPrompt: string
   voiceVolume: number
   voiceRate: number
+}
+
+function previewExternal(settings: PreviewSettings) {
+  if (settings.useExternalProvider === undefined) return externalEngine()
+  return settings.useExternalProvider && settings.acceptExternalProviders !== false ? registeredExternalEngine() : null
 }
 
 type PreviewRequestBody = TtsSelection & {
@@ -171,7 +178,8 @@ export class PreviewPlayer {
       return
     }
     const generation = this.generation
-    const localText = externalEngine() ? externalFallbackText(normalized, settings.externalSelection) : engineText(normalized, () => settings.provider === 'breeze' ? stripBreezeAudioTags(normalized) : (settings.provider ?? 'xiaomi') === 'xiaomi' ? stripXiaomiAudioTags(normalized, settings.model === 'mimo-v2.5-tts-voicedesign') : normalized)
+    const external = previewExternal(settings)
+    const localText = external ? externalFallbackText(normalized, settings.externalSelection, false, external) : settings.provider === 'breeze' ? stripBreezeAudioTags(normalized) : (settings.provider ?? 'xiaomi') === 'xiaomi' ? stripXiaomiAudioTags(normalized, settings.model === 'mimo-v2.5-tts-voicedesign') : normalized
     this.playPending = true
     try {
       if (settings.localSpeechMode === 'local-first') {
@@ -314,9 +322,9 @@ export class PreviewPlayer {
   }
 
   private async playRemote(text: string, settings: PreviewSettings, generation: number): Promise<void> {
-    const external = externalEngine()
+    const external = previewExternal(settings)
     if (external) {
-      for (const segment of splitExternalText(text, external.maxTextLength, settings.externalSelection)) {
+      for (const segment of splitExternalText(text, external.maxTextLength, settings.externalSelection, false, external)) {
         if (generation !== this.generation) return
         if (external.streaming && (!settings.externalSelection || external.models?.find(model => model.id === settings.externalSelection?.model)?.streaming)) await this.playPcm(segment, settings, generation)
         else await this.playComplete(segment, settings, generation, 'wav', 'external')
@@ -379,14 +387,14 @@ export class PreviewPlayer {
     const response = await fetch(hostRoute(TTS_ROUTE), {
       method: 'POST',
       headers: { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' },
-      body: JSON.stringify(speechRequestBody({ ...this.requestBody(text, settings, format) }, settings.externalSelection)),
+      body: JSON.stringify(speechRequestBody({ ...this.requestBody(text, settings, format) }, settings.externalSelection, previewExternal(settings))),
       signal: controller.signal,
     })
     if (!response.ok) throw await responseError(response)
     const blob = await response.blob()
     if (generation !== this.generation) return
     if (capture && blob.size > 0) this.setRecording({ blob, text, format })
-    const voiceRateApplied = !externalEngine() && usesCloudVoiceRate(settings.provider ?? 'xiaomi')
+    const voiceRateApplied = !previewExternal(settings) && usesCloudVoiceRate(settings.provider ?? 'xiaomi')
     void this.history?.add({ blob, text, format, source: 'preview', voiceRateApplied })
     this.request = null
     await this.playBlob(blob, generation, source, voiceRateApplied ? 1 : this.voiceRate)
@@ -437,14 +445,14 @@ export class PreviewPlayer {
   }
 
   private async playPcm(text: string, settings: PreviewSettings, generation: number, combinedRecording?: PcmRecording): Promise<void> {
-    this.publish('loading', externalEngine() ? 'external' : settings.provider === 'fish' ? 'fish' : 'mimo')
+    this.publish('loading', previewExternal(settings) ? 'external' : settings.provider === 'fish' ? 'fish' : 'mimo')
     const controller = new AbortController()
     this.request = controller
     this.requestBusy = true
     const response = await fetch(hostRoute(TTS_STREAM_ROUTE), {
       method: 'POST',
       headers: { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' },
-      body: JSON.stringify(speechRequestBody({ ...this.requestBody(text, settings) }, settings.externalSelection)),
+      body: JSON.stringify(speechRequestBody({ ...this.requestBody(text, settings) }, settings.externalSelection, previewExternal(settings))),
       signal: controller.signal,
     })
     if (!response.ok) throw await responseError(response)
@@ -480,7 +488,7 @@ export class PreviewPlayer {
         if (!combinedRecording) {
           const blob = recording.toWav()
           if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
-          recording.save(this.history, { text, source: 'preview', voiceRateApplied: !externalEngine() && usesCloudVoiceRate(settings.provider ?? 'xiaomi') })
+          recording.save(this.history, { text, source: 'preview', voiceRateApplied: !previewExternal(settings) && usesCloudVoiceRate(settings.provider ?? 'xiaomi') })
         }
       }
     } finally {

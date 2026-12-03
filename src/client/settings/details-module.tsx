@@ -1,8 +1,6 @@
-import type { ExternalSpeechSelection } from '../../host-api.js'
+import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
 import { ExternalSpeechFields } from './external-speech-fields.js'
 import type { ReactElement } from 'react'
-import { useEngineState } from '../use-engine-state.js'
-import { externalEngine } from '../engine-state.js'
 import { useCallback, useEffect, useState } from 'react'
 import { RiArrowDownSLine, RiEqualizerLine } from 'react-icons/ri'
 import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -80,6 +78,7 @@ export const DETAIL_FIELDS = [
 ] as const satisfies readonly EditableSettingField[]
 
 export interface DetailsModuleProps {
+  external?: SpeechEngineState | null | undefined
   draft: Pick<SettingsValues, typeof DETAIL_FIELDS[number]>
   externalSelection?: ExternalSpeechSelection | undefined
   onExternalSelectionChange?: ((selection: ExternalSpeechSelection) => void) | undefined
@@ -101,15 +100,13 @@ export interface DetailsModuleProps {
   onMossVoiceChange: (voiceId: string, voiceName: string) => void
 }
 
-export function DetailsModule({ draft, externalSelection, onExternalSelectionChange, t, open, minimal, writable, overrides, resetField, onChange, onToggle, onVoiceVolumeChange, onVoiceVolumePreview, onVoiceVolumeCancel, onVoiceVolumeInteractionEnd, onVoiceRateChange, onVoiceRateInteractionEnd, onVoiceDesignPromptChange, onMossVoiceChange }: DetailsModuleProps): ReactElement {
+export function DetailsModule({ draft, external = null, externalSelection, onExternalSelectionChange, t, open, minimal, writable, overrides, resetField, onChange, onToggle, onVoiceVolumeChange, onVoiceVolumePreview, onVoiceVolumeCancel, onVoiceVolumeInteractionEnd, onVoiceRateChange, onVoiceRateInteractionEnd, onVoiceDesignPromptChange, onMossVoiceChange }: DetailsModuleProps): ReactElement {
   const {
     provider, doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, breezeInstruction,
     instruction, model, localSpeechMode, localVoiceURI, localVoiceEngine, mossEnabled, mossBaseURL, mossVoice,
     mossVoiceName, voice, voiceDesignPrompt, voiceDesignCustomPrompt, voiceVolume, voiceRate, readScope, autoPlay,
   } = draft
   const fieldOverridden = useCallback((field: SettingField) => overrides.includes(field), [overrides])
-  useEngineState()
-  const external = externalEngine()
   const providerWritable = writable && !external
   const [localVoicesAvailable, setLocalVoicesAvailable] = useState<boolean | null>(null)
   const { result: search, hide } = useSettingsSearch()

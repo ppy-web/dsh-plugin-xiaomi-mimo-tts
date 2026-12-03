@@ -39,7 +39,9 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
     return value.filter(item => qqVoiceAvailable(item, settings, engine, statuses))
   }, [value, settings, engine, xiaomi, doubao, fish, breeze])
   const availableVoices = availableCatalog.filter(item => !selected.has(qqVoiceKey(item)))
-  const matches = (item: QqVoiceCandidate, query: string): boolean => !query || `${item.name} ${item.provider} ${item.model} ${item.voice}`.toLocaleLowerCase().includes(query)
+  const external = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : null)
+  const providerName = (item: QqVoiceCandidate): string => item.provider === external?.provider ? external.name : item.provider
+  const matches = (item: QqVoiceCandidate, query: string): boolean => !query || `${item.name} ${providerName(item)} ${item.provider} ${item.model} ${item.voice}`.toLocaleLowerCase().includes(query)
   const availableSearch = availableQuery.trim().toLocaleLowerCase()
   const selectedSearch = selectedQuery.trim().toLocaleLowerCase()
   const visibleAvailable = availableVoices.filter(item => matches(item, availableSearch))
@@ -92,7 +94,7 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
             return <li key={key}><label className="xmimo-qq-transfer-row">
               <input type="checkbox" disabled={disabled} checked={availableChecked.has(key)}
                 onChange={event => toggle(setAvailableChecked, [key], event.currentTarget.checked)} />
-              <span><strong>{item.name}</strong><small>{item.provider} · {item.model}</small></span>
+              <span><strong>{item.name}</strong><small>{providerName(item)} · {item.model}</small></span>
             </label></li>
           })}
           {visibleAvailable.length === 0 ? <li className="xmimo-qq-transfer-empty" role="status">{t(availableCatalog.length === 0 ? 'qq.voiceNoneAvailable' : availableVoices.length === 0 ? 'qq.voiceAllSelected' : 'qq.voiceNoMatches')}</li> : null}
@@ -115,7 +117,7 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
               onChange={event => toggle(setSelectedChecked, [item.id], event.currentTarget.checked)} />
             <span><input value={item.name} disabled={disabled} maxLength={200} aria-label={`${t('qq.voiceName')} ${item.name} ${item.provider} ${item.model}`}
               onChange={event => onChange(value.map(voice => voice.id === item.id ? { ...voice, name: event.currentTarget.value } : voice))} />
-              <small>{item.provider} · {item.model}</small></span>
+              <small>{providerName(item)} · {item.model}</small></span>
           </li>)}
           {visibleSelected.length === 0 ? <li className="xmimo-qq-transfer-empty" role="status">{t(selectedVoices.length === 0 ? 'qq.voiceListEmpty' : 'qq.voiceNoMatches')}</li> : null}
         </ul>

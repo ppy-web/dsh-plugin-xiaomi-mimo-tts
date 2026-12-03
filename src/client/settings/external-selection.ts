@@ -16,7 +16,6 @@ async function configureExternal(engine: SpeechEngineState, change: ExternalSpee
 }
 
 export const saveExternalSelection = (engine: SpeechEngineState, selection: ExternalSpeechSelection, revision = engine.revision) => configureExternal(engine, { selection }, revision)
-export const switchExternalConfiguration = async (engine: SpeechEngineState, configurationId: string): Promise<void> => { await configureExternal(engine, { configurationId }) }
 
 /** The Voice reading page saves each selection immediately. */
 export function externalReadingModel(engine: SpeechEngineState, modelId: string): ExternalSpeechSelection | undefined {
@@ -42,12 +41,6 @@ export async function saveExternalReadingModel(engine: SpeechEngineState, modelI
 export async function saveExternalReadingVoice(engine: SpeechEngineState, voiceId: string): Promise<void> {
   const selection = externalReadingVoice(engine, voiceId)
   if (selection) await saveExternalSelection(engine, selection)
-}
-
-export function nextExternalConfiguration(engine: SpeechEngineState) {
-  const configurations = engine.configurations ?? []
-  if (!engine.configurationSwitchable || configurations.length < 2) return
-  return configurations[(configurations.findIndex(item => item.id === engine.configurationId) + 1) % configurations.length]
 }
 
 /** Drafts belong to a profile and revision, separate from every built-in configuration field. */

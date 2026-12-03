@@ -13,7 +13,8 @@ import { DoubaoSession, synthesizeDoubao } from './doubao.js'
 import { streamXiaomi } from './xiaomi.js'
 import { streamFish } from './fish.js'
 import { streamBreeze, evenPcmChunks } from './breeze.js'
-import { supportsDuplexTts, TTS_PROVIDERS } from '../types/providers.js'
+import { supportsDuplexTts, ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
+import type { TtsProvider } from '../types/providers.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
 
@@ -23,6 +24,22 @@ function responseError(res: ServerResponse, error: unknown, settings: ResolvedTt
   if (res.headersSent) {
     res.end(`data: ${JSON.stringify({ error: detail.message })}\n\n`)
   } else json(res, error instanceof TtsProviderError ? error.status : 502, { ...detail, provider })
+}
+
+/** Unrelated adapter updates must not interrupt a built-in synthesis in progress. */
+function watchRequestEngine(service: SpeechSynthesisService, current: () => ResolvedTtsSettings, provider: SpeechProviderId, followDefault: boolean, stop: () => void): () => void {
+  const key = (): string => {
+    const active = followDefault ? service.currentProvider?.() ?? service.engineState().provider : undefined
+    if (provider.startsWith('external:')) {
+      const state = service.engineState()
+      const external = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
+      return JSON.stringify({ active, external: external && { ...external, revision: undefined } })
+    }
+    const settings = { ...current(), provider: provider as TtsProvider }
+    return JSON.stringify({ active, selection: ttsSelectionKey(settings), key: ttsApiKey(settings), baseURL: settings.provider === 'xiaomi' ? settings.baseURL : undefined, maxTextLength: settings.maxTextLength })
+  }
+  let previous = key()
+  return service.subscribeEngine(() => { const next = key(); if (next !== previous) stop(); previous = next })
 }
 
 export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTtsSettings, runtime: SynthesisRuntime = {}): void {
@@ -55,7 +72,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
           const request = { ...body, signal: controller.signal } as SpeechRequest
           const selected = service?.resolveProvider(request)
           effectiveProvider = selected ?? TTS_PROVIDERS.find(provider => provider === body.provider) ?? settings.provider
-          if (service && (body.provider === undefined || body.engineRevision !== undefined)) offEngine = service.subscribeEngine(() => controller.abort(new TtsProviderError('speech-engine-changed', undefined, 409)))
+          if (service && selected) offEngine = watchRequestEngine(service, current, selected, body.provider === undefined || body.engineRevision !== undefined && selected === service.currentProvider?.(), () => controller.abort(new TtsProviderError('speech-engine-changed', undefined, 409)))
           if (service && !stream) {
             if (body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
             const audio = await service.synthesize(request)
@@ -197,7 +214,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               if (!supportsDuplexTts(settings.provider)) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
               const service = (typeof ctx.get === 'function' ? ctx.get('speechSynthesis') : undefined) as SpeechSynthesisService | undefined
               service?.resolveProvider({ provider: settings.provider, ...(command.engineRevision === undefined ? {} : { engineRevision: command.engineRevision as number }) })
-              if (service) offEngine = service.subscribeEngine(() => fail(new TtsProviderError('speech-engine-changed', undefined, 409)))
+              if (service) offEngine = watchRequestEngine(service, current, settings.provider, settings.provider === service.currentProvider?.(), () => fail(new TtsProviderError('speech-engine-changed', undefined, 409)))
               validateSynthesisSettings(settings)
               state = 'starting'
               const options = { settings, signal: controller.signal, onAudio: (bytes: Buffer) => {

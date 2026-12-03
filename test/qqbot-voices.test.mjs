@@ -67,7 +67,7 @@ test('external voices are tied to the active adapter configuration and never dis
   const external = voice('ext', 'external:test', 'model', 'voice', { configurationId: 'first' })
   const design = voice('design', 'xiaomi', 'mimo-v2.5-tts-voicedesign', '', { voiceDesignPrompt: 'private voice prompt' })
   let configurationId = 'first'
-  const speech = { engineState: () => ({ provider: 'external:test', ready: true, configurationId, selection: { model: 'model', voice: 'voice' }, models: [{ id: 'model', voices: [{ id: 'voice' }] }] }) }
+  const speech = { engineState: () => ({ provider: 'xiaomi', external: { provider: 'external:test', ready: true, configurationId, selection: { model: 'model', voice: 'voice' }, models: [{ id: 'model', voices: [{ id: 'voice' }] }] } }) }
   const manager = new QqVoices(new QqVoiceStore('p', directory), identity, speech, () => [external, design], () => true)
   try {
     assert.equal(JSON.stringify(await manager.execute(agent, 1, { action: 'list' }, signal())).includes('private voice prompt'), false)

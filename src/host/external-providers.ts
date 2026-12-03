@@ -1,7 +1,7 @@
 import { abortable } from './abortable.js'
 export { abortable } from './abortable.js'
 import { hasMp3Header, hasWavHeader } from './audio-format.js'
-import type { ExternalSpeechConfigurationChange, ExternalSpeechProvider, ExternalSpeechProviderSnapshot, SpeechEngineState, SpeechRequest } from '../host-api.js'
+import type { ExternalSpeechConfigurationChange, ExternalSpeechProvider, ExternalSpeechProviderSnapshot, ExternalSpeechEngineState, SpeechRequest } from '../host-api.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { prepareExternalTtsText } from '../shared.js'
 import { TtsProviderError } from './provider-error.js'
@@ -35,7 +35,6 @@ function snapshot(provider: ExternalSpeechProvider): ExternalSpeechProviderSnaps
     ...(typeof value.voiceName === 'string' ? { voiceName: value.voiceName.slice(0, 120) } : {}),
     ...externalCatalog(value),
     configurable: typeof provider.configure === 'function',
-    configurationSwitchable: typeof provider.selectConfiguration === 'function',
   }
 }
 
@@ -57,13 +56,13 @@ export class ExternalProviders {
   }
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
 
-  changed(reason = new TtsProviderError('speech-engine-changed', undefined, 409)): void {
+  changed(reason = new TtsProviderError('speech-engine-changed', undefined, 409), cancelJobs = true): void {
     this.revision = nextRevision()
-    for (const controller of this.jobs) controller.abort(reason)
+    if (cancelJobs) for (const controller of this.jobs) controller.abort(reason)
     for (const listener of this.listeners) listener()
   }
 
-  state(settings: ResolvedTtsSettings): SpeechEngineState | undefined {
+  state(settings: ResolvedTtsSettings): ExternalSpeechEngineState | undefined {
     if (!this.enabled || !this.active) return
     const state = structuredClone(this.active.state)
     const model = state.models?.find(item => item.id === state.selection?.model)
@@ -71,16 +70,14 @@ export class ExternalProviders {
       maxTextLength: Math.min(settings.maxTextLength, state.maxTextLength), streaming: typeof this.active.provider.streamPcm === 'function' && (model?.streaming ?? true) }
   }
 
-  async configure(change: ExternalSpeechConfigurationChange, settings: ResolvedTtsSettings, signal?: AbortSignal): Promise<SpeechEngineState> {
+  async configure(change: ExternalSpeechConfigurationChange, settings: ResolvedTtsSettings, signal?: AbortSignal): Promise<ExternalSpeechEngineState> {
     const entry = this.active
     if (!this.enabled || !entry) throw new TtsProviderError('external-provider-unavailable', undefined, 409)
     if (this.configuring) throw new TtsProviderError('external-configuration-busy', undefined, 409)
     if ((change.configurationId === undefined) === (change.selection === undefined)) throw new TtsProviderError('external-selection-invalid', undefined, 400)
     let update: (signal: AbortSignal) => Promise<void>
     if (change.configurationId !== undefined) {
-      if (!entry.provider.selectConfiguration) throw new TtsProviderError('external-option-unsupported', undefined, 400)
-      if (!entry.state.configurations?.some(item => item.id === change.configurationId)) throw new TtsProviderError('external-selection-invalid', undefined, 400)
-      update = signal => entry.provider.selectConfiguration!(change.configurationId!, { signal })
+      throw new TtsProviderError('external-option-unsupported', undefined, 400)
     } else {
       if (!entry.provider.configure) throw new TtsProviderError('external-option-unsupported', undefined, 400)
       validateExternalSelection(change.selection, entry.state.models)
@@ -133,7 +130,7 @@ export class ExternalProviders {
     }
   }
 
-  async run<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, state: SpeechEngineState) => Promise<T>): Promise<T> {
+  async run<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, state: ExternalSpeechEngineState) => Promise<T>): Promise<T> {
     const entry = this.active
     if (!this.enabled || !entry || (request.provider !== undefined && request.provider !== entry.provider.id)) throw new TtsProviderError('external-provider-unavailable', undefined, 409)
     const state = this.state(settings)!

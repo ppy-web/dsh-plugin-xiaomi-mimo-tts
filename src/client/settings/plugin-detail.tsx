@@ -86,8 +86,8 @@ function KeyBadge({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<DetailBadgeP
   const snapshot = useSettingsSnapshot(scope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const { provider } = resolveTtsSettings(snapshot.value)
-  const status = useApiKeyStatus(snapshot.status === 'ready' && !changing, provider)
   const external = externalEngine()
+  const status = useApiKeyStatus(snapshot.status === 'ready' && !changing, external ? 'external' : provider)
   const key = changing ? 'plugin.changing' : external ? status === 'unavailable' ? 'settings.externalDisconnected' : external.ready ? 'settings.externalManaged' : 'settings.externalNotReady' : snapshot.status === 'unavailable' ? 'detail.keyUnavailable' : STATUS_KEYS[status]
   return <span className="xmimo-ui-scope xmimo-tts-detail-status">
     <span role="status">{external?.name ?? t(providerLabelKey(provider))} · {t(key)}</span>

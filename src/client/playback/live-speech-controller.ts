@@ -133,7 +133,7 @@ export class LiveSpeechController {
   configure(settings: ResolvedTtsSettings): void {
     const next = ttsSelection(settings)
     // Rate changes apply to the next playback without interrupting the current session.
-    if (selectionKey(next) !== selectionKey(this.selection)) this.interrupt()
+    if (!externalEngine() && selectionKey(next) !== selectionKey(this.selection)) this.interrupt()
     this.selection = next
     this.voiceRate = settings.voiceRate
     this.timeoutMs = settings.requestTimeoutMs

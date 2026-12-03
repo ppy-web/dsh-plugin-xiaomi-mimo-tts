@@ -1,4 +1,4 @@
-import type { ExternalSpeechSelection, SpeechEngineState } from '../host-api.js'
+import type { ExternalSpeechEngineState, ExternalSpeechSelection, SpeechEngineState } from '../host-api.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { prepareExternalTtsText, splitTtsSegments, supportsRealtimeTts } from './shared.js'
 import { TTS_API_KEY_STATUS_EVENT, TTS_ENGINE_EVENTS_ROUTE, TTS_ENGINE_STATE_ROUTE } from '../constants.js'
@@ -75,7 +75,11 @@ export class EngineStateStore {
   accept(state: SpeechEngineState): void {
     if (!state || !Number.isSafeInteger(state.revision) || typeof state.provider !== 'string' || typeof state.ready !== 'boolean'
       || typeof state.name !== 'string' || !Array.isArray(state.formats) || !state.formats.includes('wav')
-      || !Number.isSafeInteger(state.maxTextLength) || state.maxTextLength < 1 || typeof state.streaming !== 'boolean') {
+      || !Number.isSafeInteger(state.maxTextLength) || state.maxTextLength < 1 || typeof state.streaming !== 'boolean'
+      || (state.external !== undefined && (!state.external || typeof state.external.provider !== 'string' || !state.external.provider.startsWith('external:')
+        || typeof state.external.name !== 'string' || typeof state.external.ready !== 'boolean' || !Array.isArray(state.external.formats)
+        || !state.external.formats.includes('wav') || !Number.isSafeInteger(state.external.maxTextLength) || state.external.maxTextLength < 1
+        || typeof state.external.streaming !== 'boolean' || !Number.isSafeInteger(state.external.revision)))) {
       this.publish('unknown'); return
     }
     this.publish('ready', state)
@@ -87,14 +91,23 @@ export const externalEngine = (): SpeechEngineState | null => {
   const state = engineStateStore.getSnapshot().engine
   return state?.provider.startsWith('external:') ? state : null
 }
+export const registeredExternalEngine = (): ExternalSpeechEngineState | null => {
+  const state = engineStateStore.getSnapshot().engine
+  return state?.external ?? (state?.provider.startsWith('external:') ? state as ExternalSpeechEngineState : null)
+}
+/** Exclude revisions and registered-but-inactive metadata from playback interruption. */
+export function activeEngineKey(): string {
+  const state = engineStateStore.getSnapshot().engine
+  return JSON.stringify(state && { provider: state.provider, ready: state.ready, selection: state.selection,
+    configurationId: state.configurationId, streaming: state.streaming, maxTextLength: state.maxTextLength })
+}
 export const engineSupportsRealtime = (settings: ResolvedTtsSettings): boolean => externalEngine()?.streaming ?? supportsRealtimeTts(settings)
-function externalAudioTags(selection?: ExternalSpeechSelection) {
-  const engine = externalEngine()
+function externalAudioTags(selection?: ExternalSpeechSelection, engine = externalEngine()) {
   return engine?.models?.find(model => model.id === (selection?.model ?? engine.selection?.model))?.audioTags ?? []
 }
-export const externalText = (text: string, selection?: ExternalSpeechSelection): string => prepareExternalTtsText(text, externalAudioTags(selection).map(tag => tag.value))
-export const externalFallbackText = (text: string, selection?: ExternalSpeechSelection, prepared = false): string => {
-  for (const tag of externalAudioTags(selection)) text = text.split(tag.value).join(' ')
+export const externalText = (text: string, selection?: ExternalSpeechSelection, engine = externalEngine()): string => prepareExternalTtsText(text, externalAudioTags(selection, engine).map(tag => tag.value))
+export const externalFallbackText = (text: string, selection?: ExternalSpeechSelection, prepared = false, engine = externalEngine()): string => {
+  for (const tag of externalAudioTags(selection, engine)) text = text.split(tag.value).join(' ')
   return prepared ? text.replace(/\s+/gu, ' ').trim() : prepareExternalTtsText(text)
 }
 export const engineText = (text: string, builtin: () => string): string => externalEngine() ? externalText(text) : builtin()
@@ -102,9 +115,9 @@ export const engineMaxTextLength = (fallback = 12000): number => Math.min(engine
 export const engineCanRequest = (): boolean => ['inactive', 'ready'].includes(engineStateStore.getSnapshot().status)
 
 /** The built-in sentence grouper allows long sentences; external limits are strict UTF-16 limits. */
-export function splitExternalText(text: string, maximum = engineMaxTextLength(), selection?: ExternalSpeechSelection, prepared = false): string[] {
+export function splitExternalText(text: string, maximum = engineMaxTextLength(), selection?: ExternalSpeechSelection, prepared = false, engine = externalEngine()): string[] {
   const result: string[] = []
-  for (const sentence of splitTtsSegments(text, Math.min(180, maximum), maximum, value => prepared ? value : externalText(value, selection))) {
+  for (const sentence of splitTtsSegments(text, Math.min(180, maximum), maximum, value => prepared ? value : externalText(value, selection, engine))) {
     let part = ''
     for (const character of sentence.match(/<[^>]*>|\([^()]*\)|./gu) ?? []) {
       if (character.length > maximum) throw new Error('text-too-long')
@@ -117,10 +130,10 @@ export function splitExternalText(text: string, maximum = engineMaxTextLength(),
 }
 
 /** Internal browser requests use the selected external engine, never inherited built-in overrides. */
-export function speechRequestBody(body: { text: string; format?: 'wav' | 'mp3'; [key: string]: unknown }, selection?: ExternalSpeechSelection): Record<string, unknown> {
+export function speechRequestBody(body: { text: string; format?: 'wav' | 'mp3'; [key: string]: unknown }, selection?: ExternalSpeechSelection, explicitExternal?: SpeechEngineState | null): Record<string, unknown> {
   const view = engineStateStore.getSnapshot()
   if (!engineCanRequest()) throw new Error('speech-engine-unavailable')
-  const engine = externalEngine()
+  const engine = explicitExternal === undefined ? externalEngine() : explicitExternal
   if (engine) return { text: body.text, provider: engine.provider, engineRevision: engine.revision,
     ...(selection ? { model: selection.model, voice: selection.voice, speechInstruction: selection.speechInstruction ?? '' } : {}),
     ...(body.format === undefined ? {} : { format: engine.formats.includes(body.format) ? body.format : 'wav' }) }

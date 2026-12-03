@@ -349,6 +349,32 @@ test('Studio auditions and archives use the saved cast even with a different mix
   }
 })
 
+test('Studio keeps external cast available with a built-in default and rejects another adapter configuration', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-studio-external-'))
+  const settings = resolveTtsSettings({ useExternalProvider: false })
+  const host = new HostSpeechService(() => settings)
+  const base = createTestProvider(), listeners = new Set()
+  let configurationId = 'first', calls = 0
+  const provider = { ...base, getSnapshot: () => ({ ...base.getSnapshot(), configurationId,
+    models: [{ id: 'model', name: 'Model', voices: [{ id: 'voice', name: 'Voice' }] }], selection: { model: 'model', voice: 'voice' } }),
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    async synthesize(request) { calls++; assert.equal(request.speechInstruction, ''); return { data: makeSineWav(24000, 100), format: 'wav' } } }
+  const off = host.registerProvider(provider, { activate: false })
+  const studio = new HostSpeechStudioService(host, () => settings, new StudioDiskStore(dir))
+  try {
+    const role = await studio.saveRole({ name: 'External', provider: provider.id })
+    assert.equal(role.configurationId, 'first')
+    assert.equal(role.model, 'model')
+    await studio.previewLine({ roleId: role.id, text: 'Hello', speechInstruction: 'unsupported emotion' }, new AbortController().signal)
+    configurationId = 'second'; for (const listener of listeners) listener()
+    await assert.rejects(studio.previewLine({ roleId: role.id, text: 'Hello' }, new AbortController().signal), { code: 'external-provider-unavailable' })
+    assert.equal(calls, 1)
+    configurationId = 'first'; for (const listener of listeners) listener()
+    await studio.previewLine({ roleId: role.id, text: 'Hello' }, new AbortController().signal)
+    assert.equal(calls, 2)
+  } finally { off(); await studio.dispose(); await host.dispose(); await rm(dir, { recursive: true, force: true }) }
+})
+
 test('WAV stitcher normalizes mixed sample rates, inserts exact pauses, adjusts speed, and emits timeline', () => {
   const seg1 = makeSineWav(16000, 200, 300)
   const seg2 = makeSineWav(24000, 300, 500)

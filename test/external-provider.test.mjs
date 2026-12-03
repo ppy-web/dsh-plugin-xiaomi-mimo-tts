@@ -39,6 +39,8 @@ function fixture(overrides = {}, config = {}) {
 test('external reception defaults on, restores built-in configuration when disabled and resumes without registration', async () => {
   assert.equal(resolveTtsSettings().acceptExternalProviders, true)
   const f = fixture({}, { acceptExternalProviders: false, provider: 'doubao' })
+  // The persisted preference is true even though its resolved value is false while reception is disabled.
+  f.settings.useExternalProvider = true
   const off = f.service.registerProvider(f.provider)
   try {
     assert.equal(f.service.currentProvider(), 'doubao')
@@ -94,22 +96,74 @@ test('saving volume and sound settings keeps an in-flight external synthesis val
   } finally { off(); await f.service.dispose() }
 })
 
-test('reception preference saves and resets during takeover without touching built-in settings', async () => {
+test('reception and built-in preferences save together while an external provider is registered', async () => {
   let user = {}
   const saved = resolveTtsSettings({ provider: 'doubao' })
   const scope = { getSnapshot: () => ({ value: { ...saved, ...user }, user }), async mutate(ops) {
     for (const op of ops) {
-      assert.equal(op.path[0], 'acceptExternalProviders')
       if (op.op === 'set') user[op.path[0]] = op.value
       else delete user[op.path[0]]
     }
     return true
   } }
-  await saveSettingsDraft(scope, { ...saved, acceptExternalProviders: false }, { acceptExternalProviders: { kind: 'set' }, provider: { kind: 'set' } }, { xiaomi: '', doubao: '', breeze: '' }, true)
+  await saveSettingsDraft(scope, { ...saved, provider: 'xiaomi', acceptExternalProviders: false }, { acceptExternalProviders: { kind: 'set' }, provider: { kind: 'set' } }, { xiaomi: '', doubao: '', breeze: '' }, true)
   assert.equal(resolveTtsSettings(scope.getSnapshot().value).acceptExternalProviders, false)
-  assert.equal(scope.getSnapshot().value.provider, 'doubao')
+  assert.equal(scope.getSnapshot().value.provider, 'xiaomi')
   await saveSettingsDraft(scope, saved, { acceptExternalProviders: { kind: 'clear' } }, { xiaomi: '', doubao: '', breeze: '' }, true)
   assert.equal(resolveTtsSettings(scope.getSnapshot().value).acceptExternalProviders, true)
+})
+
+test('external registration is independent of the saved default and explicit requests', async () => {
+  const f = fixture({}, { provider: 'doubao', useExternalProvider: false })
+  let activated = 0
+  const service = new HostSpeechService(() => f.settings, {}, () => { activated++ })
+  const off = service.registerProvider(f.provider, { activate: false })
+  try {
+    assert.equal(service.currentProvider(), 'doubao')
+    assert.equal(service.engineState().external.provider, f.provider.id)
+    assert.ok(service.capabilities().providers.some(item => item.id === f.provider.id))
+    assert.equal((await service.synthesize({ text: 'hello', provider: f.provider.id })).provider, f.provider.id)
+    f.settings.useExternalProvider = true
+    service.refreshEngine()
+    assert.equal(service.currentProvider(), f.provider.id)
+    f.settings.useExternalProvider = false
+    service.refreshEngine()
+    assert.equal(service.currentProvider(), 'doubao')
+    assert.equal(activated, 0)
+    off()
+    const offAgain = service.registerProvider(f.provider, { activate: true })
+    assert.equal(service.currentProvider(), f.provider.id)
+    assert.equal(activated, 1)
+    offAgain()
+  } finally { off(); await service.dispose(); await f.service.dispose() }
+})
+
+test('capability queries omit saved external instructions while the local engine state retains them', async () => {
+  const f = fixture({ getSnapshot: () => ({ name: 'External', ready: true, formats: ['wav'], maxTextLength: 1000,
+    models: [{ id: 'm', name: 'Model', speechInstruction: true, voices: [{ id: 'v', name: 'Voice' }] }],
+    selection: { model: 'm', voice: 'v', speechInstruction: 'private direction' } }) }, { useExternalProvider: false })
+  f.service.registerProvider(f.provider, { activate: false })
+  try {
+    assert.equal(f.service.engineState().external.selection.speechInstruction, 'private direction')
+    assert.equal(JSON.stringify(f.service.capabilities()).includes('private direction'), false)
+  } finally { await f.service.dispose() }
+})
+
+test('external snapshot updates do not interrupt in-flight built-in playback', async t => {
+  const f = fixture({}, { provider: 'breeze', breezeEnabled: true, breezeApiKey: 'breeze-test-key', useExternalProvider: false })
+  f.service.registerProvider(f.provider, { activate: false })
+  const started = Promise.withResolvers(), response = Promise.withResolvers()
+  t.mock.method(globalThis, 'fetch', (_url, options) => { started.resolve(options.signal); return response.promise })
+  const chunks = []
+  try {
+    const playing = f.service.streamPcm({ text: 'hello', engineRevision: f.service.engineState().revision }, bytes => chunks.push(Buffer.from(bytes)))
+    const signal = await started.promise
+    f.change({ name: 'Updated external configuration' })
+    assert.equal(signal.aborted, false)
+    response.resolve(new Response(Buffer.from([1, 0, 2, 0])))
+    await playing
+    assert.deepEqual(Buffer.concat(chunks), Buffer.from([1, 0, 2, 0]))
+  } finally { await f.service.dispose() }
 })
 
 test('registration takes over without changing saved settings and unregistering is idempotent', async () => {
@@ -324,6 +378,23 @@ test('Web routes use the same external engine for audio, PCM and authenticated e
   })
 })
 
+test('Open API can explicitly synthesize and export the registered external engine while a built-in is selected', async () => {
+  await withRoutes(async ({ base, service, settings, provider }) => {
+    settings.useExternalProvider = false
+    service.refreshEngine()
+    const headers = { authorization: 'Bearer management-token', 'content-type': 'application/json' }
+    const capabilities = await (await fetch(`${base}/capabilities`, { headers })).json()
+    assert.equal(capabilities.provider, settings.provider)
+    assert.ok(capabilities.providers.some(item => item.id === provider.id))
+    for (const route of ['open-synthesize', 'export-audio']) {
+      const response = await fetch(`${base}/${route}`, { method: 'POST', headers,
+        body: JSON.stringify({ text: 'hello', provider: provider.id, format: 'wav' }) })
+      assert.equal(response.status, route === 'export-audio' ? 201 : 200)
+      if (route === 'open-synthesize') assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii', 8, 12), 'WAVE')
+    }
+  })
+})
+
 test('engine metadata rejects cross-origin reads and streams initial and changed state', async () => {
   await withRoutes(async ({ base, service, settings }) => {
     for (const route of ['engine-state', 'engine-events']) {
@@ -411,16 +482,21 @@ test('WAV-only preview uses external audio with browser playback rate and real h
   } finally { engineStateStore.accept(builtin) }
 })
 
-test('external takeover saves global settings without writing or validating built-in drafts', async () => {
+test('external selection still saves and validates built-in drafts', async () => {
   const writes = []
   const saved = resolveTtsSettings({ provider: 'doubao', doubaoEnabled: true, fishEnabled: true, breezeEnabled: true })
   const scope = { getSnapshot: () => ({ value: saved, user: {} }), async mutate(ops) { writes.push(...ops); return true } }
   const draft = { ...saved, doubaoVoice: '', doubaoEnabled: false, fishEnabled: false, breezeEnabled: false, voiceVolume: 0.5 }
-  await saveSettingsDraft(scope, draft, {
+  const changes = {
     voiceVolume: { kind: 'set' }, doubaoVoice: { kind: 'set' }, apiKey: { kind: 'set' },
     doubaoEnabled: { kind: 'set' }, fishEnabled: { kind: 'set' }, breezeEnabled: { kind: 'set' },
-  }, { xiaomi: 'invalid key', doubao: '', breeze: '' }, true)
-  assert.deepEqual(writes, [{ op: 'set', path: ['voiceVolume'], value: 0.5 }])
+  }
+  await assert.rejects(saveSettingsDraft(scope, draft, changes, { xiaomi: 'invalid key', doubao: '', breeze: '' }, true), { code: 'api-key-rejected' })
+  await saveSettingsDraft(scope, draft, changes, { xiaomi: 'sk-valid-test-key', doubao: '', breeze: '' }, true)
+  assert.ok(writes.some(op => op.path[0] === 'voiceVolume' && op.value === 0.5))
+  assert.ok(writes.some(op => op.path[0] === 'doubaoVoice' && op.value === ''))
+  assert.ok(writes.some(op => op.path[0] === 'apiKey' && op.value === 'sk-valid-test-key'))
+  assert.ok(writes.some(op => op.path[0] === 'provider' && op.value === 'xiaomi'))
 })
 
 test('preview requests preserve tags declared by an unsaved external model without changing the saved selection', async () => {
@@ -445,6 +521,27 @@ test('preview requests preserve tags declared by an unsaved external model witho
         await playing
       } finally { await player.dispose() }
     }, { fetch: () => new Response('audio', { headers: { 'content-type': 'audio/wav' } }) })
+  } finally { engineStateStore.accept(builtin) }
+})
+
+test('preview follows an unsaved provider choice in both directions', async () => {
+  engineStateStore.accept({ ...builtin, external: externalState })
+  try {
+    await withBrowserPlayback(async state => {
+      const player = new PreviewPlayer(() => {})
+      const playing = player.play('hello', resolveTtsSettings({ provider: 'xiaomi', useExternalProvider: true, localSpeechMode: 'disabled' }))
+      await settle()
+      assert.equal(state.requests[0].provider, externalState.provider)
+      state.media[0].onended(); await playing; await player.dispose()
+    }, { fetch: () => new Response('audio', { headers: { 'content-type': 'audio/wav' } }) })
+    engineStateStore.accept({ ...externalState, external: externalState })
+    await withBrowserPlayback(async state => {
+      const player = new PreviewPlayer(() => {})
+      const playing = player.play('hello', resolveTtsSettings({ provider: 'xiaomi', useExternalProvider: false, localSpeechMode: 'disabled' }))
+      await settle()
+      assert.equal(state.requests[0].provider, 'xiaomi')
+      player.stop(); await playing; await player.dispose()
+    })
   } finally { engineStateStore.accept(builtin) }
 })
 

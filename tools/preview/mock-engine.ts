@@ -1,16 +1,16 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { SpeechEngineState } from '../../src/host-api.js'
+import type { ExternalSpeechEngineState, SpeechEngineState } from '../../src/host-api.js'
 import { resolveTtsSettings } from '../../src/shared.js'
 import type { TtsSettings } from '../../src/shared.js'
 import { engineStateStore } from '../../src/client/engine-state.js'
 
-function externalFixture(mode: string): SpeechEngineState {
+function externalFixture(mode: string): ExternalSpeechEngineState {
   const adapter = mode === 'adapter'
   return {
     provider: 'external:demo-tone', revision: 1,
     name: adapter ? 'SenseAudio · 预览演示' : '外部测试音（非语音）', ready: mode !== 'unready',
     formats: ['wav'], maxTextLength: 1000, streaming: mode === 'pcm',
-    ...(adapter ? { configurable: true, configurationId: 'senseaudio', configurationSwitchable: true,
+    ...(adapter ? { configurable: true, configurationId: 'senseaudio',
       configurations: [{ id: 'senseaudio', name: 'SenseAudio · 预览演示' }, { id: 'backup', name: '备用供应商 · 预览演示' }],
       selection: { model: 'sensenova-tts-2.0', voice: 'female_0033_b', speechInstruction: '' },
       models: ['sensenova-tts-2.0', 'senseaudio-tts-1.5-260319'].map(id => ({ id, name: id, streaming: false, speechInstruction: false,
@@ -23,13 +23,14 @@ export class PreviewExternalTakeover {
   private readonly listeners = new Set<() => void>()
   private readonly offSettings: () => void
   private enabled: boolean
-  private external: SpeechEngineState
+  private external: ExternalSpeechEngineState
 
   constructor(private readonly scope: ConfigForm<TtsSettings>, mode: string | null) {
     this.enabled = Boolean(mode)
     this.external = externalFixture(mode || 'adapter')
     const settings = resolveTtsSettings(scope.getSnapshot().value)
-    engineStateStore.accept(this.enabled && settings.acceptExternalProviders ? this.external : this.builtin(1))
+    const external = this.enabled && settings.acceptExternalProviders ? this.external : undefined
+    engineStateStore.accept(external ? { ...(settings.useExternalProvider ? external : this.builtin(1)), external } : this.builtin(1))
     this.offSettings = scope.subscribe(this.sync)
   }
 
@@ -38,6 +39,7 @@ export class PreviewExternalTakeover {
   set = (enabled: boolean): void => {
     if (this.enabled === enabled) return
     this.enabled = enabled
+    if (enabled) void this.scope.set('useExternalProvider', true)
     this.sync()
     for (const listener of this.listeners) listener()
   }
@@ -52,10 +54,13 @@ export class PreviewExternalTakeover {
   private sync = (): void => {
     const current = engineStateStore.getSnapshot().engine
     if (!current) return
-    const isExternal = current.provider.startsWith('external:')
-    if (isExternal) this.external = current
-    const accepted = resolveTtsSettings(this.scope.getSnapshot().value).acceptExternalProviders
-    if (this.enabled && accepted && !isExternal) engineStateStore.accept({ ...this.external, revision: current.revision + 1 })
-    else if ((!this.enabled || !accepted) && isExternal) engineStateStore.accept(this.builtin(current.revision + 1))
+    if (current.external) this.external = current.external
+    else if (current.provider.startsWith('external:')) this.external = current as ExternalSpeechEngineState
+    const settings = resolveTtsSettings(this.scope.getSnapshot().value)
+    const revision = current.revision + 1
+    const external = this.enabled && settings.acceptExternalProviders ? { ...this.external, revision } : undefined
+    const next = external && settings.useExternalProvider ? { ...external, external } : { ...this.builtin(revision), ...(external ? { external } : {}) }
+    const withoutRevision = (state: SpeechEngineState) => JSON.stringify({ ...state, revision: 0, external: state.external ? { ...state.external, revision: 0 } : undefined })
+    if (withoutRevision(current) !== withoutRevision(next)) engineStateStore.accept(next)
   }
 }

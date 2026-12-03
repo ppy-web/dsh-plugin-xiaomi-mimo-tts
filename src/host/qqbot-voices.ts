@@ -42,9 +42,10 @@ export class QqVoices {
       || voice.provider === 'fish' && !FISH_TTS_MODELS.includes(voice.model as typeof FISH_TTS_MODELS[number])
       || voice.provider === 'breeze' && voice.model !== BREEZE_TTS_MODEL) return { selection, fallback: true }
     if (voice.provider.startsWith('external:')) {
-      const engine = this.speech.engineState()
-      const model = engine.models?.find(item => item.id === voice.model)
-      if (engine.provider !== voice.provider || !engine.ready || (engine.configurationId ?? '') !== voice.configurationId
+      const state = this.speech.engineState()
+      const engine = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
+      const model = engine?.models?.find(item => item.id === voice.model)
+      if (!engine || engine.provider !== voice.provider || !engine.ready || (engine.configurationId ?? '') !== voice.configurationId
         || !engine.selection || !model?.voices.some(item => item.id === voice.voice)) return { selection, fallback: true }
       return { selection, externalInstructions: { supported: model.speechInstruction === true,
         ...(model.instructions ? { allowed: model.instructions.map(item => item.id) } : {}), clearSaved: engine.selection.model !== voice.model } }

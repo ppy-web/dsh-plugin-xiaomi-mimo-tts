@@ -50,15 +50,21 @@ function registerQqbotFeatures(ctx: Context): void {
       const bridge = ctx.get('qqbotSpeech')
       if (agent && bridge && (!bridge.visible(agent) || !speech?.hasDelivery('qqbot'))) return ''
       const provider = speech?.currentProvider?.() ?? 'xiaomi'
+      const engine = speech?.engineState?.()
+      const external = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : undefined)
+      const externalTags = external?.models?.filter(model => model.audioTags?.length).map(model => ({ model: model.id, tags: model.audioTags!.map(tag => tag.value) })) ?? []
       return JSON.stringify({ automaticSpeech: speech?.isAutomaticDeliveryEnabled?.('qqbot') === true, delivery: 'qqbot', provider, voice: 'selected-qq-voice-or-saved-host-settings' })
         + '\n'
         + '用户指定音色时，先按当前可选音色列表调用 qqbot_voice 的 select，再朗读；自动朗读和 speak 都会使用该选择。'
         + 'automaticSpeech 为 true 时，输出最终正文，宿主在本轮成功结束后自动发送语音，不要另调 speak；但用户明确要求本轮换一种语气、情绪、方言或表达方式时例外：调用 speak 并传入 speechInstruction，它会取代本轮自动语音。为 false 时普通聊天回复文字。用户明确要求语音时调用 speak，传正文；若同时指定了语气、情绪、方言或表达方式，再传 speechInstruction（与正文同语言，简洁描述），使用 QQ 已选音色或宿主默认音色。合成失败且尚未发送音频时，允许增加 provider 参数，在 xiaomi、doubao、fish 与 breeze 之间切换服务商重试一次（仅使用已配置的服务商），新服务商支持语音指令时保留 speechInstruction；移除原供应商标签，再按新供应商能力决定是否添加标签。所选服务商已保存的模型和音色不变。'
         + (provider === 'breeze'
           ? '当前服务商是 Breeze：仅在 speak 的 text 中，可按实际情绪或动作在自然停顿处加入 speak 工具说明里 Breeze audio tags 清单中的标签，每次少量、不要堆叠；中文正文用方括号标签，英文正文用圆括号标签，不混用，只使用清单内的精确拼写。普通聊天回复和自动语音正文都不要写标签。'
+          : provider.startsWith('external:') && speech?.supportsAudioTags?.() === true
+            ? '当前外部模型支持音频标签：仅使用当前模型目录中列出的标签，按需少量放入 speak 的 text。'
           : provider === 'xiaomi' && speech?.supportsAudioTags?.() === true
             ? '当前服务商是小米 MiMo 预置音色：仅在 speak 的 text 中按需使用 Xiaomi MiMo audio tags。句首可用 (温柔 俏皮) 指定整体风格，句内可用 [轻笑]、（紧张，深呼吸）等标签；支持中英文、自定义声音描述及组合，只写可听见的语气、情绪、呼吸或哭笑，不写身体动作，少量不堆叠。唱歌必须在 text 最开头放 (唱歌)、(sing) 或 (singing)。普通聊天回复和自动语音正文不要写标签。'
             : '当前服务商或模型不支持音频标签：speak 的 text 和普通回复都只写可朗读的正文，用 speechInstruction 描述语气；小米 VoiceDesign 也遵守此规则。')
+        + (externalTags.length ? `已接入外部音色可用的模型标签：${JSON.stringify(externalTags)}。选择对应外部音色时只使用该模型列出的标签。` : '')
         + '已取消、发送受限、已发送部分音频或发送结果不明时不要自动重发。发语音时直接调用 speak，正文放在 text，不要先发文字铺垫。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。重试仍失败时使用文字回复。'
     },
   })

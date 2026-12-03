@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { getWavFileInfo } from 'silk-wasm'
-import type { SpeechSynthesisService } from '../host-api.js'
+import type { SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
 import {
   applyBreezeTtsPlaybackScope,
   applyTtsPlaybackScope,
@@ -9,6 +9,7 @@ import {
   countTtsSpeechCharacters,
   splitBreezeTtsSegments,
   splitTtsSegments,
+  prepareExternalTtsText,
 } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { splitProviderText } from '../text/split-provider-text.js'
@@ -189,13 +190,38 @@ function chunkAt(chunks: readonly CaptionChunk[], progress: number): string {
 }
 
 /** Speak the configured range, trimming very long replies with the web player's cue. */
-export function nativeReadingText(value: string, settings: ResolvedTtsSettings): string {
-  const scoped = settings.provider === 'breeze'
+export function nativeReadingText(value: string, settings: ResolvedTtsSettings, engine?: SpeechEngineState): string {
+  const external = engine?.provider.startsWith('external:') ? engine : undefined
+  const tags = external?.models?.find(model => model.id === external.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
+  let externalText = value
+  let nextPlaceholder = 0xe100
+  const placeholder = (): string => {
+    let token: string
+    do {
+      if (nextPlaceholder === 0xf900) nextPlaceholder = 0xf0000
+      token = String.fromCodePoint(nextPlaceholder++)
+    } while (value.includes(token))
+    return token
+  }
+  const placeholders = settings.readScope === 'concise' && external
+    ? [...tags].filter(Boolean).sort((a, b) => b.length - a.length).map(tag => ({ tag, token: placeholder() })) : []
+  if (placeholders.length) {
+    let masked = '', offset = 0
+    while (offset < externalText.length) {
+      const match = placeholders.find(({ tag }) => externalText.startsWith(tag, offset))
+      if (match) { masked += match.token; offset += match.tag.length }
+      else { const character = String.fromCodePoint(externalText.codePointAt(offset)!); masked += character; offset += character.length }
+    }
+    externalText = masked
+  }
+  let scoped = external ? applyTtsPlaybackScope(externalText, settings.readScope, false, Math.random, text => prepareExternalTtsText(text, tags)) : settings.provider === 'breeze'
     ? applyBreezeTtsPlaybackScope(value, settings.readScope, false)
     : applyTtsPlaybackScope(value, settings.readScope, false)
+  for (const { tag, token } of placeholders) scoped = scoped.split(token).join(tag)
+  if (external && placeholders.length) scoped = prepareExternalTtsText(scoped, tags)
   const text = scoped.trim()
   if (countTtsSpeechCharacters(text) <= MAX_SPEECH_CHARACTERS) return text
-  const segments = settings.provider === 'breeze' ? splitBreezeTtsSegments(text) : splitTtsSegments(text)
+  const segments = external ? synthesisChunks(text, external.provider, MAX_SPEECH_CHARACTERS, tags) : settings.provider === 'breeze' ? splitBreezeTtsSegments(text) : splitTtsSegments(text)
   let spoken = ''
   for (const segment of segments) {
     if (countTtsSpeechCharacters(spoken + segment) > MAX_SPEECH_CHARACTERS) break
@@ -206,8 +232,23 @@ export function nativeReadingText(value: string, settings: ResolvedTtsSettings):
 }
 
 /** Provider-sized pieces; each is synthesized as WAV and joined before delivery. */
-function synthesisChunks(text: string, provider: string, maximum: number): string[] {
+function synthesisChunks(text: string, provider: string, maximum: number, tags: readonly string[] = []): string[] {
   if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error('invalid-text-limit')
+  if (provider.startsWith('external:')) {
+    const parts: string[] = []
+    let part = '', offset = 0
+    const sorted = [...tags].filter(Boolean).sort((a, b) => b.length - a.length)
+    while (offset < text.length) {
+      const tag = sorted.find(item => text.startsWith(item, offset))
+      const token = tag ?? String.fromCodePoint(text.codePointAt(offset)!)
+      if (token.length > maximum) throw new Error('text-too-long')
+      if (part.length + token.length > maximum) { if (part.trim()) parts.push(part); part = '' }
+      part += token
+      offset += token.length
+    }
+    if (part.trim()) parts.push(part)
+    return parts
+  }
   const pieces = provider === 'breeze' ? splitBreezeTtsSegments(text, maximum) : splitTtsSegments(text)
   return pieces.flatMap(piece => splitProviderText(piece, maximum)).filter(piece => piece.trim().length > 0)
 }
@@ -297,7 +338,7 @@ export function registerDshGo({ dshGo, speech, current }: DshGoRegistration): ()
       return { toast: localize(event?.locale, '语音服务还没有配置好，请先在网页版设置密钥', 'Voice service is not set up yet; set its key on the web') }
     }
     const text = typeof scope.message === 'string' ? scope.message : ''
-    const spoken = nativeReadingText(text, settings)
+    const spoken = nativeReadingText(text, settings, capabilities.engine)
     if (countTtsSpeechCharacters(spoken) === 0) return { toast: localize(event?.locale, '这条回复没有可读的文字', 'Nothing to read in this reply') }
     stopCaption(scope)
     readings.clear(scope.sessionId)
@@ -328,7 +369,9 @@ export function registerDshGo({ dshGo, speech, current }: DshGoRegistration): ()
     const capabilities = speech.capabilities()
     const active = capabilities.engine ?? capabilities.providers.find(provider => provider.id === capabilities.provider)
     const limit = Math.min(settings.maxTextLength, active?.maxTextLength ?? settings.maxTextLength)
-    for (const chunk of synthesisChunks(reading.text, settings.provider, limit)) {
+    const engine = capabilities.engine
+    const tags = engine?.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
+    for (const chunk of synthesisChunks(reading.text, capabilities.provider, limit, tags)) {
       if (event.signal.aborted) throw event.signal.reason ?? new Error('tts-canceled')
       if (parts.length > 0 && (Date.now() >= deadline || bytes >= MAX_MEDIA_BYTES)) throw new Error('audio-too-large-or-timeout')
       const audio = await speech.synthesize({ text: chunk, format: 'wav', signal: event.signal })

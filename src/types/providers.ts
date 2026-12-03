@@ -4,6 +4,7 @@ import { normalizeVoiceRate } from '../utils/encoding.js'
 
 export const TTS_PROVIDERS = ['xiaomi', 'doubao', 'fish', 'breeze'] as const
 export type TtsProvider = typeof TTS_PROVIDERS[number]
+export type SelectableTtsProvider = TtsProvider | 'external'
 
 export const OPTIONAL_TTS_PROVIDERS = ['doubao', 'fish', 'breeze'] as const
 export type OptionalTtsProvider = typeof OPTIONAL_TTS_PROVIDERS[number]
@@ -19,6 +20,16 @@ export function availableTtsProviders(doubaoEnabled: boolean, fishEnabled: boole
 
 export function nextTtsProvider(provider: TtsProvider, doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean): TtsProvider {
   const options = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled)
+  return options[(options.indexOf(provider) + 1) % options.length]!
+}
+
+export function availableSelectableProviders(doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean, externalAvailable: boolean): SelectableTtsProvider[] {
+  const builtin: SelectableTtsProvider[] = availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled)
+  return externalAvailable ? [...builtin, 'external'] : builtin
+}
+
+export function nextSelectableProvider(provider: SelectableTtsProvider, doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean, externalAvailable: boolean): SelectableTtsProvider {
+  const options = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, externalAvailable)
   return options[(options.indexOf(provider) + 1) % options.length]!
 }
 export const DOUBAO_TTS_MODELS = ['seed-tts-2.0', 'seed-icl-2.0'] as const

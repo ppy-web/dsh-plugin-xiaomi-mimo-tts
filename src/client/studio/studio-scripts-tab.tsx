@@ -27,7 +27,7 @@ import {
 import type { StudioLine, StudioRole, StudioRoleProvider, StudioScript } from '../../shared.js'
 import { STUDIO_BUILTIN_SCRIPT_IDS } from '../../studio-presets.js'
 import { invalidateApiKeyStatus } from '../conversation/api-key-status.js'
-import { externalEngine } from '../engine-state.js'
+import { registeredExternalEngine } from '../engine-state.js'
 import type { Translate } from '../localization.js'
 import { AudioTagPicker } from '../settings/controls/audio-tag-picker.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
@@ -71,7 +71,7 @@ function engineLabel(provider: StudioRoleProvider, t: Translate): string {
   if (provider === 'fish') return t('settings.providerFish')
   if (provider === 'breeze') return t('settings.providerBreeze')
   if (provider === 'moss') return 'MOSS'
-  const external = externalEngine()
+  const external = registeredExternalEngine()
   return external?.provider === provider ? external.name : provider.slice('external:'.length)
 }
 

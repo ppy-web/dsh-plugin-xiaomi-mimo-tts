@@ -8,7 +8,7 @@ import { hostRoute } from '../host-route.js'
 import { SettingFieldHeading } from './field-heading.js'
 import { ModuleShell } from './module-shell.js'
 import { useEngineState } from '../use-engine-state.js'
-import { externalEngine } from '../engine-state.js'
+import type { SpeechEngineState } from '../../host-api.js'
 import type { ApiKeyViewState } from './api-key-state.js'
 import { useSettingsSearch } from './settings-search-context.js'
 
@@ -37,6 +37,7 @@ function randomCopyKey<T extends readonly string[]>(keys: T, current?: string): 
 
 export interface ApiKeyModuleProps {
   provider: TtsProvider
+  external?: SpeechEngineState | null | undefined
   t: Translate
   value: string
   message: string
@@ -50,10 +51,9 @@ export interface ApiKeyModuleProps {
   onOpenProviderSettings?: ((bundle: string) => void) | undefined
 }
 
-export function ApiKeyModule({ t, provider, value, message, status, invalid, missing, writable, minimal, onChange, onOpenProviderSettings, inputRef }: ApiKeyModuleProps): ReactElement {
+export function ApiKeyModule({ t, provider, external = null, value, message, status, invalid, missing, writable, minimal, onChange, onOpenProviderSettings, inputRef }: ApiKeyModuleProps): ReactElement {
   const { hide } = useSettingsSearch()
   const engineView = useEngineState()
-  const external = externalEngine()
   if (external) { message = `${external.name} · ${t(engineView.status !== 'ready' ? 'settings.externalDisconnected' : external.ready ? 'settings.externalManaged' : 'settings.externalNotReady')}`; invalid = false; writable = false }
   const tone = external
     ? (engineView.status !== 'ready' ? 'danger' : external.ready ? 'success' : 'pending')

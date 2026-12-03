@@ -9,6 +9,7 @@ import {
   TTS_STREAM_ROUTE,
 } from '../../src/shared.js'
 import type { TtsSettings } from '../../src/shared.js'
+import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
 import { TTS_DUPLEX_ROUTE, TTS_ENGINE_SELECTION_ROUTE, TTS_PORTRAITS_ROUTE, TTS_QQ_STATUS_ROUTE, TTS_STUDIO_PREVIEW_ROUTE } from '../../src/constants.js'
@@ -168,10 +169,11 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
       const body = JSON.parse(String(init?.body))
       const state = engineStateStore.getSnapshot().engine!
       if (body.engineRevision !== state.revision) return jsonResponse({ error: 'speech-engine-changed' }, 409)
-      const configuration = state.configurations?.find(item => item.id === body.configurationId)
-      if (body.configurationId !== undefined && !configuration) return jsonResponse({ error: 'external-selection-invalid' }, 400)
-      const next = { ...state, revision: state.revision + 1,
-        ...(configuration ? { configurationId: configuration.id, name: configuration.name } : { selection: body.selection }) }
+      const external = state.external ?? (state.provider.startsWith('external:') ? state as ExternalSpeechEngineState : undefined)
+      if (body.configurationId !== undefined || !external || body.provider !== external.provider) return jsonResponse({ error: 'external-selection-invalid' }, 400)
+      const revision = state.revision + 1
+      const updated = { ...external, revision, selection: body.selection }
+      const next = state.provider === external.provider ? { ...updated, external: updated } : { ...state, revision, external: updated }
       engineStateStore.accept(next)
       return jsonResponse(next)
     }

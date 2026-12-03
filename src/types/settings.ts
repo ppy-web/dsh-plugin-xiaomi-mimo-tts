@@ -27,6 +27,7 @@ export interface TtsSettings {
   showInHostSettings?: boolean
   showFeatureGuide?: boolean
   acceptExternalProviders?: boolean
+  useExternalProvider?: boolean
   avoidHostReadAloud?: boolean
   directorModeEnabled?: boolean
   voiceRecognitionService?: boolean
@@ -99,6 +100,7 @@ export interface ResolvedTtsSettings {
   showInHostSettings: boolean
   showFeatureGuide: boolean
   acceptExternalProviders: boolean
+  useExternalProvider: boolean
   avoidHostReadAloud: boolean
   directorModeEnabled: boolean
   voiceRecognitionService: boolean
@@ -170,6 +172,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   showInHostSettings: true,
   showFeatureGuide: true,
   acceptExternalProviders: true,
+  useExternalProvider: true,
   avoidHostReadAloud: true,
   directorModeEnabled: true,
   voiceRecognitionService: true,
