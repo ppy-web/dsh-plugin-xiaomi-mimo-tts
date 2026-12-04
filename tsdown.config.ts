@@ -196,8 +196,6 @@ export default defineConfig([{
   name: PACKAGE_ID,
   entry: {
     index: 'src/index.ts',
-    'whale-girl': 'src/whale-girl.ts',
-    'whale-agent': 'src/whale-agent.ts',
     'client-api': 'src/client-api.ts',
     'host-api': 'src/host-api.ts',
     'speech-host': 'src/speech-host.ts',

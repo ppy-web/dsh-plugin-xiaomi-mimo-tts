@@ -21,7 +21,7 @@ import { ReadingCaptions } from './playback/reading-captions.js'
 import { registerBundleSettings } from './settings/bundle-settings.js'
 import { observeSettingsSlice, resolvedSettingsSnapshot } from './settings/scope.js'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { registerWhalePersonaSettings, registerQqbotSpeechSettings } from './settings/qqbot-registration.js'
+import { registerQqbotSpeechSettings } from './settings/qqbot-registration.js'
 import { registerPassportSettings } from './settings/passport-registration.js'
 import { apiKeyStatusStore, bindApiKeyStatus } from './settings/api-key-status-store.js'
 import { activeEngineKey, engineStateStore, externalEngine } from './engine-state.js'
@@ -343,7 +343,7 @@ export function apply(ctx: Context): void {
     ...settingsPageProps, onSidebarChange: mounted => { if (mounted) ctx.layout.selectPanel(VOICE_SETTINGS_PANEL_ID as MainPanelId) },
   }))
 
-  registerSlotContribution(ctx, 'plugins.row.config', () => [registerWhalePersonaSettings(ctx, t, changes), registerQqbotSpeechSettings(ctx, t, changes), registerPassportSettings(ctx, t, changes)])
+  registerSlotContribution(ctx, 'plugins.row.config', () => [registerQqbotSpeechSettings(ctx, t, changes), registerPassportSettings(ctx, t, changes)])
 
   ctx.effect(featureGuide.start, 'xiaomi-mimo-tts: feature guide')
   registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({

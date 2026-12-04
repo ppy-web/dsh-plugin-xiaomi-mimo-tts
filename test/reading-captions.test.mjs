@@ -200,20 +200,20 @@ test('captions and audio response styles save and reset independently', async ()
   }
   const keys = { xiaomi: '', doubao: '', breeze: '' }
   await saveSettingsDraft(scope, resolveTtsSettings({
-    ...user, showCustomPortraits: true, showAvatarStyle: true, avatarStyle: 'sunrise',
+    ...user, showHoloCards: true, showAvatarStyle: true, avatarStyle: 'sunrise',
     showReadingCaptions: true, showAudioResponse: true, audioResponseStyle: 'siri-sheet',
   }), {
-    showCustomPortraits: { kind: 'set' }, showAvatarStyle: { kind: 'set' }, avatarStyle: { kind: 'set' },
+    showHoloCards: { kind: 'set' }, showAvatarStyle: { kind: 'set' }, avatarStyle: { kind: 'set' },
     showReadingCaptions: { kind: 'set' }, showAudioResponse: { kind: 'set' }, audioResponseStyle: { kind: 'set' },
   }, keys)
-  assert.equal(resolveTtsSettings(user).showCustomPortraits, true)
+  assert.equal(resolveTtsSettings(user).showHoloCards, true)
   assert.equal(resolveTtsSettings(user).showAvatarStyle, true)
   assert.equal(resolveTtsSettings(user).avatarStyle, 'sunrise')
   assert.equal(resolveTtsSettings(user).showReadingCaptions, true)
   assert.equal(resolveTtsSettings(user).showAudioResponse, true)
   assert.equal(resolveTtsSettings(user).audioResponseStyle, 'siri-sheet')
-  await saveSettingsDraft(scope, resolveTtsSettings(user), { showCustomPortraits: { kind: 'clear' }, showAvatarStyle: { kind: 'clear' } }, keys)
-  assert.equal(resolveTtsSettings(user).showCustomPortraits, false)
+  await saveSettingsDraft(scope, resolveTtsSettings(user), { showHoloCards: { kind: 'clear' }, showAvatarStyle: { kind: 'clear' } }, keys)
+  assert.equal(resolveTtsSettings(user).showHoloCards, false)
   assert.equal(resolveTtsSettings(user).showAvatarStyle, false)
   assert.equal(resolveTtsSettings(user).avatarStyle, 'sunrise')
   await saveSettingsDraft(scope, resolveTtsSettings(user), { showReadingCaptions: { kind: 'clear' } }, keys)
@@ -233,13 +233,13 @@ test('host integration and personalization keep captions and audio response cont
   })
   const t = key => key
   const defaults = resolveTtsSettings({})
-  assert.equal(defaults.showCustomPortraits, false)
+  assert.equal(defaults.showHoloCards, false)
   assert.equal(defaults.showAvatarStyle, false)
   assert.equal(defaults.showReadingCaptions, false)
   assert.equal(defaults.showAudioResponse, false)
-  for (const showCustomPortraits of [false, true]) for (const showAvatarStyle of [false, true])
+  for (const showHoloCards of [false, true]) for (const showAvatarStyle of [false, true])
   for (const showReadingCaptions of [false, true]) for (const showAudioResponse of [false, true]) {
-    const value = { showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle: 'siri-wave-line', avatarStyle: 'sunrise' }
+    const value = { showHoloCards, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle: 'siri-wave-line', avatarStyle: 'sunrise' }
     const resolved = resolveTtsSettings(value)
     const snapshot = { status: 'ready', writable: true, value }
     const scope = { getSnapshot: () => snapshot, subscribe: () => () => {}, mutate: async () => true }
@@ -249,7 +249,7 @@ test('host integration and personalization keep captions and audio response cont
     const personalization = renderToStaticMarkup(createElement(SoundEffectsPanel, {
       t, controller: { play() {}, preview() {}, previewVolume() {}, setVolume() {}, update() {}, dispose: async () => {} },
       enabled: false, volume: 0.5, pack: 'soft', taskSounds: true, clickSounds: true,
-      showCustomPortraits: resolved.showCustomPortraits, showAvatarStyle: resolved.showAvatarStyle,
+      showHoloCards: resolved.showHoloCards, showAvatarStyle: resolved.showAvatarStyle,
       avatarStyle: resolved.avatarStyle, showReadingCaptions: resolved.showReadingCaptions, showAudioResponse: resolved.showAudioResponse, audioResponseStyle: resolved.audioResponseStyle,
       writable: true, minimal: false, provider: 'xiaomi', open: true,
       onToggle() {}, onScopeChange() {}, onVolumeChange() {}, onPackChange() {},
@@ -263,20 +263,18 @@ test('host integration and personalization keep captions and audio response cont
     assert.equal(hostCaptions, undefined)
     assert.equal(hostResponse, undefined)
     const personalizationInputs = personalization.match(/<input\b[^>]*>/gu) ?? []
-    const personalizationPortraits = personalizationInputs.find(input => input.includes('aria-label="settings.portraitCardsTitle"'))
+    const personalizationHolo = personalizationInputs.find(input => input.includes('aria-label="settings.holoCardsTitle"'))
     const personalizationAvatarToggle = personalizationInputs.find(input => input.includes('aria-label="settings.avatarStyle"'))
     const personalizationCaptions = personalizationInputs.find(input => input.includes('aria-label="settings.readingCaptions"'))
     const personalizationResponse = personalizationInputs.find(input => input.includes('aria-label="settings.audioResponse"'))
-    assert.ok(personalizationPortraits)
+    assert.ok(personalizationHolo)
     assert.ok(personalizationAvatarToggle)
     assert.ok(personalizationCaptions)
     assert.ok(personalizationResponse)
-    assert.equal(personalizationPortraits.includes('checked=""'), showCustomPortraits)
+    assert.equal(personalizationHolo.includes('checked=""'), showHoloCards)
     assert.equal(personalizationAvatarToggle.includes('checked=""'), showAvatarStyle)
     assert.equal(personalizationCaptions.includes('checked=""'), showReadingCaptions)
     assert.equal(personalizationResponse.includes('checked=""'), showAudioResponse)
-    const portraitDrop = personalization.includes('xmimo-tts-portrait-cards')
-    assert.equal(portraitDrop, showCustomPortraits)
     const avatarChoice = personalizationInputs.find(input => input.includes('type="radio"') && input.includes('value="sunrise"'))
     if (showAvatarStyle) assert.ok(avatarChoice?.includes('checked=""'))
     else assert.equal(avatarChoice, undefined)
@@ -291,7 +289,7 @@ test('host integration and personalization keep captions and audio response cont
   }
 })
 
-test('SwitchModule and VoiceReadingSection fall back to default art when portrait or avatar switches are off', async () => {
+test('SwitchModule and VoiceReadingSection omit holo cards and custom avatars when disabled', async () => {
   const { SwitchModule } = await loadClientModule('src/client/settings/switch-module.tsx')
   const { AvatarStyleContext } = await loadClientModule('src/client/settings/controls/voice-avatar.tsx')
   const { VoiceReadingSection } = await loadClientModule('src/client/settings/voice-reading-section.tsx')
@@ -299,11 +297,21 @@ test('SwitchModule and VoiceReadingSection fall back to default art when portrai
 
   const defaultSwitchHtml = renderToStaticMarkup(createElement(SwitchModule, {
     t, provider: 'xiaomi', doubaoEnabled: true, breezeEnabled: false,
-    enabled: true, autoPlay: false, soundEnabled: false, showCustomPortraits: false,
+    enabled: true, autoPlay: false, soundEnabled: false, showHoloCards: false,
     minimal: false, writable: true,
     onProviderChange() {}, onEnabledChange() {}, onAutoPlayChange() {}, onSoundEnabledChange() {},
   }))
-  assert.ok(!defaultSwitchHtml.includes('xmimo-tts-character-portrait-custom'))
+  assert.ok(!defaultSwitchHtml.includes('xmimo-tts-holo-canvas'))
+  assert.ok(!defaultSwitchHtml.includes('data-xmimo-holo-preset'))
+
+  const holoSwitchHtml = renderToStaticMarkup(createElement(SwitchModule, {
+    t, provider: 'xiaomi', doubaoEnabled: true, breezeEnabled: false,
+    enabled: true, autoPlay: false, soundEnabled: false, showHoloCards: true,
+    minimal: false, writable: true,
+    onProviderChange() {}, onEnabledChange() {}, onAutoPlayChange() {}, onSoundEnabledChange() {},
+  }))
+  assert.ok(holoSwitchHtml.includes('xmimo-tts-holo-canvas'))
+  assert.ok(holoSwitchHtml.includes('data-xmimo-holo-preset'))
 
   for (const showAvatarStyle of [false, true]) {
     const value = { showAvatarStyle, avatarStyle: 'sunrise', provider: 'xiaomi' }

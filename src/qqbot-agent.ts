@@ -26,7 +26,7 @@ export function apply(ctx: Context): void {
 }
 
 function registerQqbotFeatures(ctx: Context): void {
-  const persona = cachedWhalePersona('qq', () => ctx.qqbotSettings.current())
+  const persona = cachedWhalePersona(() => ctx.qqbotSettings.current())
   ctx.systemPrompt.section({
     name: 'deployment:persona-prefix',
     order: ctx.systemPrompt.getSectionOrder?.('DEPLOYMENT_PERSONA_PREFIX') ?? 0,

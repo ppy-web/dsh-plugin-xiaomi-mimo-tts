@@ -16,7 +16,6 @@ import { createScope } from '@deepseek-ai/dsh-scope'
 import { createQqbotSpeechDelivery } from '../lib/qqbot.js'
 import * as qqbotSpeech from '../lib/qqbot.js'
 import * as speechAgent from '../lib/speech-agent.js'
-import * as whaleAgent from '../lib/whale-agent.js'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
@@ -222,14 +221,12 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
     await ctx.plugin(Presets, { default: 'existing' }).await()
     ctx.loader.internal = { version: 'v2', async import(name) {
       if (name === 'dsh-xiaomi-tts/speech-agent') return speechAgent
-      if (name === 'dsh-xiaomi-tts/whale-agent') return whaleAgent
       if (name === 'dsh-xiaomi-tts/qqbot-agent') return await import('../lib/qqbot-agent.js')
       if (name === '@deepseek-ai/dsh-time-context') return { apply() {} }
       throw new Error(name)
     } }
     await ctx.agentPresets.register({ id: 'existing', plugins: [] })
     await ctx.agentPresets.register({ id: 'shared-whale', plugins: [
-      { id: 'persona', name: 'dsh-xiaomi-tts/whale-agent' },
       { id: 'speech', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'file', defaultMode: 'auto' } },
     ] })
     await ctx.agentPresets.register({ id: 'legacy-qq', plugins: [
@@ -552,7 +549,6 @@ test('QQ speech retries transient mapping gaps, accepts pre-step fallback, and b
     await ctx.plugin(Presets, { default: 'existing' }).await()
     ctx.loader.internal = { version: 'v2', async import(name) {
       if (name === 'dsh-xiaomi-tts/speech-agent') return speechAgent
-      if (name === 'dsh-xiaomi-tts/whale-agent') return whaleAgent
       if (name === 'dsh-xiaomi-tts/qqbot-agent') return await import('../lib/qqbot-agent.js')
       if (name === '@deepseek-ai/dsh-time-context') return { apply() {} }
       throw new Error(name)

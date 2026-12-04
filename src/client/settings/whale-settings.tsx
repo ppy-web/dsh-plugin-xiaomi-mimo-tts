@@ -13,7 +13,6 @@ export interface WhaleSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<WhaleSettings>
   t: Translate
   changes?: SnapshotSource<boolean> | undefined
-  channel?: 'dsh' | 'qq' | undefined
 }
 interface Draft {
   value: WhaleSettings
@@ -39,11 +38,11 @@ function Field({ label, children }: { label: string; children: ReactNode }): Rea
 }
 
 export function WhalePersonaSettings(props: WhaleSettingsProps): ReactElement {
-  if (props.view === 'summary') return <>{props.t('whale.description')}</>
-  return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} channel={props.channel} />
+  if (props.view === 'summary') return <>{props.t('qq.description')}</>
+  return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} />
 }
 
-function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, channel = 'dsh' }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
+function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
   const snapshot = useSettingsSnapshot(scope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -70,12 +69,12 @@ function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, channel = 
     } catch { setState('failed') }
   }
 
-  if (!ready) return <p role="status">{t(snapshot.status === 'loading' ? 'whale.loading' : channel === 'qq' ? 'qq.personaUnavailable' : 'whale.unavailable')}</p>
-  return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t(channel === 'qq' ? 'qq.persona' : 'whale.persona')} onSubmit={event => { event.preventDefault(); void save() }}>
+  if (!ready) return <p role="status">{t(snapshot.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
+  return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.persona')} onSubmit={event => { event.preventDefault(); void save() }}>
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
     <section aria-label={t('whale.persona')}>
-      <h4>{t(channel === 'qq' ? 'qq.persona' : 'whale.persona')}</h4>
-      <p className="xmimo-qq-hint">{t(channel === 'qq' ? 'qq.personaHint' : 'whale.personaHint')}</p>
+      <h4>{t('qq.persona')}</h4>
+      <p className="xmimo-qq-hint">{t('qq.personaHint')}</p>
       <div className="xmimo-qq-grid">
         {PERSONA_FIELDS.map(({ field, label, multiline }) => <Field key={field} label={t(label)}>
           {multiline ? <textarea rows={3} maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled}
@@ -87,17 +86,17 @@ function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, channel = 
     </section>
     <section aria-label={t('whale.memory')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memory')}</h4>
-        <Switch label={t(channel === 'qq' ? 'qq.personaMemoryEnabled' : 'whale.memoryEnabled')} checked={value.memory.enabled} disabled={disabled}
+        <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled}
           onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
       </div>
-      <p className="xmimo-qq-hint">{t(channel === 'qq' ? 'qq.personaMemoryHint' : 'whale.memoryHint')}</p>
+      <p className="xmimo-qq-hint">{t('qq.personaMemoryHint')}</p>
     </section>
     <section aria-label={t('whale.memes')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memes')}</h4>
         <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled}
           onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
       </div>
-      <p className="xmimo-qq-hint">{t(channel === 'qq' ? 'qq.personaMemesHint' : 'whale.memesHint')}</p>
+      <p className="xmimo-qq-hint">{t('qq.personaMemesHint')}</p>
     </section>
     <div className="xmimo-tts-card-footer xmimo-qq-footer">
       <div className="xmimo-tts-card-actions">

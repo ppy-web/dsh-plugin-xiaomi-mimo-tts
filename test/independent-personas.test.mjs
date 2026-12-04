@@ -3,11 +3,10 @@ import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import ToolsService from '@deepseek-ai/dsh-tools'
-import * as desktop from '../lib/whale-girl.js'
 import * as qq from '../lib/qqbot.js'
 import * as speechHost from '../lib/speech-host.js'
 
-test('QQ owns its preset and live custom settings independently of the DSH component', async () => {
+test('QQ owns its preset and live custom settings independently of host voice config', async () => {
   const ctx = new Context(), presets = new Map(), adapters = new Map()
   ctx.provide('systemPrompt', { tools() {} })
   ctx.provide('agentPresets', {
@@ -22,30 +21,22 @@ test('QQ owns its preset and live custom settings independently of the DSH compo
     version: 'v2',
     async import(name) {
       if (name === 'dsh-xiaomi-tts/qqbot') return qq
-      if (name === 'dsh-xiaomi-tts/whale-girl') return desktop
       throw new Error(`Unexpected plugin ${name}`)
     },
   }
   const qqConfig = { persona: { name: 'QQ 自定义角色', userAddress: 'QQ 称呼', personality: 'QQ 个性' }, memory: { enabled: false } }
-  const desktopConfig = { id: 'whale-girl', plugins: [], persona: { name: '已有 DSH 角色', userAddress: 'DSH 称呼', personality: 'DSH 个性' }, memory: { enabled: true } }
   try {
     await ctx.loader.root.update([
       { id: 'speech-delivery-qqbot', name: 'dsh-xiaomi-tts/qqbot', config: qqConfig },
-      { id: 'preset-whale-girl', name: 'dsh-xiaomi-tts/whale-girl', disabled: true, config: desktopConfig },
     ])
     await ctx.loader.await()
-    assert.ok(presets.has('qq-speech-assistant'), 'QQ remains usable with DSH disabled')
-    assert.equal(presets.has('whale-girl'), false)
+    assert.ok(presets.has('qq-speech-assistant'))
     assert.ok(adapters.has('qqbot'))
     assert.equal(ctx.qqbotSettings.current().persona.personality, 'QQ 个性')
     assert.equal(ctx.qqbotSettings.current().memory.enabled, false)
     assert.equal(ctx.qqbotSettings.current().memes.enabled, true, 'older QQ configurations retain bundled memes')
     const qqEntry = ctx.loader.resolve('speech-delivery-qqbot'), qqFiber = qqEntry.fiber
     const preset = presets.get('qq-speech-assistant'), companion = ctx.qqbotCompanion
-    const desktopEntry = ctx.loader.resolve('preset-whale-girl')
-    await desktopEntry.update({ disabled: false })
-    await ctx.loader.await()
-    assert.equal(ctx.whaleSettings.current().persona.name, '已有 DSH 角色')
     await qqEntry.update({ config: { ...qqConfig, persona: { ...qqConfig.persona, name: 'QQ 新名字' }, memory: { enabled: true }, memes: { enabled: false } } })
     await ctx.loader.await()
     assert.equal(qqEntry.fiber, qqFiber, 'editing a live persona must not tear down conversations or delivery')
@@ -53,17 +44,7 @@ test('QQ owns its preset and live custom settings independently of the DSH compo
     assert.equal(ctx.qqbotCompanion, companion)
     assert.equal(ctx.qqbotSettings.current().persona.name, 'QQ 新名字')
     assert.equal(ctx.qqbotSettings.current().memes.enabled, false)
-    assert.equal(ctx.whaleSettings.current().persona.name, '已有 DSH 角色')
-    assert.equal(ctx.whaleSettings.current().memes.enabled, true)
-    await desktopEntry.update({ config: { ...desktopConfig, persona: { ...desktopConfig.persona, name: 'DSH 新名字' }, memory: { enabled: false } } })
-    await ctx.loader.await()
-    assert.equal(ctx.whaleSettings.current().persona.name, 'DSH 新名字')
-    assert.equal(ctx.qqbotSettings.current().persona.name, 'QQ 新名字')
     assert.equal(ctx.qqbotSettings.current().memory.enabled, true)
-    await desktopEntry.update({ disabled: true })
-    await ctx.loader.await()
-    assert.ok(presets.has('qq-speech-assistant'))
-    assert.ok(adapters.has('qqbot'))
     await qqEntry.update({ disabled: true })
     await ctx.loader.await()
     assert.equal(presets.size, 0)

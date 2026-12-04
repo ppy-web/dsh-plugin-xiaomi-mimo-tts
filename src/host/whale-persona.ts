@@ -12,26 +12,26 @@ export interface WhaleMeme {
   path: string
 }
 
-const personaModule = (root: string) => require(resolve(root, 'skills', 'whale-girl', 'persona.cjs')) as {
+const personaModule = (root: string) => require(resolve(root, 'skills', 'qqbot-whale-girl', 'persona.cjs')) as {
   (root: string, options: object): string
   loadWhaleMemes(directory: string): WhaleMeme[]
 }
 
 export function loadWhaleMemes(root = whalePackageRoot()): WhaleMeme[] {
-  return personaModule(whalePackageRoot()).loadWhaleMemes(resolve(root, 'skills', 'whale-girl'))
+  return personaModule(whalePackageRoot()).loadWhaleMemes(resolve(root, 'skills', 'qqbot-whale-girl'))
 }
 
-/** Render the selected independent character skill with its own saved configuration. */
-export function buildWhalePersona(channel: 'dsh' | 'qq', settings: WhaleSettings = DEFAULT_WHALE_SETTINGS, root = whalePackageRoot()): string {
-  return personaModule(root)(root, { channel, persona: settings.persona, memoryEnabled: settings.memory.enabled, memesEnabled: settings.memes?.enabled })
+/** Render the QQ Whale Girl character skill with its saved configuration. */
+export function buildWhalePersona(settings: WhaleSettings = DEFAULT_WHALE_SETTINGS, root = whalePackageRoot()): string {
+  return personaModule(root)(root, { persona: settings.persona, memoryEnabled: settings.memory.enabled, memesEnabled: settings.memes?.enabled })
 }
 
-/** Keep each channel's prompt cache tied to its own current settings. */
-export function cachedWhalePersona(channel: 'dsh' | 'qq', current: () => WhaleSettings): () => string {
+/** Keep the QQ prompt cache tied to its current settings. */
+export function cachedWhalePersona(current: () => WhaleSettings): () => string {
   let cached: { signature: string; text: string } | undefined
   return () => {
     const settings = current(), signature = JSON.stringify(settings)
-    if (cached?.signature !== signature) cached = { signature, text: buildWhalePersona(channel, settings) }
+    if (cached?.signature !== signature) cached = { signature, text: buildWhalePersona(settings) }
     return cached.text
   }
 }

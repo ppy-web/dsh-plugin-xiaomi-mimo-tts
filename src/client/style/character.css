@@ -198,20 +198,6 @@
   background-position: right center
 }
 
-/* A user-uploaded portrait fills the card instead of the packed sprite cell. */
-.xmimo-tts-character-portrait-custom {
-  overflow: hidden;
-  background: none
-}
-
-.xmimo-tts-character-portrait-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  transform-origin: center
-}
-
 .xmimo-tts-character-state {
   position: absolute;
   z-index: 4;
@@ -338,14 +324,6 @@ button.xmimo-tts-provider-button:disabled[data-single-provider='true'] {
 
 .xmimo-tts-provider-face-back {
   transform: rotateY(180deg)
-}
-
-/* Custom provider portrait doubles the same image on both sides so the flip keeps working. */
-.xmimo-tts-provider-face-custom {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden
 }
 
 .xmimo-tts-provider-state svg {

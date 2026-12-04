@@ -40,7 +40,6 @@ import { registerVoiceInputProviders } from './host/voice-input-providers.js'
 import { registerTextToSpeechProviders } from './host/text-to-speech-providers.js'
 import { registerOpenApiRoutes } from './host/open-api-routes.js'
 import { registerEngineRoutes } from './host/engine-routes.js'
-import { registerPortraitRoutes } from './host/portraits.js'
 import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerQqbotStatusRoute } from './host/qqbot-status.js'
 import { manageStudioDirectorCommand } from './host/studio-director-command.js'
@@ -116,7 +115,7 @@ export const Config = z.object({
   format: z.union(TTS_FORMATS).default(DEFAULT_TTS_SETTINGS.format).volatile(),
   voiceDesignPlaybackMode: z.union(TTS_VOICE_DESIGN_PLAYBACK_MODES).default(DEFAULT_TTS_SETTINGS.voiceDesignPlaybackMode).volatile(),
   avatarStyle: z.union([...TTS_AVATAR_STYLES, 'greyscale'] as const).default(DEFAULT_TTS_SETTINGS.avatarStyle).volatile(),
-  showCustomPortraits: z.boolean().default(DEFAULT_TTS_SETTINGS.showCustomPortraits).volatile(),
+  showHoloCards: z.boolean().default(DEFAULT_TTS_SETTINGS.showHoloCards).volatile(),
   showAvatarStyle: z.boolean().default(DEFAULT_TTS_SETTINGS.showAvatarStyle).volatile(),
   readScope: z.union([...TTS_READ_SCOPES, 'first-segment'] as const).default(DEFAULT_TTS_SETTINGS.readScope).volatile(),
   autoPlay: z.boolean().default(DEFAULT_TTS_SETTINGS.autoPlay).volatile(),
@@ -389,7 +388,6 @@ export function apply(ctx: Context, config: Config): void {
   registerSynthesisRoutes(ctx, current)
   registerQqbotStatusRoute(ctx)
   registerMossRoutes(ctx, current)
-  registerPortraitRoutes(ctx)
 }
 
 function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number]) {

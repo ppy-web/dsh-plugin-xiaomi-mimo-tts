@@ -72,7 +72,7 @@ export interface TtsSettings {
   /** @deprecated Retained for settings migration; use readScope for user-facing playback range. */
   voiceDesignPlaybackMode?: TtsVoiceDesignPlaybackMode
   avatarStyle?: TtsAvatarStyle | 'greyscale'
-  showCustomPortraits?: boolean
+  showHoloCards?: boolean
   showAvatarStyle?: boolean
   readScope?: TtsReadScope | 'first-segment'
   autoPlay?: boolean
@@ -143,7 +143,7 @@ export interface ResolvedTtsSettings {
   format: TtsFormat
   voiceDesignPlaybackMode: TtsVoiceDesignPlaybackMode
   avatarStyle: TtsAvatarStyle
-  showCustomPortraits: boolean
+  showHoloCards: boolean
   showAvatarStyle: boolean
   readScope: TtsReadScope
   autoPlay: boolean
@@ -215,7 +215,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   format: 'pcm',
   voiceDesignPlaybackMode: 'complete',
   avatarStyle: 'default',
-  showCustomPortraits: false,
+  showHoloCards: false,
   showAvatarStyle: false,
   readScope: 'smart',
   autoPlay: false,

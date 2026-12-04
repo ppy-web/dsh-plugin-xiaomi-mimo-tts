@@ -31,7 +31,7 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export function buildQqbotPersona(root = whalePackageRoot(), persona: WhalePersona = DEFAULT_WHALE_SETTINGS.persona): string {
-  return buildWhalePersona('qq', { persona, memory: { enabled: true } }, root)
+  return buildWhalePersona({ persona, memory: { enabled: true } }, root)
 }
 
 /** Use the same Agent and tool pipeline as ordinary QQ file sends, including scoped policy. */

@@ -87,12 +87,6 @@ export const TTS_UPDATE_CELEBRATION_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/upda
 /** Same-origin QR code for the plugin's QQ discussion group. */
 export const TTS_QQ_GROUP_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qq-group.webp'
 
-/** Custom portrait library: GET returns the manifest, POST uploads one slot, DELETE resets one slot. */
-export const TTS_PORTRAITS_ROUTE = '/plugins/xiaomi-mimo-tts/portraits'
-
-/** Serves one uploaded custom portrait image for a slot. */
-export const TTS_PORTRAIT_IMAGE_ROUTE = '/plugins/xiaomi-mimo-tts/portrait-image'
-
 /** Same-origin routes for the multi-role Voice Studio (drama mode). */
 export const TTS_STUDIO_STATE_ROUTE = '/plugins/xiaomi-mimo-tts/studio/state'
 export const TTS_STUDIO_EVENTS_ROUTE = '/plugins/xiaomi-mimo-tts/studio/events'

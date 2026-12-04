@@ -9,7 +9,7 @@
     "port": "Listen port (default 3101; match the device setup)",
     "accessToken": "Device pairing code (four digits; match the device)",
     "deviceId": "Allowed device ID (blank accepts the first authenticated device)",
-    "agentPreset": "Agent preset ID (default whale-girl, the plugin Whale Girl)",
+    "agentPreset": "Agent preset ID (leave blank to use the DSH default preset)",
     "cwd": "Working directory (defaults to passport/workspace under the user directory; created if missing)",
     "silenceMs": "End-of-speech silence (ms)",
     "minSpeechMs": "Minimum speech (ms)",

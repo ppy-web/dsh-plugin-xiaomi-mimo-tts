@@ -803,7 +803,7 @@ test('changing defaults preserves a saved session and does not create an unused 
       },
     },
   }
-  const session = new PassportSession(ctx, 'whale-girl', workspace, { load: async () => identity, save: () => assert.fail('must preserve saved identity') })
+  const session = new PassportSession(ctx, '', workspace, { load: async () => identity, save: () => assert.fail('must preserve saved identity') })
   await session.acquire()
   await assert.rejects(stat(workspace), { code: 'ENOENT' })
   await session.dispose()

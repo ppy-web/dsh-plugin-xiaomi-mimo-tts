@@ -233,7 +233,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const external = effectiveProvider === 'external' ? registeredExternal : null
   const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
-    avatarStyle, showCustomPortraits, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
+    avatarStyle, showHoloCards, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'
   const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
   const setupKeyProvider = TTS_PROVIDERS.find(item => item === studioSetupProvider)
@@ -513,7 +513,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeVoiceRate(next: number) { change('voiceRate', next) },
     changeSoundVolume(next: number) { change('soundVolume', next) },
     changeSoundPack(next: DraftSettings['soundPack']) { change('soundPack', next) },
-    changeShowCustomPortraits(next: boolean) { change('showCustomPortraits', next) },
+    changeShowHoloCards(next: boolean) { change('showHoloCards', next) },
     changeShowAvatarStyle(next: boolean) { change('showAvatarStyle', next) },
     changeAvatarStyle(next: DraftSettings['avatarStyle']) { change('avatarStyle', next) },
     changeShowReadingCaptions(next: boolean) { change('showReadingCaptions', next) },
@@ -688,7 +688,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           enabled={enabled}
           autoPlay={autoPlay}
           soundEnabled={soundEnabled}
-          showCustomPortraits={showCustomPortraits}
+          showHoloCards={showHoloCards}
           minimal={minimalMode}
           writable={writable}
           onProviderChange={actions.changeProvider}
@@ -804,7 +804,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           pack={soundPack}
           taskSounds={draft.taskSounds}
           clickSounds={draft.clickSounds}
-          showCustomPortraits={showCustomPortraits}
+          showHoloCards={showHoloCards}
           showAvatarStyle={showAvatarStyle}
           avatarStyle={avatarStyle}
           showReadingCaptions={showReadingCaptions}
@@ -819,7 +819,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           onScopeChange={actions.changeSoundScope}
           onVolumeChange={actions.changeSoundVolume}
           onPackChange={actions.changeSoundPack}
-          onShowCustomPortraitsChange={actions.changeShowCustomPortraits}
+          onShowHoloCardsChange={actions.changeShowHoloCards}
           onShowAvatarStyleChange={actions.changeShowAvatarStyle}
           onAvatarStyleChange={actions.changeAvatarStyle}
           onShowReadingCaptionsChange={actions.changeShowReadingCaptions}

@@ -8,7 +8,7 @@ const example = `host: '0.0.0.0'
 port: 3101
 accessToken: '1234' # 示例，实际请一键生成 / example only
 deviceId: ''
-agentPreset: 'whale-girl'
+agentPreset: ''
 cwd: '~/.dsh-xiaomi-tts/passport/workspace'`
 
 export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
@@ -56,7 +56,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
         steps: [
           { title: '一键开放局域网连接', detail: '点击“生成配对码并开启连接”，自动使用 0.0.0.0 监听。连接电脑的 Windows 移动热点时，选择热点网卡地址，通常为 192.168.137.1；连接路由器时选择对应局域网地址。不要把 0.0.0.0、127.0.0.1 或设备 IP 当成电脑地址。' },
           { title: '记下 4 位配对码', detail: '配对码是页面生成的 4 位数字，不分开发和正常模式。设备填写相同数字，保留前导 0；重新生成会替换旧码。默认端口 3101，通常不用修改。' },
-          { title: '选择首次会话设置', detail: '默认使用本插件 whale-girl 预设与 ~/.dsh-xiaomi-tts/passport/workspace 目录（不存在时自动创建）；请先启用鲸鱼娘预设组件。希望限定设备时填写其 client.instance_id，通常为 bean_ 加设备 MAC 的十六进制值。' },
+          { title: '选择首次会话设置', detail: 'agentPreset 留空时默认使用 DSH 宿主默认预设，工作目录为 ~/.dsh-xiaomi-tts/passport/workspace（不存在时自动创建）；也可从下拉框选用其他已启用的预设。希望限定设备时填写其 client.instance_id，通常为 bean_ 加设备 MAC 的十六进制值。' },
           { title: '查看连接状态', detail: '确认显示“正在监听，等待设备”。若提示仅本机可访问，重新使用快捷按钮；若 ASR 未准备好，先在宿主语音输入中准备模型。按需允许 3101 端口通过防火墙。手写配置示例使用 1234，占位码请替换。', command: example },
         ], items: [],
         links: [{ label: '试用组件配置（演示）', href: '#components-passport' }],
@@ -148,7 +148,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
         steps: [
           { title: 'Enable LAN access with one click', detail: 'Generate a pairing code and enable the connection. The listener uses 0.0.0.0. For a Windows mobile hotspot, use its adapter address, usually 192.168.137.1. For router Wi-Fi, choose the corresponding LAN address. Do not enter 0.0.0.0, 127.0.0.1 or the device IP.' },
           { title: 'Note the four-digit code', detail: 'Use the same four digits on both ends, including leading zeros. There is no separate development mode. Generating another code replaces the previous code. Keep the default port 3101.' },
-          { title: 'Choose initial conversation settings', detail: 'Defaults are the plugin’s whale-girl preset and ~/.dsh-xiaomi-tts/passport/workspace (created if missing). Enable the Whale Girl preset component first. Optionally restrict deviceId to client.instance_id, typically bean_ followed by the hexadecimal device MAC.' },
+          { title: 'Choose initial conversation settings', detail: 'Leave agentPreset blank to use the DSH default preset with ~/.dsh-xiaomi-tts/passport/workspace (created if missing), or pick another enabled preset from the list. Optionally restrict deviceId to client.instance_id, typically bean_ followed by the hexadecimal device MAC.' },
           { title: 'Check connection status', detail: 'Confirm that the connector is listening and waiting for the device. Use quick setup if it only accepts local connections; prepare Host ASR when indicated. Allow port 3101 through the firewall as needed. Replace the example pairing code before use.', command: example },
         ], items: [], links: [{ label: 'Try the settings preview', href: '#components-passport' }],
       },

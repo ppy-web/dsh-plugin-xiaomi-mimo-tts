@@ -12,8 +12,7 @@ import type { TtsSettings } from '../../src/shared.js'
 import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
-import { TTS_DUPLEX_ROUTE, TTS_ENGINE_SELECTION_ROUTE, TTS_PORTRAITS_ROUTE, TTS_QQ_STATUS_ROUTE, TTS_STUDIO_PREVIEW_ROUTE } from '../../src/constants.js'
-import { PORTRAIT_SLOTS } from '../../src/types/portrait.js'
+import { TTS_DUPLEX_ROUTE, TTS_ENGINE_SELECTION_ROUTE, TTS_QQ_STATUS_ROUTE, TTS_STUDIO_PREVIEW_ROUTE } from '../../src/constants.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
 import type { ApiKeyStatus } from '../../src/client/settings/api-key-state.js'
@@ -161,9 +160,6 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
       const state = new URL(window.location.href).searchParams.get('qqstatus')
       return jsonResponse({ toolsReady: true, relayReady: true, sender: state === 'ready' ? 'available' : state === 'unknown' ? 'unknown' : 'missing',
         lastTurn: state === 'ready' ? { time: Date.now(), sender: 'available', voice: 'available' } : null })
-    }
-    if (pathname === TTS_PORTRAITS_ROUTE && method === 'GET') {
-      return jsonResponse({ slots: Object.fromEntries(PORTRAIT_SLOTS.map(slot => [slot, null])) })
     }
     if (pathname === TTS_ENGINE_SELECTION_ROUTE) {
       const body = JSON.parse(String(init?.body))

@@ -7,11 +7,11 @@ import type { WhaleSettings } from '../types/whale.js'
 export { DEFAULT_WHALE_PERSONA } from '../types/whale.js'
 export type { WhalePersona, WhaleSettings } from '../types/whale.js'
 
-const messages = (component: 'whale-girl' | 'qqbot', language: string) => JSON.parse(readFileSync(new URL(`./locale/${component}/${language}.json`, import.meta.resolve('dsh-xiaomi-tts/package.json')), 'utf8')).config
+const messages = (language: string) => JSON.parse(readFileSync(new URL(`./locale/qqbot/${language}.json`, import.meta.resolve('dsh-xiaomi-tts/package.json')), 'utf8')).config
 
-/** Each component owns distinct live values, while sharing the field contract. */
-export function whaleConfigFields(component: 'whale-girl' | 'qqbot') {
-  const zh = messages(component, 'zh'), en = messages(component, 'en')
+/** QQ Whale Girl configuration fields backed by the qqbot locale bundle. */
+export function whaleConfigFields(_component: 'qqbot' = 'qqbot') {
+  const zh = messages('zh'), en = messages('en')
   const Persona = z.object({
     name: z.string().min(1).max(WHALE_PERSONA_LIMITS.name).default(DEFAULT_WHALE_PERSONA.name),
     selfReference: z.string().min(1).max(WHALE_PERSONA_LIMITS.selfReference).default(DEFAULT_WHALE_PERSONA.selfReference),
@@ -33,8 +33,6 @@ export function whaleConfigFields(component: 'whale-girl' | 'qqbot') {
     memes: Memes.default({ enabled: true }).volatile(),
   }
 }
-export const WHALE_CONFIG_FIELDS = whaleConfigFields('whale-girl')
-export const WhaleConfig: z<WhaleConfig> = z.object(WHALE_CONFIG_FIELDS).i18n({ zh: messages('whale-girl', 'zh'), en: messages('whale-girl', 'en') })
 export interface WhaleConfig {
   persona: Volatile<WhaleSettings['persona']>
   memory: Volatile<WhaleSettings['memory']>

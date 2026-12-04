@@ -9,7 +9,7 @@
     "port": "监听端口（默认 3101，与设备配网填写一致）",
     "accessToken": "设备配对码（4 位数字，与设备保持一致）",
     "deviceId": "允许的设备 ID（留空允许首个认证设备）",
-    "agentPreset": "Agent 预设 ID（默认 whale-girl，插件鲸鱼娘）",
+    "agentPreset": "Agent 预设 ID（留空则使用 DSH 默认预设）",
     "cwd": "工作目录（默认用户目录下的 passport/workspace，不存在时自动创建）",
     "silenceMs": "断句静音时长（ms）",
     "minSpeechMs": "最短有效语音（ms）",

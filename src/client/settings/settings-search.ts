@@ -16,7 +16,7 @@ const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   integrations: ['settings.previewTitle', 'settings.announcementsPlugins'],
   studio: ['studio.title'],
   sound: ['settings.soundEffectsTitle'],
-  portraits: ['settings.personalizationTitle', 'settings.portraitCardsTitle'],
+  portraits: ['settings.personalizationTitle', 'settings.holoCardsTitle'],
   footer: [],
 }
 
@@ -79,7 +79,7 @@ const ENTRIES = {
   soundVolume: { group: 'sound', terms: ['settings.soundEffectsVolume'] },
   soundPack: { group: 'sound', terms: ['settings.soundEffectsPack'] },
   soundPreview: { group: 'sound', terms: ['settings.soundEffectsPreviewLabel'] },
-  portraitCards: { group: 'portraits', terms: ['settings.portraitCardsTitle', 'settings.portraitCardsSwitchHint', 'settings.personalizationTitle', 'settings.portraitCardsHint', 'settings.portraitUpload', 'settings.portraitReplace', 'settings.portraitReset'], aliases: '立绘 形象 自定义头像 图片 portrait avatar image' },
+  holoCards: { group: 'portraits', terms: ['settings.holoCardsTitle', 'settings.holoCardsHint', 'settings.personalizationTitle'], aliases: '全息 闪卡 3D 反光 倾斜 holo foil tilt' },
   sidebar: { group: 'footer', terms: ['settings.mountSidebar', 'settings.unmountSidebar', 'settings.sidebarPlacementHint'] },
   minimalMode: { group: 'footer', terms: ['settings.minimalMode', 'settings.defaultModeShort'] },
 } satisfies Record<string, SearchEntry>

@@ -23,7 +23,7 @@ export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
 export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
   return <div>
-    <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} channel="qq" />
+    <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} />
     <QqbotSpeechPage {...props} />
   </div>
 }

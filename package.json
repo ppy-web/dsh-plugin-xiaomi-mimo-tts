@@ -68,16 +68,6 @@
       "default": "./lib/qqbot-agent.js"
     },
     "./qqbot/locale/*.json": "./locale/qqbot/*.json",
-    "./whale-agent": {
-      "types": "./lib/whale-agent.d.ts",
-      "default": "./lib/whale-agent.js"
-    },
-    "./whale-girl": {
-      "types": "./lib/whale-girl.d.ts",
-      "default": "./lib/whale-girl.js"
-    },
-    "./whale-girl/icon": "./assets/plugin-icons/preset.webp",
-    "./whale-girl/locale/*.json": "./locale/whale-girl/*.json",
     "./locale/*.json": "./locale/*.json",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
@@ -97,9 +87,6 @@
     "lib/passport.d.ts",
     "lib/passport/*.d.ts",
     "lib/qqbot-agent.d.ts",
-    "lib/whale-girl.d.ts",
-    "lib/whale-agent.d.ts",
-    "lib/host/whale-*.d.ts",
     "lib/types",
     "lib/host/qqbot-*.d.ts",
     "!lib/**/*.map",
@@ -109,7 +96,6 @@
     "open-api.md",
     "intro.md",
     "skills",
-    "!skills/whale-girl/memory",
     "assets",
     "!assets/social.webp",
     "!assets/preview-button-zh.svg",

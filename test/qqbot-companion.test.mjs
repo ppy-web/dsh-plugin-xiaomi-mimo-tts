@@ -12,7 +12,6 @@ import ToolsService from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { QqCompanion, QqIdentityReader, QqMemoryStore, QqMemoryAdmin, DEFAULT_WHALE_PERSONA } from '../lib/qqbot.js'
-import * as whaleAgent from '../lib/whale-agent.js'
 import * as qqAgent from '../lib/qqbot-agent.js'
 
 const signal = () => new AbortController().signal
@@ -265,9 +264,6 @@ test('the persona reads live fields and scoped memory tools cannot target anothe
     ctx.plugin(SystemPrompt, { includeHarnessIdentity: false })
     ctx.plugin(ToolsService)
     ctx.provide('qqbotCompanion', companion)
-    const desktopSettings = defaults()
-    desktopSettings.persona.name = '桌面独立角色'
-    ctx.provide('whaleSettings', { current: () => desktopSettings })
     ctx.provide('qqbotSettings', { current: () => current })
     const memes = qqAgent.loadWhaleMemes()
     ctx.provide('qqbotMemes', memes)
@@ -338,14 +334,8 @@ test('the persona reads live fields and scoped memory tools cannot target anothe
       const desktop = agent('desktop-whale'), desktopScope = createScope(ctx, desktop)
       desktop.ctx = desktopScope.ctx
       try {
-        await desktopScope.ctx.plugin(whaleAgent).await()
         const desktopPrompt = await ctx.systemPrompt.assemble({ scope: desktop, agent: desktop })
-        assert.ok(desktopPrompt.sections.some(section => section.text.includes('桌面独立角色')))
         assert.ok(desktopPrompt.sections.every(section => !section.text.includes('新的角色名丙')))
-        desktopSettings.persona.name = '桌面修改后的名字'
-        const qqAfterDesktopEdit = await ctx.systemPrompt.assemble({ scope: peer, agent: peer })
-        assert.ok(qqAfterDesktopEdit.sections.some(section => section.text.includes('新的角色名丙')))
-        assert.ok(qqAfterDesktopEdit.sections.every(section => !section.text.includes('桌面修改后的名字')))
         assert.ok(desktopPrompt.contexts.every(context => !context.text.includes('测试称呼')), 'DSH must not receive QQ private memory')
         const desktopLocal = await ctx.tools.execute({
           calls: [{ type: 'tool-call', id: randomUUID(), name: 'local_file_read', arguments: '{}' }],

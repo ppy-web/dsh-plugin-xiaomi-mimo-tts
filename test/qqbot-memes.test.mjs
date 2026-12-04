@@ -60,14 +60,14 @@ async function setup(run) {
 }
 
 test('QQ persona and meme tool use the same installed image catalog without exposing web image markup', async () => {
-  const catalog = JSON.parse(await readFile(new URL('../skills/whale-girl/memes.json', import.meta.url), 'utf8'))
+  const catalog = JSON.parse(await readFile(new URL('../skills/qqbot-whale-girl/memes.json', import.meta.url), 'utf8'))
   const memes = loadWhaleMemes()
   assert.deepEqual(memes.map(meme => meme.id).sort(), Object.keys(catalog).sort())
   const persona = buildQqbotPersona()
   const rows = new Set(persona.split('\n'))
   for (const meme of memes) {
     assert.ok(rows.has(`${meme.id} ${catalog[meme.id]}`), 'each selectable ID is discoverable by its label')
-    assert.equal(meme.path, join(root, 'skills', 'whale-girl', 'meme', `${meme.id}.webp`))
+    assert.equal(meme.path, join(root, 'skills', 'qqbot-whale-girl', 'meme', `${meme.id}.webp`))
     assert.ok((await readFile(meme.path)).length > 0)
   }
   assert.equal(/!\[[^\]]*\]\(/u.test(persona), false, 'QQ uses real file delivery, not local Markdown images')
@@ -180,24 +180,22 @@ test('cancellation and preset disposal drain pending QQ image sends and remove t
 test('damaged optional catalog resources retain the QQ persona and skip unusable entries', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-qq catalog '))
   try {
-    const skillDir = join(directory, 'skills', 'whale-girl')
-    await mkdir(join(skillDir, 'meme'), { recursive: true })
-    await writeFile(join(skillDir, 'persona.cjs'), await readFile(new URL('../skills/whale-girl/persona.cjs', import.meta.url)))
     const qqSkill = join(directory, 'skills', 'qqbot-whale-girl')
-    await mkdir(qqSkill, { recursive: true })
+    await mkdir(join(qqSkill, 'meme'), { recursive: true })
+    await writeFile(join(qqSkill, 'persona.cjs'), await readFile(new URL('../skills/qqbot-whale-girl/persona.cjs', import.meta.url)))
     for (const file of ['SKILL.md', 'meme-instructions.md', 'memory-instructions.md']) {
       await writeFile(join(qqSkill, file), await readFile(new URL(`../skills/qqbot-whale-girl/${file}`, import.meta.url)))
     }
     const base = buildQqbotPersona(directory)
     assert.ok(base.length > 0)
     assert.deepEqual(loadWhaleMemes(directory), [])
-    const manifest = join(skillDir, 'memes.json')
+    const manifest = join(qqSkill, 'memes.json')
     await writeFile(manifest, '{invalid')
     assert.equal(buildQqbotPersona(directory), base)
     assert.deepEqual(loadWhaleMemes(directory), [])
     await writeFile(manifest, JSON.stringify({ 1: '庆祝图', 2: '缺失图片', '../outside': '目录外图片' }))
-    await writeFile(join(skillDir, 'meme', '1.webp'), 'test image')
-    await writeFile(join(skillDir, 'outside.webp'), 'outside image')
+    await writeFile(join(qqSkill, 'meme', '1.webp'), 'test image')
+    await writeFile(join(qqSkill, 'outside.webp'), 'outside image')
     assert.deepEqual(loadWhaleMemes(directory).map(meme => meme.id), ['1'])
     const persona = buildQqbotPersona(directory)
     assert.ok(persona.includes('\n1 庆祝图\n'))

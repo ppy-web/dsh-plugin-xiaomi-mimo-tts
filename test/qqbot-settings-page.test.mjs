@@ -7,11 +7,10 @@ import { resolveTtsSettings } from '../lib/shared.js'
 import { loadClientModule } from './helpers/client-modules.mjs'
 
 const { saveWhaleDraft, validateWhaleDraft } = await loadClientModule('src/client/settings/whale-draft.ts')
-const { registerWhalePersonaSettings, registerQqbotSpeechSettings } = await loadClientModule('src/client/settings/qqbot-registration.ts')
+const { registerQqbotSpeechSettings } = await loadClientModule('src/client/settings/qqbot-registration.ts')
 const { DEFAULT_WHALE_SETTINGS } = await loadClientModule('src/types/whale.ts')
 const { saveQqSpeechDraft, validQqSpeechDraft } = await loadClientModule('src/client/settings/qqbot-speech-draft.ts')
 const { QqbotSpeechSettings } = await loadClientModule('src/client/settings/qqbot-settings.tsx')
-const { WhalePersonaSettings } = await loadClientModule('src/client/settings/whale-settings.tsx')
 const { saveSettingsDraft } = await loadClientModule('src/client/settings/save-settings.ts')
 const defaults = () => structuredClone(DEFAULT_WHALE_SETTINGS)
 
@@ -42,7 +41,7 @@ test('QQ integration is opt-in and saves or clears only its own Host setting', a
   assert.equal(resolveTtsSettings(user).qqbotEnabled, false)
 })
 
-test('persona and QQ relay settings bind to the correct independent namespaces', async () => {
+test('QQ relay settings bind to the Host speech and QQBot persona namespaces', async () => {
   const ctx = new Context(), registrations = new Map(), requested = []
   const scope = { getSnapshot() {}, subscribe() {} }, changes = { getSnapshot: () => false, subscribe: () => () => {} }
   ctx.provide('slots', {
@@ -54,16 +53,13 @@ test('persona and QQ relay settings bind to the correct independent namespaces',
   ctx.provide('configForms', { get(namespace) { requested.push(namespace); return scope } })
   const t = key => key
   try {
-    const dispose = registerWhalePersonaSettings(ctx, t, changes)
-    const page = registrations.get('dsh-xiaomi-tts#preset-whale-girl')
+    const disposeVoice = registerQqbotSpeechSettings(ctx, t, changes)
+    const page = registrations.get('dsh-xiaomi-tts#speech-delivery-qqbot')
     assert.equal(page.options.name, 'plugins.row.config')
     assert.equal(typeof page.component, 'function')
-    assert.equal(page.options.inject().scope, scope)
-    const disposeVoice = registerQqbotSpeechSettings(ctx, t, changes)
-    registrations.get('dsh-xiaomi-tts#speech-delivery-qqbot').options.inject()
-    assert.deepEqual(requested, ['preset-whale-girl', 'xiaomi-mimo-tts', 'speech-delivery-qqbot'])
+    page.options.inject()
+    assert.deepEqual(requested, ['xiaomi-mimo-tts', 'speech-delivery-qqbot'])
     disposeVoice()
-    dispose()
     assert.equal(registrations.size, 0)
   } finally { await ctx.fiber.dispose() }
 })
@@ -125,11 +121,10 @@ test('rendered QQ controls read QQ persona values and preserve separate write pe
     const snapshot = { status: 'ready', value, writable, revision: 1 }
     return { getSnapshot: () => snapshot, subscribe: () => () => {} }
   }
-  const qq = defaults(), desktop = defaults()
+  const qq = defaults()
   qq.persona.name = 'QQ configured name'
   qq.memory.enabled = false
   qq.memes.enabled = false
-  desktop.persona.name = 'DSH configured name'
   const t = key => key
   const html = renderToStaticMarkup(createElement(QqbotSpeechSettings, {
     view: 'page', personaScope: makeScope(qq, false), scope: makeScope({ qqbotEnabled: true }, true), t,
@@ -139,20 +134,12 @@ test('rendered QQ controls read QQ persona values and preserve separate write pe
   const personaForm = forms.find(form => form.includes('aria-label="qq.persona"'))
   const voiceForm = forms.find(form => form.includes('aria-label="qq.voice"'))
   assert.ok(personaForm.includes('value="QQ configured name"'))
-  assert.ok(!html.includes('DSH configured name'))
   const personaInputs = [...personaForm.matchAll(/<(?:input|textarea)\b[^>]*>/gu)]
   assert.ok(personaInputs.length > 0)
   assert.ok(personaInputs.every(([tag]) => /\bdisabled=""/u.test(tag)))
   const automatic = [...voiceForm.matchAll(/<input\b[^>]*>/gu)].find(([tag]) => tag.includes('role="switch"'))[0]
   assert.ok(automatic.includes('checked=""'))
   assert.ok(!automatic.includes('disabled=""'), 'a read-only QQ persona must not disable editable Host voice settings')
-  const desktopHtml = renderToStaticMarkup(createElement(WhalePersonaSettings, {
-    view: 'page', scope: makeScope(desktop, true), t,
-  }))
-  assert.ok(desktopHtml.includes('value="DSH configured name"'))
-  assert.ok(!desktopHtml.includes('QQ configured name'))
-  assert.ok(desktopHtml.includes('aria-label="whale.memoryEnabled"'))
-  assert.ok(desktopHtml.includes('aria-label="whale.memesEnabled"'))
   const qqToggles = personaInputs.map(([tag]) => tag).filter(tag => tag.includes('role="switch"'))
   for (const label of ['qq.personaMemoryEnabled', 'whale.memesEnabled']) {
     const toggle = qqToggles.find(tag => tag.includes(`aria-label="${label}"`))

@@ -27,7 +27,7 @@ export interface PassportSettings {
 
 export const DEFAULT_PASSPORT_SETTINGS: Readonly<PassportSettings> = {
   asrProvider: 'host',
-  host: '127.0.0.1', port: 3101, accessToken: '', deviceId: '', agentPreset: 'whale-girl', cwd: '~/.dsh-xiaomi-tts/passport/workspace',
+  host: '127.0.0.1', port: 3101, accessToken: '', deviceId: '', agentPreset: '', cwd: '~/.dsh-xiaomi-tts/passport/workspace',
   sessionRevision: '',
   silenceMs: 700, minSpeechMs: 200, speechThreshold: 0.015,
   maxRecordingSeconds: 30, maxReplySeconds: 60, requestTimeoutMs: 180000,
