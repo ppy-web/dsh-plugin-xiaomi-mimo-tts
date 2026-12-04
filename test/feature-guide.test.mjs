@@ -8,6 +8,7 @@ import { resolveTtsSettings } from '../lib/shared.js'
 const { ActivationGuide } = await loadClientModule('src/client/settings/activation-guide.tsx')
 const { shouldOpenFeatureGuide } = await loadClientModule('src/client/settings/card.tsx')
 const { saveSettingsDraft } = await loadClientModule('src/client/settings/save-settings.ts')
+const { zh, en } = await loadClientModule('src/client/localization.ts')
 
 function fixture(initial = {}) {
   let user = { ...initial }
@@ -74,4 +75,20 @@ test('activation guide renders multi-paragraph diary notes and optional star pos
     onOpenWorkbench() {},
   }))
   assert.doesNotMatch(withoutStar, /xmimo-tts-activation-note-ps/)
+})
+
+test('shipped bilingual onboarding diary uses real paragraph breaks without literal backslash-n escapes', () => {
+  for (const [label, copy] of [['zh', zh], ['en', en]]) {
+    const diary = copy['onboarding.diary']
+    assert.equal(diary.includes('\\n'), false, `${label} onboarding.diary must use real newlines, not literal \\n`)
+    const html = renderToStaticMarkup(createElement(ActivationGuide, {
+      scope: fixture({ showFeatureGuide: true }),
+      t: key => copy[key] ?? key,
+      packageName: 'dsh-xiaomi-tts',
+      onDismiss() {},
+      onOpenWorkbench() {},
+    }))
+    const paragraphs = html.match(/<p>/gu) ?? []
+    assert.ok(paragraphs.length >= 2, `${label} onboarding.diary should render multiple paragraphs`)
+  }
 })
