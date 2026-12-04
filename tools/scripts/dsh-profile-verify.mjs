@@ -74,9 +74,11 @@ if (!Array.isArray(profileBundles) || !profileBundles.includes(PACKAGE_NAME)) {
   throw new Error(`${profileManifestPath} is missing bundle ${PACKAGE_NAME}`)
 }
 
+const repoManifest = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
+const EXPECTED_VERSION = repoManifest.version
 const installedManifest = JSON.parse(await readFile(installedManifestPath, 'utf8'))
-if (installedManifest.version !== '5.8.0-alpha.2') {
-  throw new Error(`installed plugin version is ${String(installedManifest.version)}, expected 5.8.0-alpha.2`)
+if (installedManifest.version !== EXPECTED_VERSION) {
+  throw new Error(`installed plugin version is ${String(installedManifest.version)}, expected ${String(EXPECTED_VERSION)}`)
 }
 const installedStat = await lstat(installedRoot)
 const installedRealPath = await realpath(installedRoot)

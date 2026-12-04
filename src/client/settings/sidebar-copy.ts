@@ -9,7 +9,7 @@ export const sidebarZh = {
   'settings.pluginDetails': '插件详情',
 } as const
 
-export const sidebarEn = {
+export const sidebarEn: Record<keyof typeof sidebarZh, string> = {
   'settings.mountSidebar': 'Mount to sidebar',
   'settings.unmountSidebar': 'Remove from sidebar',
   'settings.mountingSidebar': 'Mounting to sidebar, please wait…',

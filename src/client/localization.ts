@@ -640,7 +640,7 @@ export const zh = {
     "点击操作与任务状态音效",
   "settings.soundEffectsSupported":
     "🔔 开始 完成 成功 失败 提醒 点击 选择 开启 关闭 发送 打开 关闭面板 删除 停止 排队",
-} as const;
+} as const
 
 export const en: Record<keyof typeof zh, string> = {
   'settings.search': 'Search studio settings',
@@ -1289,7 +1289,7 @@ export const en: Record<keyof typeof zh, string> = {
   "settings.soundEffectsPreview.queued": "Preview queued",
   "settings.soundEffectsDescription": "Sounds for clicks and task events",
   "settings.soundEffectsSupported": "Supported sounds: Start, Complete, Success, Error, Notification, Press, Select, Toggle On, Toggle Off, Send, Open, Close, Delete, Stop, Queued",
-};
+}
 
 export type LocaleKey = keyof typeof zh
 

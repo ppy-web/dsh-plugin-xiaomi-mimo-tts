@@ -1,0 +1,323 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import ts from 'typescript'
+
+const KEBAB_FILE_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/u
+const TEST_FILE_RE = /^[a-z0-9-]+\.test\.mjs$/u
+const EXACT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
+const SECRET_PATTERNS = [
+  /\b(?:sk|tp)-[A-Za-z0-9_-]{24,}\b/gu,
+  /\bark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu,
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/gu,
+]
+const VENDORED_SEGMENTS = ['src/client/conversation/voiceorbs/']
+
+function walkFiles(dir, root, out = []) {
+  if (!existsSync(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walkFiles(full, root, out)
+    else out.push({ full, rel: path.relative(root, full).split(path.sep).join('/') })
+  }
+  return out
+}
+
+function isVendored(rel) {
+  return VENDORED_SEGMENTS.some(prefix => rel.startsWith(prefix))
+}
+
+export function checkFileNaming(root) {
+  const errors = []
+  for (const { rel } of walkFiles(path.join(root, 'src'), root)) {
+    const base = path.posix.basename(rel)
+    if (!KEBAB_FILE_RE.test(base)) {
+      errors.push(`${rel}: filename must use kebab-case`)
+    }
+  }
+  const testDir = path.join(root, 'test')
+  if (existsSync(testDir)) {
+    for (const entry of readdirSync(testDir, { withFileTypes: true })) {
+      if (entry.isFile() && !TEST_FILE_RE.test(entry.name)) {
+        errors.push(`test/${entry.name}: test file must match <kebab-case>.test.mjs`)
+      }
+    }
+  }
+  return errors
+}
+
+export function checkTypeScriptStyle(root) {
+  const errors = []
+  const tsFiles = walkFiles(path.join(root, 'src'), root)
+    .filter(({ rel }) => /\.(?:ts|tsx)$/u.test(rel) && !isVendored(rel))
+
+  for (const { full, rel } of tsFiles) {
+    const text = readFileSync(full, 'utf8')
+    if (text.includes('\t')) {
+      errors.push(`${rel}: use two-space indentation instead of tabs`)
+    }
+    const lines = text.split(/\r?\n/u)
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
+    const visit = node => {
+      if (ts.isStatement(node) && !ts.isBlock(node) && !ts.isEmptyStatement(node)) {
+        const end = node.getEnd()
+        if (text[end - 1] === ';') {
+          const { line, character } = sf.getLineAndCharacterOfPosition(end - 1)
+          const after = (lines[line] ?? '').slice(character + 1).trim()
+          if (after === '' || after.startsWith('//')) {
+            errors.push(`${rel}:${line + 1}: omit trailing semicolon`)
+          }
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+
+    // Cordis plugin entrypoints in src/*.ts or src/client/index.tsx must declare inject/name.
+    const isTopLevelEntry = /^src\/[^/]+\.ts$/u.test(rel) || rel === 'src/client/index.tsx'
+    if (isTopLevelEntry) {
+      let exportsApply = false
+      let exportsName = false
+      let exportsInject = false
+      for (const stmt of sf.statements) {
+        const isExported = Boolean(stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))
+        if (!isExported) continue
+        if (ts.isFunctionDeclaration(stmt) && stmt.name?.text === 'apply') exportsApply = true
+        if (ts.isVariableStatement(stmt)) {
+          for (const decl of stmt.declarationList.declarations) {
+            if (!ts.isIdentifier(decl.name)) continue
+            if (decl.name.text === 'apply') exportsApply = true
+            if (decl.name.text === 'name') exportsName = true
+            if (decl.name.text === 'inject') exportsInject = true
+          }
+        }
+      }
+      if (exportsApply) {
+        const usesContextInject = /\bctx\.inject\s*\(/u.test(text)
+        if (!exportsInject && !usesContextInject) {
+          errors.push(`${rel}: Cordis plugin exporting apply must declare inject or call ctx.inject(...)`)
+        }
+        if (rel !== 'src/client/index.tsx' && !exportsName) {
+          errors.push(`${rel}: Cordis host plugin exporting apply must export name`)
+        }
+      }
+    }
+  }
+  return errors
+}
+
+export function checkTestConventions(root) {
+  const errors = []
+  const testDir = path.join(root, 'test')
+  if (!existsSync(testDir)) return errors
+  for (const entry of readdirSync(testDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.test.mjs')) continue
+    const rel = `test/${entry.name}`
+    const text = readFileSync(path.join(testDir, entry.name), 'utf8')
+    if (text.includes('\t')) {
+      errors.push(`${rel}: use two-space indentation instead of tabs`)
+    }
+    if (!/from\s+['"]node:test['"]/u.test(text)) {
+      errors.push(`${rel}: tests must use node:test`)
+    }
+    if (!/from\s+['"]node:assert\/strict['"]/u.test(text)) {
+      errors.push(`${rel}: tests must use node:assert/strict`)
+    }
+    const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    let readsRawSrc = false
+    const visit = node => {
+      if (readsRawSrc) return
+      if (ts.isCallExpression(node)) {
+        const callee = ts.isIdentifier(node.expression)
+          ? node.expression.text
+          : ts.isPropertyAccessExpression(node.expression)
+            ? node.expression.name.text
+            : ''
+        if (callee === 'readFile' || callee === 'readFileSync') {
+          const argText = node.arguments[0]?.getText(sf) ?? ''
+          if (/['"`][^'"`]*\bsrc\//u.test(argText)) readsRawSrc = true
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sf)
+    if (readsRawSrc) {
+      errors.push(`${rel}: do not read raw src/ text in tests; exercise exported APIs or loadClientModule instead`)
+    }
+  }
+  return errors
+}
+
+function collectJsonKeyPaths(value, prefix = '', out = new Set()) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      const next = prefix ? `${prefix}.${key}` : key
+      if (child && typeof child === 'object' && !Array.isArray(child)) {
+        collectJsonKeyPaths(child, next, out)
+      } else {
+        out.add(next)
+      }
+    }
+  }
+  return out
+}
+
+export function checkLocaleParity(root) {
+  const errors = []
+  const localeFiles = walkFiles(path.join(root, 'locale'), root)
+    .filter(({ rel }) => rel.endsWith('.json'))
+  const dirs = new Set(localeFiles.map(({ rel }) => path.posix.dirname(rel)))
+
+  for (const dir of [...dirs].sort()) {
+    const zhRel = `${dir}/zh.json`
+    const enRel = `${dir}/en.json`
+    const zhPath = path.join(root, zhRel)
+    const enPath = path.join(root, enRel)
+    if (!existsSync(zhPath) || !existsSync(enPath)) {
+      errors.push(`${dir}: must contain both zh.json and en.json`)
+      continue
+    }
+    const zh = JSON.parse(readFileSync(zhPath, 'utf8'))
+    const en = JSON.parse(readFileSync(enPath, 'utf8'))
+    const zhKeys = collectJsonKeyPaths(zh)
+    const enKeys = collectJsonKeyPaths(en)
+    for (const key of zhKeys) {
+      if (!enKeys.has(key)) errors.push(`${enRel}: missing locale key "${key}" present in ${zhRel}`)
+    }
+    for (const key of enKeys) {
+      if (!zhKeys.has(key)) errors.push(`${zhRel}: missing locale key "${key}" present in ${enRel}`)
+    }
+  }
+
+  for (const lang of ['zh', 'en']) {
+    const rel = `locale/${lang}.json`
+    const full = path.join(root, rel)
+    if (!existsSync(full)) continue
+    const data = JSON.parse(readFileSync(full, 'utf8'))
+    if (data?.meta?.detail !== 'intro.md') {
+      errors.push(`${rel}: meta.detail must be "intro.md"`)
+    }
+  }
+  return errors
+}
+
+function matchesPackageFiles(files, target) {
+  const normalized = target.replace(/^\.\//u, '')
+  let included = false
+  for (const raw of files) {
+    const negated = raw.startsWith('!')
+    const pattern = (negated ? raw.slice(1) : raw).replace(/\/+$/u, '')
+    const hit = normalized === pattern || normalized.startsWith(`${pattern}/`)
+    if (hit) included = !negated
+  }
+  return included
+}
+
+export function checkPackageContracts(root) {
+  const errors = []
+  const pkgPath = path.join(root, 'package.json')
+  if (!existsSync(pkgPath)) return ['package.json: missing']
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+
+  const dshDevDeps = Object.entries(pkg.devDependencies ?? {})
+    .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
+  const pinnedVersions = new Set()
+  for (const [name, version] of dshDevDeps) {
+    if (typeof version !== 'string' || !EXACT_SEMVER_RE.test(version)) {
+      errors.push(`package.json: devDependency ${name} must be pinned to an exact version (got ${JSON.stringify(version)})`)
+    } else {
+      pinnedVersions.add(version)
+    }
+  }
+  if (pinnedVersions.size > 1) {
+    errors.push(`package.json: all @deepseek-ai/dsh-* devDependencies must share one version (found ${[...pinnedVersions].join(', ')})`)
+  }
+
+  const dshEngine = pkg.engines?.dsh
+  for (const [name, range] of Object.entries(pkg.peerDependencies ?? {})) {
+    if (name.startsWith('@deepseek-ai/dsh-') && range !== dshEngine) {
+      errors.push(`package.json: peerDependency ${name} (${range}) must match engines.dsh (${dshEngine})`)
+    }
+    if (pkg.peerDependenciesMeta?.[name]?.optional !== true) {
+      errors.push(`package.json: peerDependency ${name} must be marked optional in peerDependenciesMeta`)
+    }
+  }
+
+  const files = Array.isArray(pkg.files) ? pkg.files : []
+  if (files.some(entry => /^\.?\/?\.agents(?:\/|$)/u.test(entry.replace(/^!/u, '')))) {
+    errors.push('package.json: files must not include .agents/')
+  }
+  if (!matchesPackageFiles(files, 'intro.md')) {
+    errors.push('package.json: files must include intro.md')
+  }
+  const introPath = path.join(root, 'intro.md')
+  if (existsSync(introPath)) {
+    const intro = readFileSync(introPath, 'utf8')
+    for (const match of intro.matchAll(/!?\[[^\]]*\]\(([^)]+)\)|(?:src|href)="([^"]+)"/gu)) {
+      const target = match[1] ?? match[2]
+      if (!target || /^(?:[a-z]+:|#)/iu.test(target)) continue
+      const clean = decodeURIComponent(target.split('#', 1)[0])
+      if (!existsSync(path.join(root, clean))) {
+        errors.push(`intro.md: missing referenced local asset ${clean}`)
+      } else if (!matchesPackageFiles(files, clean)) {
+        errors.push(`package.json: files must include asset referenced by intro.md (${clean})`)
+      }
+    }
+  }
+
+  const verifyPath = path.join(root, 'tools/scripts/dsh-profile-verify.mjs')
+  if (existsSync(verifyPath)) {
+    const verifySource = readFileSync(verifyPath, 'utf8')
+    if (!verifySource.includes('package.json')) {
+      errors.push('tools/scripts/dsh-profile-verify.mjs: expected version must be read from package.json rather than hardcoded')
+    }
+  }
+
+  return errors
+}
+
+export function checkNoCommittedSecrets(root) {
+  const errors = []
+  const targets = [
+    ...walkFiles(path.join(root, 'src'), root),
+    ...walkFiles(path.join(root, 'locale'), root),
+    ...walkFiles(path.join(root, 'tools/scripts'), root),
+  ]
+  for (const single of ['cordis.patch.yml', 'package.json']) {
+    const full = path.join(root, single)
+    if (existsSync(full)) targets.push({ full, rel: single })
+  }
+  for (const { full, rel } of targets) {
+    const text = readFileSync(full, 'utf8')
+    for (const pattern of SECRET_PATTERNS) {
+      pattern.lastIndex = 0
+      if (pattern.test(text)) {
+        errors.push(`${rel}: looks like a committed API key or private key`)
+        break
+      }
+    }
+  }
+  return errors
+}
+
+export function lintRepo(root) {
+  return [
+    ...checkFileNaming(root),
+    ...checkTypeScriptStyle(root),
+    ...checkTestConventions(root),
+    ...checkLocaleParity(root),
+    ...checkPackageContracts(root),
+    ...checkNoCommittedSecrets(root),
+  ]
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)))
+  const errors = lintRepo(root)
+  if (errors.length > 0) {
+    for (const error of errors) console.error(`[lint] ${error}`)
+    process.exitCode = 1
+  } else {
+    console.log('[lint] All repository checks passed.')
+  }
+}
