@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import type { Context } from '@deepseek-ai/cordis'
 import { getWavFileInfo } from 'silk-wasm'
 import type { SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
 import {

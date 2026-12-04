@@ -1,7 +1,6 @@
 import {
   AbortableSentenceQueue,
   batchTtsStreamSegments,
-  classifyLiveSpeechTransition,
   countTtsSpeechCharacters,
   DEFAULT_TTS_SEGMENT_CHARACTERS,
   normalizeVoiceRate,
@@ -23,6 +22,9 @@ import { engineMaxTextLength, externalEngine, externalText, splitExternalText } 
 import { readingCaptionText } from './reading-captions.js'
 import type { ReadingCaptions } from './reading-captions.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
+import type { PlainChineseSpeechCache } from '../../text/plain-speech.js'
+import { SpeechController } from './speech-controller.js'
+import { Fifo } from '../../utils/fifo.js'
 
 interface DuplexJob {
   text: string[]
@@ -51,8 +53,8 @@ interface CompletedStreamPlayback {
 }
 
 /** Count played PCM time and exclude gaps between chunks. */
-function trackPcmProgress() {
-  const chunks: { elapsed: () => number; duration: number }[] = []
+export function trackPcmProgress() {
+  const chunks = new Fifo<{ elapsed: () => number; duration: number }>()
   let played = 0
   let total = 0
   return {
@@ -61,8 +63,8 @@ function trackPcmProgress() {
       total += duration
     },
     elapsed(): number {
-      while (chunks.length) {
-        const chunk = chunks[0]!
+      while (chunks.length > 0) {
+        const chunk = chunks.peek()!
         const position = chunk.elapsed()
         if (position < chunk.duration) return played + position
         played += chunk.duration
@@ -74,54 +76,46 @@ function trackPcmProgress() {
   }
 }
 
-export class LiveSpeechController {
+export class LiveSpeechController extends SpeechController {
   isBusy = (): boolean => this.requestBusy || this.audioBusy || ['loading', 'playing', 'paused'].includes(this.status)
-  constructor(private readonly history?: AudioHistory, private readonly captions?: ReadingCaptions) {}
+  constructor(private readonly history?: AudioHistory, private readonly captions?: ReadingCaptions) { super() }
   private readonly musicFocus = new MusicAudioFocus()
   private readonly audio = new PcmAudioQueue({
     onBusyChange: (busy) => {
+      const revision = this.playbackRevision, generation = this.streamGeneration
       this.audioBusy = busy
       if (!busy) {
         if (!this.requestBusy) this.captions?.clear(this)
         else if (this.isDuplex()) this.captions?.setBuffering(this, true)
         else this.captions?.setPaused(this, true)
       }
+      if (!this.ownsPlayback(revision, generation)) return
       this.maybeFinishPlayback()
     },
     onPlaybackStart: () => {
+      const revision = this.playbackRevision, generation = this.streamGeneration
       this.musicFocus.acquire()
+      if (!this.ownsPlayback(revision, generation)) return
       this.setStatus('playing')
-      this.resumeCaptions()
+      if (this.ownsPlayback(revision, generation)) this.resumeCaptions()
     },
   })
   private streamGeneration = 0
   private pauseTransition = 0
   private pendingCaption: (() => void) | null = null
   private queue = this.createQueue()
-  private active: LiveSpeechCursor | null = null
-  private observed = ''
-  private prepared = false
-  private consumed = 0
   private pendingText = ''
-  private handled = new Set<string>()
-  private messageId: string | null = null
-  private status: PlaybackStatus = 'idle'
-  private sessionId: string | null = null
   private requestBusy = false
   private audioBusy = false
-  private blockedTurn: string | null = null
-  private readonly manuallyStoppedTurns = new Set<string>()
-  private checkpointed = false
   private completed: CompletedStreamPlayback | null = null
   private audioStarted = false
   private fallbackHandler: ((cursor: LiveSpeechCursor, text: string) => void) | null = null
   private onStateChange: ((sessionId: string, messageId: string, status: PlaybackStatus, error: string | null) => void) | null = null
   private playbackError: string | null = null
-  private beforePlayback: (() => void) | null = null
   private voiceRate = 1
   private selection: TtsSelection = { provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '冰糖', voiceDesignPrompt: '' }
   private duplexAbort = new AbortController()
-  private duplexJobs: DuplexJob[] = []
+  private readonly duplexJobs = new Fifo<DuplexJob>()
   private duplexStep: DuplexJob | null = null
   private duplexRunning = false
   private duplexRecording: DuplexRecording | null = null
@@ -142,15 +136,18 @@ export class LiveSpeechController {
     this.audio.setMaxPausedPcmBytes(settings.maxPausedPcmBytes)
   }
 
-  prepareText(value: string): string { return externalEngine() ? externalText(value) : prepareProviderTtsText(value, this.selection, true) }
+  prepareText(value: string, plain?: PlainChineseSpeechCache): string {
+    return externalEngine() ? externalText(value) : plain?.normalizedFor(value) ?? prepareProviderTtsText(value, this.selection, true)
+  }
 
   isDuplex(): boolean { return !externalEngine() && supportsDuplexTts(this.selection.provider) }
 
   /** Close bounded read scopes before generation ends; final identity can arrive later. */
   finishInput(sessionId: string, turn: number, step: number): void {
     if (!this.isDuplex() || this.sessionId !== sessionId || this.active?.turn !== turn || this.active.step !== step) return
+    const revision = this.playbackRevision, generation = this.streamGeneration
     this.drain(true)
-    this.finishDuplexStep(false)
+    if (this.ownsPlayback(revision, generation)) this.finishDuplexStep(false)
   }
 
   setStateChangeListener(listener: (sessionId: string, messageId: string, status: PlaybackStatus, error: string | null) => void): void {
@@ -158,8 +155,6 @@ export class LiveSpeechController {
   }
 
   setFallbackHandler(handler: ((cursor: LiveSpeechCursor, text: string) => void) | null): void { this.fallbackHandler = handler }
-
-  setBeforePlayback(handler: (() => void) | null): void { this.beforePlayback = handler }
 
   setMaxPausedPcmBytes(value: number): void { this.audio.setMaxPausedPcmBytes(value) }
 
@@ -204,68 +199,30 @@ export class LiveSpeechController {
       return true
     } catch {
       if (this.sessionId !== sessionId || generation !== this.streamGeneration || transition !== this.pauseTransition) return false
+      const revision = this.playbackRevision
       this.setStatus('error')
-      this.replaceQueue()
-      this.audio.stop()
+      if (!this.ownsPlayback(revision, generation)) return false
+      const nextGeneration = this.replaceQueue()
+      if (nextGeneration !== null && this.ownsPlayback(revision, nextGeneration)) this.audio.stop()
       return false
     }
-  }
-
-  activateSession(sessionId: string): void {
-    if (this.sessionId === sessionId) return
-    this.cancel()
-    this.sessionId = sessionId
-  }
-
-  deactivateSession(sessionId: string): void {
-    if (this.sessionId !== sessionId) return
-    this.cancel()
-    this.sessionId = null
-  }
-
-  observe(sessionId: string, turn: number, step: number, text: string, prepared = false): void {
-    if (this.sessionId !== sessionId) return
-    const next = { sessionId, turn, step }
-    const turnKey = `${sessionId}:${turn}`
-    if (this.blockedTurn === turnKey || this.manuallyStoppedTurns.has(turnKey)) return
-    if (this.blockedTurn !== null && this.blockedTurn !== turnKey) this.blockedTurn = null
-    const previous = prepared ? this.observed.slice(0, this.consumed) : this.observed
-    if (this.checkpointed && this.active !== null && this.cursorKey(this.active) === this.cursorKey(next) && !text.startsWith(previous)) {
-      this.prime(sessionId, turn, step, text, prepared)
-      return
-    }
-    this.beforePlayback?.()
-    const transition = classifyLiveSpeechTransition(this.active, next)
-    if (transition === 'new-turn' || (transition === 'same-step' && !text.startsWith(previous))) this.reset(next)
-    else if (transition === 'same-turn') this.advanceSegment(next)
-    this.observed = text
-    this.prepared = prepared
-    this.drain(false)
-  }
-
-  /** Skip text already present when attaching to a running conversation. */
-  prime(sessionId: string, turn: number, step: number, text: string, prepared = false): void {
-    if (this.sessionId !== sessionId || this.manuallyStoppedTurns.has(`${sessionId}:${turn}`)) return
-    this.reset({ sessionId, turn, step })
-    this.observed = text
-    this.prepared = prepared
-    this.consumed = text.length
-    this.checkpointed = true
   }
 
   /** Stream semantic segments of a completed preset-model reply, falling back only before playback starts. */
   playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void): void {
     if (this.sessionId !== sessionId || text.length === 0) return
-    this.beforePlayback?.()
-    this.resetState()
+    if (!this.preparePlayback(sessionId)) return
+    if (!this.resetState()) return
+    const revision = this.playbackRevision, generation = this.streamGeneration
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
     this.completed = { sessionId, messageId, audioStarted: false, fallback }
     this.audioStarted = false
     this.messageId = messageId
     this.setStatus('loading')
+    if (!this.ownsPlayback(revision, generation)) return
     if (this.isDuplex()) {
       this.enqueueDuplex(text)
-      this.finishDuplexStep()
+      if (this.ownsPlayback(revision, generation)) this.finishDuplexStep()
       return
     }
     const segments = externalEngine()
@@ -273,63 +230,18 @@ export class LiveSpeechController {
       : this.selection.provider === 'breeze'
         ? splitBreezeTtsSegments(text)
         : splitTtsSegments(text, undefined, undefined, value => prepareProviderTtsText(value, this.selection))
-    for (const segment of segments) this.queue.enqueue(segment)
+    for (const segment of segments) {
+      if (!this.ownsPlayback(revision, generation)) return
+      this.queue.enqueue(segment)
+    }
   }
 
-  finish(sessionId: string, final: LiveMessageIdentity): void {
-    if (this.sessionId !== sessionId) return
-    const key = `${sessionId}:${final.turn}:${final.step}`
-    if (this.blockedTurn === `${sessionId}:${final.turn}` || this.manuallyStoppedTurns.has(`${sessionId}:${final.turn}`)) {
-      this.messageId = final.messageId
-      this.reportStatus()
-      this.handled.add(key)
-      return
-    }
-    if (this.sessionId !== sessionId || this.active === null || this.cursorKey(this.active) !== key) return
-    if (final.interrupted) {
-      this.cancelSession(sessionId)
-      return
-    }
-    if (final.text.startsWith(this.prepared ? this.observed.slice(0, this.consumed) : this.observed)) this.observed = final.text
-    this.messageId = final.messageId
-    this.reportStatus()
-    this.drain(true)
+  protected finishSegment(final: LiveMessageIdentity): void {
     if (this.duplexRecording !== null) this.duplexRecording.messageId = final.messageId
     this.finishDuplexStep()
-    this.handled.add(key)
   }
 
-  stop(sessionId: string): boolean {
-    if (this.sessionId !== sessionId || (this.status !== 'loading' && this.status !== 'playing' && this.status !== 'paused')) return false
-    if (this.active !== null) this.manuallyStoppedTurns.add(`${sessionId}:${this.active.turn}`)
-    this.resetState()
-    return true
-  }
-
-  blockTurn(sessionId: string, turn: number): void {
-    if (this.sessionId !== sessionId) return
-    this.manuallyStoppedTurns.add(`${sessionId}:${turn}`)
-    if (this.active?.turn === turn) this.resetState()
-  }
-
-  hasHandled(sessionId: string, identity: Pick<LiveMessageIdentity, 'turn' | 'step'> | null): boolean {
-    if (identity === null) return false
-    return this.blockedTurn === `${sessionId}:${identity.turn}` || this.manuallyStoppedTurns.has(`${sessionId}:${identity.turn}`) || this.handled.has(`${sessionId}:${identity.turn}:${identity.step}`)
-  }
-
-  cancelSession(sessionId: string): void {
-    if (this.sessionId === sessionId) this.cancel()
-  }
-
-  cancel(): void {
-    this.blockedTurn = null
-    this.resetState()
-  }
-
-  interrupt(): void {
-    if (this.active !== null) this.blockedTurn = `${this.active.sessionId}:${this.active.turn}`
-    this.resetState()
-  }
+  protected cancelInterrupted(sessionId: string): void { this.cancelSession(sessionId) }
 
   async dispose(): Promise<void> {
     this.cancel()
@@ -338,20 +250,33 @@ export class LiveSpeechController {
     await this.audio.dispose()
   }
 
-  private reset(next: LiveSpeechCursor): void {
-    this.replaceQueue()
+  protected matchesCheckpoint(next: LiveSpeechCursor): boolean {
+    return this.active !== null && this.cursorKey(this.active) === this.cursorKey(next)
+  }
+
+  protected playbackGeneration(): number { return this.streamGeneration }
+
+  protected reset(next: LiveSpeechCursor): boolean {
+    const revision = this.playbackRevision, generation = this.replaceQueue()
+    if (generation === null) return false
     this.audio.stop()
+    if (!this.ownsPlayback(revision, generation)) return false
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
     this.beginSegment(next, false)
     this.setStatus('idle')
+    return this.ownsPlayback(revision, generation)
   }
 
-  private advanceSegment(next: LiveSpeechCursor): void {
+  protected advanceSegment(next: LiveSpeechCursor): boolean {
+    const revision = this.playbackRevision, generation = this.streamGeneration
     this.drain(true)
+    if (!this.ownsPlayback(revision, generation)) return false
     this.finishDuplexStep()
+    if (!this.ownsPlayback(revision, generation)) return false
     this.duplexStep = null
     this.duplexRecording = null
     this.beginSegment(next, true)
+    return true
   }
 
   private beginSegment(next: LiveSpeechCursor, preserveMessageId: boolean): void {
@@ -365,31 +290,37 @@ export class LiveSpeechController {
     if (!preserveMessageId) this.messageId = null
   }
 
-  private resetState(): void {
+  protected resetState(): boolean {
     this.checkpointed = false
-    this.replaceQueue()
+    const revision = this.playbackRevision, generation = this.replaceQueue()
+    if (generation === null) return false
     this.audio.stop()
+    if (!this.ownsPlayback(revision, generation)) return false
     this.active = null
     this.observed = ''
     this.consumed = 0
     this.pendingText = ''
     this.setStatus('idle')
+    if (!this.ownsPlayback(revision, generation)) return false
     this.messageId = null
     this.completed = null
     this.audioStarted = false
+    return true
   }
 
   private cursorKey(cursor: LiveSpeechCursor): string {
     return `${cursor.sessionId}:${cursor.turn}:${cursor.step}`
   }
 
-  private drain(flush: boolean): void {
+  protected drain(flush: boolean): void {
+    const revision = this.playbackRevision, generation = this.streamGeneration
     const source = this.observed.slice(this.consumed)
     const { sentences, remainder, consumed, inCode } = splitCompletedTtsSentences(source, this.prepared)
     // Never read an unclosed code block aloud, even on flush.
     const ready = flush && !inCode && remainder.trim().length > 0 ? [...sentences, remainder] : sentences
     this.consumed += consumed
     this.stageSentences(ready, false)
+    if (!this.ownsPlayback(revision, generation)) return
     // A model may take a long time to emit the first sentence-ending mark.
     // Once the uncommitted prose is large enough, send it immediately so the
     // first PCM request starts while the assistant is still generating. Mark
@@ -402,6 +333,7 @@ export class LiveSpeechController {
         const provisional = takeStreamChunk(remainder, needed, !externalEngine() && (this.selection.provider === 'breeze' || supportsXiaomiAudioTags(this.selection)))
         if (provisional.length > 0) {
           this.stageSentences([provisional], false)
+          if (!this.ownsPlayback(revision, generation)) return
           this.consumed += provisional.length
         }
       }
@@ -411,17 +343,18 @@ export class LiveSpeechController {
   }
 
   private stageSentences(sentences: readonly string[], flush: boolean): void {
+    const revision = this.playbackRevision, generation = this.streamGeneration
     const duplex = this.isDuplex()
     const prepared = sentences.map(sentence => {
       const text = this.prepared ? sentence.trim() : this.prepareText(sentence)
       if (!text || !duplex) return text
       return (/^\s/u.test(sentence) ? ' ' : '') + text + (/\s$/u.test(sentence) ? ' ' : '')
     }).filter(text => countTtsSpeechCharacters(text) > 0)
+    if (!this.ownsPlayback(revision, generation)) return
     if (duplex) {
       if (prepared.length > 0 && this.active !== null) this.handled.add(this.cursorKey(this.active))
-      const generation = this.streamGeneration
       for (const text of prepared) {
-        if (generation !== this.streamGeneration) break
+        if (!this.ownsPlayback(revision, generation)) break
         this.enqueueDuplex(text)
       }
       return
@@ -431,10 +364,14 @@ export class LiveSpeechController {
     // Claim streamed replies before final settlement so completed autoplay cannot restart them.
     if (batch.requests.length > 0 && this.active !== null) this.handled.add(this.cursorKey(this.active))
     for (const request of batch.requests) {
+      if (!this.ownsPlayback(revision, generation)) return
       const segments = externalEngine() ? splitExternalText(request, this.maxTextLength, undefined, true)
         : this.selection.provider === 'breeze' ? splitBreezeTtsSegments(request, undefined, true)
         : [request]
-      for (const segment of segments) this.queue.enqueue(segment)
+      for (const segment of segments) {
+        if (!this.ownsPlayback(revision, generation)) return
+        this.queue.enqueue(segment)
+      }
     }
   }
 
@@ -456,19 +393,21 @@ export class LiveSpeechController {
     )
   }
 
-  private replaceQueue(): void {
-    this.streamGeneration += 1
+  private replaceQueue(): number | null {
+    const previousQueue = this.queue, previousAbort = this.duplexAbort
+    const revision = this.playbackRevision, generation = ++this.streamGeneration
     this.pendingCaption = null
     this.requestBusy = false
-    this.queue.cancel()
     this.queue = this.createQueue()
-    this.duplexAbort.abort()
     this.duplexAbort = new AbortController()
     clearTimeout(this.duplexInputTimer)
-    this.duplexJobs = []
+    this.duplexJobs.clear()
     this.duplexRecording = null
     this.duplexStep = null
     this.duplexRunning = false
+    previousQueue.cancel()
+    previousAbort.abort()
+    return this.ownsPlayback(revision, generation) ? generation : null
   }
 
   private isCurrentStream(generation: number, signal: AbortSignal): boolean {
@@ -534,23 +473,23 @@ export class LiveSpeechController {
     const completed = this.completed
     if (!autoplayBlocked && completed?.fallback && !completed.audioStarted) {
       const fallback = completed.fallback
-      this.resetState()
-      fallback()
+      if (this.resetState()) fallback()
       return
     }
     if (!autoplayBlocked && this.active !== null && !this.audioStarted && this.fallbackHandler !== null) {
       const fallback = this.fallbackHandler
       const cursor = this.active
       const text = this.observed
-      this.resetState()
-      fallback(cursor, text)
+      if (this.resetState()) fallback(cursor, text)
       return
     }
     if (this.active !== null) this.blockedTurn = `${this.active.sessionId}:${this.active.turn}`
     this.playbackError = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : error instanceof Error ? error.message : 'request-failed'
+    const revision = this.playbackRevision, generation = this.streamGeneration
     this.setStatus('error')
-    this.replaceQueue()
-    this.audio.stop()
+    if (!this.ownsPlayback(revision, generation)) return
+    const nextGeneration = this.replaceQueue()
+    if (nextGeneration !== null && this.ownsPlayback(revision, nextGeneration)) this.audio.stop()
     void error
   }
 
@@ -610,7 +549,7 @@ export class LiveSpeechController {
     if (this.status === 'idle') this.setStatus('loading')
     try {
       while (this.duplexJobs.length && this.isCurrentStream(generation, signal)) {
-        const job = this.duplexJobs[0]!
+        const job = this.duplexJobs.peek()!
         const captionSource = {}
         const rate = this.selection.provider === 'doubao' ? this.selection.voiceRate ?? 1 : this.audio.getPlaybackRate()
         const progress = this.captions && trackPcmProgress()
@@ -664,6 +603,7 @@ export class LiveSpeechController {
         job.audioComplete = true
         job.batch.pending -= 1
         this.saveDuplexRecording(job.batch)
+        if (!this.isCurrentStream(generation, signal) || this.duplexJobs.peek() !== job) return
         this.duplexJobs.shift()
       }
     } catch (error) {
@@ -682,11 +622,14 @@ export class LiveSpeechController {
   }
 
   private setStatus(status: PlaybackStatus): void {
+    const revision = this.playbackRevision, generation = this.streamGeneration
     if (status === 'paused' || status === 'idle' || status === 'error') this.musicFocus.release()
+    if (!this.ownsPlayback(revision, generation)) return
     if (status === 'idle' || status === 'error') {
       this.pendingCaption = null
       this.captions?.clear(this)
     }
+    if (!this.ownsPlayback(revision, generation)) return
     if (status !== 'error') this.playbackError = null
     if (this.status === status) return
     this.status = status
@@ -697,7 +640,7 @@ export class LiveSpeechController {
     this.reportStatus()
   }
 
-  private reportStatus(): void {
+  protected reportStatus(): void {
     if (this.sessionId !== null && this.messageId !== null) this.onStateChange?.(this.sessionId, this.messageId, this.status, this.playbackError)
   }
 }

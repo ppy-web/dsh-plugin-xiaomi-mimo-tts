@@ -15,6 +15,7 @@ import {
 import { useOrbAnimator, type OrbFrame } from '../../lib/use-orb-animator.js';
 import { useReducedMotion } from '../../lib/use-reduced-motion.js';
 import { useWebGLSupport } from '../../lib/use-webgl-support.js';
+import { createOrbProgram } from '../../lib/orb-webgl.js';
 
 type Vec3 = [number, number, number];
 
@@ -319,49 +320,12 @@ export const AuraField = ({
     if (!showCanvas) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const gl = canvas.getContext('webgl', {
-      alpha: true,
-      antialias: false,
-      premultipliedAlpha: true,
-      powerPreference: 'low-power',
-    });
-    if (!gl) {
+    const setup = createOrbProgram(canvas, VERT, FRAG);
+    if (!setup) {
       setLost(true);
       return;
     }
-    const compile = (type: number, source: string): WebGLShader | null => {
-      const shader = gl.createShader(type);
-      if (!shader) return null;
-      gl.shaderSource(shader, source);
-      gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        gl.deleteShader(shader);
-        return null;
-      }
-      return shader;
-    };
-    const vert = compile(gl.VERTEX_SHADER, VERT);
-    const frag = compile(gl.FRAGMENT_SHADER, FRAG);
-    const program = gl.createProgram();
-    const dropResources = () => {
-      if (vert) gl.deleteShader(vert);
-      if (frag) gl.deleteShader(frag);
-      if (program) gl.deleteProgram(program);
-    };
-    if (!vert || !frag || !program) {
-      dropResources();
-      setLost(true);
-      return;
-    }
-    gl.attachShader(program, vert);
-    gl.attachShader(program, frag);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      dropResources();
-      setLost(true);
-      return;
-    }
-    gl.useProgram(program);
+    const { gl, program, dropResources } = setup;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const px = Math.max(1, Math.round(size * dpr));

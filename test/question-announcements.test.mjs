@@ -149,7 +149,7 @@ for (const localSpeechMode of ['local-first', 'disabled']) {
           speech.configure({ localSpeechMode, apiKeySupported: true, readScope: 'full' })
           speech.activate('session')
           playback.activateSession('session')
-          playback.observeSession('session', true, null)
+          playback.observeSession('session', true, null, false, { chat: 1, observed: 1 })
           // A tool step can leave an idle speech cursor while waiting for the user.
           speech.observe('session', 1, 0, '')
           speech.finish('session', { turn: 1, step: 0, messageId: 'before-question', text: '', interrupted: false })
@@ -159,7 +159,7 @@ for (const localSpeechMode of ['local-first', 'disabled']) {
           const final = { turn: 1, step: 1, messageId: 'final', text: '这是回答问题之后的最终正文。', interrupted: false }
           assert.equal(live.hasHandled('session', final) || local.hasHandled('session', final), false)
           if (completedOnly) {
-            playback.observeSession('session', false, final.messageId)
+            playback.observeSession('session', false, final.messageId, false, { chat: 1, observed: 1 })
             assert.equal(playback.claimAutomaticPlayback('session', final.messageId), true)
             playCompletedReply({ sessionId: 'session', messageId: final.messageId, text: final.text, turn: final.turn,
               settings, apiKeySupported: true, playback, live, local }, true)

@@ -1,10 +1,11 @@
 import type { ResolvedTtsSettings } from '../shared.js'
-import { parseSseRecords } from '../utils/index.js'
+import { SseRecordBuffer } from '../utils/sse-records.js'
 import { streamXiaomi } from './xiaomi.js'
 import { streamFish } from './fish.js'
 import { streamBreeze, evenPcmChunks } from './breeze.js'
 import { synthesizeDoubao } from './doubao.js'
 import { PcmQueue } from './pcm-queue.js'
+import { cancelResponseBody } from './http.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { TtsProviderError } from './provider-error.js'
 
@@ -21,20 +22,27 @@ export async function streamSynthesis(settings: ResolvedTtsSettings, text: strin
     finally { controller.abort(); await task.catch(() => {}) }
     return
   }
-  if (settings.provider === 'fish') {
-    const response = await streamFish(settings, text, signal)
-    for await (const chunk of evenPcmChunks(response.body!)) await consume(chunk)
-    return
-  }
-  if (settings.provider === 'breeze') {
-    const response = await streamBreeze(settings, text, signal)
+  if (settings.provider === 'fish' || settings.provider === 'breeze') {
+    const response = settings.provider === 'fish'
+      ? await streamFish(settings, text, signal)
+      : await streamBreeze(settings, text, signal)
     for await (const chunk of evenPcmChunks(response.body!)) await consume(chunk)
     return
   }
   const response = await streamXiaomi(settings, text, signal)
   if (!response.body) throw new TtsProviderError('stream-response-empty')
-  const reader = response.body.getReader(), decoder = new TextDecoder()
-  let pending = '', ended = false, received = false
+  await consumeXiaomiSse(response.body, settings.maxPausedPcmBytes, consume)
+}
+
+/** Decode one Xiaomi SSE response and release its reader on all paths. */
+export async function consumeXiaomiSse(body: { getReader(): {
+  read(): Promise<{ done?: boolean; value?: Uint8Array }>
+  cancel(reason?: unknown): Promise<unknown>
+  releaseLock(): void
+} }, maxPcmBytes: number, consume: (bytes: Uint8Array) => void | Promise<void>): Promise<void> {
+  const reader = body.getReader(), decoder = new TextDecoder()
+  const buffer = new SseRecordBuffer()
+  let ended = false, received = false
   const records = async (events: string[]) => {
     for (const event of events) {
       if (event === '[DONE]') { ended = true; continue }
@@ -49,16 +57,16 @@ export async function streamSynthesis(settings: ResolvedTtsSettings, text: strin
     }
   }
   try {
+    if (!Number.isSafeInteger(maxPcmBytes) || maxPcmBytes <= 0) throw new TtsProviderError('stream-buffer-limit')
     for (;;) {
       const item = await reader.read()
       if (item.done) break
-      pending += decoder.decode(item.value, { stream: true })
-      if (pending.length > settings.maxPausedPcmBytes * 2) throw new TtsProviderError('stream-buffer-limit')
-      const parsed = parseSseRecords(pending); pending = parsed.remainder
-      await records(parsed.events)
+      const chunk = decoder.decode(item.value, { stream: true })
+      if (buffer.pendingLength + chunk.length > maxPcmBytes * 2) throw new TtsProviderError('stream-buffer-limit')
+      await records(buffer.append(chunk))
     }
-    pending += decoder.decode()
-    if (pending.trim()) await records(parseSseRecords(`${pending}\n\n`).events)
+    await records(buffer.append(decoder.decode()))
+    await records(buffer.finish())
     if (!received || !ended) throw new TtsProviderError('stream-incomplete')
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
+  } finally { cancelResponseBody(reader); reader.releaseLock() }
 }

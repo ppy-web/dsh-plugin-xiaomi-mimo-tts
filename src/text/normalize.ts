@@ -2,19 +2,7 @@ import { findFencedCodeRegions, removeFencedCode, removeIndentedCode } from './f
 import { isKnownXiaomiAudioTag, stripXiaomiAudioTags, XIAOMI_AUDIO_TAG_PATTERN } from './xiaomi-audio-tags.js'
 import { findSpeechMarkup, removeCitationMarkup, removeEmoteMarkup } from './markup.js'
 import type { SpeechTag } from './markup.js'
-
-const TTS_PUNCTUATION: Record<string, string> = {
-  '，': ',',
-  '。': '.',
-  '！': '!',
-  '？': '?',
-  '；': ';',
-  '：': ':',
-  '、': ',',
-  '（': ',',
-  '）': ',',
-  '　': ' ',
-}
+import { PLAIN_CHINESE_SPEECH, TTS_PUNCTUATION } from './plain-speech.js'
 
 /** Decorative punctuation can make TTS emit non-speech artifacts, so omit it entirely. */
 const TTS_NON_SPEECH_PUNCTUATION = /[()\[\]【】［］〔〕〖〗{}｛｝「」『』《》〈〉“”"`<>]/gu
@@ -32,7 +20,6 @@ const TTS_OPERATORS: Record<string, [string, string]> = {
 /** Ellipses and wave dashes carry a sentence-level pause, so keep that cue as a period. */
 const TTS_SENTENCE_PAUSE_PUNCTUATION = /[…⋯〜～]+/gu
 const TTS_PAUSE_MARKER = ''
-
 const TTS_URL_PATTERN = /\b(?:https?|ftp):\/\/[^\s<>()[\]，。！？；：、]+|\bwww\.[^\s<>()[\]，。！？；：、]+|\b(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)+(?:com|cn|net|org|io|ai|dev|me|co|edu|gov|xyz|tech|info|app|site|link)\b(?:[/:?#][^\s<>()[\]，。！？；：、]*)?/giu
 const TTS_WINDOWS_PATH_PATTERN = /(?<=["'])(?:[A-Za-z]:[\\/]|\\\\)[^"'<>\r\n]+(?=["'])|\b[A-Za-z]:[\\/][\w.~%+-]+(?:[\\/][\w.~%+-]+)*|\\\\[\w.~%+-]+(?:[\\/][\w.~%+-]+)+/gu
 const TTS_UNIX_PATH_PATTERN = /(?<=^|[\s([（【:：，、；。！？,;!?=*_'"`])~?\/(?!(?:\d+\/)+\d+(?![\w./-]))(?:[\w.~-]+\/)+[\w.~-]+/gu
@@ -175,7 +162,7 @@ export function prepareExternalTtsText(value: string, allowedTags: readonly stri
   return normalizeSpeech(value, (text, save) => {
     for (const tag of [...tags].sort((a, b) => b.length - a.length)) text = text.split(tag).join(save(tag))
     return text
-  }, tag => tags.has(tag))
+  }, tag => tags.has(tag), true, tags.size === 0)
 }
 
 /** Preserve MiMo's open tag vocabulary after removing code, links and paths. */
@@ -188,7 +175,8 @@ export function prepareXiaomiVoiceDesignText(value: string): string {
   return normalizeSpeech(value, text => stripXiaomiAudioTags(text, true), isKnownXiaomiAudioTag)
 }
 
-function normalizeSpeech(value: string, protect?: (text: string, save: (tag: string) => string) => string, isTag?: SpeechTag, stripBreeze = true): string {
+function normalizeSpeech(value: string, protect?: (text: string, save: (tag: string) => string) => string, isTag?: SpeechTag, stripBreeze = true, allowPlain = true): string {
+  if (allowPlain && PLAIN_CHINESE_SPEECH.test(value)) return value.replace(/[，。！？；：、]/gu, character => TTS_PUNCTUATION[character]!)
   const tags: string[] = []
   const cleaned = removeTtsMarkup(value.replace(/[\uE000-\uE002]/gu, ' '), text => {
     const prose = text.replace(/[\uE000-\uE002]/gu, ' ')
@@ -267,6 +255,7 @@ export function maskCode(value: string, regions: readonly [number, number][]): s
 
 /** Hold unfinished syntax in raw deltas so subsequent tokens cannot retract spoken text. */
 export function stableSpeechMarkdown(value: string): string {
+  if (PLAIN_CHINESE_SPEECH.test(value)) return value
   const { regions, pendingStart } = findFencedCodeRegions(value)
   const source = maskCode(value.slice(0, pendingStart ?? value.length), regions)
     .replace(MARKDOWN_REFERENCE_DEFINITION_RE, blankMarkup)

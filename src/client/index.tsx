@@ -10,6 +10,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { TTS_SETTINGS_NAMESPACE, resolveTtsSettings, ttsSelectionKey } from './shared.js'
 import type { TtsSettings } from './shared.js'
 import { AutomaticReading } from './conversation/automatic-reading.js'
+import { ObservedTurns } from './conversation/observed-turns.js'
 import { ReadAloudAction } from './conversation/read-aloud.js'
 import { SessionPlaybackObserver } from './conversation/session-playback-observer.js'
 import { ReadingCaptionBar } from './conversation/reading-caption-bar.js'
@@ -143,6 +144,8 @@ export function apply(ctx: Context): void {
   ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history')
   const captions = new ReadingCaptions()
   const playback = new PlaybackController(history, captions)
+  const observedTurns = new ObservedTurns()
+  ctx.effect(() => observedTurns.start(ctx), 'xiaomi-mimo-tts: automatic turn observation')
   const live = new LiveSpeechController(history, captions)
   const local = new LocalSpeechController(captions)
   const speechActivity = new SpeechActivity()
@@ -300,7 +303,7 @@ export function apply(ctx: Context): void {
     name: 'conversation.input.dock',
     id: 'xiaomi-mimo-tts-session-playback-observer',
     order: 998,
-    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading }),
+    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading, observedTurns }),
   }, SessionPlaybackObserver))
 
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
@@ -316,7 +319,7 @@ export function apply(ctx: Context): void {
     id: 'xiaomi-mimo-tts',
     order: 20,
     locale: NS,
-    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, t, audioFocus, automaticAudioFocus, automaticReading }),
+    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, t, audioFocus, automaticAudioFocus, automaticReading, observedTurns }),
   }, ReadAloudAction))
 
   registerSlotContribution(ctx, 'plugins.detail.actions', () => ctx.slots.register({

@@ -6,7 +6,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SpeechRequest, SpeechStudioService, SpeechSynthesisService, StudioLineInput, StudioRoleInput } from '../host-api.js'
 import { MAX_STUDIO_REQUEST_BODY_BYTES, TTS_CAPABILITIES_ROUTE, TTS_DOWNLOAD_ROUTE, TTS_EXPORT_ROUTE, TTS_OPEN_STUDIO_ROUTE, TTS_OPEN_SYNTHESIZE_ROUTE } from '../constants.js'
 import { AudioDownloads } from './audio-downloads.js'
-import { json, readJsonBody } from './http.js'
+import { json, methodAllowed as method, readJsonBody } from './http.js'
 import { TtsProviderError } from './provider-error.js'
 import { SPEECH_FILE_TTL_MS, writeSpeechArtifact } from './speech-files.js'
 import { StudioScriptParseError } from '../text/studio-script-parser.js'
@@ -34,13 +34,6 @@ function authorize(req: IncomingMessage, res: ServerResponse, token: string): bo
   if (actual.length === expected.length && timingSafeEqual(actual, expected)) return true
   res.setHeader('www-authenticate', 'Bearer')
   json(res, 401, { error: 'open-api-unauthorized' })
-  return false
-}
-
-function method(req: IncomingMessage, res: ServerResponse, allowed: string[]): boolean {
-  if (allowed.includes(req.method ?? '')) return true
-  res.setHeader('allow', allowed.join(', '))
-  json(res, 405, { error: 'method-not-allowed' })
   return false
 }
 

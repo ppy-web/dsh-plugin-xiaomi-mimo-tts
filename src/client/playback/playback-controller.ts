@@ -21,22 +21,33 @@ interface SynthesizedAudio {
   onError: () => void
 }
 
+export interface AutomaticTurnObservation {
+  chat: number | null
+  observed: number | null
+  duringRun?: boolean
+}
+
 export class PlaybackController {
   constructor(private readonly history?: AudioHistory, private readonly captions?: ReadingCaptions) {}
   autoPlayArmedAt = Date.now()
   private view: PlaybackView = { sessionId: null, messageId: null, source: null, status: 'idle', error: null }
   private readonly listeners = new Set<() => void>()
   private readonly musicFocus = new MusicAudioFocus()
-  private readonly automaticallyPlayed = new Set<string>()
+  private readonly automaticallyPlayed = new Map<string, Set<string>>()
   private readonly liveSessions = new Set<string>()
   private readonly completedSessions = new Set<string>()
   private readonly completedMessages = new Map<string, string>()
   private readonly attachedMidRun = new Set<string>()
+  private finishedTurn: number | null = null
+  private runFloor: number | null = null
+  private runTurn: number | null = null
+  private seenTurn: number | null = null
   private current: SynthesizedAudio | null = null
   private readonly segmentQueue = new Set<HTMLAudioElement>()
   private segmentedState: { sessionId: string; messageId: string; segments: string[]; index: number; voiceRate: number } | null = null
   private request: AbortController | null = null
   private generation = 0
+  private playbackOperation = 0
   private replyPreparation = 0
   private activeSessionId: string | null = null
   private beforePlayback: (() => void) | null = null
@@ -87,6 +98,7 @@ export class PlaybackController {
     this.completedSessions.clear()
     this.completedMessages.clear()
     this.attachedMidRun.clear()
+    this.finishedTurn = this.runFloor = this.runTurn = this.seenTurn = null
     this.activeSessionId = sessionId
     this.publish(this.emptyView())
   }
@@ -118,13 +130,21 @@ export class PlaybackController {
     this.completedSessions.clear()
     this.completedMessages.clear()
     this.attachedMidRun.clear()
+    this.finishedTurn = this.runFloor = this.runTurn = this.seenTurn = null
     this.activeSessionId = null
     this.publish(this.emptyView())
   }
 
-  observeSession(sessionId: string, running: boolean, latestMessageId: string | null, attachedMidRun = false): void {
+  observeSession(sessionId: string, running: boolean, latestMessageId: string | null, attachedMidRun: boolean, turns: AutomaticTurnObservation): void {
     if (this.activeSessionId !== sessionId) return
+    const { chat, observed } = turns
+    if (observed !== null && (this.seenTurn === null || observed > this.seenTurn)) this.seenTurn = observed
     if (running) {
+      if (!this.liveSessions.has(sessionId)) {
+        this.runFloor = this.finishedTurn
+        this.runTurn = null
+      }
+      if (observed !== null && (this.runFloor === null || observed > this.runFloor)) this.runTurn = observed
       if (attachedMidRun) this.attachedMidRun.add(sessionId)
       else this.attachedMidRun.delete(sessionId)
       this.liveSessions.add(sessionId)
@@ -135,19 +155,41 @@ export class PlaybackController {
 
     if (this.liveSessions.delete(sessionId)) {
       this.completedSessions.add(sessionId)
+      this.rememberFinishedTurn(this.runTurn)
     }
-    if (this.completedSessions.has(sessionId) && latestMessageId !== null) {
-      this.completedMessages.set(sessionId, latestMessageId)
+    if (this.completedSessions.has(sessionId)) {
+      if (observed !== null && this.runTurn !== null && observed > this.runTurn) {
+        if (turns.duringRun) {
+          // React may observe several turns only after the continuously running session ends.
+          this.runTurn = observed
+          this.rememberFinishedTurn(observed)
+        } else {
+          // A new open turn supersedes an unclaimed reply from the previous run.
+          this.completedSessions.delete(sessionId)
+          this.completedMessages.delete(sessionId)
+          this.runTurn = null
+          return
+        }
+      }
+      if (observed !== null && (this.runFloor === null || observed > this.runFloor)
+        && this.runTurn === null) {
+        this.runTurn = observed
+        this.rememberFinishedTurn(observed)
+      }
+      if (latestMessageId !== null && this.runTurn !== null && chat === this.runTurn && observed === this.runTurn) {
+        this.completedMessages.set(sessionId, latestMessageId)
+      } else this.completedMessages.delete(sessionId)
     }
   }
 
   claimAutomaticPlayback(sessionId: string, messageId: string): boolean {
     if (this.activeSessionId !== sessionId) return false
-    const key = `${sessionId}:${messageId}`
     if (this.completedMessages.get(sessionId) !== messageId) return false
     if (this.attachedMidRun.has(sessionId)) return false
-    if (this.automaticallyPlayed.has(key)) return false
-    this.automaticallyPlayed.add(key)
+    const played = this.automaticallyPlayed.get(sessionId)
+    if (played?.has(messageId)) return false
+    if (played === undefined) this.automaticallyPlayed.set(sessionId, new Set([messageId]))
+    else played.add(messageId)
     this.completedSessions.delete(sessionId)
     this.completedMessages.delete(sessionId)
     return true
@@ -164,10 +206,16 @@ export class PlaybackController {
 
   resetAutomaticPlayback(): void {
     this.autoPlayArmedAt = Date.now()
+    this.rememberFinishedTurn(this.seenTurn)
     this.liveSessions.clear()
     this.completedSessions.clear()
     this.completedMessages.clear()
     this.attachedMidRun.clear()
+    this.runFloor = this.runTurn = null
+  }
+
+  private rememberFinishedTurn(turn: number | null): void {
+    if (turn !== null && (this.finishedTurn === null || turn > this.finishedTurn)) this.finishedTurn = turn
   }
 
   pauseSegmented(sessionId: string, messageId: string): void {
@@ -180,7 +228,10 @@ export class PlaybackController {
 
   async segmented(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void): Promise<void> {
     if (this.activeSessionId !== sessionId) return
+    const entryGeneration = this.generation
+    const operation = ++this.playbackOperation
     this.beforePlayback?.()
+    if (this.activeSessionId !== sessionId || this.generation !== entryGeneration || this.playbackOperation !== operation) return
     const previous = this.segmentedState
     const resume = previous !== null && previous.sessionId === sessionId && previous.messageId === messageId
     this.stopCurrent()
@@ -251,7 +302,10 @@ export class PlaybackController {
 
   async toggle(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void, format: 'mp3' | 'wav' = 'mp3'): Promise<void> {
     if (this.activeSessionId !== sessionId) return
+    const entryGeneration = this.generation
+    const operation = ++this.playbackOperation
     this.beforePlayback?.()
+    if (this.activeSessionId !== sessionId || this.generation !== entryGeneration || this.playbackOperation !== operation) return
     if (this.view.source === 'complete' && this.view.sessionId === sessionId && this.view.messageId === messageId && this.current !== null) {
       const audio = this.current.audio
       const generation = this.generation
@@ -382,6 +436,7 @@ export class PlaybackController {
     this.liveSessions.clear()
     this.completedSessions.clear()
     this.completedMessages.clear()
+    this.finishedTurn = this.runFloor = this.runTurn = this.seenTurn = null
     this.activeSessionId = null
     this.listeners.clear()
   }

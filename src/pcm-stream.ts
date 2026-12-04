@@ -1,7 +1,7 @@
 import { pcmDeltaFromSse } from './utils/pcm-delta.js'
 import { TTS_DESKTOP_WRITE_HEADER, TTS_STREAM_ROUTE } from './constants.js'
 import { hostRoute } from './client/host-route.js'
-import { parseSseRecords } from './utils/index.js'
+import { SseRecordBuffer } from './utils/sse-records.js'
 import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
 
@@ -26,7 +26,7 @@ export async function streamPcmAudio(text: string, signal: AbortSignal, consume:
 
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
-  let pending = ''
+  const records = new SseRecordBuffer()
   let receivedPcm = false
   const consumeEvents = async (events: string[]): Promise<void> => {
     for (const event of events) {
@@ -42,14 +42,12 @@ export async function streamPcmAudio(text: string, signal: AbortSignal, consume:
     while (!signal.aborted) {
       const result = await reader.read()
       if (result.done || signal.aborted) break
-      pending += decoder.decode(result.value, { stream: true })
-      const parsed = parseSseRecords(pending)
-      pending = parsed.remainder
-      await consumeEvents(parsed.events)
+      await consumeEvents(records.append(decoder.decode(result.value, { stream: true })))
     }
-    pending += decoder.decode()
-    if (!signal.aborted && pending.trim().length > 0) {
-      await consumeEvents(parseSseRecords(`${pending}\n\n`).events)
+    const trailing = decoder.decode()
+    if (!signal.aborted) {
+      await consumeEvents(records.append(trailing))
+      await consumeEvents(records.finish())
     }
   } finally {
     reader.releaseLock()

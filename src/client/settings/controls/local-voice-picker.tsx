@@ -122,7 +122,3 @@ export function LocalVoicePicker({ value, disabled = false, label, minimal = fal
     </div>
   )
 }
-
-export function resolveLocalVoice(voices: readonly SpeechSynthesisVoice[], value: string): SpeechSynthesisVoice | undefined {
-  return selectBrowserVoice(voices, value)
-}

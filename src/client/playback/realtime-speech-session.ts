@@ -1,5 +1,6 @@
 import { TtsFirstSegmentLimiter, countTtsSpeechCharacters, stableSpeechMarkdown, stripXiaomiAudioTags, stripBreezeAudioTags } from '../shared.js'
 import { applyTtsLivePlaybackScope } from '../../text/scope-light.js'
+import { PlainChineseSpeechCache } from '../../text/plain-speech.js'
 import type { LiveSpeechCursor, TtsLocalSpeechMode, TtsReadScope } from '../shared.js'
 import type { LiveSpeechController } from './live-speech-controller.js'
 import type { LocalSpeechController } from './local-speech-controller.js'
@@ -15,6 +16,7 @@ interface SpeechOptions {
 interface SpeechStep {
   cursor: LiveSpeechCursor
   limiter: TtsFirstSegmentLimiter
+  plain: PlainChineseSpeechCache
   text: string
   lastMarkdown?: string
   lastPrepared?: string
@@ -80,6 +82,7 @@ export class RealtimeSpeechSession {
       message = {
         cursor: { sessionId, turn, step },
         limiter: new TtsFirstSegmentLimiter(),
+        plain: new PlainChineseSpeechCache(),
         text: '', checkpoint: null, final: null, inputFinished: false,
       }
       current.steps.set(step, message)
@@ -87,7 +90,8 @@ export class RealtimeSpeechSession {
     if (message.inputFinished) return
     if (!prime && message.lastMarkdown === markdown) return
     message.lastMarkdown = markdown
-    const prepared = this.live.prepareText(stableSpeechMarkdown(markdown))
+    const stable = message.plain.update(markdown) ? markdown : stableSpeechMarkdown(markdown)
+    const prepared = this.live.prepareText(stable, message.plain)
     if (!prime && message.lastPrepared === prepared) return
     message.lastPrepared = prepared
     const nextText = this.scopeText(prepared, message)

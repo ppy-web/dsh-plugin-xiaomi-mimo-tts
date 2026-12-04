@@ -1,9 +1,9 @@
 import { recognitionError } from './asr-error.js'
+import { readRecognitionBody } from './asr-response.js'
 import { pcmWave } from './audio.js'
 
 const FISH_ASR_ENDPOINT = 'https://api.fish.audio/v1/asr'
 const FISH_ASR_MODEL = 'transcribe-1-pro'
-const MAX_RESPONSE_BYTES = 256 * 1024
 
 export async function transcribeFish(
   apiKey: string,
@@ -39,32 +39,7 @@ export async function transcribeFish(
     throw new Error('passport-asr-network-failed')
   }
 
-  const reader = response.body?.getReader()
-  if (!reader) throw recognitionError(response.status)
-  const chunks: Buffer[] = []
-  let size = 0
-  try {
-    for (;;) {
-      const item = await reader.read()
-      if (item.done) break
-      size += item.value.length
-      if (size > MAX_RESPONSE_BYTES) {
-        await reader.cancel().catch(() => {})
-        throw new Error('passport-asr-invalid-response')
-      }
-      chunks.push(Buffer.from(item.value))
-    }
-  } catch (error) {
-    signal.throwIfAborted()
-    if (timeout.aborted) throw new Error('passport-asr-timeout')
-    if (error instanceof Error && error.message === 'passport-asr-invalid-response') throw error
-    throw new Error('passport-asr-network-failed')
-  } finally {
-    await reader.cancel().catch(() => {})
-    reader.releaseLock()
-  }
-
-  const raw = Buffer.concat(chunks, size).toString()
+  const raw = await readRecognitionBody(response, signal, timeout)
   let data: { text?: unknown; error?: { code?: unknown }; code?: unknown; message?: unknown; detail?: unknown } | undefined
   try {
     data = raw ? JSON.parse(raw) as typeof data : undefined

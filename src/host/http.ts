@@ -8,6 +8,13 @@ export function json(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
+export function methodAllowed(req: IncomingMessage, res: ServerResponse, allowed: readonly string[]): boolean {
+  if (allowed.includes(req.method ?? '')) return true
+  res.setHeader('allow', allowed.join(', '))
+  json(res, 405, { error: 'method-not-allowed' })
+  return false
+}
+
 const MAX_REQUEST_BODY_BYTES = 128 * 1024
 
 export async function readJsonBody(req: IncomingMessage, limit: number = MAX_REQUEST_BODY_BYTES): Promise<unknown> {
@@ -67,11 +74,40 @@ type LimitedBodyResponse = {
   text(): Promise<string>
 }
 
+/** Start cancellation without letting a broken source hide the caller's result. */
+export function cancelResponseBody(body: { cancel(reason?: unknown): Promise<unknown> }): void {
+  try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation failures too. */ }
+}
+
+function assertResponseLimit(limit: number, body: {
+  getReader(): { cancel(reason?: unknown): Promise<unknown>; releaseLock(): void }
+} | null, createLimitError: () => Error): void {
+  if (Number.isSafeInteger(limit) && limit >= 0) return
+  if (body) {
+    try {
+      const reader = body.getReader()
+      try { cancelResponseBody(reader) } finally { reader.releaseLock() }
+    } catch { /* Preserve the limit error if acquiring or releasing the reader fails. */ }
+  }
+  throw createLimitError()
+}
+
+export function enforceContentLengthLimit(response: Pick<Response, 'headers' | 'body'>, limit: number, createLimitError: () => Error): void {
+  assertResponseLimit(limit, response.body, createLimitError)
+  const declared = response.headers.get('content-length')
+  if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > limit) {
+    if (response.body !== null) cancelResponseBody(response.body)
+    throw createLimitError()
+  }
+}
+
 export async function readLimitedResponseBytes(
   response: LimitedBodyResponse,
   limit: number,
   createLimitError: () => Error = () => new Error('response-too-large'),
+  options: { cancelOnFinish?: boolean; rejectMissingChunk?: boolean } = {},
 ): Promise<Buffer> {
+  assertResponseLimit(limit, response.body, createLimitError)
   if (!response.body) {
     const bytes = Buffer.from(await response.arrayBuffer())
     if (bytes.length > limit) throw createLimitError()
@@ -80,26 +116,33 @@ export async function readLimitedResponseBytes(
   const reader = response.body.getReader()
   const chunks: Buffer[] = []
   let total = 0
+  let canceled = false
   try {
     for (;;) {
       const next = await reader.read()
       if (next.done) break
-      if (!next.value) continue
+      if (!next.value) {
+        if (options.rejectMissingChunk) throw new TypeError('missing-response-chunk')
+        continue
+      }
       const chunk = Buffer.from(next.value)
       total += chunk.length
       if (total > limit) {
-        await reader.cancel().catch(() => {})
+        cancelResponseBody(reader)
+        canceled = true
         throw createLimitError()
       }
       chunks.push(chunk)
     }
     return Buffer.concat(chunks, total)
   } finally {
+    if (options.cancelOnFinish && !canceled) cancelResponseBody(reader)
     reader.releaseLock()
   }
 }
 
 export async function readLimitedResponseText(response: LimitedBodyResponse, limit: number): Promise<string> {
+  assertResponseLimit(limit, response.body, () => new RangeError('invalid-response-limit'))
   if (!response.body) {
     const text = await response.text()
     return Buffer.byteLength(text) > limit ? new TextDecoder().decode(Buffer.from(text).subarray(0, limit)) : text
@@ -116,7 +159,7 @@ export async function readLimitedResponseText(response: LimitedBodyResponse, lim
       const remaining = limit - total
       if (chunk.length > remaining) {
         if (remaining > 0) chunks.push(chunk.subarray(0, remaining))
-        await reader.cancel().catch(() => {})
+        cancelResponseBody(reader)
         break
       }
       chunks.push(chunk)

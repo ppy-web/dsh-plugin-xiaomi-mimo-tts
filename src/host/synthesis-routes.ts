@@ -118,14 +118,10 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
             } })
             forward('data: [DONE]\n\n')
           } else {
-            if (settings.provider === 'fish') {
-              const upstream = await streamFish(settings, text, controller.signal)
-              begin()
-              for await (const chunk of evenPcmChunks(upstream.body!)) {
-                forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: chunk.toString('base64') } } }] })}\n\n`)
-              }
-            } else if (settings.provider === 'breeze') {
-              const upstream = await streamBreeze(settings, text, controller.signal)
+            if (settings.provider === 'fish' || settings.provider === 'breeze') {
+              const upstream = settings.provider === 'fish'
+                ? await streamFish(settings, text, controller.signal)
+                : await streamBreeze(settings, text, controller.signal)
               begin()
               for await (const chunk of evenPcmChunks(upstream.body!)) {
                 forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: chunk.toString('base64') } } }] })}\n\n`)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { resolveTtsSettings } from '../lib/shared.js'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { pcmEvent, withBrowserPlayback } from './helpers/browser-playback.mjs'
@@ -183,6 +184,63 @@ test('paused PCM buffer overflow stops playback and exposes an error', async () 
     stream = controller
     request.signal.addEventListener('abort', () => controller.close(), { once: true })
   } })) })
+})
+
+test('rejected paused PCM chunks do not consume playback time or unmute the output', async () => {
+  await withBrowserPlayback(async state => {
+    await fc.assert(fc.asyncProperty(
+      fc.integer({ min: 1, max: 2000 }),
+      fc.integer({ min: 1, max: 2000 }),
+      fc.integer({ min: 0, max: 100 }),
+      async (firstSamples, rejectedSamples, volumePercent) => {
+        const queue = new PcmAudioQueue({ onBusyChange() {}, onPlaybackStart() {} })
+        try {
+          await queue.enqueueBytes(new Uint8Array(firstSamples * 2))
+          const context = state.contexts.at(-1)
+          const first = context.sources[0]
+          queue.setMaxPausedPcmBytes(firstSamples * 2)
+          await queue.pause()
+          queue.setVolume(volumePercent / 100)
+          assert.equal(context.gains[0].gain.value, 0)
+          await assert.rejects(queue.enqueueBytes(new Uint8Array(rejectedSamples * 2)), { message: 'pcm-pause-buffer-limit' })
+          assert.equal(context.gains[0].gain.value, 0)
+          await queue.resume()
+          assert.equal(context.gains[0].gain.value, volumePercent / 100)
+          await queue.enqueueBytes(new Uint8Array(2))
+          const following = context.sources.at(-1)
+          assert.ok(Math.abs(following.startTime - (first.startTime + first.buffer.duration)) < 1e-9)
+        } finally { await queue.dispose() }
+      },
+    ), { seed: 0x7cdb380, numRuns: 100 })
+  })
+})
+
+test('failed PCM source starts do not consume playback time', async () => {
+  await withBrowserPlayback(async state => {
+    await fc.assert(fc.asyncProperty(
+      fc.integer({ min: 1, max: 2000 }),
+      fc.integer({ min: 1, max: 2000 }),
+      async (firstSamples, rejectedSamples) => {
+        const queue = new PcmAudioQueue({ onBusyChange() {}, onPlaybackStart() {} })
+        try {
+          await queue.enqueueBytes(new Uint8Array(firstSamples * 2))
+          const context = state.contexts.at(-1)
+          const first = context.sources[0]
+          const createSource = context.createBufferSource.bind(context)
+          context.createBufferSource = () => {
+            const source = createSource()
+            source.start = () => { throw new Error('generated-start-failure') }
+            return source
+          }
+          await assert.rejects(queue.enqueueBytes(new Uint8Array(rejectedSamples * 2)), { message: 'generated-start-failure' })
+          context.createBufferSource = createSource
+          await queue.enqueueBytes(new Uint8Array(2))
+          const following = context.sources.at(-1)
+          assert.ok(Math.abs(following.startTime - (first.startTime + first.buffer.duration)) < 1e-9)
+        } finally { await queue.dispose() }
+      },
+    ), { seed: 0x7cdb381, numRuns: 100 })
+  })
 })
 
 test('finishing a local live message publishes its current playing state', async () => {

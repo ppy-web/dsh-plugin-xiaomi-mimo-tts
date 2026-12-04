@@ -96,6 +96,42 @@ test('Doubao HTTP routes return playable WAV and compatible PCM SSE without expo
   }, connect))
 })
 
+test('Fish and Breeze HTTP streams forward aligned PCM from the selected upstream', async t => {
+  const fetchLocal = globalThis.fetch
+  const upstreamCalls = []
+  let fail = false
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (String(url).startsWith('http://127.0.0.1:')) return fetchLocal(url, init)
+    upstreamCalls.push({ url: String(url), headers: init.headers })
+    if (fail) return Response.json({ message: 'upstream rejected' }, { status: 401 })
+    return new Response(new ReadableStream({ start(controller) {
+      controller.enqueue(new Uint8Array([1, 2, 3]))
+      controller.enqueue(new Uint8Array([4, 5]))
+      controller.close()
+    } }))
+  })
+  for (const provider of ['fish', 'breeze']) {
+    await withRoutes(async ({ base }) => {
+      const response = await post(base, TTS_STREAM_ROUTE, { text: '你好。' })
+      const result = await response.text()
+      assert.equal(response.status, 200, result)
+      const events = result.trim().split('\n\n').map(item => JSON.parse(item.slice(6)))
+      const frames = events.map(event => Buffer.from(event.choices[0].delta.audio.data, 'base64'))
+      assert.ok(frames.every(frame => frame.length % 2 === 0))
+      assert.deepEqual(Buffer.concat(frames), Buffer.from([1, 2, 3, 4, 5, 0]))
+      const call = upstreamCalls.at(-1)
+      assert.match(call.url, provider === 'fish' ? /^https:\/\/api\.fish\.audio\//u : /^https:\/\/api\.breeze\.blue\//u)
+      assert.equal(provider === 'fish' ? call.headers.authorization : call.headers['xi-api-key'], provider === 'fish' ? 'Bearer fish-test' : 'breeze-test')
+
+      fail = true
+      const rejected = await post(base, TTS_STREAM_ROUTE, { text: '你好。' })
+      assert.equal(rejected.status, 401)
+      assert.equal((await rejected.json()).error, `${provider}-api-error`)
+      fail = false
+    }, undefined, { provider, fishApiKey: 'fish-test', breezeApiKey: 'breeze-test', breezeEnabled: true })
+  }
+})
+
 test('HTTP rejects invalid provider, model, missing clone ID and oversized audio', async () => {
   await withDoubaoServer(async ({ connect }) => withRoutes(async ({ base, change }) => {
     for (const body of [null, { text: '你好', provider: 'unknown' }, { text: '你好', model: 'mimo-v2.5-tts' }]) {

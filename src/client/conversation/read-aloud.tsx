@@ -19,6 +19,7 @@ import { engineCanRequest, externalEngine } from '../engine-state.js'
 import { handleReadAloudClick, playCompletedReply } from '../playback/read-aloud-playback.js'
 import { unrestrictedAudioFocus } from '../playback/tab-audio-focus.js'
 import type { AutomaticReading } from './automatic-reading.js'
+import type { ObservedTurns } from './observed-turns.js'
 import type { AudioFocus } from '../playback/tab-audio-focus.js'
 import { useIsMainSessionView, type SessionRetainInfoSelector } from './session-retain-info.js'
 
@@ -65,13 +66,15 @@ interface ReadAloudActionProps {
   settings: ConfigForm<TtsSettings>
   t: Translate
   automaticReading: AutomaticReading
+  observedTurns: ObservedTurns
   audioFocus?: AudioFocus
   automaticAudioFocus?: AudioFocus
 }
 
-export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, t, automaticReading, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus }: ReadAloudActionProps): ReactElement | null {
+export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, t, automaticReading, observedTurns, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus }: ReadAloudActionProps): ReactElement | null {
   const isMainSession = useIsMainSessionView(useSessionRetainInfo)
   const ownsAudio = useSyncExternalStore(automaticAudioFocus.subscribe, automaticAudioFocus.canPlay, automaticAudioFocus.canPlay)
+  const observedTurn = useSyncExternalStore(observedTurns.subscribe, observedTurns.getSnapshot, observedTurns.getSnapshot)
   const sessionSnapshot = useSession(snapshot => snapshot)
   const legacy = useChat(chat => chat.legacy)
   const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
@@ -104,16 +107,17 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   }
 
   useEffect(() => {
-    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || settingsSlice.enabled !== true || settingsSlice.autoPlay !== true || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt) return
+    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || settingsSlice.enabled !== true || settingsSlice.autoPlay !== true || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
     let active = true
     const cancel = window.setTimeout(() => {
       const pending = latestRequest()
       playCompletedReply({ ...pending, canStart: () => active && isMainSession && pending.canStart() && resolvedSettingsSnapshot(settings.getSnapshot()).autoPlay
         && automaticAudioFocus.canPlay() && !live.hasHandled(sessionId, message.identity) && !local.hasHandled(sessionId, message.identity)
-        && automaticReading.allowed(sessionId) && playback.claimAutomaticPlayback(sessionId, messageId) }, true, () => automaticReading.markAutomatic())
+        && automaticReading.allowed(sessionId) && observedTurns.getSnapshot().sessionId === sessionId
+        && observedTurns.getSnapshot().turn === message.identity?.turn && playback.claimAutomaticPlayback(sessionId, messageId) }, true, () => automaticReading.markAutomatic())
     }, 0)
     return () => { active = false; window.clearTimeout(cancel) }
-  }, [engineView, isMainSession, automaticReading, latestMessageId, audioFocus, automaticAudioFocus, ownsAudio, apiKeySupported, live, local, message.identity, message.time, messageId, playback, running, sessionId, settings, settingsSlice, text])
+  }, [engineView, isMainSession, automaticReading, latestMessageId, audioFocus, automaticAudioFocus, ownsAudio, apiKeySupported, live, local, message.identity, message.time, messageId, observedTurn, observedTurns, playback, running, sessionId, settings, settingsSlice, text])
 
   if (settingsSlice.enabled !== true || text.length === 0) return null
 

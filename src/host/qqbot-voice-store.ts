@@ -1,9 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { renameWithRetry } from './atomic-json.js'
-import { releaseFileLock, staleFileLockOwner } from './file-lock.js'
+import { acquireFileLock, releaseOwnedFileLock } from './file-lock.js'
 import { parseQqIdentity } from './qqbot-memory.js'
 import { SPEECH_DATA_ROOT } from './speech-files.js'
 import { TtsProviderError } from './provider-error.js'
@@ -48,21 +47,7 @@ export class QqVoiceStore {
       signal.throwIfAborted()
       await mkdir(this.directory, { recursive: true })
       const path = this.path(key), lock = `${path}.lock`, token = `${process.pid}:${randomUUID()}`
-      let acquired = false
-      for (let attempt = 0; attempt < 60; attempt++) {
-        signal.throwIfAborted()
-        try { await writeFile(lock, token, { flag: 'wx', mode: 0o600 }); acquired = true; break }
-        catch (error) {
-          const code = (error as NodeJS.ErrnoException).code
-          if (code !== 'EEXIST' && !(code === 'EPERM' && process.platform === 'win32')) throw error
-          if (code === 'EEXIST') {
-            const holder = await staleFileLockOwner(lock, 5 * 60 * 1000)
-            if (holder !== undefined && await releaseFileLock(lock, holder)) continue
-          }
-          await delay(50, undefined, { signal })
-        }
-      }
-      if (!acquired) throw new TtsProviderError('qqbot-voice-store-busy')
+      if (!await acquireFileLock(lock, token, signal)) throw new TtsProviderError('qqbot-voice-store-busy')
       const temporary = `${path}.${randomUUID()}.tmp`
       try {
         // Do not replace a corrupt preference without an explicit repair.
@@ -74,7 +59,7 @@ export class QqVoiceStore {
         await renameWithRetry(temporary, path)
       } finally {
         try { await rm(temporary, { force: true }) }
-        finally { if (await readFile(lock, 'utf8').catch(() => '') === token) await rm(lock, { force: true }) }
+        finally { await releaseOwnedFileLock(lock, token) }
       }
     })
     this.queues.set(key, task)

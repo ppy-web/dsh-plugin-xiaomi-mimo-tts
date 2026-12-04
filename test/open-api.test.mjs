@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { createServer } from 'node:http'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -177,6 +178,28 @@ test('management requires its own token, rejects cross-origin calls and observes
     const disabled = await fetch(base + TTS_CAPABILITIES_ROUTE, { headers: previous })
     assert.equal(disabled.status, 503)
     assert.equal((await disabled.json()).error, 'open-api-disabled')
+    assert.equal(requests.length, 0)
+  })
+})
+
+test('generated Open API tokens authorize only matching same-origin requests', async () => {
+  const character = fc.constantFrom(...'abcXYZ0123456789_-')
+  const tokens = fc.array(character, { minLength: 1, maxLength: 40 }).map(chars => chars.join(''))
+  await withApi(async ({ base, origin, setToken, requests }) => {
+    await fc.assert(fc.asyncProperty(tokens, fc.boolean(), async (token, mixedCase) => {
+      setToken(token)
+      const scheme = mixedCase ? 'bEaReR' : 'Bearer'
+      const valid = await fetch(base + TTS_CAPABILITIES_ROUTE, { headers: { authorization: `${scheme} ${token}`, origin } })
+      assert.equal(valid.status, 200)
+
+      const wrong = await fetch(base + TTS_CAPABILITIES_ROUTE, { headers: { authorization: `${scheme} ${token}x` } })
+      assert.equal(wrong.status, 401)
+      assert.equal((await wrong.json()).error, 'open-api-unauthorized')
+
+      const foreign = await fetch(base + TTS_CAPABILITIES_ROUTE, { headers: { authorization: `${scheme} ${token}`, origin: 'https://foreign.example' } })
+      assert.equal(foreign.status, 403)
+      assert.equal((await foreign.json()).error, 'cross-origin-denied')
+    }), { seed: 0x51eec7, numRuns: 50 })
     assert.equal(requests.length, 0)
   })
 })

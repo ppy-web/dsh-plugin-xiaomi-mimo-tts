@@ -4,12 +4,14 @@ import { once, EventEmitter } from 'node:events'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { WebSocket } from 'ws'
+import fc from 'fast-check'
 import { Context } from '@deepseek-ai/cordis'
 import { createServer } from 'node:net'
 import * as passport from '../lib/passport.js'
 import { PassportBridge, PassportSession, PassportSessionStore, PcmUtterances, pcmWave, playbackPcm } from '../lib/passport.js'
+import { listenLoopback } from './helpers/loopback.mjs'
 
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const TOKEN = 'passport-device-test-token-123456789'
@@ -61,6 +63,7 @@ class Device {
 async function harness(t, overrides = {}) {
   const submitted = [], recognized = [], deliveries = [], errors = [], delivered = []
   let cancelled = 0, seq = 0
+  let bridge
   const agent = { id: `passport-${randomUUID()}`, session: { header: {} } }
   const session = {
     agent, acquire: async () => ({ agent, dispose: async () => {} }),
@@ -88,9 +91,17 @@ async function harness(t, overrides = {}) {
       return bridge.adapter.send({ data, text: request.text, format: 'wav', contentType: 'audio/wav', provider: 'xiaomi' }, context)
     },
   }
-  const bridge = new PassportBridge({ ...defaults, ...overrides.options }, session, recognition, synthesis,
-    code => errors.push(code), value => delivered.push(value))
-  await bridge.listen()
+  const options = { ...defaults, ...overrides.options }
+  for (let attempt = 0; ; attempt++) {
+    // Some Windows ephemeral ranges include ports blocked by Fetch, such as 6000.
+    const port = options.port === 0 ? (overrides.portForAttempt?.(attempt) ?? randomInt(49152, 65536)) : options.port
+    bridge = new PassportBridge({ ...options, port }, session, recognition, synthesis,
+      code => errors.push(code), value => delivered.push(value))
+    try { await bridge.listen(); break } catch (error) {
+      await bridge.dispose()
+      if (options.port !== 0 || attempt >= 9 || !['EADDRINUSE', 'EACCES'].includes(error.code)) throw error
+    }
+  }
   const url = `ws://127.0.0.1:${bridge.address.port}/api/realtime`
   const devices = []
   t.after(async () => { await bridge.dispose(); await Promise.all(devices.map(device => device.stop())) })
@@ -115,6 +126,39 @@ async function harness(t, overrides = {}) {
   return { bridge, url, connect, observe, reply, agent, submitted, recognized, deliveries, errors, delivered, session,
     get cancelled() { return cancelled } }
 }
+
+test('generated occupied ports are retried before Passport accepts HTTP requests', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 4 }), async collisions => {
+    const reserved = createServer()
+    await listenLoopback(reserved)
+    const port = reserved.address().port
+    const cleanups = [], attempts = []
+    try {
+      const run = await harness({ after: cleanup => cleanups.push(cleanup) }, {
+        portForAttempt: attempt => {
+          const candidate = attempt < collisions ? port : randomInt(49152, 65536)
+          attempts.push(candidate)
+          return candidate
+        },
+      })
+      const health = run.url.replace('ws:', 'http:').replace('/api/realtime', '/api/health')
+      assert.ok(attempts.length > collisions)
+      assert.ok(attempts.every(candidate => candidate >= 49152 && candidate <= 65535))
+      assert.equal((await fetch(health)).status, 401)
+      assert.equal((await fetch(health, { headers: { Authorization: `Bearer ${TOKEN}` } })).status, 200)
+    } finally {
+      for (const cleanup of cleanups) await cleanup()
+      await new Promise(resolve => reserved.close(resolve))
+    }
+  }), { seed: 0x6000, numRuns: 16 })
+})
+
+test('a zero port still accepts a Passport WebSocket on its assigned address', async t => {
+  const run = await harness(t, { portForAttempt: () => 0 })
+  assert.ok(run.bridge.address.port > 0)
+  const device = await run.connect('ephemeral-port')
+  assert.equal(device.ws.readyState, WebSocket.OPEN)
+})
 
 test('live status follows microphone, recording, recognition and playback without retaining disconnected text', async t => {
   const run = await harness(t)
@@ -622,7 +666,7 @@ test('playback cancellation stops subsequent audio and does not acknowledge deli
 
 test('the optional Cordis component registers and removes its adapter and listener', async () => {
   const probe = createServer()
-  probe.listen(0, '127.0.0.1'); await once(probe, 'listening')
+  await listenLoopback(probe)
   const port = probe.address().port
   await new Promise(resolve => probe.close(resolve))
   const ctx = new Context(), registered = []

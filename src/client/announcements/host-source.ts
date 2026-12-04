@@ -38,17 +38,34 @@ export function hostCollector(ctx: Context, id: AnnouncementCollector['id'], ser
 export function observeCurrentSession(sessions: Pick<ISessions, 'list'>, observe: (id: SessionId) => () => void): () => void {
   let current: SessionId | undefined
   let off: (() => void) | undefined
+  let revision = 0
+  let stopped = false
   const update = () => {
+    if (stopped) return
     const list = sessions.list.getSnapshot()
     const id = list.phase === 'ready' ? Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)?.id : undefined
     if (id === current) return
     current = id
-    off?.()
-    off = id === undefined ? undefined : observe(id)
+    const version = ++revision
+    const previous = off
+    off = undefined
+    previous?.()
+    if (stopped || version !== revision || id === undefined) return
+    const cleanup = observe(id)
+    if (stopped || version !== revision) cleanup()
+    else off = cleanup
   }
   const unsubscribe = sessions.list.subscribe(update)
   update()
-  return () => { unsubscribe(); off?.() }
+  return () => {
+    if (stopped) return
+    stopped = true
+    revision += 1
+    unsubscribe()
+    const cleanup = off
+    off = undefined
+    cleanup?.()
+  }
 }
 
 export const briefText = (value: unknown): string => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 160) : ''

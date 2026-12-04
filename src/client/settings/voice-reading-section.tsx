@@ -126,7 +126,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
   const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice } = settings
   const source = useMemo(() => buildVoiceReadingVoiceSource({
     provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice,
-  }, [], library, t), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice, library, t])
+  }, [], library), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice, library])
   const voiceOptions = useMemo(() => {
     const voiceDesign = source.field === 'voiceDesignPrompt'
     const voiceProvider = voiceDesign ? 'xiaomi-design' : provider

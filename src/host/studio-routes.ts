@@ -14,15 +14,8 @@ import {
 } from '../constants.js'
 import type { StudioLineInput, StudioRole, StudioRoleInput } from '../host-api.js'
 import { StudioScriptParseError } from '../text/studio-script-parser.js'
-import { isJsonContentType, json, readJsonBody, sameOriginRequest } from './http.js'
+import { isJsonContentType, json, methodAllowed, readJsonBody, sameOriginRequest } from './http.js'
 import { TtsProviderError } from './provider-error.js'
-
-function methodAllowed(req: IncomingMessage, res: ServerResponse, allowed: readonly string[]): boolean {
-  if (allowed.includes(req.method ?? '')) return true
-  res.setHeader('allow', allowed.join(', '))
-  json(res, 405, { error: 'method-not-allowed' })
-  return false
-}
 
 async function readStudioBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   let body: unknown

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { resolveTtsSettings } from '../lib/shared.js'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { pcmEvent, withBrowserPlayback } from './helpers/browser-playback.mjs'
@@ -42,6 +43,31 @@ test('Xiaomi streaming preview exposes a playable WAV containing the received PC
       assert.deepEqual([...bytes.subarray(44)], [0, 0])
     } finally { await player.dispose() }
   }, { endPcm: true })
+})
+
+test('streaming preview preserves generated PCM across byte splits and unfinished final records', async () => {
+  const widths = fc.array(fc.integer({ min: 1, max: 15 }), { maxLength: 100 })
+  await fc.assert(fc.asyncProperty(fc.uint8Array({ minLength: 2, maxLength: 64 }), widths, fc.boolean(), async (bytes, lengths, terminated) => {
+    const pcm = bytes.slice(0, bytes.length - bytes.length % 2)
+    const data = Buffer.from(pcm).toString('base64')
+    const payload = { choices: [{ delta: { audio: { data }, annotation: '中文😀' } }] }
+    const source = new TextEncoder().encode(`data: ${JSON.stringify(payload)}${terminated ? '\r\n\r\n' : '\r\n'}`)
+    const chunks = []
+    let offset = 0
+    for (const length of lengths) { chunks.push(source.subarray(offset, offset + length)); offset += length }
+    chunks.push(source.subarray(offset))
+    await withBrowserPlayback(async () => {
+      const player = new PreviewPlayer(() => {})
+      try {
+        await player.play('流式试听', resolveTtsSettings({ localSpeechMode: 'disabled' }))
+        const recording = player.getRecording()
+        assert.equal(recording.format, 'wav')
+        assert.deepEqual(new Uint8Array(await recording.blob.arrayBuffer()).subarray(44), pcm)
+      } finally { await player.dispose() }
+    }, { endPcm: true, fetch: () => new Response(new ReadableStream({
+      start(controller) { for (const chunk of chunks) controller.enqueue(chunk); controller.close() },
+    })) })
+  }), { seed: 0x51eec7, numRuns: 75 })
 })
 
 test('Doubao duplex preview retains all received samples as WAV', async () => {

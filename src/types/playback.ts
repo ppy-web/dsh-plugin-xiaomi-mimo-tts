@@ -1,3 +1,5 @@
+import { Fifo } from '../utils/fifo.js'
+
 export interface LiveSpeechCursor {
   sessionId: string
   turn: number
@@ -19,7 +21,7 @@ export interface AbortableSentenceQueueOptions {
 }
 
 export class AbortableSentenceQueue {
-  private readonly pending: string[] = []
+  private readonly pending = new Fifo<string>()
   private current: AbortController | null = null
   private revision = 0
   private busy = false
@@ -37,10 +39,11 @@ export class AbortableSentenceQueue {
 
   cancel(): void {
     this.revision += 1
-    this.pending.length = 0
-    this.current?.abort()
+    this.pending.clear()
+    const current = this.current
     this.current = null
-    this.setBusy(false)
+    current?.abort()
+    if (this.current === null && this.pending.length === 0) this.setBusy(false)
   }
 
   private async pump(): Promise<void> {
@@ -57,17 +60,15 @@ export class AbortableSentenceQueue {
       await this.start(sentence, controller.signal)
     } catch (error) {
       if (!controller.signal.aborted && revision === this.revision) {
-        this.pending.length = 0
+        this.pending.clear()
         this.revision += 1
         this.options.onError?.(error)
       }
     } finally {
-      if (this.current === controller) this.current = null
-      if (revision === this.revision) {
+      if (this.current === controller) {
+        this.current = null
         if (this.pending.length > 0) void this.pump()
         else this.setBusy(false)
-      } else {
-        this.setBusy(false)
       }
     }
   }

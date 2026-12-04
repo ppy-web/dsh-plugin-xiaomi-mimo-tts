@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import fc from 'fast-check'
 import { resolveTtsSettings } from '../lib/shared.js'
 import { createTestProvider } from './helpers/external-provider.mjs'
 import { loadClientModule } from './helpers/client-modules.mjs'
@@ -151,6 +152,75 @@ test('external selection routes reject cross-origin and stale writes, then unreg
     off()
     assert.equal(service.currentProvider(), 'xiaomi')
   } finally {
+    for (const dispose of cleanup.reverse()) await dispose?.()
+    off(); await service.dispose(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve))
+  }
+})
+
+test('desktop selection writes require the marker and reject cross-origin browser requests', async () => {
+  const routes = new Map(), cleanup = []
+  const service = new HostSpeechService(() => resolveTtsSettings({}))
+  const adapter = configurableProvider(), configure = adapter.configure
+  let configurationCalls = 0
+  adapter.configure = async (...args) => { configurationCalls += 1; return configure(...args) }
+  const off = service.registerProvider(adapter)
+  const ctx = { speechSynthesis: service, effect(fn) { cleanup.push(fn()) },
+    webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } } }
+  registerEngineRoutes(ctx)
+  const server = createServer((req, res) => {
+    const route = routes.get(new URL(req.url, 'http://localhost').pathname)
+    if (route) void route.handler(req, res)
+    else { res.statusCode = 404; res.end() }
+  })
+  server.listen(0, '127.0.0.1'); await once(server, 'listening')
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const nativeFetch = globalThis.fetch
+  try {
+    await fc.assert(fc.asyncProperty(
+      fc.constantFrom('absent', 'same', 'foreign', 'malformed', 'file'),
+      fc.constantFrom(undefined, 'same-origin', 'none', 'same-site', 'cross-site', 'other'),
+      fc.constantFrom(undefined, '1', '0', 'other'),
+      async (originKind, site, marker) => {
+        const before = service.engineState()
+        const callsBefore = configurationCalls
+        const voice = before.selection.voice === 'first' ? 'second' : 'first'
+        const headers = { 'content-type': 'application/json' }
+        if (originKind !== 'absent') headers.origin = { same: origin, foreign: 'https://foreign.test', malformed: 'not a url', file: 'file:///tmp' }[originKind]
+        if (site !== undefined) headers['sec-fetch-site'] = site
+        if (marker !== undefined) headers['x-dsh-speech-adapter'] = marker
+        const allowed = (originKind === 'same' || (originKind === 'absent' && site === undefined && marker === '1'))
+          && site !== 'same-site' && site !== 'cross-site'
+        const response = await nativeFetch(origin + '/plugins/xiaomi-mimo-tts/engine-selection', { method: 'POST', headers,
+          body: JSON.stringify({ provider: before.provider, engineRevision: before.revision, selection: { ...before.selection, voice } }) })
+        const body = await response.json()
+        assert.equal(response.status, allowed ? 200 : 403)
+        if (allowed) {
+          assert.equal(body.selection.voice, voice)
+          assert.equal(service.engineState().selection.voice, voice)
+          assert.equal(configurationCalls, callsBefore + 1)
+        } else {
+          assert.equal(body.error, 'cross-origin-denied')
+          assert.equal(service.engineState().revision, before.revision)
+          assert.deepEqual(service.engineState().selection, before.selection)
+          assert.equal(configurationCalls, callsBefore)
+        }
+      }), { seed: 0xce081bc, numRuns: 200 })
+
+    globalThis.fetch = (path, init) => {
+      assert.equal(init.headers['x-dsh-speech-adapter'], '1')
+      return nativeFetch(origin + path, init)
+    }
+    await fc.assert(fc.asyncProperty(fc.array(fc.constantFrom('first', 'second'), { minLength: 1, maxLength: 8 }), async voices => {
+      for (const voice of voices) {
+        const before = service.engineState()
+        const accepted = await saveExternalSelection(before, { ...before.selection, voice })
+        assert.equal(accepted.selection.voice, voice)
+        assert.equal(service.engineState().selection.voice, voice)
+      }
+    }), { seed: 0xd35c, numRuns: 25 })
+  } finally {
+    globalThis.fetch = nativeFetch
+    engineStateStore.accept({ provider: 'xiaomi', revision: 1, name: 'xiaomi', ready: true, formats: ['wav'], maxTextLength: 1000, streaming: true })
     for (const dispose of cleanup.reverse()) await dispose?.()
     off(); await service.dispose(); server.closeAllConnections(); await new Promise(resolve => server.close(resolve))
   }

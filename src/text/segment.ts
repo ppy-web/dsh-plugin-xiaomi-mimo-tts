@@ -21,8 +21,11 @@ function splitPreparedTtsSentences(text: string, final = true): { sentences: str
   const sentences: string[] = []
   let consumed = 0
   const tags = [...text.matchAll(XIAOMI_AUDIO_TAG_PATTERN)]
+  let tagIndex = 0
   for (const match of text.matchAll(/[.!?;]+/gu)) {
-    if (tags.some(tag => match.index >= tag.index && match.index < tag.index + tag[0].length)) continue
+    while (tagIndex < tags.length && tags[tagIndex]!.index + tags[tagIndex]![0].length <= match.index) tagIndex += 1
+    const tag = tags[tagIndex]
+    if (tag !== undefined && match.index >= tag.index) continue
     const end = match.index + match[0].length
     // A decimal point is part of a number, not the end of a sentence.
     if (match[0] === '.' && /\d/u.test(text[match.index - 1] ?? '')
@@ -34,17 +37,23 @@ function splitPreparedTtsSentences(text: string, final = true): { sentences: str
 }
 
 /** Keep completed groups separate from a tail whose boundary may still change. */
-function groupTtsSentences(pieces: readonly string[], preferred: number, maximum: number): { segments: string[]; pending: string } {
+function groupTtsSentences(pieces: readonly string[], preferred: number, maximum: number, completeSentences = false): { segments: string[]; pending: string } {
   const segments: string[] = []
   let pending = ''
+  let pendingCharacters = 0
   const append = (piece: string): void => {
     const candidate = `${pending}${piece}`.trim()
     if (candidate.length === 0) return
-    if (countTtsSpeechCharacters(candidate) <= maximum) {
+    // Sentence boundaries from splitPreparedTtsSentences cannot split an audio tag.
+    const pieceCharacters = completeSentences ? countTtsSpeechCharacters(piece) : undefined
+    const candidateCharacters = pieceCharacters === undefined ? countTtsSpeechCharacters(candidate) : pendingCharacters + pieceCharacters
+    if (candidateCharacters <= maximum) {
       pending = candidate
-      if (countTtsSpeechCharacters(pending) >= preferred) {
+      pendingCharacters = candidateCharacters
+      if (candidateCharacters >= preferred) {
         segments.push(pending)
         pending = ''
+        pendingCharacters = 0
       }
       return
     }
@@ -54,9 +63,11 @@ function groupTtsSentences(pieces: readonly string[], preferred: number, maximum
     }
     // Keep an oversized sentence whole instead of ending playback mid-sentence.
     pending = piece.trim()
-    if (countTtsSpeechCharacters(pending) >= preferred) {
+    pendingCharacters = pieceCharacters ?? countTtsSpeechCharacters(pending)
+    if (pendingCharacters >= preferred) {
       segments.push(pending)
       pending = ''
+      pendingCharacters = 0
     }
   }
   for (const piece of pieces) append(piece)
@@ -68,7 +79,7 @@ function segmentsFromPreparedText(text: string, target: number, maximum: number)
   const preferred = Math.max(MIN_TTS_SEGMENT_CHARACTERS, Math.min(target, maximum))
   const { sentences, remainder } = splitPreparedTtsSentences(text)
   const pieces = remainder.length > 0 ? [...sentences, remainder] : sentences
-  const { segments, pending } = groupTtsSentences(pieces, preferred, maximum)
+  const { segments, pending } = groupTtsSentences(pieces, preferred, maximum, true)
   if (pending.length > 0) {
     const last = segments.at(-1)
     if (last !== undefined && countTtsSpeechCharacters(pending) < MIN_TTS_SEGMENT_CHARACTERS && countTtsSpeechCharacters(`${last}${pending}`) <= maximum) segments[segments.length - 1] = `${last}${pending}`
@@ -165,7 +176,7 @@ export class TtsFirstSegmentLimiter {
     // Prefer completed sentence boundaries, but expose a sufficiently long
     // unfinished prefix so live PCM playback can begin during generation.
     const { sentences, remainder } = splitPreparedTtsSentences(text, false)
-    const { segments, pending } = groupTtsSentences(sentences, DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS)
+    const { segments, pending } = groupTtsSentences(sentences, DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS, true)
     if (segments.length >= this.segmentCount) {
       this.locked = segments.slice(0, this.segmentCount).join('')
       return this.locked

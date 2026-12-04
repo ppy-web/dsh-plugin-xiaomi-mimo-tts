@@ -1,4 +1,4 @@
-/** Preserve input order and spacing, preferring a nearby sentence or word boundary. */
+/** Preserve input order, omit whitespace-only chunks, and prefer a nearby sentence or word boundary. */
 export function splitProviderText(text: string, maximum: number): string[] {
   if (text.length <= maximum) return text.trim() ? [text] : []
   const parts: string[] = []
