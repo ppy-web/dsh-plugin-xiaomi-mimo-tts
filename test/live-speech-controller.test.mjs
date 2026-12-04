@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { pcmEvent, withBrowserPlayback } from './helpers/browser-playback.mjs'
 
@@ -140,6 +141,28 @@ test('provisional PCM requests keep decimals and words intact across partial upd
       assert.equal(requests.map((request) => request.text).join(''), prepareTtsText(text))
     })
   }
+})
+
+test('generated unfinished words and decimals are never sent as provisional PCM fragments', async () => {
+  const word = fc.array(fc.constantFrom('a', 'b', 'c', 'X', 'Y'), { minLength: 3, maxLength: 12 }).map(chars => chars.join(''))
+  const decimal = fc.tuple(fc.integer({ min: 0, max: 999 }), fc.integer({ min: 0, max: 999 })).map(([whole, fraction]) => `${whole}.${fraction}`)
+  await fc.assert(fc.asyncProperty(fc.oneof(word, decimal), fc.constantFrom('度', '米', '个'), async (token, suffix) => {
+    await withPlayback(async (live, requests) => {
+      const prefix = '甲'.repeat(DEFAULT_TTS_SEGMENT_CHARACTERS - 1)
+      for (let end = 1; end <= token.length; end += 1) {
+        live.observe('session', 1, 0, prefix + token.slice(0, end))
+        await settle()
+        assert.equal(requests.length, 0)
+      }
+      const text = prefix + token + suffix + '是最终内容'
+      live.observe('session', 1, 0, text)
+      await settle()
+      assert.ok(requests.some(request => request.text.includes(token)))
+      live.finish('session', { turn: 1, step: 0, messageId: 'message', text })
+      await settle()
+      assert.equal(requests.map(request => request.text).join(''), prepareTtsText(text))
+    })
+  }), { seed: 0xf2140ae, numRuns: 50 })
 })
 
 test('two-segment live playback neither repeats the opening nor speaks a third segment', async () => {

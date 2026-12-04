@@ -12,6 +12,7 @@ import { assistantText, automaticAssistantMessageId, finalLiveMessage } from './
 import { automaticReplyMode } from './automatic-reading.js'
 import { latestTurn } from './turn-state.js'
 import type { AutomaticReading } from './automatic-reading.js'
+import type { ObservedTurns } from './observed-turns.js'
 import { useApiKeySupported } from './api-key-status.js'
 import { useEngineState } from '../use-engine-state.js'
 import { engineCanRequest, engineSupportsRealtime, externalEngine } from '../engine-state.js'
@@ -33,14 +34,16 @@ interface SessionPlaybackObserverProps {
   audioFocus?: AudioFocus
   automaticAudioFocus?: AudioFocus
   automaticReading: AutomaticReading
+  observedTurns: ObservedTurns
   questions?: QuestionTitleCollector
 }
 
 /** Own the active-session boundary and feed its partial assistant output into realtime speech. */
-export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, questions, automaticReading, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus }: SessionPlaybackObserverProps): null {
+export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, questions, automaticReading, observedTurns, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus }: SessionPlaybackObserverProps): null {
   const isMainSession = useIsMainSessionView(useSessionRetainInfo)
   useEffect(() => isMainSession ? questions?.activateSession(sessionId) : undefined, [isMainSession, questions, sessionId])
   const ownsAudio = useSyncExternalStore(automaticAudioFocus.subscribe, automaticAudioFocus.canPlay, automaticAudioFocus.canPlay)
+  const observedTurn = useSyncExternalStore(observedTurns.subscribe, observedTurns.getSnapshot, observedTurns.getSnapshot)
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings)
   const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot())
   const engineView = useEngineState()
@@ -117,7 +120,9 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     automaticReading.observe(sessionId, runningSnapshot)
     if (!automaticReading.allowed(sessionId)) runArmed.current = false
     const realtimeSpeechEnabled = engineCanRequest() && engineSupportsRealtime(resolvedSettings)
-    playback.observeSession(sessionId, ownsAudio && automaticAudioFocus.canPlay() && runningSnapshot && runArmed.current, latestMessageId, attachedMidRun.current)
+    playback.observeSession(sessionId, ownsAudio && automaticAudioFocus.canPlay() && runningSnapshot && runArmed.current, latestMessageId,
+      attachedMidRun.current, { chat: turn?.turn ?? null, observed: observedTurn.sessionId === sessionId ? observedTurn.turn : null,
+        duringRun: observedTurn.sessionId === sessionId && observedTurn.duringRun })
     if (!runningSnapshot && turn?.end && turn.end.data.reason.kind !== 'completed') {
       automaticReading.stopAutomatic(() => speech.cancel())
       active.current = null
@@ -167,7 +172,7 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       }
       // Keep the cursor across a gap between the partial and durable message snapshots.
     }
-  }, [automaticReading, isMainSession, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  }, [automaticReading, isMainSession, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
 
   return null
 }

@@ -109,6 +109,7 @@ function clean(value: string): string {
 
 interface Sentence {
   text: string
+  suffixes?: string[]
   key: boolean
   dependsOnPrevious: boolean
   previous: Sentence | undefined
@@ -122,11 +123,15 @@ function sentences(value: string): string[] {
 }
 
 function joinSpeech(parts: readonly string[]): string {
-  return parts.reduce((result, next) => {
-    if (result === '') return next
-    if (next === '') return result
-    return result + (TERMINAL_PUNCTUATION.test(result.at(-1)!) ? ' ' : '. ') + next
-  }, '')
+  const result: string[] = []
+  let last = ''
+  for (const part of parts) {
+    if (part === '') continue
+    if (result.length) result.push(TERMINAL_PUNCTUATION.test(last) ? ' ' : '. ')
+    result.push(part)
+    last = part.at(-1)!
+  }
+  return result.join('')
 }
 
 function readMarkdown(markdown: string): { blocks: Sentence[][]; table: string; headings: string[] } {
@@ -134,6 +139,7 @@ function readMarkdown(markdown: string): { blocks: Sentence[][]; table: string; 
   const headings: string[] = []
   let table = ''
   let previous: Sentence | undefined
+  const cleanedSentences = new Map<string, string>()
   const addParagraph = (value: string, keyHeading: boolean): void => {
     const prose = removeCitationMarkup(value.replaceAll('!=', '≠').split(/\r?\n/u)
       .map(line => line.trim())
@@ -143,12 +149,17 @@ function readMarkdown(markdown: string): { blocks: Sentence[][]; table: string; 
     for (const part of sentences(prose)) {
       const raw = part.trim()
       if (FILLER.test(raw) || EMPTY_INTRO.test(raw) || FOLLOW_UP.test(raw)) continue
-      const text = clean(raw)
+      let text = cleanedSentences.get(raw)
+      if (text === undefined) {
+        text = clean(raw)
+        if (raw.length <= 1024 && cleanedSentences.size < 512) cleanedSentences.set(raw, text)
+      }
       const unsafe = raw.includes(OMITTED_EXPRESSION)
       if (!unsafe && !SPEECH_CONTENT.test(text)) continue
       // Adjacent restrictions stay with their action even across paragraphs or list items.
       if (previous !== undefined && (QUALIFICATION.test(text) || NEGATIVE_CAVEAT.test(text))) {
-        previous.text = joinSpeech([previous.text, text])
+        previous.suffixes ??= []
+        previous.suffixes.push(text)
         previous.unsafe ||= unsafe
         continue
       }
@@ -216,6 +227,9 @@ function readMarkdown(markdown: string): { blocks: Sentence[][]; table: string; 
   }
 
   visit(fromMarkdown(replaceMath(removeEmoteMarkup(markdown.replaceAll(INLINE_MATH_PLACEHOLDER, ' '))), MARKDOWN_OPTIONS).children)
+  for (const block of blocks) for (const sentence of block) {
+    if (sentence.suffixes) sentence.text = joinSpeech([sentence.text, ...sentence.suffixes])
+  }
   return { blocks: blocks.map(block => block.filter(sentence => !sentence.unsafe)).filter(block => block.length > 0), table, headings }
 }
 
@@ -227,10 +241,13 @@ export function prepareConciseTtsText(markdown: string): string {
   const heading = headings.findLast(fits) ?? ''
   if (blocks.length === 0) return table && fits(table) ? table : heading
 
-  const full = joinSpeech(blocks.flatMap(block => block.map(sentence => sentence.text)))
-  if (fits(full)) return full
-
   const all = blocks.flat()
+  // More than twice the code-point budget in UTF-16 units can never fit.
+  let fullUnits = 0
+  if (all.every(sentence => (fullUnits += sentence.text.length) <= MAX_CHARACTERS * 2)) {
+    const full = joinSpeech(all.map(sentence => sentence.text))
+    if (fits(full)) return full
+  }
   const blockPositions = new Map(blocks.flatMap((block, blockIndex) => block.map(sentence => [sentence, blockIndex] as const)))
   const positions = new Map(all.map((sentence, position) => [sentence, position]))
   const lengths = new Map(all.map(sentence => [sentence, sentence.text.length > MAX_CHARACTERS * 2

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 
 const { SessionSpeech } = await loadClientModule('src/host/session-speech.ts')
@@ -254,4 +255,48 @@ test('QQ readmission permits new manual speech while old work stays canceled and
     assert.equal(run.delivered.length, 1)
     assert.deepEqual(run.failures, [])
   } finally { await run.speech.dispose() }
+})
+
+test('repeated QQ revocation and readmission cancel old work and permit a new delivery', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 6 }), async cycles => {
+    let started
+    const signals = []
+    const sent = []
+    const run = setup({
+      isAutomaticDeliveryEnabled: () => true,
+      async deliver(request, adapter, context) {
+        await context.validateRoute?.(context.signal)
+        context.signal.throwIfAborted()
+        if (request.text.startsWith('旧任务')) {
+          signals.push(context.signal)
+          started.resolve()
+          return new Promise((_resolve, reject) => {
+            context.signal.addEventListener('abort', () => reject(context.signal.reason), { once: true })
+          })
+        }
+        sent.push(request.text)
+        return { adapter }
+      },
+    }, { delivery: 'qqbot', sourceControlled: true, turnScoped: true, maxAutoCharacters: 0, maxDurationMs: 0 })
+    const agent = run.agent('qq')
+    try {
+      run.start(agent)
+      for (let i = 0; i < cycles; i += 1) {
+        assert.equal(run.speech.admit(agent, 1, async () => {}), true)
+        started = Promise.withResolvers()
+        const canceled = assert.rejects(run.speech.say(agent, { text: `旧任务${i}` }), { name: 'AbortError' })
+        await started.promise
+        run.speech.revoke(agent, 1)
+        await canceled
+        await assert.rejects(run.speech.say(agent, { text: '拒绝发送' }), error => error.code === 'qqbot-voice-unavailable')
+      }
+      assert.equal(run.speech.admit(agent, 1, async () => {}), true)
+      await run.speech.say(agent, { text: '新任务' })
+      run.message(agent, '新任务'); run.end(agent); await settle()
+      assert.ok(signals.every(signal => signal.aborted))
+      assert.deepEqual(sent, ['新任务'])
+      assert.equal(run.delivered.length, 1)
+      assert.deepEqual(run.failures, [])
+    } finally { await run.speech.dispose() }
+  }), { seed: 0x51eec7, numRuns: 50 })
 })

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { loadClientModule } from './helpers/client-modules.mjs'
 import { snapshotSource } from './helpers/snapshot-source.mjs'
 
@@ -45,6 +46,50 @@ test('first installation and a new version open without a Host activation event;
   updated.dismiss()
   assert.equal(setup.history.getVersion(), '2.0.0')
   offUpdated()
+})
+
+test('generated installations and upgrades offer each enabled version until it is dismissed', () => {
+  const step = fc.record({
+    version: fc.constantFrom('1.0.0', '1.1.0', '2.0.0', '2.0.0-alpha.1'),
+    enabled: fc.boolean(), delayed: fc.boolean(), changing: fc.boolean(),
+    activation: fc.boolean(), dismiss: fc.boolean(),
+  })
+  fc.assert(fc.property(fc.array(step, { minLength: 1, maxLength: 25 }), steps => {
+    let remembered = null, writes = 0
+    const history = { getVersion: () => remembered, setVersion: value => { remembered = value; writes += 1 } }
+    for (const step of steps) {
+      const scope = snapshotSource({ status: step.delayed ? 'loading' : 'ready', value: { showFeatureGuide: step.enabled } })
+      const changes = snapshotSource(step.changing)
+      const guide = new FeatureGuideController(scope, changes, step.version, history)
+      const previousVersion = remembered, previousWrites = writes
+      const stop = guide.start()
+      if (step.activation) guide.requestActivation()
+      if (step.delayed || step.changing) assert.equal(guide.getSnapshot(), false)
+      scope.set({ status: 'ready', value: { showFeatureGuide: step.enabled } })
+      changes.set(false)
+      const offered = step.enabled && (step.activation || previousVersion !== step.version)
+      assert.equal(guide.getSnapshot(), offered)
+      assert.equal(remembered, previousVersion)
+      assert.equal(writes, previousWrites)
+      if (offered && step.dismiss) {
+        guide.dismiss()
+        assert.equal(guide.getSnapshot(), false)
+        assert.equal(remembered, step.version)
+        assert.equal(writes, previousWrites + 1)
+        guide.requestActivation()
+        assert.equal(guide.getSnapshot(), false)
+      }
+      stop()
+      assert.equal(scope.count, 0)
+      assert.equal(changes.count, 0)
+      const afterStop = remembered, writesAfterStop = writes
+      scope.set({ status: 'ready', value: { showFeatureGuide: true } })
+      guide.requestActivation()
+      assert.equal(guide.getSnapshot(), false)
+      assert.equal(remembered, afterStop)
+      assert.equal(writes, writesAfterStop)
+    }
+  }), { seed: 0xfb07908, numRuns: 250 })
 })
 
 test('automatic guidance waits for saved preferences and a completed plugin change', () => {

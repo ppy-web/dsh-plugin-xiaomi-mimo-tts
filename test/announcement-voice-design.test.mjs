@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { Context } from '@deepseek-ai/cordis'
 import { MockAgent, getGlobalDispatcher, setGlobalDispatcher } from 'undici'
 import { TTS_ROUTE, TTS_STREAM_ROUTE, prepareProviderTtsText, resolveTtsSettings } from '../lib/shared.js'
@@ -264,4 +265,44 @@ test('a failed VoiceDesign announcement releases priority without switching to a
     assert.ok(state.requests.every(request => request.url === TTS_ROUTE && request.model === 'mimo-v2.5-tts-voicedesign'))
     assert.equal(state.media.length, 0)
   }, { browser: { fetch: () => new Response('unavailable', { status: 503 }) } })
+})
+
+test('generated VoiceDesign announcements preserve the selection and every segment within the request limit', async () => {
+  const words = fc.array(fc.constantFrom('轻', '柔', '清', '亮', ' '), { minLength: 1, maxLength: 8 }).map(chars => chars.join(''))
+  await withService(async ({ state, service, setSettings }) => {
+    await fc.assert(fc.asyncProperty(
+      fc.integer({ min: 3, max: 40 }), fc.integer({ min: 1, max: 120 }), words, words,
+      fc.integer({ min: 0, max: 100 }), fc.integer({ min: 5, max: 20 }),
+      async (limit, count, prompt, instruction, volumePercent, rateTenths) => {
+        const settings = { maxTextLength: limit, voiceDesignPrompt: prompt, instruction, voiceVolume: volumePercent / 100, voiceRate: rateTenths / 10 }
+        const text = `${'甲'.repeat(count)}。`, requestStart = state.requests.length, mediaStart = state.media.length
+        setSettings(settings)
+        service.play(text)
+        try {
+          let nextMedia = mediaStart
+          for (let attempts = 0; service.isBusy() && attempts < 200; attempts += 1) {
+            await settle()
+            if (state.media[nextMedia]) {
+              const media = state.media[nextMedia++]
+              assert.equal(media.volume, settings.voiceVolume)
+              assert.equal(media.playbackRate, settings.voiceRate)
+              media.dispatchEvent(new Event('ended'))
+            }
+          }
+          assert.equal(service.isBusy(), false)
+          const requests = state.requests.slice(requestStart)
+          assert.ok(requests.length > 0)
+          assert.equal(requests.map(request => request.text).join(''), prepareProviderTtsText(text, designSettings(settings)))
+          for (const request of requests) {
+            assert.equal(request.url, TTS_ROUTE)
+            assert.equal(request.provider, 'xiaomi')
+            assert.equal(request.model, 'mimo-v2.5-tts-voicedesign')
+            assert.equal(request.voiceDesignPrompt, prompt)
+            assert.equal(request.speechInstruction, instruction.trim())
+            assert.ok(request.text.length <= limit)
+          }
+        } finally { service.stop(); await settle() }
+      },
+    ), { seed: 0xa45b46f, numRuns: 100 })
+  })
 })

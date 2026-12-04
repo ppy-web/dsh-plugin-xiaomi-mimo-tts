@@ -41,11 +41,28 @@ function closingBracket(value: string, start: number, open: string, close: strin
   return -1
 }
 
+function mathClose(value: string, delimiter: string, after: number, closings: Map<string, number>): number {
+  const cached = closings.get(delimiter)
+  if (cached !== undefined && (cached < 0 || cached >= after)) return cached
+  let close = value.indexOf(delimiter, after)
+  if (delimiter[0] === '$') {
+    while (close >= 0 && (value[close - 1] === '\\' || value[close - 1] === '$'
+      || value[close + delimiter.length] === '$' || /\d/u.test(value[close + delimiter.length] ?? ''))) {
+      close = value.indexOf(delimiter, close + delimiter.length)
+    }
+  }
+  closings.set(delimiter, close)
+  return close
+}
+
 /** Parse only constructs that affect spoken text or can change an already visible prefix. */
 export function findSpeechMarkup(value: string, streaming = false, isTag?: SpeechTag): { spans: MarkupSpan[]; pending: number } {
   const spans: MarkupSpan[] = []
   const tokens = new RegExp(TOKEN)
   const lastLineBreak = Math.max(value.lastIndexOf('\n'), value.lastIndexOf('\r'))
+  let mathClosings: Map<string, number> | undefined
+  let blankLines: RegExp | undefined, speechBreaks: RegExp | undefined
+  let nextBlank = -1, nextSpeechBreak = -1
   let token: RegExpExecArray | null
   while ((token = tokens.exec(value)) !== null) {
     const start = token.index
@@ -100,17 +117,27 @@ export function findSpeechMarkup(value: string, streaming = false, isTag?: Speec
     } else if (mark === '\\(' || mark === '\\[' || (mark.startsWith('$') && !PRICE.test(tail))) {
       const delimiter = mark === '\\(' ? '\\)' : mark === '\\[' ? '\\]' : mark
       const display = mark === '\\[' || mark.length > 1 && mark[0] === '$'
-      const blank = /\r?\n[ \t]*\r?\n/u.exec(value.slice(after))
-      const limit = display || blank === null ? value.length : after + blank.index
-      let close = value.indexOf(delimiter, after)
-      while (close >= 0 && (value[close - 1] === '\\' && delimiter[0] === '$'
-        || delimiter[0] === '$' && (value[close - 1] === '$' || value[close + delimiter.length] === '$' || /\d/u.test(value[close + delimiter.length] ?? '')))) {
-        close = value.indexOf(delimiter, close + delimiter.length)
+      if (!display && nextBlank < after) {
+        blankLines ??= /\r?\n[ \t]*\r?\n/gu
+        blankLines.lastIndex = after
+        nextBlank = blankLines.exec(value)?.index ?? value.length
       }
+      const limit = display ? value.length : nextBlank
+      const close = mathClose(value, delimiter, after, mathClosings ??= new Map())
       kind = display ? 'displayMath' : 'inlineMath'
       if (close >= after && close < limit) end = close + delimiter.length
       else if (display) { end = value.length; pending = true }
-      else pending = limit === value.length && (mark === '\\(' || (!/^\$\s/u.test(tail) && !/[\r\n。！？；]/u.test(tail)))
+      else if (streaming && limit === value.length) {
+        if (mark === '\\(') pending = true
+        else if (!/^\$\s/u.test(tail)) {
+          if (nextSpeechBreak < after) {
+            speechBreaks ??= /[\r\n。！？；]/gu
+            speechBreaks.lastIndex = after
+            nextSpeechBreak = speechBreaks.exec(value)?.index ?? value.length
+          }
+          pending = nextSpeechBreak === value.length
+        }
+      }
     } else if (mark === '<') {
       if (tail.startsWith('<!--')) {
         const close = value.indexOf('-->', after + 3)

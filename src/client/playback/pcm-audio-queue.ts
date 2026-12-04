@@ -181,6 +181,7 @@ export class PcmAudioQueue {
       if (context === this.context && this.userPaused && (context.state as AudioContextState) === 'running') await context.suspend()
     }
     if (revision !== this.revision) return
+    if (this.userPaused && this.queuedBytes + bytes.byteLength > this.maxPausedPcmBytes) throw new Error('pcm-pause-buffer-limit')
 
     const sampleCount = Math.floor(bytes.byteLength / 2)
     const buffer = context.createBuffer(1, sampleCount, 24000)
@@ -194,8 +195,6 @@ export class PcmAudioQueue {
     source.connect(this.getGain(context))
     const startAt = Math.max(context.currentTime + 0.03, this.scheduledAt)
     const duration = pcmPlaybackDuration(buffer.duration, this.playbackRate)
-    this.scheduledAt = startAt + duration
-    if (this.userPaused && this.queuedBytes + bytes.byteLength > this.maxPausedPcmBytes) throw new Error('pcm-pause-buffer-limit')
     this.sources.add(source)
     this.sourceBytes.set(source, bytes.byteLength)
     this.queuedBytes += bytes.byteLength
@@ -212,8 +211,10 @@ export class PcmAudioQueue {
       this.sources.delete(source)
       this.queuedBytes -= this.sourceBytes.get(source) ?? 0
       this.sourceBytes.delete(source)
+      try { source.disconnect() } catch { /* The source may already be detached. */ }
       throw error
     }
+    this.scheduledAt = startAt + duration
     if (!this.busy) this.firstSampleAt = startAt
     onSchedule?.(() => Math.min(duration, Math.max(0, context.currentTime - startAt)), duration)
     if (onStart !== undefined) this.scheduleMarker(context, startAt, revision, onStart)

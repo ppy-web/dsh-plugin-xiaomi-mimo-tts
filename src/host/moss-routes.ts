@@ -4,7 +4,7 @@ import { TTS_MOSS_PROBE_ROUTE, TTS_MOSS_SYNTH_ROUTE } from '../constants.js'
 import { normalizeMossBaseURL } from '../moss.js'
 import { prepareTtsText } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
-import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
+import { json, methodAllowed, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
 import { probeMoss, synthesizeMoss } from './moss.js'
 import { TtsProviderError } from './provider-error.js'
 
@@ -22,11 +22,7 @@ function requireJson(req: IncomingMessage, res: ServerResponse): boolean {
 }
 
 function requirePost(req: IncomingMessage, res: ServerResponse): boolean {
-  if (req.method !== 'POST') {
-    res.setHeader('allow', 'POST')
-    json(res, 405, { error: 'method-not-allowed' })
-    return false
-  }
+  if (!methodAllowed(req, res, ['POST'])) return false
   if (!sameOriginRequest(req, true)) {
     json(res, 403, { error: 'cross-origin-denied' })
     return false

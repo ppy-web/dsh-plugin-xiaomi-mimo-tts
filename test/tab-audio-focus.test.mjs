@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { loadClientModule } from './helpers/client-modules.mjs'
 
 const { TabAudioFocus } = await loadClientModule('src/client/playback/tab-audio-focus.ts')
@@ -95,6 +96,25 @@ test('queued ownership changes cannot revive an obsolete owner', () => {
   } finally { state.close() }
 })
 
+test('generated focus changes give at most one page audio ownership', () => {
+  const action = fc.tuple(fc.integer({ min: 0, max: 1 }), fc.boolean())
+  fc.assert(fc.property(fc.array(action, { maxLength: 40 }), actions => {
+    const state = browser()
+    try {
+      const tabs = [state.open({ focused: true }), state.open()]
+      for (const [owner, flush] of actions) {
+        tabs[1 - owner].setFocus(false)
+        tabs[owner].setFocus(true)
+        if (flush) state.flush()
+        assert.equal(tabs[owner].focus.canPlay(), true)
+        assert.equal(tabs[1 - owner].focus.canPlay(), false)
+      }
+      state.flush()
+      assert.ok(tabs.filter(tab => tab.focus.canPlay()).length <= 1)
+    } finally { state.close() }
+  }), { seed: 0x51eec7, numRuns: 150 })
+})
+
 test('pagehide releases audio and pageshow restores ownership after back/forward cache', () => {
   const state = browser()
   try {
@@ -130,16 +150,16 @@ test('resetting automatic playback drops a completed reply and still permits the
   const playback = new PlaybackController()
   try {
     playback.activateSession('session')
-    playback.observeSession('session', true, null)
-    playback.observeSession('session', false, 'old')
+    playback.observeSession('session', true, null, false, { chat: 1, observed: 1 })
+    playback.observeSession('session', false, 'old', false, { chat: 1, observed: 1 })
     playback.resetAutomaticPlayback()
     assert.equal(playback.claimAutomaticPlayback('session', 'old'), false)
-    playback.observeSession('session', true, 'old')
+    playback.observeSession('session', true, 'old', false, { chat: 1, observed: 2 })
     playback.resetAutomaticPlayback()
-    playback.observeSession('session', false, 'finished-in-background')
+    playback.observeSession('session', false, 'finished-in-background', false, { chat: 2, observed: 2 })
     assert.equal(playback.claimAutomaticPlayback('session', 'finished-in-background'), false)
-    playback.observeSession('session', true, 'finished-in-background')
-    playback.observeSession('session', false, 'next')
+    playback.observeSession('session', true, 'finished-in-background', false, { chat: 2, observed: 3 })
+    playback.observeSession('session', false, 'next', false, { chat: 3, observed: 3 })
     assert.equal(playback.claimAutomaticPlayback('session', 'next'), true)
     assert.equal(playback.claimAutomaticPlayback('session', 'next'), false)
   } finally { playback.dispose() }

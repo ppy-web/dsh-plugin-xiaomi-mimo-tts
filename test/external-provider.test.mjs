@@ -3,6 +3,7 @@ import test from 'node:test'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import fc from 'fast-check'
 import { isSilk } from 'silk-wasm'
 import { Context } from '@deepseek-ai/cordis'
 import { TtsProviderError as PublicError } from '../lib/host-api.js'
@@ -94,6 +95,48 @@ test('saving volume and sound settings keeps an in-flight external synthesis val
     finish({ format: 'wav', data: createTestWav() })
     assert.equal((await audio).format, 'wav')
   } finally { off(); await f.service.dispose() }
+})
+
+test('generated unrelated settings preserve active external speech while a lower text limit cancels it', async () => {
+  const update = fc.record({
+    voiceVolume: fc.integer({ min: 0, max: 100 }).map(value => value / 100),
+    voiceRate: fc.integer({ min: 5, max: 20 }).map(value => value / 10),
+    soundEnabled: fc.boolean(),
+    provider: fc.constantFrom('xiaomi', 'doubao', 'fish', 'breeze'),
+    showReadingCaptions: fc.boolean(),
+  })
+  await fc.assert(fc.asyncProperty(fc.array(update, { minLength: 1, maxLength: 12 }), fc.boolean(), async (updates, changeLimit) => {
+    const started = Promise.withResolvers(), response = Promise.withResolvers()
+    const f = fixture({ synthesize: request => { started.resolve(request.signal); return response.promise } })
+    const off = f.service.registerProvider(f.provider)
+    const revision = f.service.engineState().revision
+    const audio = f.service.synthesize({ text: 'hello', engineRevision: revision })
+    const observed = changeLimit ? assert.rejects(audio, { code: 'speech-engine-changed' }) : audio
+    void observed.catch(() => {})
+    try {
+      const signal = await started.promise
+      for (const settings of updates) {
+        Object.assign(f.settings, settings)
+        f.service.refreshEngine()
+        assert.equal(f.service.engineState().revision, revision)
+        assert.equal(signal.aborted, false)
+      }
+      if (changeLimit) {
+        f.settings.maxTextLength = 500
+        f.service.refreshEngine()
+        await observed
+        assert.equal(signal.aborted, true)
+        assert.throws(() => f.service.resolveProvider({ engineRevision: revision }), { code: 'speech-engine-changed' })
+      } else {
+        response.resolve({ format: 'wav', data: createTestWav() })
+        assert.equal((await observed).format, 'wav')
+      }
+    } finally {
+      response.resolve({ format: 'wav', data: createTestWav() })
+      off()
+      await f.service.dispose()
+    }
+  }), { seed: 0x75c6823, numRuns: 100 })
 })
 
 test('reception and built-in preferences save together while an external provider is registered', async () => {

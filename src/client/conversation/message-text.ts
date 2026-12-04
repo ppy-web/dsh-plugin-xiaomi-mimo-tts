@@ -48,14 +48,6 @@ export function messageTime(legacy: ChatLegacy, messageId: string): number | nul
   return node?.kind === 'assistant' ? node.time : null
 }
 
-export function latestAssistantMessageId(legacy: ChatLegacy): string | null {
-  for (let index = legacy.nodes.length - 1; index >= 0; index -= 1) {
-    const node = legacy.nodes[index]
-    if (node?.kind === 'assistant' && node.messageId !== undefined) return node.messageId
-  }
-  return null
-}
-
 export function automaticAssistantMessageId(chat: ChatSnapshot, mode: FoldedReplies): string | null {
   const turn = latestTurn(chat)
   if (turn?.end?.data.reason.kind !== 'completed') return null

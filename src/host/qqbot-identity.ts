@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import { readFileSync, statSync } from 'node:fs'
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -22,21 +22,23 @@ export function qqCompanionNamespace(ctx: Context, owner?: string): string {
 export type QqConversation = { kind: 'qqbot'; identity: QqIdentity } | { kind: 'dsh' } | { kind: 'unknown'; reason: 'missing' | 'invalid' }
 
 interface CachedIdentityMapping {
-  mtimeMs: number
-  size: number
+  source: Buffer
   identities: QqIdentity[]
   sessions: Map<string, QqIdentity | 'ambiguous'>
 }
 
 const TRANSIENT_MAPPING_ERRORS = new Set(['ENOENT', 'EPERM', 'EBUSY'])
+const MAX_MAPPING_BYTES = 8 * 1024 * 1024
+const INITIAL_READ_BYTES = 8192
 
 /** Read-only QQBot 0.5.x session mapping used for identity checks. */
 export class QqIdentityReader {
   private cached: CachedIdentityMapping | undefined
+  private scratch = Buffer.allocUnsafe(INITIAL_READ_BYTES)
   constructor(readonly path = join(resolveQqbotHome(), 'model-prefs.json')) {}
-  private parseMapping(data: string, info: { mtimeMs: number; size: number }): CachedIdentityMapping {
-    if (Buffer.byteLength(data) > 8 * 1024 * 1024) throw new Error('oversized mapping')
-    const value = JSON.parse(data) as { sessionIds?: Record<string, unknown> }
+  private parseMapping(data: Buffer): CachedIdentityMapping {
+    if (data.byteLength > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
+    const value = JSON.parse(data.toString('utf8')) as { sessionIds?: Record<string, unknown> }
     if (!value.sessionIds || typeof value.sessionIds !== 'object' || Array.isArray(value.sessionIds)) throw new Error('missing mapping')
     const unique = new Map<string, QqIdentity>()
     const sessions = new Map<string, QqIdentity | 'ambiguous'>()
@@ -46,31 +48,49 @@ export class QqIdentityReader {
       if (identity) unique.set(identity.key, identity)
       sessions.set(sessionId, sessions.has(sessionId) ? 'ambiguous' : (identity ?? 'ambiguous'))
     }
-    this.cached = { mtimeMs: info.mtimeMs, size: info.size, identities: [...unique.values()], sessions }
+    this.cached = { source: data, identities: [...unique.values()], sessions }
     return this.cached
   }
   private async readMappingOnce(signal?: AbortSignal): Promise<CachedIdentityMapping> {
     const info = await stat(this.path)
     signal?.throwIfAborted()
-    if (info.size > 8 * 1024 * 1024) throw new Error('oversized mapping')
-    if (this.cached && this.cached.mtimeMs === info.mtimeMs && this.cached.size === info.size) return this.cached
-    const data = await readFile(this.path, { encoding: 'utf8', signal })
+    if (info.size > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
+    const data = await readFile(this.path, { signal })
     signal?.throwIfAborted()
-    return this.parseMapping(data, info)
+    return this.cached?.source.equals(data) ? this.cached : this.parseMapping(data)
   }
   private conversation(mapping: CachedIdentityMapping, sessionId: string): QqConversation {
     const matched = mapping.sessions.get(sessionId)
     if (matched === undefined) return { kind: 'dsh' }
-    return matched === 'ambiguous' ? { kind: 'unknown', reason: 'invalid' } : { kind: 'qqbot', identity: matched }
+    return matched === 'ambiguous' ? { kind: 'unknown', reason: 'invalid' } : { kind: 'qqbot', identity: { ...matched } }
+  }
+  private readMappingSync(): CachedIdentityMapping {
+    const fd = openSync(this.path, 'r')
+    try {
+      let bytes = this.scratch, length = 0
+      for (;;) {
+        const count = readSync(fd, bytes, length, bytes.length - length, null)
+        if (count === 0) break
+        length += count
+        if (length > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
+        if (length === bytes.length) {
+          const size = fstatSync(fd).size
+          if (size > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
+          const grown = Buffer.allocUnsafe(Math.min(MAX_MAPPING_BYTES + 1, Math.max(bytes.length * 2, size + 1)))
+          bytes.copy(grown, 0, 0, length)
+          bytes = this.scratch = grown
+        }
+      }
+      const data = bytes.subarray(0, length)
+      const mapping = this.cached?.source.equals(data) ? this.cached : this.parseMapping(Buffer.from(data))
+      if (bytes.length > 64 * 1024 && length < bytes.length / 4) this.scratch = Buffer.allocUnsafe(Math.max(INITIAL_READ_BYTES, length + 1))
+      return mapping
+    } finally { closeSync(fd) }
   }
   /** The model captures tools synchronously when it claims an input. */
   inspectSync(sessionId: string): QqConversation {
     try {
-      const info = statSync(this.path)
-      if (info.size > 8 * 1024 * 1024) throw new Error('oversized mapping')
-      const mapping = this.cached && this.cached.mtimeMs === info.mtimeMs && this.cached.size === info.size
-        ? this.cached : this.parseMapping(readFileSync(this.path, 'utf8'), info)
-      return this.conversation(mapping, sessionId)
+      return this.conversation(this.readMappingSync(), sessionId)
     } catch (error) {
       return { kind: 'unknown', reason: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'invalid' }
     }
@@ -90,7 +110,7 @@ export class QqIdentityReader {
   }
   async list(): Promise<QqIdentity[]> {
     try {
-      return (await this.readMapping()).identities
+      return (await this.readMapping()).identities.map(identity => ({ ...identity }))
     } catch { return [] }
   }
   async inspect(sessionId: string, signal?: AbortSignal): Promise<QqConversation> {

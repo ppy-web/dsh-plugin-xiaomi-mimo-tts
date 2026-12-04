@@ -1,11 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { renameWithRetry } from './atomic-json.js'
 import { SPEECH_DATA_ROOT } from './speech-files.js'
 import { TtsProviderError } from './provider-error.js'
-import { releaseFileLock, staleFileLockOwner } from './file-lock.js'
+import { acquireFileLock, releaseOwnedFileLock } from './file-lock.js'
 
 export interface QqIdentity { key: string; appId: string; scope: 'c2c' | 'group'; peerId: string }
 export function parseQqIdentity(key: string): QqIdentity | undefined {
@@ -27,7 +26,6 @@ export const emptyQqState = (key: string): QqPeerState => ({
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 const boundedText = (value: unknown, limit: number): value is string => typeof value === 'string' && [...value].length <= limit
 const timestamp = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-const LOCK_STALE_MS = 5 * 60 * 1000
 
 /** Reject corrupt state rather than silently replacing a saved user's memories. */
 export function validateQqState(value: unknown, key: string): QqPeerState {
@@ -80,24 +78,7 @@ export class QqMemoryStore {
       signal?.throwIfAborted()
       await mkdir(this.directory, { recursive: true })
       const path = this.path(key), lock = `${path}.lock`, token = `${process.pid}:${randomUUID()}`
-      let acquired = false
-      for (let attempt = 0; attempt < 60; attempt++) {
-        signal?.throwIfAborted()
-        try { await writeFile(lock, token, { flag: 'wx', mode: 0o600 }); acquired = true; break } catch (error) {
-          const code = (error as NodeJS.ErrnoException).code
-          if (code === 'EPERM' && process.platform === 'win32') {
-            // An exclusive open can race a lock marked for deletion on Windows.
-            await delay(50, undefined, signal ? { signal } : {})
-            if (attempt === 59) throw error
-            continue
-          }
-          if (code !== 'EEXIST') throw error
-          const holder = await staleFileLockOwner(lock, LOCK_STALE_MS)
-          if (holder !== undefined && await releaseFileLock(lock, holder)) continue
-          await delay(50, undefined, signal ? { signal } : {})
-        }
-      }
-      if (!acquired) throw new TtsProviderError('qqbot-memory-busy', 'QQ memory is being updated by another process.', 409)
+      if (!await acquireFileLock(lock, token, signal, true)) throw new TtsProviderError('qqbot-memory-busy', 'QQ memory is being updated by another process.', 409)
       const temporary = `${path}.${randomUUID()}.tmp`
       try {
         const state = await this.load(key)
@@ -110,10 +91,7 @@ export class QqMemoryStore {
         return saved
       } finally {
         try { await rm(temporary, { force: true }) }
-        finally {
-          // The owner is still alive, so stale recovery cannot touch this generation.
-          if (await readFile(lock, 'utf8').catch(() => '') === token) await rm(lock, { force: true })
-        }
+        finally { await releaseOwnedFileLock(lock, token) }
       }
     })
     this.queues.set(key, task)

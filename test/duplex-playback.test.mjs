@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { DEFAULT_TTS_SEGMENT_CHARACTERS, resolveTtsSettings, prepareTtsText, TTS_SMART_TRUNCATION_OUTROS } from '../lib/shared.js'
 import { loadClientModule, settle } from './helpers/client-modules.mjs'
 import { withBrowserPlayback } from './helpers/browser-playback.mjs'
@@ -168,6 +169,114 @@ test('successive steps use ordered independent duplex jobs without mixing audio'
   })
 })
 
+test('a long duplex backlog preserves each step in order', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1050, max: 1070 }), async count => {
+    await withLive(async ({ live, sockets }) => {
+      const texts = Array.from({ length: count }, (_, index) => `甲${index}。`)
+      for (let index = 0; index < texts.length; index += 1) live.observe('session', 1, index, texts[index])
+      live.finish('session', final(texts.at(-1), count - 1))
+      for (let index = 0; index < 100 && sockets.length < count; index += 1) await settle()
+      assert.equal(sockets.length, count)
+      await settle()
+      assert.deepEqual(sockets.map(socket => socket.sent.filter(command => command.type === 'text').map(command => command.text).join('')), texts.map(prepareTtsText))
+      assert.ok(sockets.every(socket => socket.sent.filter(command => command.type === 'finish').length === 1))
+    })
+  }), { seed: 0xf1f02, numRuns: 4 })
+})
+
+test('a reentrant session switch cannot finish the replacement duplex stream', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 30 }), async length => {
+    await withLive(async ({ live, sockets }) => {
+      const oldText = '甲'
+      const nextText = '乙'.repeat(length) + '。'
+      live.observe('session', 1, 0, oldText)
+      let replaced = false
+      live.setStateChangeListener((session, message) => {
+        if (!replaced && session === 'session' && message === 'old') {
+          replaced = true
+          live.activateSession('next')
+          live.observe('next', 2, 0, nextText)
+        }
+      })
+      live.finish('session', { ...final(oldText), messageId: 'old' })
+      await settle()
+      assert.equal(replaced, true)
+      assert.equal(sockets.length, 1)
+      assert.equal(sockets[0].sent.some(command => command.type === 'text' && command.text.includes('乙')), true)
+      assert.equal(sockets[0].sent.some(command => command.type === 'finish'), false)
+      live.finish('next', { turn: 2, step: 0, text: nextText, messageId: 'new', interrupted: false })
+      await settle()
+      assert.equal(sockets[0].sent.filter(command => command.type === 'finish').length, 1)
+    })
+  }), { seed: 0x702184, numRuns: 50 })
+})
+
+test('a history callback cannot remove queued jobs from a replacement duplex session', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 2, max: 6 }), async count => {
+    await withBrowserPlayback(async () => withDuplexBrowser(async sockets => {
+      const texts = Array.from({ length: count }, (_, index) => `乙${index}。`)
+      const saved = []
+      let live, replaced = false
+      live = new LiveSpeechController({ add(entry) {
+        saved.push(entry)
+        if (!replaced && entry.messageId === 'old') {
+          replaced = true
+          live.activateSession('next')
+          for (let index = 0; index < texts.length; index += 1) {
+            live.observe('next', 2, index, texts[index])
+            live.finish('next', { turn: 2, step: index, text: texts[index], messageId: `new-${index}`, interrupted: false })
+          }
+        }
+      } })
+      live.configure(settings())
+      live.activateSession('session')
+      try {
+        live.observe('session', 1, 0, '甲。')
+        live.finish('session', { ...final('甲。'), messageId: 'old' })
+        for (let index = 0; index < 30 && sockets.length < count + 1; index += 1) await settle()
+        assert.equal(replaced, true)
+        assert.equal(sockets.length, count + 1)
+        await settle()
+        const spoken = sockets.slice(1).map(socket => socket.sent.filter(command => command.type === 'text').map(command => command.text).join(''))
+        assert.deepEqual(spoken, texts.map(prepareTtsText))
+        assert.deepEqual(saved.slice(1).map(entry => entry.messageId), texts.map((_, index) => `new-${index}`))
+      } finally { await live.dispose() }
+    }), { endPcm: true })
+  }), { seed: 0xd0b1e, numRuns: 30 })
+})
+
+test('a reentrant duplex start cannot close the replacement input', async () => {
+  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 20 }), async length => {
+    await withLive(async ({ live, sockets }) => {
+      live.observe('session', 1, 0, '甲。')
+      live.finish('session', final('甲。'))
+      await settle()
+      assert.equal(sockets.length, 1)
+      live.observe('session', 1, 1, '乙')
+      const next = '丙'.repeat(length) + '。'
+      let replaced = false
+      live.setStateChangeListener((session, message, status) => {
+        if (!replaced && session === 'session' && message === 'message-0' && status === 'loading') {
+          replaced = true
+          live.activateSession('next')
+          live.observe('next', 2, 0, next)
+        }
+      })
+      live.finishInput('session', 1, 1)
+      await settle()
+      assert.equal(replaced, true)
+      assert.equal(sockets.length, 2)
+      assert.equal(sockets[1].sent.some(command => command.type === 'finish'), false)
+      const complete = next + '后续。'
+      live.observe('next', 2, 0, complete)
+      live.finish('next', { turn: 2, step: 0, text: complete, messageId: 'new', interrupted: false })
+      await settle()
+      assert.equal(sockets[1].sent.filter(command => command.type === 'text').map(command => command.text).join(''), prepareTtsText(complete))
+      assert.equal(sockets[1].sent.filter(command => command.type === 'finish').length, 1)
+    })
+  }), { seed: 0xd0b1f, numRuns: 35 })
+})
+
 test('pure code never creates a duplex session, and stop prevents late recordings', async () => {
   await withLive(async ({ live, sockets, saved }) => {
     live.observe('session', 1, 0, '```js\nconst a = 1\n```')
@@ -195,6 +304,35 @@ test('changing provider cancels the old job and suppresses automatic replay of t
     assert.equal(sockets.length, 1)
     assert.equal(saved.length, 0)
   })
+})
+
+test('generated unrelated setting changes leave a live duplex reply running', async () => {
+  const update = fc.record({
+    voiceRate: fc.integer({ min: 5, max: 20 }).map(value => value / 10),
+    voiceVolume: fc.integer({ min: 0, max: 100 }).map(value => value / 100),
+    soundEnabled: fc.boolean(),
+    showReadingCaptions: fc.boolean(),
+  })
+  await fc.assert(fc.asyncProperty(fc.array(update, { minLength: 1, maxLength: 8 }), async updates => {
+    await withLive(async ({ live, sockets }) => {
+      let text = '第一句。'
+      live.observe('session', 1, 0, text)
+      await settle()
+      const socket = sockets[0]
+      assert.ok(socket)
+      for (const fields of updates) {
+        live.configure(settings(fields))
+        text += '下一句。'
+        live.observe('session', 1, 0, text)
+        await settle()
+        assert.equal(socket.closed, false)
+        assert.equal(sockets.length, 1)
+      }
+      live.finish('session', final(text))
+      await settle()
+      assert.equal(socket.sent.filter(command => command.type === 'finish').length, 1)
+    })
+  }), { seed: 0x75c6824, numRuns: 50 })
 })
 
 test('changing a saved instruction cancels the active reply without replay and applies to the next reply', async () => {

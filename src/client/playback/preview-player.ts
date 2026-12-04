@@ -1,11 +1,11 @@
 import { pcmDeltaFromSse } from '../../utils/pcm-delta.js'
+import { SseRecordBuffer } from '../../utils/sse-records.js'
 import { TTS_DESKTOP_WRITE_HEADER } from '../../constants.js'
 import { browserVoice } from '../browser-voice.js'
 import {
   TTS_ROUTE,
   TTS_STREAM_ROUTE,
   normalizeVoiceRate,
-  parseSseRecords,
   splitBreezeTtsSegments, splitTtsSegments,
   stripBreezeAudioTags, stripXiaomiAudioTags,
 } from '../shared.js'
@@ -459,7 +459,7 @@ export class PreviewPlayer {
     if (response.body === null) throw new Error('preview-stream-empty')
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
-    let pending = ''
+    const records = new SseRecordBuffer()
     let received = false
     const recording = combinedRecording ?? new PcmRecording()
     const consume = async (events: string[]): Promise<void> => {
@@ -477,14 +477,12 @@ export class PreviewPlayer {
       while (generation === this.generation) {
         const result = await reader.read()
         if (result.done) break
-        pending += decoder.decode(result.value, { stream: true })
-        const parsed = parseSseRecords(pending)
-        pending = parsed.remainder
-        await consume(parsed.events)
+        await consume(records.append(decoder.decode(result.value, { stream: true })))
       }
-      pending += decoder.decode()
+      const trailing = decoder.decode()
       if (generation === this.generation && !controller.signal.aborted) {
-        if (pending.trim().length > 0) await consume(parseSseRecords(`${pending}\n\n`).events)
+        await consume(records.append(trailing))
+        await consume(records.finish())
         if (!combinedRecording) {
           const blob = recording.toWav()
           if (blob !== null) this.setRecording({ blob, text, format: 'wav' })

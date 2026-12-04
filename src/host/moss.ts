@@ -3,6 +3,7 @@ import type { MossVoice } from '../moss.js'
 import { normalizeMossBaseURL, parseMossDemoList } from '../moss.js'
 import { strictBase64DecodedLength } from '../utils/encoding.js'
 import { TtsProviderError } from './provider-error.js'
+import { enforceContentLengthLimit, readLimitedResponseBytes } from './http.js'
 
 /** Bounded slice of the MOSS health payload the settings UI can display. */
 export interface MossProbeHealth {
@@ -32,35 +33,11 @@ const HEALTH_JSON_LIMIT = 1024 * 1024
 const WARMUP_JSON_LIMIT = 1024 * 1024
 const DEMO_PAGE_LIMIT = 8 * 1024 * 1024
 
-function hasHeader(response: Response, name: string): string | null {
-  return response.headers.get(name)
-}
-
 async function readLimitedText(response: Response, limit: number): Promise<string> {
-  const declared = hasHeader(response, 'content-length')
-  if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > limit) {
-    await response.body?.cancel().catch(() => {})
-    throw new TtsProviderError('moss-response-too-large', 'The MOSS service response is too large.', 413)
-  }
+  const limitError = () => new TtsProviderError('moss-response-too-large', 'The MOSS service response is too large.', 413)
+  enforceContentLengthLimit(response, limit, limitError)
   if (response.body === null) return ''
-  const reader = response.body.getReader()
-  const chunks: Buffer[] = []
-  let size = 0
-  try {
-    while (true) {
-      const chunk = await reader.read()
-      if (chunk.done) break
-      size += chunk.value.byteLength
-      if (size > limit) {
-        await reader.cancel().catch(() => {})
-        throw new TtsProviderError('moss-response-too-large', 'The MOSS service response is too large.', 413)
-      }
-      chunks.push(Buffer.from(chunk.value))
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  return Buffer.concat(chunks, size).toString('utf8')
+  return (await readLimitedResponseBytes(response, limit, limitError, { rejectMissingChunk: true })).toString('utf8')
 }
 
 async function readLimitedJson(response: Response, limit: number): Promise<unknown> {

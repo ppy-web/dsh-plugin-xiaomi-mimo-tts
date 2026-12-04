@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import fc from 'fast-check'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { prepareTtsText, resolveTtsSettings } from '../lib/shared.js'
@@ -131,6 +132,38 @@ test('caption lines advance with media progress, pause and clean up', () => {
   captions.clear(owner)
   unsubscribe()
   assert.equal(clock.pending(), 0)
+})
+
+test('generated pause intervals freeze captions and ignore another owner', () => {
+  fc.assert(fc.property(
+    fc.array(fc.record({ pausedSeconds: fc.integer({ min: 0, max: 30 }), playingSeconds: fc.integer({ min: 0, max: 5 }) }), { minLength: 1, maxLength: 20 }),
+    intervals => {
+      const clock = captionClock(), captions = new ReadingCaptions(clock), owner = {}, other = {}
+      let mediaTime = 0
+      const unsubscribe = captions.subscribe(() => {})
+      try {
+        captions.show(owner, 'session', '第一句。第二句。第三句。第四句。', { elapsed: () => mediaTime, duration: () => 12 })
+        for (const interval of intervals) {
+          captions.setPaused(owner, true)
+          const frozen = { ...captions.getSnapshot() }
+          assert.equal(frozen.paused, true)
+          assert.equal(clock.pending(), 0)
+          mediaTime += interval.pausedSeconds
+          clock.advance(interval.pausedSeconds)
+          captions.setPaused(other, false)
+          assert.deepEqual(captions.getSnapshot(), frozen)
+          assert.equal(clock.pending(), 0)
+          captions.setPaused(owner, false)
+          assert.equal(captions.getSnapshot().paused, false)
+          mediaTime += interval.playingSeconds
+          clock.advance(interval.playingSeconds)
+        }
+        captions.clear(owner)
+        assert.equal(clock.pending(), 0)
+        assert.equal(captions.getSnapshot().text, '')
+      } finally { unsubscribe() }
+    },
+  ), { seed: 0x7cdb382, numRuns: 200 })
 })
 
 test('estimated caption timing stops while paused and does not restart after ownership changes', () => {

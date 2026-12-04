@@ -13,7 +13,7 @@ import {
   TTS_MODELS,
   TTS_VOICE_DESIGN_PRESETS,
 } from '../shared.js'
-import type { TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel, TtsReadScope } from '../shared.js'
+import type { TtsModel } from '../shared.js'
 import type { Translate } from '../localization.js'
 import { BuiltInVoicePicker } from './controls/built-in-voice-picker.js'
 import { LensSlider } from './controls/lens-slider.js'
@@ -24,7 +24,6 @@ import { FishVoicePicker } from './controls/fish-voice-picker.js'
 import { BreezeVoicePicker } from './controls/breeze-voice-picker.js'
 import { VoiceIdInput } from './controls/voice-id-input.js'
 import { SpeechInstructionPicker, speechInstructionLabel } from './controls/speech-instruction-picker.js'
-import type { TtsProvider, DoubaoTtsModel } from '../../types/providers.js'
 import {
   VoiceDesignPresetPicker,
   CUSTOM_VOICE_DESIGN_OPTION,

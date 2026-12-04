@@ -8,7 +8,7 @@
 
 import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
 import type { ResolvedTtsSettings, TtsReadScope } from '../shared.js'
-import type { LocaleKey, Translate } from '../localization.js'
+import type { LocaleKey } from '../localization.js'
 import type { VoiceIdHistoryKind } from './voice-id-history.js'
 import type { ApiKeyStatus } from './api-key-state.js'
 
@@ -66,7 +66,6 @@ export function buildVoiceReadingVoiceSource(
     | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'>,
   clonedVoiceHistory: readonly string[] = [],
   library: VoiceIdLibrary = {},
-  t?: Translate,
 ): VoiceReadingVoiceSource {
   if (settings.provider === 'fish') return {
     field: 'fishVoice',

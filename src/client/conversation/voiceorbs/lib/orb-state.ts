@@ -9,14 +9,6 @@ export type OrbState =
   | 'error'
   | 'disabled';
 
-export const ORB_STATES = [
-  'idle',
-  'connecting',
-  'listening',
-  'thinking',
-  'speaking',
-] as const satisfies readonly OrbState[];
-
 export interface OrbProps {
   state?: OrbState;
   size?: number;
@@ -44,21 +36,6 @@ export const hexToRgb = (hex: string): [number, number, number] => {
       : clean;
   const n = Number.parseInt(full, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-
-export type OrbMotion = 'ripple' | 'pulse' | 'flow' | 'none';
-
-export const stateMotion = (state: OrbState): OrbMotion => {
-  switch (state) {
-    case 'listening':
-      return 'ripple';
-    case 'thinking':
-      return 'pulse';
-    case 'speaking':
-      return 'flow';
-    default:
-      return 'none';
-  }
 };
 
 const wave = (x: number): number => 0.5 - 0.5 * Math.cos(x);

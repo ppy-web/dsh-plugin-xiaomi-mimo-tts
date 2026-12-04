@@ -12,8 +12,6 @@ const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], [
 
 export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected'
 
-export const BUILTIN_SETTING_FIELDS = new Set<string>(['provider', 'apiKey', 'doubaoEnabled', 'doubaoApiKey', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'fishEnabled', 'fishApiKey', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeApiKey', 'breezeVoice', 'breezeInstruction', 'instruction', 'model', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt'])
-
 /** A failed draft write with a stable code, so the settings card never matches messages. */
 export class SaveSettingsError extends Error {
   constructor(readonly code: SaveSettingsErrorCode) {

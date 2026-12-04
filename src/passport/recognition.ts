@@ -4,6 +4,7 @@ import type { PassportConnectionStatus } from '../types/passport.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { pcmWave } from './audio.js'
 import { recognitionError } from './asr-error.js'
+import { readRecognitionBody } from './asr-response.js'
 import { DoubaoRecognition } from './doubao-asr.js'
 import { transcribeFish } from './fish-asr.js'
 import type { WebSocket } from 'ws'
@@ -147,28 +148,7 @@ export class PassportRecognition implements PassportRecognitionService {
           if (error instanceof Error && error.name === 'AbortError') throw error
           throw new Error('passport-asr-network-failed')
         }
-        // Bound both successful and rejected response bodies, and never expose upstream prose.
-        const reader = response.body?.getReader()
-        if (!reader) throw recognitionError(response.status)
-        const chunks: Buffer[] = []; let size = 0
-        try {
-          for (;;) {
-            const item = await reader.read()
-            if (item.done) break
-            size += item.value.length
-            if (size > 256 * 1024) {
-              await reader.cancel().catch(() => {})
-              throw new Error('passport-asr-invalid-response')
-            }
-            chunks.push(Buffer.from(item.value))
-          }
-        } catch (error) {
-          activeSignal.throwIfAborted()
-          if (timeout.aborted) throw new Error('passport-asr-timeout')
-          if (error instanceof Error && error.message === 'passport-asr-invalid-response') throw error
-          throw new Error('passport-asr-network-failed')
-        } finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
-        const raw = Buffer.concat(chunks, size).toString()
+        const raw = await readRecognitionBody(response, activeSignal, timeout)
         let data: { error?: { code?: string }; choices?: { finish_reason?: string; message?: { content?: unknown } }[] } | undefined
         try {
           data = raw ? JSON.parse(raw) as typeof data : undefined
