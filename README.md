@@ -7,11 +7,12 @@
   <a href="https://www.npmjs.com/package/dsh-xiaomi-tts"><img src="https://img.shields.io/npm/v/dsh-xiaomi-tts.svg" alt="npm version"></a>
   <img src="https://img.shields.io/badge/Xiaomi-MiMo-ff6900?logo=xiaomi&amp;logoColor=white" alt="Xiaomi MiMo">
   <img src="https://img.shields.io/badge/Doubao-Seed_TTS-3B73FF" alt="Doubao Seed TTS">
+  <img src="https://img.shields.io/badge/Fish-Audio_TTS-1F88E5" alt="Fish Audio TTS">
   <img src="https://img.shields.io/badge/Breeze-Blue_TTS-10B5A0" alt="Breeze Blue TTS">
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&amp;logo=deepseek&amp;logoColor=white" alt="deepseek-harness"></a>
 </p>
 
-> 小米 MiMo、豆包语音、BreezeBlue、DeepSeek、本地 MOSS 与浏览器语音 — 音色随心配，支持连接 10+ 语音引擎，涵盖流式朗读、实时字幕响应球、趣味音效、多角色录音棚（`/director` 有声剧合成）及桌宠、听书、QQ Bot、AI Passport 联动
+> 小米 MiMo、豆包语音、Fish Audio 鱼声、BreezeBlue、本地 MOSS 与浏览器语音 — 音色随心配，支持连接 10+ 语音引擎，涵盖流式朗读、实时字幕响应球、趣味音效、多角色录音棚（`/director` 有声剧合成）及桌宠、听书、QQ Bot、AI Passport 联动
 
 ## 🎨 [在线预览](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts)
 
@@ -28,15 +29,15 @@
 ## ✨ 功能
 
 - **流式朗读与智能过滤**：一键朗读、自动播报，自动跳过网址、文件路径、代码块与公式，省流又顺耳；
-- **云端 + 本地 10+ 语音引擎**：内置小米 MiMo（含音色设计）、豆包语音（含声音复刻）、BreezeBlue、DeepSeek，支持浏览器本地与 MOSS-Nano 本地模型兜底，还可通过外部适配器接入更多供应商；
+- **云端 + 本地 10+ 语音引擎**：内置小米 MiMo（含音色设计）、豆包语音（含声音复刻）、Fish Audio 鱼声、BreezeBlue，支持浏览器本地与 MOSS-Nano 本地模型兜底，还可通过外部适配器接入更多供应商；
 - **多角色「录音棚」与 `/director` 导演模式**：跨剧本共享多引擎角色库，支持积木卡片与纯文本剧本互转、逐句连播审听、后台断点续录导出完整 WAV 有声剧；对话中输入 `/director` 上传文章、小说或文案即可编排并录制；
-- **字幕、响应球与个性化体验**：输入栏上方支持实时字幕与多风格交互响应球（Aura Field / Siri Wave Line / Siri Sheet），支持自定义立绘卡、音色头像风格、语音指令预设（含说书人等）、UI 音效及宿主事件提醒；
-- **语音识别与音频仓库**：内置小米、豆包、DeepSeek 云端 ASR 供宿主与 AI Passport 选用，支持语速/音量/朗读范围调节与音频历史筛选回放、下载；
+- **字幕、响应球与个性化体验**：输入栏上方支持实时字幕与多风格交互响应球（Aura Field / Siri Wave Line / Siri Sheet），支持全息闪卡、音色头像风格、语音指令预设（含说书人等）、UI 音效及宿主事件提醒；
+- **语音朗读、识别与音频仓库**：向宿主注册小米、豆包、Fish Audio 鱼声、Breeze 朗读服务，以及小米、豆包、Fish Audio 鱼声云端 ASR 供宿主与 AI Passport 选用，支持避让宿主朗读、语速/音量/朗读范围调节与音频历史筛选回放、下载；
 - **丰富插件生态联动**：支持桌面宠物、小说听书、音乐播放器避让、音频响应频谱、移动端 `dsh-Go`、QQ Bot 传声筒与 AI Passport 随身语音终端。
 
 ## 🚀 安装与使用
 
-需要 DSH `0.2.2` 以上（兼容 `0.2.2-rc.5`～`0.2.3-alpha.2`）、Node.js 24.9+。
+需要 DSH `0.2.3-alpha.3` 以上（`<0.3.0-0`）、Node.js 24.9+。
 
 - 直接在 DSH 插件管理面板搜索 `dsh-xiaomi-tts` 安装；
 
@@ -60,8 +61,8 @@
 
 快速设置：
 
-1. 侧边栏插件 → 已安装插件 → **音色工坊** → 进入设置页，默认使用[小米 MiMo](https://platform.xiaomimimo.com?ref=GQDDDU)，可在右上角卡片切换[豆包 Key](https://console.volcengine.com/speech/new/setting/apikeys?projectName=default)、[Breeze Key](https://breezeblue.ai/zh?code=JHKLSJ) 或 DeepSeek（在「播报台 → 语音服务商」开启）；
-2. 在「调音台」选择模型、音色和语音指令，在「播报台」试听与下载；各服务商的密钥、音色与模型各自独立保存，先保存，后试听；
+1. 侧边栏插件 → 已安装插件 → **音色工坊** → 进入设置页，默认使用[小米 MiMo](https://platform.xiaomimimo.com?ref=GQDDDU)，可在顶部卡片切换[豆包 Key](https://console.volcengine.com/speech/new/setting/apikeys?projectName=default)、[Fish Audio Key](https://fish.audio/?aff=EYEI4TKZPE26I) 或[Breeze Key](https://breezeblue.ai/zh?code=JHKLSJ)（Breeze 需在「导播台 → 语音服务商」开启）；
+2. 在「调音台」选择模型、音色和语音指令，在「导播台」试听与下载；各服务商的密钥、音色与模型各自独立保存，先保存，后试听；
 3. 想体验多角色有声剧？打开「录音棚」挑一部内置示例即可试听/开录，或在对话里输入 `/director` 让 AI 当导演帮你编排剧本；
 4. 稳定使用 Breeze 需要科学上网，推荐 [✈️𝘾𝙤𝙠𝙚𝘾𝙡𝙤𝙪𝙙](https://vip.ih004.com/#/register?code=UHKslrCy)。
 
