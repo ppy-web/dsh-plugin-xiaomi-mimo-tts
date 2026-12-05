@@ -56,7 +56,14 @@ export function observeCurrentSession(sessions: Pick<ISessions, 'list'>, observe
     else off = cleanup
   }
   const unsubscribe = sessions.list.subscribe(update)
-  update()
+  try {
+    update()
+  } catch (error) {
+    stopped = true
+    revision += 1
+    unsubscribe()
+    throw error
+  }
   return () => {
     if (stopped) return
     stopped = true

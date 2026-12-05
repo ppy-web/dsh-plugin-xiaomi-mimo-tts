@@ -543,3 +543,30 @@ test('a nested toggle pauses once instead of being undone by its older caller', 
     } finally { controller.dispose() }
   })
 })
+
+test('rapid resume then pause does not let the older play promise overwrite paused UI state', async () => {
+  await withBrowserPlayback(async state => {
+    const controller = new PlaybackController()
+    controller.activateSession('session')
+    try {
+      await controller.toggle('session', 'message', 'read this', false)
+      await controller.toggle('session', 'message', 'read this', false)
+      assert.equal(controller.getSnapshot().status, 'paused')
+      const audio = state.media[0]
+      let releasePlay
+      const originalPlay = audio.play.bind(audio)
+      audio.play = () => {
+        audio.paused = false
+        return new Promise(resolve => { releasePlay = () => { resolve(); audio.play = originalPlay } })
+      }
+      const resume = controller.toggle('session', 'message', 'read this', false)
+      await controller.toggle('session', 'message', 'read this', false)
+      assert.equal(controller.getSnapshot().status, 'paused')
+      assert.equal(audio.paused, true)
+      releasePlay()
+      await resume
+      assert.equal(controller.getSnapshot().status, 'paused')
+      assert.equal(audio.paused, true)
+    } finally { controller.dispose() }
+  })
+})

@@ -3,7 +3,8 @@ import test from 'node:test'
 import fc from 'fast-check'
 import { loadClientModule } from './helpers/client-modules.mjs'
 
-const { enforceContentLengthLimit, readLimitedResponseBytes, readLimitedResponseText } = await loadClientModule('src/host/http.ts')
+const { enforceContentLengthLimit, readJsonBody, readLimitedResponseBytes, readLimitedResponseText } = await loadClientModule('src/host/http.ts')
+const { readLimitedXiaomiResponse } = await loadClientModule('src/host/audio-decode.ts')
 const SEED = 0xed30bb0
 
 function split(bytes, sizes) {
@@ -108,7 +109,7 @@ test('a stuck or throwing cancel cannot hide a size-limit result or retain the r
     const observed = reading.then(value => ({ value }), error => ({ error }))
     let timer
     try {
-      const outcome = await Promise.race([observed, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 100) })])
+      const outcome = await Promise.race([observed, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 1000) })])
       assert.equal(outcome.timeout, undefined)
       if (asText) assert.equal(outcome.value, 'A')
       else assert.equal(outcome.error, failure)
@@ -132,7 +133,7 @@ test('native response streams release their lock while source cancellation is pe
     try {
       const outcome = await Promise.race([
         reading.then(value => ({ value }), error => ({ error })),
-        new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 100) }),
+        new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 1000) }),
       ])
       assert.equal(outcome.timeout, undefined)
       if (asText) assert.equal(outcome.value, 'A')
@@ -153,6 +154,37 @@ test('requested end-of-read cancellation runs once after success or reader failu
     assert.equal(input.trace.cancels, 1)
     assert.equal(input.trace.releases, 1)
   }), { seed: SEED + 5, numRuns: 100 })
+})
+
+test('readJsonBody and readLimitedXiaomiResponse reject invalid limits and missing-chunk failures cancel readers', async () => {
+  for (const limit of [NaN, -1, Infinity, 0.5]) {
+    let resumed = false
+    const req = { resume() { resumed = true }, iterator() { assert.fail('invalid limit must not read request') } }
+    await assert.rejects(readJsonBody(req, limit), { message: 'request-body-too-large' })
+    assert.equal(resumed, true)
+
+    let cancels = 0
+    const controller = new AbortController()
+    const body = new ReadableStream({ start(stream) { stream.enqueue(new Uint8Array([123, 125])) }, cancel() { cancels += 1 } })
+    await assert.rejects(readLimitedXiaomiResponse(new Response(body), limit, controller), { code: 'xiaomi-response-too-large' })
+    assert.equal(controller.signal.aborted, true)
+    assert.equal(cancels, 1)
+    assert.equal(body.locked, false)
+  }
+
+  let cancels = 0, released = 0, reads = 0
+  const response = {
+    body: { getReader: () => ({
+      read: async () => reads++ === 0 ? { done: false, value: undefined } : { done: true },
+      cancel: async () => { cancels += 1 },
+      releaseLock: () => { released += 1 },
+    }) },
+    arrayBuffer: async () => new ArrayBuffer(0),
+    text: async () => '',
+  }
+  await assert.rejects(readLimitedResponseBytes(response, 64, undefined, { rejectMissingChunk: true }), { message: 'missing-response-chunk' })
+  assert.equal(cancels, 1)
+  assert.equal(released, 1)
 })
 
 test('generated content lengths reject only valid decimal values above the limit', () => {

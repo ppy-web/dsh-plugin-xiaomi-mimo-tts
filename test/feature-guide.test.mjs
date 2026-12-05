@@ -88,7 +88,8 @@ test('shipped bilingual onboarding diary uses real paragraph breaks without lite
       onDismiss() {},
       onOpenWorkbench() {},
     }))
-    const paragraphs = html.match(/<p>/gu) ?? []
+    const body = html.match(/<div class="xmimo-tts-activation-note-body">([\s\S]*?)<\/div>/u)?.[1] ?? ''
+    const paragraphs = body.match(/<p>/gu) ?? []
     assert.ok(paragraphs.length >= 2, `${label} onboarding.diary should render multiple paragraphs`)
   }
 })

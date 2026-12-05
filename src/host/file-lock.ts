@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const LOCK_STALE_MS = 5 * 60 * 1000
 const MAX_GUARD_RECOVERY_DEPTH = 8
 const GUARD_OWNER = /^([1-9][0-9]*):[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu
+const TRANSIENT_LOCK_ERRORS = new Set(['EPERM', 'EBUSY'])
 
 /** Acquire a lock without changing either store's Windows permission-error behavior. */
 export async function acquireFileLock(lock: string, token: string, signal?: AbortSignal, throwFinalWindowsPermission = false): Promise<boolean> {
@@ -30,7 +31,28 @@ export async function acquireFileLock(lock: string, token: string, signal?: Abor
 
 /** A live owner releases only its own generation of the lock. */
 export async function releaseOwnedFileLock(lock: string, token: string): Promise<void> {
-  if (await readFile(lock, 'utf8').catch(() => '') === token) await rm(lock, { force: true })
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    let current: string
+    try { current = await readFile(lock, 'utf8') }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code)) {
+        await delay(20)
+        continue
+      }
+      return
+    }
+    if (current !== token) return
+    try { await rm(lock, { force: true }); return }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code)) {
+        await delay(20)
+        continue
+      }
+      return
+    }
+  }
 }
 
 export async function staleFileLockOwner(lock: string, minAgeMs: number): Promise<string | undefined> {
@@ -56,8 +78,9 @@ function releaseGuardPath(lock: string, holder: string): string {
 
 async function releaseFileLockAtDepth(lock: string, holder: string, depth: number): Promise<boolean> {
   const guard = releaseGuardPath(lock, holder), token = `${process.pid}:${randomUUID()}`
+  let createdAt = 0
   for (let attempt = 0; ; attempt += 1) {
-    try { await writeFile(guard, token, { flag: 'wx', mode: 0o600 }); break }
+    try { await writeFile(guard, token, { flag: 'wx', mode: 0o600 }); createdAt = Date.now(); break }
     catch (error) {
       const code = (error as NodeJS.ErrnoException).code
       if (code === 'EPERM' || code === 'EBUSY') return false
@@ -72,14 +95,45 @@ async function releaseFileLockAtDepth(lock: string, holder: string, depth: numbe
     }
   }
   try {
-    const current = await readFile(lock, 'utf8').catch(error => {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    let current: string | undefined
+    try { current = await readFile(lock, 'utf8') }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' || (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code))) return false
       throw error
-    })
+    }
     if (current !== holder) return false
-    await rm(lock, { force: true })
+    try { await rm(lock, { force: true }) }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code)) return false
+      throw error
+    }
     return true
-  } finally { await rm(guard, { force: true }) }
+  } finally {
+    let owned = true
+    try {
+      const current = await readFile(guard, 'utf8')
+      owned = current === token
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT') owned = false
+      else owned = Date.now() - createdAt < LOCK_STALE_MS
+    }
+    if (owned) {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        try { await rm(guard, { force: true }); break }
+        catch (error) {
+          const code = (error as NodeJS.ErrnoException).code
+          if (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code)) {
+            await delay(20)
+            continue
+          }
+          break
+        }
+      }
+    }
+  }
 }
 
 /** Serialize removals of an old generation and recheck it before removing the lock. */

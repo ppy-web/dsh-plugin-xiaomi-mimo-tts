@@ -4,7 +4,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if ([string]::IsNullOrWhiteSpace($ProfileName) -or $ProfileName.EndsWith('.') -or $ProfileName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+if ([string]::IsNullOrWhiteSpace($ProfileName) -or $ProfileName.EndsWith('.') -or $ProfileName -notmatch '\A[A-Za-z0-9][A-Za-z0-9._-]*\z') {
   throw "Invalid DSH profile name: $ProfileName"
 }
 

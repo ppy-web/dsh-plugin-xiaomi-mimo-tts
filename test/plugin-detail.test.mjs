@@ -171,7 +171,7 @@ test('all detail contributions ignore other packages, component rows and officia
   const scope = { getSnapshot: () => assert.fail('unrelated details must not read TTS settings'), subscribe: () => assert.fail() }
   for (const other of [
     { kind: 'bundle', pkg: { ...pkg, name: 'unrelated' } },
-    { kind: 'row', pkg, row: { rowId: 'whale-girl', moduleName: 'dsh-xiaomi-tts/whale-girl', enabled: true } },
+    { kind: 'row', pkg, row: { rowId: 'speech-agent', moduleName: 'dsh-xiaomi-tts/speech-agent', enabled: true } },
     { kind: 'item', id: 'dsh-xiaomi-tts' },
   ]) for (const component of [PluginDetailActions, PluginDetailBadge]) {
     assert.equal(component({ subject: other, t: key => key, scope }), null)

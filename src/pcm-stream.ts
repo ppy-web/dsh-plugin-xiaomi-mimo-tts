@@ -7,6 +7,13 @@ import { speechRequestBody } from './client/engine-state.js'
 
 export type PcmChunkConsumer = (pcmBase64: string) => void | Promise<void>
 
+const MAX_SSE_BUFFER_CHARS = 8 * 1024 * 1024
+
+function cancelBody(body: { cancel(reason?: unknown): Promise<unknown> } | null | undefined): void {
+  if (!body) return
+  try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation errors. */ }
+}
+
 /** Request one preset-model PCM16 stream and deliver each decoded SSE audio payload in order. */
 export async function streamPcmAudio(text: string, signal: AbortSignal, consume: PcmChunkConsumer, selection?: TtsSelection): Promise<void> {
   if (signal.aborted) {
@@ -19,15 +26,20 @@ export async function streamPcmAudio(text: string, signal: AbortSignal, consume:
     signal,
   })
   if (signal.aborted) {
+    cancelBody(response.body)
     return
   }
-  if (!response.ok) throw new Error(`stream-request-${response.status}`)
+  if (!response.ok) {
+    cancelBody(response.body)
+    throw new Error(`stream-request-${response.status}`)
+  }
   if (response.body === null) throw new Error('stream-response-empty')
 
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
   const records = new SseRecordBuffer()
   let receivedPcm = false
+  let completed = false
   const consumeEvents = async (events: string[]): Promise<void> => {
     for (const event of events) {
       if (signal.aborted) return
@@ -41,15 +53,20 @@ export async function streamPcmAudio(text: string, signal: AbortSignal, consume:
   try {
     while (!signal.aborted) {
       const result = await reader.read()
-      if (result.done || signal.aborted) break
-      await consumeEvents(records.append(decoder.decode(result.value, { stream: true })))
+      if (result.done) { completed = true; break }
+      if (signal.aborted) break
+      const chunk = decoder.decode(result.value, { stream: true })
+      if (records.pendingLength + chunk.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit')
+      await consumeEvents(records.append(chunk))
     }
     const trailing = decoder.decode()
     if (!signal.aborted) {
+      if (records.pendingLength + trailing.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit')
       await consumeEvents(records.append(trailing))
       await consumeEvents(records.finish())
     }
   } finally {
+    if (!completed) cancelBody(reader)
     reader.releaseLock()
   }
 

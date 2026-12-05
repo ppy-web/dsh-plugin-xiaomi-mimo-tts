@@ -10,7 +10,7 @@ export type { WhalePersona, WhaleSettings } from '../types/whale.js'
 const messages = (language: string) => JSON.parse(readFileSync(new URL(`./locale/qqbot/${language}.json`, import.meta.resolve('dsh-xiaomi-tts/package.json')), 'utf8')).config
 
 /** QQ Whale Girl configuration fields backed by the qqbot locale bundle. */
-export function whaleConfigFields(_component: 'qqbot' = 'qqbot') {
+export function whaleConfigFields() {
   const zh = messages('zh'), en = messages('en')
   const Persona = z.object({
     name: z.string().min(1).max(WHALE_PERSONA_LIMITS.name).default(DEFAULT_WHALE_PERSONA.name),

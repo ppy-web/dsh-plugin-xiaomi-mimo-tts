@@ -6,6 +6,7 @@ import fc from 'fast-check'
 import { resolveTtsSettings } from '../lib/shared.js'
 import { createTestProvider } from './helpers/external-provider.mjs'
 import { loadClientModule } from './helpers/client-modules.mjs'
+import { listenLoopback } from './helpers/loopback.mjs'
 
 const { HostSpeechService } = await loadClientModule('src/host/speech-service.ts')
 const { registerEngineRoutes } = await loadClientModule('src/host/engine-routes.ts')
@@ -124,7 +125,7 @@ test('external selection routes reject cross-origin and stale writes, then unreg
     if (route) void route.handler(req, res)
     else { res.statusCode = 404; res.end() }
   })
-  server.listen(0, '127.0.0.1'); await once(server, 'listening')
+  await listenLoopback(server)
   const origin = `http://127.0.0.1:${server.address().port}`
   const post = (body, headers = { origin }) => fetch(origin + '/plugins/xiaomi-mimo-tts/engine-selection', {
     method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
@@ -172,7 +173,7 @@ test('desktop selection writes require the marker and reject cross-origin browse
     if (route) void route.handler(req, res)
     else { res.statusCode = 404; res.end() }
   })
-  server.listen(0, '127.0.0.1'); await once(server, 'listening')
+  await listenLoopback(server)
   const origin = `http://127.0.0.1:${server.address().port}`
   const nativeFetch = globalThis.fetch
   try {

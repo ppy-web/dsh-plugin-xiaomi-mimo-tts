@@ -181,3 +181,57 @@ test('two-segment live playback neither repeats the opening nor speaks a third s
     assert.equal(spoken, '甲'.repeat(DEFAULT_TTS_SEGMENT_CHARACTERS) + '乙'.repeat(40))
   })
 })
+
+test('finishing a stopped turn does not hijack messageId while playing another completed message', async () => {
+  const statuses = []
+  let resolveSecond
+  let call = 0
+  await withBrowserPlayback(async () => {
+    const live = new LiveSpeechController()
+    live.setStateChangeListener((sessionId, messageId, status) => statuses.push({ sessionId, messageId, status }))
+    live.activateSession('session')
+    try {
+      const longText = '甲'.repeat(DEFAULT_TTS_SEGMENT_CHARACTERS) + '。'
+      live.observe('session', 1, 0, longText)
+      await settle()
+      assert.equal(live.stop('session'), true)
+      live.playCompleted('session', 'msg-0', '旧消息内容。')
+      await settle()
+      assert.equal(statuses.at(-1)?.messageId, 'msg-0')
+      live.finish('session', { turn: 1, step: 0, messageId: 'msg-1', text: longText })
+      assert.equal(statuses.at(-1)?.messageId, 'msg-0')
+      assert.equal(live.hasHandled('session', { turn: 1, step: 0 }), true)
+      resolveSecond?.(new Response(pcmEvent()))
+      await settle()
+    } finally { await live.dispose() }
+  }, {
+    endPcm: false,
+    fetch: () => {
+      call += 1
+      if (call === 1) return Promise.resolve(new Response(pcmEvent()))
+      return new Promise(resolve => { resolveSecond = resolve })
+    },
+  })
+})
+
+test('resetting live speech emits idle for the previously bound messageId before clearing it', async () => {
+  const statuses = []
+  let pending
+  await withBrowserPlayback(async () => {
+    const live = new LiveSpeechController()
+    live.setStateChangeListener((sessionId, messageId, status) => statuses.push({ sessionId, messageId, status }))
+    live.activateSession('session')
+    try {
+      live.playCompleted('session', 'msg-old', '等待中的消息。')
+      await settle()
+      assert.deepEqual(statuses.at(-1), { sessionId: 'session', messageId: 'msg-old', status: 'loading' })
+      live.observe('session', 2, 0, '新一轮开始。')
+      assert.deepEqual(statuses.at(-1), { sessionId: 'session', messageId: 'msg-old', status: 'idle' })
+      pending?.(new Response(pcmEvent()))
+      await settle()
+    } finally { await live.dispose() }
+  }, {
+    endPcm: false,
+    fetch: () => new Promise(resolve => { pending = resolve }),
+  })
+})

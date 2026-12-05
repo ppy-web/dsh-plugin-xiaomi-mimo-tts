@@ -311,6 +311,8 @@ export const AuraField = ({
 
   const { frameRef } = useOrbAnimator(hostRef, { state, levelRef, speed, paused, onFrame });
   const drawRef = useRef(onFrame);
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
 
   useEffect(() => {
     drawRef.current = onFrame;
@@ -328,7 +330,7 @@ export const AuraField = ({
     const { gl, program, dropResources } = setup;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const px = Math.max(1, Math.round(size * dpr));
+    const px = Math.max(1, Math.round(sizeRef.current * dpr));
     canvas.width = px;
     canvas.height = px;
     gl.viewport(0, 0, px, px);
@@ -359,8 +361,24 @@ export const AuraField = ({
       glRef.current = null;
       gl.deleteBuffer(buffer);
       dropResources();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      queueMicrotask(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     };
+  }, [showCanvas, frameRef]);
+
+  useEffect(() => {
+    if (!showCanvas) return;
+    const canvas = canvasRef.current;
+    const handle = glRef.current;
+    if (!canvas || !handle) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const px = Math.max(1, Math.round(size * dpr));
+    canvas.width = px;
+    canvas.height = px;
+    handle.gl.viewport(0, 0, px, px);
+    handle.gl.uniform1f(handle.loc.uRes, px);
+    drawRef.current(frameRef.current);
   }, [size, showCanvas, frameRef]);
 
   useEffect(() => {

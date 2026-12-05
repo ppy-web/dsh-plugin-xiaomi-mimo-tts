@@ -50,3 +50,15 @@ test('cloud search results follow the active provider and model', () => {
   assert.ok(!search('音色设计', zh, { provider: 'breeze' }).unavailable.some(item => item.id === 'voiceDesign'))
   assert.ok(search('模型选择', zh, { provider: 'breeze', externalName: 'External' }).visible.has('model'))
 })
+
+test('holo cards search matches only holoCards and is excluded in minimal mode', () => {
+  for (const [query, dictionary] of [['全息闪卡', zh], ['Holo cards', en]]) {
+    const standard = search(query, dictionary)
+    assert.ok(standard.visible.has('holoCards'))
+    assert.equal(standard.visible.has('avatarStyle'), false)
+    assert.equal(standard.visible.has('settings.readingCaptions'), false)
+    assert.equal(standard.visible.has('settings.audioResponse'), false)
+    const minimal = search(query, dictionary, { minimal: true })
+    assert.equal(minimal.visible.size, 0)
+  }
+})

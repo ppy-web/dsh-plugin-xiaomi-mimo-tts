@@ -32,7 +32,6 @@ module.exports = function buildWhalePersona(root, options = {}) {
   const memes = loadWhaleMemes(directory)
   if (memes.length === 0) return skill
   const instructions = readFileSync(join(directory, 'meme-instructions.md'), 'utf8').trimEnd()
-    .replace('{{meme_directory}}', () => join(directory, 'meme').replace(/\\/g, '/'))
   const rows = memes.map(({ id, label }) => `${id} ${label}`)
   return `${skill}\n\n${instructions}\n\n${rows.join('\n')}\n`
 }

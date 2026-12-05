@@ -41,13 +41,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) and (any-hover: hover) and (any-pointer: fine) {
-  .xmimo-tts-character-toggle:hover>input:not(:disabled)+.xmimo-tts-character-control::before,
-  .xmimo-tts-provider-toggle:hover:not(:disabled)>.xmimo-tts-character-control::before {
+  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::before,
+  .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::before {
     opacity: var(--xmimo-holo-strength)
   }
 
-  .xmimo-tts-character-toggle:hover>input:not(:disabled)+.xmimo-tts-character-control::after,
-  .xmimo-tts-provider-toggle:hover:not(:disabled)>.xmimo-tts-character-control::after {
+  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::after,
+  .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::after {
     opacity: .8
   }
 }

@@ -95,9 +95,10 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     if (!isMainSession) return
     if (previousSelection.current !== selectionKey) {
       previousSelection.current = selectionKey
-      const previousTurn = active.current?.turn
+      const previousTurn = active.current?.turn ?? (observedTurn.sessionId === sessionId ? observedTurn.turn : null) ?? turn?.turn
       speech.cancel()
-      if (previousTurn !== undefined) { live.blockTurn(sessionId, previousTurn); local.blockTurn(sessionId, previousTurn) }
+      playback.resetAutomaticPlayback()
+      if (previousTurn !== undefined && previousTurn !== null) { live.blockTurn(sessionId, previousTurn); local.blockTurn(sessionId, previousTurn) }
       active.current = null
       if (runningSnapshot) runArmed.current = false
     }
@@ -120,9 +121,10 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     automaticReading.observe(sessionId, runningSnapshot)
     if (!automaticReading.allowed(sessionId)) runArmed.current = false
     const realtimeSpeechEnabled = engineCanRequest() && engineSupportsRealtime(resolvedSettings)
-    playback.observeSession(sessionId, ownsAudio && automaticAudioFocus.canPlay() && runningSnapshot && runArmed.current, latestMessageId,
+    playback.observeSession(sessionId, runningSnapshot, latestMessageId,
       attachedMidRun.current, { chat: turn?.turn ?? null, observed: observedTurn.sessionId === sessionId ? observedTurn.turn : null,
-        duringRun: observedTurn.sessionId === sessionId && observedTurn.duringRun })
+        duringRun: observedTurn.sessionId === sessionId && observedTurn.duringRun,
+        armed: ownsAudio && automaticAudioFocus.canPlay() && runArmed.current })
     if (!runningSnapshot && turn?.end && turn.end.data.reason.kind !== 'completed') {
       automaticReading.stopAutomatic(() => speech.cancel())
       active.current = null

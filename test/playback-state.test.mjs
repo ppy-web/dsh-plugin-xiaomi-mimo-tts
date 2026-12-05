@@ -46,7 +46,7 @@ test('clicking PCM pause silences output before the browser suspends playback', 
     } finally { finishSuspend?.(); await live.dispose(); playback.dispose() }
   }, { fetch: request => new Response(new ReadableStream({ start(controller) {
     stream = controller
-    request.signal.addEventListener('abort', () => controller.close(), { once: true })
+    request.signal.addEventListener('abort', () => { try { controller.close() } catch { /* Stream may already be canceled. */ } }, { once: true })
   } })) })
 })
 
@@ -112,7 +112,7 @@ test('PCM chunks arriving while paused retain paused state and can resume', asyn
     } finally { await live.dispose(); playback.dispose() }
   }, { fetch: request => new Response(new ReadableStream({ start(controller) {
     stream = controller
-    request.signal.addEventListener('abort', () => controller.close(), { once: true })
+    request.signal.addEventListener('abort', () => { try { controller.close() } catch { /* Stream may already be canceled. */ } }, { once: true })
   } })) })
 })
 
@@ -182,7 +182,7 @@ test('paused PCM buffer overflow stops playback and exposes an error', async () 
     } finally { await live.dispose(); playback.dispose() }
   }, { fetch: request => new Response(new ReadableStream({ start(controller) {
     stream = controller
-    request.signal.addEventListener('abort', () => controller.close(), { once: true })
+    request.signal.addEventListener('abort', () => { try { controller.close() } catch { /* Stream may already be canceled. */ } }, { once: true })
   } })) })
 })
 

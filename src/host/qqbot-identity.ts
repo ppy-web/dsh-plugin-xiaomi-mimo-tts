@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -52,12 +52,28 @@ export class QqIdentityReader {
     return this.cached
   }
   private async readMappingOnce(signal?: AbortSignal): Promise<CachedIdentityMapping> {
-    const info = await stat(this.path)
+    await using file = await open(this.path, 'r')
+    signal?.throwIfAborted()
+    const info = await file.stat()
     signal?.throwIfAborted()
     if (info.size > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
-    const data = await readFile(this.path, { signal })
+    let bytes = Buffer.allocUnsafe(Math.min(MAX_MAPPING_BYTES + 1, Math.max(INITIAL_READ_BYTES, info.size + 1)))
+    let length = 0
+    for (;;) {
+      signal?.throwIfAborted()
+      const { bytesRead } = await file.read(bytes, length, bytes.length - length, null)
+      if (bytesRead === 0) break
+      length += bytesRead
+      if (length > MAX_MAPPING_BYTES) throw new Error('oversized mapping')
+      if (length === bytes.length) {
+        const grown = Buffer.allocUnsafe(Math.min(MAX_MAPPING_BYTES + 1, bytes.length * 2))
+        bytes.copy(grown, 0, 0, length)
+        bytes = grown
+      }
+    }
     signal?.throwIfAborted()
-    return this.cached?.source.equals(data) ? this.cached : this.parseMapping(data)
+    const data = bytes.subarray(0, length)
+    return this.cached?.source.equals(data) ? this.cached : this.parseMapping(Buffer.from(data))
   }
   private conversation(mapping: CachedIdentityMapping, sessionId: string): QqConversation {
     const matched = mapping.sessions.get(sessionId)
@@ -66,8 +82,10 @@ export class QqIdentityReader {
   }
   private readMappingSync(): CachedIdentityMapping {
     const fd = openSync(this.path, 'r')
+    let succeeded = false
+    let length = 0
     try {
-      let bytes = this.scratch, length = 0
+      let bytes = this.scratch
       for (;;) {
         const count = readSync(fd, bytes, length, bytes.length - length, null)
         if (count === 0) break
@@ -83,9 +101,14 @@ export class QqIdentityReader {
       }
       const data = bytes.subarray(0, length)
       const mapping = this.cached?.source.equals(data) ? this.cached : this.parseMapping(Buffer.from(data))
-      if (bytes.length > 64 * 1024 && length < bytes.length / 4) this.scratch = Buffer.allocUnsafe(Math.max(INITIAL_READ_BYTES, length + 1))
+      succeeded = true
       return mapping
-    } finally { closeSync(fd) }
+    } finally {
+      closeSync(fd)
+      if (this.scratch.length > 64 * 1024 && (!succeeded || length < this.scratch.length / 4)) {
+        this.scratch = Buffer.allocUnsafe(succeeded ? Math.max(INITIAL_READ_BYTES, length + 1) : INITIAL_READ_BYTES)
+      }
+    }
   }
   /** The model captures tools synchronously when it claims an input. */
   inspectSync(sessionId: string): QqConversation {

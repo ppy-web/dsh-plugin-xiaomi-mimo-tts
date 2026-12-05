@@ -90,11 +90,15 @@ export abstract class SpeechController {
     if (this.sessionId !== sessionId) return
     const key = `${sessionId}:${final.turn}:${final.step}`
     if (this.blockedTurn === `${sessionId}:${final.turn}` || this.manuallyStoppedTurns.has(`${sessionId}:${final.turn}`)) {
-      this.playbackRevision += 1
-      const revision = this.playbackRevision, generation = this.playbackGeneration()
-      this.messageId = final.messageId
-      this.reportStatus()
-      if (this.ownsPlayback(revision, generation)) this.handled.add(key)
+      if (this.active !== null && `${this.active.sessionId}:${this.active.turn}:${this.active.step}` === key) {
+        this.playbackRevision += 1
+        const revision = this.playbackRevision, generation = this.playbackGeneration()
+        this.messageId = final.messageId
+        this.reportStatus()
+        if (this.ownsPlayback(revision, generation)) this.handled.add(key)
+      } else {
+        this.handled.add(key)
+      }
       return
     }
     if (this.sessionId !== sessionId || this.active === null || `${this.active.sessionId}:${this.active.turn}:${this.active.step}` !== key) return

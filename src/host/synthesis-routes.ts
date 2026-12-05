@@ -4,7 +4,7 @@ import WebSocket, { WebSocketServer } from 'ws'
 import { TTS_ROUTE, TTS_STREAM_ROUTE, TTS_DUPLEX_ROUTE } from '../constants.js'
 import { prepareTtsText, resolveTtsSettings } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
-import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
+import { json, methodAllowed, readJsonBody, sameOriginRequest, isJsonContentType, cancelResponseBody } from './http.js'
 import type { SynthesizeBody } from './synthesis.js'
 import type { SpeechProviderId, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
 import { synthesisOptions, validateSynthesisSettings, completeAudioFormat, CompleteAudioResponseError } from './validation.js'
@@ -49,7 +49,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
     const remove = ctx.webServer.register({
       kind: 'exact', path: stream ? TTS_STREAM_ROUTE : TTS_ROUTE,
       async handler(req, res) {
-        if (req.method !== 'POST') { res.setHeader('allow', 'POST'); json(res, 405, { error: 'method-not-allowed' }); return }
+        if (!methodAllowed(req, res, ['POST'])) return
         if (!sameOriginRequest(req, true)) { json(res, 403, { error: 'cross-origin-denied' }); return }
         if (!isJsonContentType(req)) { json(res, 415, { error: 'unsupported-media-type' }); return }
         let settings = resolveTtsSettings(current())
@@ -98,7 +98,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
         settings = prepared.settings
         const text = prepared.text
         if (!stream && body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
-        if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(), settings.requestTimeoutMs)
+        if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
         if (stream) {
           const begin = () => {
             res.statusCode = 200
@@ -126,17 +126,19 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               for await (const chunk of evenPcmChunks(upstream.body!)) {
                 forward(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: chunk.toString('base64') } } }] })}\n\n`)
               }
+              forward('data: [DONE]\n\n')
             } else {
               const upstream = await streamXiaomi(settings, text, controller.signal)
               begin()
               const reader = upstream.body!.getReader()
+              let completed = false
               try {
                 while (!controller.signal.aborted) {
                   const chunk = await reader.read()
-                  if (chunk.done) break
+                  if (chunk.done) { completed = true; break }
                   forward(chunk.value)
                 }
-              } finally { if (!controller.signal.aborted) controller.abort(); reader.releaseLock() }
+              } finally { if (!completed) cancelResponseBody(reader); reader.releaseLock() }
             }
           }
           if (!res.destroyed) res.end()

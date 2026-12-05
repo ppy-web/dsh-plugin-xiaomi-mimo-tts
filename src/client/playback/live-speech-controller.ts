@@ -190,7 +190,10 @@ export class LiveSpeechController extends SpeechController {
     const generation = this.streamGeneration
     const transition = ++this.pauseTransition
     try {
-      if (this.audioBusy) this.musicFocus.acquire()
+      if (this.audioBusy) {
+        this.musicFocus.acquire()
+        if (this.sessionId !== sessionId || generation !== this.streamGeneration || transition !== this.pauseTransition) return false
+      }
       await this.audio.resume()
       if (this.sessionId !== sessionId || generation !== this.streamGeneration || transition !== this.pauseTransition) return false
       this.setStatus('playing')
@@ -261,9 +264,10 @@ export class LiveSpeechController extends SpeechController {
     if (generation === null) return false
     this.audio.stop()
     if (!this.ownsPlayback(revision, generation)) return false
+    this.setStatus('idle')
+    if (!this.ownsPlayback(revision, generation)) return false
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
     this.beginSegment(next, false)
-    this.setStatus('idle')
     return this.ownsPlayback(revision, generation)
   }
 

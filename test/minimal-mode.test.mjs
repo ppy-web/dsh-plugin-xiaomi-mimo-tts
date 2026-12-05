@@ -117,7 +117,10 @@ test('generated blocked writes keep minimal mode usable until storage recovers',
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => { if (blocked) throw new Error('storage blocked'); values.set(key, value) },
   })
-  const actions = fc.array(fc.record({ block: fc.boolean(), value: fc.boolean() }), { maxLength: 60 })
+  const actions = fc.array(fc.oneof(
+    fc.record({ kind: fc.constant('write'), block: fc.boolean(), value: fc.boolean() }),
+    fc.record({ kind: fc.constant('storage'), value: fc.boolean() }),
+  ), { maxLength: 60 })
   fc.assert(fc.property(actions, steps => {
     blocked = false
     mode.writeMinimalMode(false)
@@ -125,12 +128,23 @@ test('generated blocked writes keep minimal mode usable until storage recovers',
     const expected = []
     const unsubscribe = mode.subscribeMinimalMode(() => observed.push(mode.readMinimalMode()))
     let current = false
+    let inFallback = false
     try {
       for (const step of steps) {
-        blocked = step.block
-        mode.writeMinimalMode(step.value)
-        if (current !== step.value) expected.push(step.value)
-        current = step.value
+        if (step.kind === 'write') {
+          blocked = step.block
+          mode.writeMinimalMode(step.value)
+          inFallback = step.block
+          if (current !== step.value) expected.push(step.value)
+          current = step.value
+        } else {
+          values.set(mode.MINIMAL_MODE_STORAGE_KEY, String(step.value))
+          for (const listener of [...mode.listeners]) listener({ key: mode.MINIMAL_MODE_STORAGE_KEY })
+          if (!inFallback) {
+            if (current !== step.value) expected.push(step.value)
+            current = step.value
+          }
+        }
         assert.equal(mode.readMinimalMode(), current)
         assert.deepEqual(observed, expected)
       }

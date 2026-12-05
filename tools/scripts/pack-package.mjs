@@ -5,15 +5,19 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)))
 const { files, scripts: _scripts, publishConfig, ...manifest } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const { directory, linkDirectory: _linkDirectory, ...publishedConfig } = publishConfig
+const outIndex = process.argv.indexOf('--out')
+const customOut = outIndex >= 0 ? process.argv[outIndex + 1] : undefined
 const output = resolve(root, 'output')
-const destination = resolve(root, directory)
-const subdirectory = relative(output, destination)
-if (!subdirectory || isAbsolute(subdirectory) || subdirectory === '..' || subdirectory.startsWith(`..${sep}`)) {
-  throw new Error('Package staging directory must be inside output')
-}
-for (let path = destination; relative(root, path); path = dirname(path)) {
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    throw new Error('Package staging directory cannot traverse a symbolic link')
+const destination = customOut ? resolve(customOut) : resolve(root, directory)
+if (!customOut) {
+  const subdirectory = relative(output, destination)
+  if (!subdirectory || isAbsolute(subdirectory) || subdirectory === '..' || subdirectory.startsWith(`..${sep}`)) {
+    throw new Error('Package staging directory must be inside output')
+  }
+  for (let path = destination; relative(root, path); path = dirname(path)) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error('Package staging directory cannot traverse a symbolic link')
+    }
   }
 }
 rmSync(destination, { recursive: true, force: true })

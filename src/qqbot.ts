@@ -27,7 +27,7 @@ export { DEFAULT_WHALE_PERSONA } from './types/whale.js'
 
 export const name = 'speech-delivery-qqbot'
 export const inject = ['speechSynthesis', 'tools', 'agentPresets']
-export const Config: z<WhaleConfig> = z.object(whaleConfigFields('qqbot'))
+export const Config: z<WhaleConfig> = z.object(whaleConfigFields())
 export type Config = WhaleConfig
 
 declare module '@deepseek-ai/cordis' {

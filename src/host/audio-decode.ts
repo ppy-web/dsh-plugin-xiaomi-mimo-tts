@@ -4,35 +4,19 @@ import type { XiaomiAudioResponse } from './synthesis.js'
 import type { CompleteAudioFormat } from './validation.js'
 import { CompleteAudioResponseError } from './validation.js'
 import { strictBase64DecodedLength } from '../utils/index.js'
+import { enforceContentLengthLimit, readLimitedResponseBytes } from './http.js'
 
 export async function readLimitedXiaomiResponse(response: Response, limit: number, controller: AbortController): Promise<XiaomiAudioResponse | undefined> {
-  const contentLength = response.headers.get('content-length')
-  if (contentLength !== null && /^\d+$/u.test(contentLength) && Number(contentLength) > limit) {
+  const limitError = () => {
     controller.abort()
-    throw new CompleteAudioResponseError('xiaomi-response-too-large')
+    return new CompleteAudioResponseError('xiaomi-response-too-large')
   }
+  enforceContentLengthLimit(response, limit, limitError)
   if (response.body === null) return undefined
-
-  const reader = response.body.getReader()
-  const chunks: Buffer[] = []
-  let size = 0
+  const bytes = await readLimitedResponseBytes(response, limit, limitError)
+  if (bytes.length === 0) return undefined
   try {
-    while (true) {
-      const chunk = await reader.read()
-      if (chunk.done) break
-      size += chunk.value.byteLength
-      if (size > limit) {
-        controller.abort()
-        throw new CompleteAudioResponseError('xiaomi-response-too-large')
-      }
-      chunks.push(Buffer.from(chunk.value))
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  if (chunks.length === 0) return undefined
-  try {
-    return JSON.parse(Buffer.concat(chunks, size).toString('utf8')) as XiaomiAudioResponse
+    return JSON.parse(bytes.toString('utf8')) as XiaomiAudioResponse
   } catch {
     return undefined
   }

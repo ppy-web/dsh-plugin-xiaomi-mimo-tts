@@ -230,3 +230,21 @@ test('a later turn observed during one continuously running session survives coa
     } finally { playback.dispose() }
   }), { seed: 0x2a31ce3, numRuns: 250 })
 })
+
+test('disarming automatic playback mid-run does not promote the active turn into completed automatic playback', () => {
+  fc.assert(fc.property(identifierPart, identifierPart, identifierPart, (session, blockedMsg, nextMsg) => {
+    const playback = new PlaybackController()
+    try {
+      playback.activateSession(session)
+      playback.observeSession(session, true, null, false, { chat: 1, observed: 1, armed: true })
+      // User switches provider/voice mid-run before completion.
+      playback.observeSession(session, true, null, false, { chat: 1, observed: 1, armed: false })
+      playback.observeSession(session, false, blockedMsg, false, { chat: 1, observed: 1, armed: true })
+      assert.equal(playback.claimAutomaticPlayback(session, blockedMsg), false)
+      // A subsequent normal turn still plays automatically.
+      playback.observeSession(session, true, blockedMsg, false, { chat: 1, observed: 2, armed: true })
+      playback.observeSession(session, false, nextMsg, false, { chat: 2, observed: 2, armed: true })
+      assert.equal(playback.claimAutomaticPlayback(session, nextMsg), true)
+    } finally { playback.dispose() }
+  }), { seed: 0x2a31ce4, numRuns: 200 })
+})

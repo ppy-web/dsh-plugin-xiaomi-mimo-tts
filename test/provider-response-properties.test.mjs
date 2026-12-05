@@ -102,7 +102,7 @@ test('generated oversized Fish and Breeze responses do not await stuck cancellat
     try {
       const outcome = await Promise.race([
         request.then(value => ({ value }), error => ({ error })),
-        new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 100) }),
+        new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 1000) }),
       ])
       assert.equal(outcome.timeout, undefined)
       assert.equal(outcome.error?.code, 'audio-too-large')

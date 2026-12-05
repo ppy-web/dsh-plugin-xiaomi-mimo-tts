@@ -25,6 +25,7 @@ export interface AutomaticTurnObservation {
   chat: number | null
   observed: number | null
   duringRun?: boolean
+  armed?: boolean
 }
 
 export class PlaybackController {
@@ -137,8 +138,16 @@ export class PlaybackController {
 
   observeSession(sessionId: string, running: boolean, latestMessageId: string | null, attachedMidRun: boolean, turns: AutomaticTurnObservation): void {
     if (this.activeSessionId !== sessionId) return
-    const { chat, observed } = turns
+    const { chat, observed, armed = true } = turns
     if (observed !== null && (this.seenTurn === null || observed > this.seenTurn)) this.seenTurn = observed
+    if (!armed) {
+      this.liveSessions.delete(sessionId)
+      this.completedSessions.delete(sessionId)
+      this.completedMessages.delete(sessionId)
+      if (observed !== null) this.rememberFinishedTurn(observed)
+      this.runTurn = null
+      return
+    }
     if (running) {
       if (!this.liveSessions.has(sessionId)) {
         this.runFloor = this.finishedTurn
@@ -267,6 +276,7 @@ export class PlaybackController {
           onStarted: audio => {
             if (generation !== this.generation || this.activeSessionId !== sessionId) return
             this.musicFocus.acquire()
+            if (generation !== this.generation || this.activeSessionId !== sessionId) return
             audioStarted = true
             this.captions?.show(this, sessionId, readingCaptionText(segments[index]!, this.selection), mediaCaptionTiming(audio))
             this.publish({ sessionId, messageId, source: 'segmented', status: 'playing', error: null })
@@ -312,12 +322,13 @@ export class PlaybackController {
       if (audio.paused) {
         try {
           await audio.play()
-          if (generation !== this.generation || this.activeSessionId !== sessionId || this.current?.audio !== audio) return
-          if (!audio.paused) this.musicFocus.acquire()
+          if (generation !== this.generation || this.playbackOperation !== operation || this.activeSessionId !== sessionId || this.current?.audio !== audio || audio.paused) return
+          this.musicFocus.acquire()
+          if (generation !== this.generation || this.playbackOperation !== operation || this.activeSessionId !== sessionId || this.current?.audio !== audio || audio.paused) return
           this.captions?.show(this, sessionId, this.current.caption, mediaCaptionTiming(audio))
           this.publish({ sessionId, messageId, source: 'complete', status: 'playing', error: null })
         } catch {
-          if (generation !== this.generation || this.activeSessionId !== sessionId || this.current?.audio !== audio) return
+          if (generation !== this.generation || this.playbackOperation !== operation || this.activeSessionId !== sessionId || this.current?.audio !== audio) return
           this.publish({ sessionId, messageId, source: 'complete', status: 'paused', error: automatic ? 'autoplay-blocked' : 'play-failed' })
         }
       } else {
@@ -401,7 +412,10 @@ export class PlaybackController {
       try {
         await audio.play()
         if (generation !== this.generation || this.activeSessionId !== sessionId || this.current?.audio !== audio) return
-        if (!audio.paused) this.musicFocus.acquire()
+        if (!audio.paused) {
+          this.musicFocus.acquire()
+          if (generation !== this.generation || this.activeSessionId !== sessionId || this.current?.audio !== audio) return
+        }
         this.captions?.show(this, sessionId, current.caption, mediaCaptionTiming(audio))
         this.publish({ sessionId, messageId, source: 'complete', status: 'playing', error: null })
       } catch {
@@ -436,6 +450,8 @@ export class PlaybackController {
     this.liveSessions.clear()
     this.completedSessions.clear()
     this.completedMessages.clear()
+    this.attachedMidRun.clear()
+    this.automaticallyPlayed.clear()
     this.finishedTurn = this.runFloor = this.runTurn = this.seenTurn = null
     this.activeSessionId = null
     this.listeners.clear()

@@ -128,7 +128,7 @@ export function SoundEffectsPanel({
     className="xmimo-tts-settings-module xmimo-tts-sound-effects xmimo-ui-module"
     title={<span className="xmimo-ui-module-title"><RiDiscLine size={14} aria-hidden="true" focusable="false" /><span>{t(minimal ? 'settings.soundEffectsTitle' : 'settings.personalizationTitle')}</span><span className="xmimo-ui-module-subtitle">{t(minimal ? 'settings.soundEffectsSubtitle' : 'settings.personalizationSubtitle')}</span></span>}
     ariaLabel={t(minimal ? 'settings.soundEffectsTitle' : 'settings.personalizationTitle')}
-    searchGroups={minimal ? ['sound', 'portraits'] : ['sound', 'portraits']}
+    searchGroups={['sound', 'portraits']}
     summary={<span className="xmimo-tts-sound-summary xmimo-ui-summary">
       {!minimal && showHoloCards ? <span>{t('settings.holoCardsTitle')}</span> : null}
       {showAvatarStyle ? <span>{t('settings.avatarStyle')}</span> : null}

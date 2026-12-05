@@ -71,7 +71,7 @@ export class PassportSession {
     try { preset = await this.ctx.agentPresets.resolve(identity?.preset || this.preset || undefined) }
     catch { throw new Error('passport-preset-unavailable') }
     if (preset.broken) throw new Error('passport-preset-unavailable')
-    if (identity && this.preset && this.preset !== defaults.agentPreset && this.preset !== preset.id) throw new Error('passport-preset-changed')
+    if (identity && this.preset && this.preset !== preset.id) throw new Error('passport-preset-changed')
     await using lease = await this.ctx.agentPresets.acquireScope(preset.id)
     void lease
     const options = {

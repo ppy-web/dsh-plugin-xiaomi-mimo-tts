@@ -43,10 +43,21 @@ export class ObservedTurns implements SnapshotSource<ObservedTurn> {
       this.publish(null, null)
       if (stopped || token !== generation) return
       if (id === undefined) return
-      if (binding === undefined) { retry = setTimeout(refresh, 200); return }
+      if (binding === undefined) {
+        const info = sessions.retainInfo(id)
+        const offPending = info.subscribe(refresh)
+        stopBinding = offPending
+        retry = setTimeout(refresh, 25)
+        return
+      }
       const info = sessions.retainInfo(id)
       let openTurn: ReturnType<typeof ctx.uiConversation.binding>['openTurn']
-      try { openTurn = ctx.uiConversation.binding(binding).openTurn } catch { retry = setTimeout(refresh, 200); return }
+      try { openTurn = ctx.uiConversation.binding(binding).openTurn } catch {
+        const offPending = info.subscribe(refresh)
+        stopBinding = offPending
+        retry = setTimeout(refresh, 25)
+        return
+      }
       let following = false
       let highest: number | undefined
       let stopTurn = (): void => {}

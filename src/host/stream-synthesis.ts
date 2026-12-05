@@ -31,7 +31,7 @@ export async function streamSynthesis(settings: ResolvedTtsSettings, text: strin
   }
   const response = await streamXiaomi(settings, text, signal)
   if (!response.body) throw new TtsProviderError('stream-response-empty')
-  await consumeXiaomiSse(response.body, settings.maxPausedPcmBytes, consume)
+  await consumeXiaomiSse(response.body, settings.maxPausedPcmBytes, consume, signal)
 }
 
 /** Decode one Xiaomi SSE response and release its reader on all paths. */
@@ -39,15 +39,18 @@ export async function consumeXiaomiSse(body: { getReader(): {
   read(): Promise<{ done?: boolean; value?: Uint8Array }>
   cancel(reason?: unknown): Promise<unknown>
   releaseLock(): void
-} }, maxPcmBytes: number, consume: (bytes: Uint8Array) => void | Promise<void>): Promise<void> {
+} }, maxPcmBytes: number, consume: (bytes: Uint8Array) => void | Promise<void>, signal?: AbortSignal): Promise<void> {
   const reader = body.getReader(), decoder = new TextDecoder()
   const buffer = new SseRecordBuffer()
   let ended = false, received = false
   const records = async (events: string[]) => {
     for (const event of events) {
+      signal?.throwIfAborted()
       if (event === '[DONE]') { ended = true; continue }
       if (ended) throw new TtsProviderError('invalid-stream-response')
-      const value = JSON.parse(event) as { error?: unknown; choices?: { delta?: { audio?: { data?: unknown } } }[] }
+      let value: { error?: unknown; choices?: { delta?: { audio?: { data?: unknown } } }[] }
+      try { value = JSON.parse(event) as { error?: unknown; choices?: { delta?: { audio?: { data?: unknown } } }[] } }
+      catch { throw new TtsProviderError('invalid-stream-response') }
       if (value.error) throw new TtsProviderError('tts-upstream-error')
       const audio = value.choices?.[0]?.delta?.audio?.data
       if (typeof audio !== 'string' || !audio) continue

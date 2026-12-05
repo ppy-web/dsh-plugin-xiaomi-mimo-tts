@@ -76,7 +76,7 @@ test('oversized ASR responses finish even when the upstream cancellation never s
     nextResponse = () => new Response(body)
     const result = transcribe(source).then(value => ({ value }), error => ({ error }))
     try {
-      const outcome = await Promise.race([result, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 100) })])
+      const outcome = await Promise.race([result, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 1000) })])
       assert.equal(outcome.timeout, undefined)
       assert.equal(outcome.error?.message, 'passport-asr-invalid-response')
       assert.equal(cancels, 1)

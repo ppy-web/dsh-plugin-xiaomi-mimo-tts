@@ -1,5 +1,6 @@
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { BREEZE_TTS_MODEL } from '../types/providers.js'
+import { cancelResponseBody } from './http.js'
 import { checkedProviderStream, readProviderAudio } from './provider-response.js'
 import type { CompleteAudioFormat } from './validation.js'
 
@@ -45,10 +46,11 @@ export async function streamBreeze(settings: ResolvedTtsSettings, text: string, 
 export async function* evenPcmChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Buffer> {
   const reader = body.getReader()
   let pending: Buffer | null = null
+  let completed = false
   try {
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
+      if (done) { completed = true; break }
       if (value === undefined || value.byteLength === 0) continue
       let chunk: Buffer = pending === null ? Buffer.from(value) : Buffer.concat([pending, Buffer.from(value)])
       pending = null
@@ -60,6 +62,7 @@ export async function* evenPcmChunks(body: ReadableStream<Uint8Array>): AsyncGen
     }
     if (pending !== null) yield Buffer.from([pending[0]!, 0])
   } finally {
+    if (!completed) cancelResponseBody(reader)
     reader.releaseLock()
   }
 }

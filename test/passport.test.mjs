@@ -128,29 +128,33 @@ async function harness(t, overrides = {}) {
 }
 
 test('generated occupied ports are retried before Passport accepts HTTP requests', async () => {
-  await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 4 }), async collisions => {
-    const reserved = createServer()
-    await listenLoopback(reserved)
-    const port = reserved.address().port
-    const cleanups = [], attempts = []
-    try {
-      const run = await harness({ after: cleanup => cleanups.push(cleanup) }, {
-        portForAttempt: attempt => {
-          const candidate = attempt < collisions ? port : randomInt(49152, 65536)
-          attempts.push(candidate)
-          return candidate
-        },
-      })
-      const health = run.url.replace('ws:', 'http:').replace('/api/realtime', '/api/health')
-      assert.ok(attempts.length > collisions)
-      assert.ok(attempts.every(candidate => candidate >= 49152 && candidate <= 65535))
-      assert.equal((await fetch(health)).status, 401)
-      assert.equal((await fetch(health, { headers: { Authorization: `Bearer ${TOKEN}` } })).status, 200)
-    } finally {
-      for (const cleanup of cleanups) await cleanup()
-      await new Promise(resolve => reserved.close(resolve))
-    }
-  }), { seed: 0x6000, numRuns: 16 })
+  await fc.assert(fc.asyncProperty(
+    fc.integer({ min: 1, max: 4 }),
+    fc.array(fc.integer({ min: 49152, max: 65535 }), { minLength: 6, maxLength: 6 }),
+    async (collisions, candidates) => {
+      const reserved = createServer()
+      await listenLoopback(reserved)
+      const port = reserved.address().port
+      const cleanups = [], attempts = []
+      try {
+        const run = await harness({ after: cleanup => cleanups.push(cleanup) }, {
+          portForAttempt: attempt => {
+            const candidate = attempt < collisions ? port : candidates[(attempt - collisions) % candidates.length]
+            attempts.push(candidate)
+            return candidate
+          },
+        })
+        const health = run.url.replace('ws:', 'http:').replace('/api/realtime', '/api/health')
+        assert.ok(attempts.length > collisions)
+        assert.ok(attempts.every(candidate => candidate >= 49152 && candidate <= 65535))
+        assert.equal((await fetch(health)).status, 401)
+        assert.equal((await fetch(health, { headers: { Authorization: `Bearer ${TOKEN}` } })).status, 200)
+      } finally {
+        for (const cleanup of cleanups) await cleanup()
+        await new Promise(resolve => reserved.close(resolve))
+      }
+    },
+  ), { seed: 0x6000, numRuns: 16 })
 })
 
 test('a zero port still accepts a Passport WebSocket on its assigned address', async t => {

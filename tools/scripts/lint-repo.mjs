@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
@@ -58,13 +58,24 @@ export function checkTypeScriptStyle(root) {
     }
     const lines = text.split(/\r?\n/u)
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
+    const reportedSemicolons = new Set()
+    const endsWithEmptyBody = node => {
+      if (ts.isWhileStatement(node) || ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) || ts.isWithStatement(node)) {
+        return ts.isEmptyStatement(node.statement)
+      }
+      if (ts.isIfStatement(node)) {
+        return node.elseStatement ? ts.isEmptyStatement(node.elseStatement) : ts.isEmptyStatement(node.thenStatement)
+      }
+      return false
+    }
     const visit = node => {
-      if (ts.isStatement(node) && !ts.isBlock(node) && !ts.isEmptyStatement(node)) {
+      if (ts.isStatement(node) && !ts.isBlock(node) && !ts.isEmptyStatement(node) && !endsWithEmptyBody(node)) {
         const end = node.getEnd()
-        if (text[end - 1] === ';') {
+        if (text[end - 1] === ';' && !reportedSemicolons.has(end - 1)) {
           const { line, character } = sf.getLineAndCharacterOfPosition(end - 1)
-          const after = (lines[line] ?? '').slice(character + 1).trim()
+          const after = (lines[line] ?? '').slice(character + 1).replace(/\/\*[\s\S]*?\*\//gu, '').trim()
           if (after === '' || after.startsWith('//')) {
+            reportedSemicolons.add(end - 1)
             errors.push(`${rel}:${line + 1}: omit trailing semicolon`)
           }
         }
@@ -135,7 +146,9 @@ export function checkTestConventions(root) {
             : ''
         if (callee === 'readFile' || callee === 'readFileSync') {
           const argText = node.arguments[0]?.getText(sf) ?? ''
-          if (/['"`][^'"`]*\bsrc\//u.test(argText)) readsRawSrc = true
+          const touchesTemp = /\b(?:tmp|temp|sandbox|fixture|workDir|dir)\b/iu.test(argText)
+          const touchesSrc = /['"`](?:[^'"`]*[/\\])?src[/\\]/u.test(argText) || /,\s*['"`]src['"`]\s*,/u.test(argText)
+          if (touchesSrc && !touchesTemp) readsRawSrc = true
         }
       }
       ts.forEachChild(node, visit)
@@ -206,8 +219,10 @@ function matchesPackageFiles(files, target) {
   let included = false
   for (const raw of files) {
     const negated = raw.startsWith('!')
-    const pattern = (negated ? raw.slice(1) : raw).replace(/\/+$/u, '')
-    const hit = normalized === pattern || normalized.startsWith(`${pattern}/`)
+    const pattern = (negated ? raw.slice(1) : raw).replace(/^\.\//u, '').replace(/\/+$/u, '')
+    const hit = normalized === pattern
+      || normalized.startsWith(`${pattern}/`)
+      || (pattern.includes('*') && path.posix.matchesGlob(normalized, pattern))
     if (hit) included = !negated
   }
   return included
@@ -244,7 +259,7 @@ export function checkPackageContracts(root) {
   }
 
   const files = Array.isArray(pkg.files) ? pkg.files : []
-  if (files.some(entry => /^\.?\/?\.agents(?:\/|$)/u.test(entry.replace(/^!/u, '')))) {
+  if (files.some(entry => !entry.startsWith('!') && /^\.?\/?\.agents(?:\/|$)/u.test(entry))) {
     errors.push('package.json: files must not include .agents/')
   }
   if (!matchesPackageFiles(files, 'intro.md')) {
@@ -254,9 +269,12 @@ export function checkPackageContracts(root) {
   if (existsSync(introPath)) {
     const intro = readFileSync(introPath, 'utf8')
     for (const match of intro.matchAll(/!?\[[^\]]*\]\(([^)]+)\)|(?:src|href)="([^"]+)"/gu)) {
-      const target = match[1] ?? match[2]
+      const rawTarget = (match[1] ?? match[2] ?? '').trim()
+      const target = match[1] ? rawTarget.split(/\s+/u, 1)[0] : rawTarget
       if (!target || /^(?:[a-z]+:|#)/iu.test(target)) continue
-      const clean = decodeURIComponent(target.split('#', 1)[0])
+      const stripped = target.split(/[?#]/u, 1)[0]
+      let clean = stripped
+      try { clean = decodeURIComponent(stripped) } catch { /* Keep raw path if percent-encoding is malformed. */ }
       if (!existsSync(path.join(root, clean))) {
         errors.push(`intro.md: missing referenced local asset ${clean}`)
       } else if (!matchesPackageFiles(files, clean)) {
@@ -311,7 +329,15 @@ export function lintRepo(root) {
   ]
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const isMain = (() => {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href
+  }
+})()
+if (isMain) {
   const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)))
   const errors = lintRepo(root)
   if (errors.length > 0) {

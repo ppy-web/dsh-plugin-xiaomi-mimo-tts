@@ -219,7 +219,7 @@ export class PcmAudioQueue {
     onSchedule?.(() => Math.min(duration, Math.max(0, context.currentTime - startAt)), duration)
     if (onStart !== undefined) this.scheduleMarker(context, startAt, revision, onStart)
     this.setBusy(true)
-    if (!this.userPaused && context.state === 'running') this.callbacks.onPlaybackStart()
+    if (revision === this.revision && !this.userPaused && context.state === 'running') this.callbacks.onPlaybackStart()
   }
 
   /** A silent one-sample marker fires on the audio clock, including after a pause. */

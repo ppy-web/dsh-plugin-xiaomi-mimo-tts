@@ -141,14 +141,14 @@
 }
 
 .xmimo-tts-character-toggle[data-xmimo-holo-active]>.xmimo-tts-character-control::before,
-.xmimo-tts-character-toggle>input:focus-visible+.xmimo-tts-character-control::before,
-.xmimo-tts-provider-toggle:focus-visible>.xmimo-tts-character-control::before {
+.xmimo-tts-character-toggle[data-xmimo-holo-preset]>input:focus-visible+.xmimo-tts-character-control::before,
+.xmimo-tts-provider-toggle[data-xmimo-holo-preset]:focus-visible>.xmimo-tts-character-control::before {
   opacity: var(--xmimo-holo-strength)
 }
 
 .xmimo-tts-character-toggle[data-xmimo-holo-active]>.xmimo-tts-character-control::after,
-.xmimo-tts-character-toggle>input:focus-visible+.xmimo-tts-character-control::after,
-.xmimo-tts-provider-toggle:focus-visible>.xmimo-tts-character-control::after {
+.xmimo-tts-character-toggle[data-xmimo-holo-preset]>input:focus-visible+.xmimo-tts-character-control::after,
+.xmimo-tts-provider-toggle[data-xmimo-holo-preset]:focus-visible>.xmimo-tts-character-control::after {
   opacity: .8
 }
 

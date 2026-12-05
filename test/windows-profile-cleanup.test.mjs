@@ -118,3 +118,14 @@ test('generated junction layouts remove only the links without waiting for confi
     }), { seed: 0x36ca52d, numRuns: 10 })
   assert.deepEqual(layouts, new Set(['dsh-xiaomi-tts', 'dsh-plugin-xiaomi-mimo-tts', 'both']))
 })
+
+test('profile cleanup rejects profile names containing trailing newlines', windows, async t => {
+  const directory = await sandbox(t)
+  const target = join(directory, 'profiles', 'web', 'node_modules', 'dsh-xiaomi-tts')
+  await mkdir(target, { recursive: true })
+  await writeFile(join(target, 'keep.txt'), 'safe')
+  for (const badName of ['web\n', 'web.\n']) {
+    await assert.rejects(cleanup(directory, badName), /Invalid DSH profile name/u)
+  }
+  assert.equal(await readFile(join(target, 'keep.txt'), 'utf8'), 'safe')
+})

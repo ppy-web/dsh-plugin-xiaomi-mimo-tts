@@ -249,10 +249,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const deferredQuery = useDeferredValue(query)
   const externalName = external?.name
   const doubaoClone = draft.doubaoModel === 'seed-icl-2.0'
+  const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const search = useMemo(() => renderHeader ? searchSettings(deferredQuery, t, {
     provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign',
-    doubaoClone, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss',
-  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, soundEnabled, mossEnabled, localVoiceEngine])
+    doubaoClone, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode,
+  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, soundEnabled, mossEnabled, localVoiceEngine, minimalMode])
   const [previewText, setPreviewText] = useState(() => t('settings.previewDefaultText'))
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
@@ -282,7 +283,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const apiKeyStatus = useApiKeyStatus(snapshot.status === 'ready' && !changing, keyProvider)
   const openApiStatus = useOpenApiTokenStatus(snapshot.status === 'ready' && !changing)
   const [lastSavedOpenApiToken, setLastSavedOpenApiToken] = useState('')
-  const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const studioTab = useStudioOpenTab()
   const studioKeyRef = useRef<HTMLInputElement>(null)

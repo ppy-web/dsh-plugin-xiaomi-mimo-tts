@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import WebSocket from 'ws'
 import { resolveTtsSettings, TTS_ROUTE, TTS_STREAM_ROUTE, TTS_DUPLEX_ROUTE } from '../lib/shared.js'
 import { loadClientModule } from './helpers/client-modules.mjs'
+import { listenLoopback } from './helpers/loopback.mjs'
 import { withDoubaoServer, serverFrame } from './helpers/doubao-server.mjs'
 import { apply, Config } from '../lib/index.js'
 
@@ -62,8 +63,7 @@ async function withRoutes(run, connectDoubao, extra = {}) {
     if (handler) handler(req, socket, head)
     else socket.destroy()
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  await listenLoopback(server)
   const base = `http://127.0.0.1:${server.address().port}`
   try { await run({ base, change: next => { settings = resolveTtsSettings({ ...settings, ...next }) } }) } finally {
     for (const dispose of disposers.reverse()) dispose()
@@ -115,7 +115,9 @@ test('Fish and Breeze HTTP streams forward aligned PCM from the selected upstrea
       const response = await post(base, TTS_STREAM_ROUTE, { text: '你好。' })
       const result = await response.text()
       assert.equal(response.status, 200, result)
-      const events = result.trim().split('\n\n').map(item => JSON.parse(item.slice(6)))
+      const rawEvents = result.trim().split('\n\n')
+      assert.equal(rawEvents.at(-1), 'data: [DONE]')
+      const events = rawEvents.slice(0, -1).map(item => JSON.parse(item.slice(6)))
       const frames = events.map(event => Buffer.from(event.choices[0].delta.audio.data, 'base64'))
       assert.ok(frames.every(frame => frame.length % 2 === 0))
       assert.deepEqual(Buffer.concat(frames), Buffer.from([1, 2, 3, 4, 5, 0]))
@@ -215,4 +217,26 @@ test('stream errors after headers use SSE and redact upstream credential echoes'
       return true
     }
   })
+})
+
+test('Xiaomi stream read failures report the upstream error instead of tts-timeout', async () => {
+  const upstream = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' })
+    res.write('data: {"choices":[{"delta":{"audio":{"data":"AAABAA=="}}}]}\n\n')
+    setTimeout(() => res.destroy(new Error('upstream-reset')), 10)
+  })
+  await listenLoopback(upstream)
+  const baseURL = `http://127.0.0.1:${upstream.address().port}/v1`
+  try {
+    await withRoutes(async ({ base }) => {
+      const response = await post(base, TTS_STREAM_ROUTE, { text: '你好。' })
+      const text = await response.text()
+      assert.equal(response.status, 200)
+      assert.doesNotMatch(text, /Synthesis timed out|tts-timeout/u)
+      assert.match(text, /"error":/u)
+    }, undefined, { provider: 'xiaomi', apiKey: 'sk-test-xiaomi', baseURL, requestTimeoutMs: 5000 })
+  } finally {
+    upstream.closeAllConnections()
+    await new Promise(resolve => upstream.close(resolve))
+  }
 })

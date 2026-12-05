@@ -207,6 +207,7 @@ export class PreviewPlayer {
       if (generation === this.generation && this.status !== 'playing') this.publish('idle', this.source)
     } catch (error) {
       if (generation === this.generation) {
+        this.request?.abort()
         this.request = null
         this.requestBusy = false
         this.pcmBusy = false
@@ -473,10 +474,11 @@ export class PreviewPlayer {
         }
       }
     }
+    let completed = false
     try {
       while (generation === this.generation) {
         const result = await reader.read()
-        if (result.done) break
+        if (result.done) { completed = true; break }
         await consume(records.append(decoder.decode(result.value, { stream: true })))
       }
       const trailing = decoder.decode()
@@ -490,6 +492,7 @@ export class PreviewPlayer {
         }
       }
     } finally {
+      if (!completed && !controller.signal.aborted) controller.abort()
       reader.releaseLock()
       if (generation === this.generation) {
         this.request = null

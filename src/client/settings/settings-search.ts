@@ -16,7 +16,7 @@ const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   integrations: ['settings.previewTitle', 'settings.announcementsPlugins'],
   studio: ['studio.title'],
   sound: ['settings.soundEffectsTitle'],
-  portraits: ['settings.personalizationTitle', 'settings.holoCardsTitle'],
+  portraits: ['settings.personalizationTitle'],
   footer: [],
 }
 
@@ -93,6 +93,7 @@ type SearchContext = {
   soundEnabled: boolean
   mossEnabled: boolean
   mossSelected: boolean
+  minimal?: boolean
 }
 
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
@@ -122,6 +123,7 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
   const providerName = externalName ?? t(PROVIDER_LABELS[provider])
 
   for (const [id, entry] of ROWS) {
+    if (id === 'holoCards' && context.minimal) continue
     // Cloud settings describe the current provider and model only.
     if (id === 'model' && !externalName && provider === 'breeze') continue
     if (id === 'voice' && (externalName || (provider === 'xiaomi' && voiceDesign) || (provider === 'doubao' && doubaoClone))) continue

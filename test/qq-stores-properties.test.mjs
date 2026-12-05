@@ -198,7 +198,7 @@ test('a process exiting immediately after creating its release guard can be reco
   const script = `
     import fs from 'node:fs/promises'
     import { syncBuiltinESMExports } from 'node:module'
-    import { loadClientModule } from './test/helpers/client-modules.mjs'
+    import { loadClientModule } from ${JSON.stringify(new URL('./helpers/client-modules.mjs', import.meta.url).href)}
     const [lock, holder, guard] = process.argv.slice(1)
     const { releaseFileLock } = await loadClientModule('src/host/file-lock.ts')
     const write = fs.writeFile
@@ -229,7 +229,7 @@ test('an empty guard left by a crash during creation is preserved as unidentifia
   const script = `
     import fs from 'node:fs/promises'
     import { syncBuiltinESMExports } from 'node:module'
-    import { loadClientModule } from './test/helpers/client-modules.mjs'
+    import { loadClientModule } from ${JSON.stringify(new URL('./helpers/client-modules.mjs', import.meta.url).href)}
     const [lock, holder, guard] = process.argv.slice(1)
     const { releaseFileLock } = await loadClientModule('src/host/file-lock.ts')
     const write = fs.writeFile
@@ -259,7 +259,7 @@ test('independent processes serialize recovery of the same abandoned guard', asy
   const old = new Date(Date.now() - 10 * 60 * 1000)
   await utimes(guard, old, old)
   const script = `
-    import { loadClientModule } from './test/helpers/client-modules.mjs'
+    import { loadClientModule } from ${JSON.stringify(new URL('./helpers/client-modules.mjs', import.meta.url).href)}
     const { releaseFileLock } = await loadClientModule('src/host/file-lock.ts')
     process.stdout.write(await releaseFileLock(process.argv[1], process.argv[2]) ? '1' : '0')
   `

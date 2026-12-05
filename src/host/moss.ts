@@ -3,7 +3,7 @@ import type { MossVoice } from '../moss.js'
 import { normalizeMossBaseURL, parseMossDemoList } from '../moss.js'
 import { strictBase64DecodedLength } from '../utils/encoding.js'
 import { TtsProviderError } from './provider-error.js'
-import { enforceContentLengthLimit, readLimitedResponseBytes } from './http.js'
+import { cancelResponseBody, enforceContentLengthLimit, readLimitedResponseBytes } from './http.js'
 
 /** Bounded slice of the MOSS health payload the settings UI can display. */
 export interface MossProbeHealth {
@@ -92,14 +92,20 @@ function warmupView(value: unknown): MossWarmupStatus | null {
 
 async function fetchHealth(baseURL: string, signal: AbortSignal): Promise<MossProbeHealth> {
   const response = await mossFetch(`${baseURL}/health`, { headers: { accept: 'application/json' } }, signal)
-  if (!response.ok) throw new TtsProviderError('moss-api-error', `MOSS health check failed (${response.status}).`, response.status)
+  if (!response.ok) {
+    if (response.body) cancelResponseBody(response.body)
+    throw new TtsProviderError('moss-api-error', `MOSS health check failed (${response.status}).`, response.status)
+  }
   return healthView(await readLimitedJson(response, HEALTH_JSON_LIMIT))
 }
 
 async function fetchWarmup(baseURL: string, signal: AbortSignal): Promise<MossWarmupStatus | null> {
   try {
     const response = await mossFetch(`${baseURL}/api/warmup-status`, { headers: { accept: 'application/json' } }, signal)
-    if (!response.ok) return null
+    if (!response.ok) {
+      if (response.body) cancelResponseBody(response.body)
+      return null
+    }
     return warmupView(await readLimitedJson(response, WARMUP_JSON_LIMIT))
   } catch (error) {
     if (signal.aborted) throw error
@@ -111,7 +117,10 @@ async function fetchWarmup(baseURL: string, signal: AbortSignal): Promise<MossWa
 async function fetchVoices(baseURL: string, signal: AbortSignal): Promise<MossVoice[]> {
   try {
     const response = await mossFetch(`${baseURL}/`, { headers: { accept: 'text/html' } }, signal)
-    if (!response.ok) return []
+    if (!response.ok) {
+      if (response.body) cancelResponseBody(response.body)
+      return []
+    }
     return parseMossDemoList(await readLimitedText(response, DEMO_PAGE_LIMIT))
   } catch (error) {
     if (signal.aborted) throw error

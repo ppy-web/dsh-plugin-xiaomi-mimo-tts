@@ -382,6 +382,9 @@ export const SiriSheet = ({
   }, []);
 
   const { frameRef } = useOrbAnimator(hostRef, { state, levelRef, speed, paused, onFrame });
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const resizeRef = useRef<((nextSize: number) => void) | null>(null);
 
   useEffect(() => {
     if (!showCanvas) return;
@@ -394,11 +397,14 @@ export const SiriSheet = ({
     }
     const { gl, program, dropResources } = setup;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const px = Math.max(1, Math.round(size * dpr));
-    canvas.width = px;
-    canvas.height = px;
-    gl.viewport(0, 0, px, px);
+    const applySize = (nextSize: number) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const px = Math.max(1, Math.round(nextSize * dpr));
+      canvas.width = px;
+      canvas.height = px;
+      gl.viewport(0, 0, px, px);
+      gl.uniform1f(loc.uSize, px);
+    };
 
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -409,7 +415,11 @@ export const SiriSheet = ({
 
     const loc = {} as Record<UniformName, WebGLUniformLocation | null>;
     for (const name of UNIFORMS) loc[name] = gl.getUniformLocation(program, name);
-    gl.uniform1f(loc.uSize, px);
+    applySize(sizeRef.current);
+    resizeRef.current = (nextSize) => {
+      applySize(nextSize);
+      drawRef.current?.(frameRef.current);
+    };
 
     const errFrom = hexToRgb(ERROR_COLOR_FROM);
     const errTo = hexToRgb(ERROR_COLOR_TO);
@@ -470,18 +480,27 @@ export const SiriSheet = ({
     const onLost = (event: Event) => {
       event.preventDefault();
       drawRef.current = null;
+      resizeRef.current = null;
       setLost(true);
     };
     canvas.addEventListener('webglcontextlost', onLost);
 
     return () => {
       drawRef.current = null;
+      resizeRef.current = null;
       canvas.removeEventListener('webglcontextlost', onLost);
       gl.deleteBuffer(buffer);
       dropResources();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      queueMicrotask(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     };
-  }, [size, showCanvas, frameRef]);
+  }, [showCanvas, frameRef]);
+
+  useEffect(() => {
+    if (!showCanvas) return;
+    resizeRef.current?.(size);
+  }, [size, showCanvas]);
 
   useEffect(() => {
     colorRef.current = { from: colorFrom, to: colorTo };

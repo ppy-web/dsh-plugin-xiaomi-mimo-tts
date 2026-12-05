@@ -18,6 +18,10 @@ export function methodAllowed(req: IncomingMessage, res: ServerResponse, allowed
 const MAX_REQUEST_BODY_BYTES = 128 * 1024
 
 export async function readJsonBody(req: IncomingMessage, limit: number = MAX_REQUEST_BODY_BYTES): Promise<unknown> {
+  if (!Number.isSafeInteger(limit) || limit < 0) {
+    req.resume()
+    throw new Error('request-body-too-large')
+  }
   const chunks: Buffer[] = []
   let size = 0
 
@@ -79,24 +83,29 @@ export function cancelResponseBody(body: { cancel(reason?: unknown): Promise<unk
   try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation failures too. */ }
 }
 
-function assertResponseLimit(limit: number, body: {
-  getReader(): { cancel(reason?: unknown): Promise<unknown>; releaseLock(): void }
-} | null, createLimitError: () => Error): void {
-  if (Number.isSafeInteger(limit) && limit >= 0) return
-  if (body) {
-    try {
-      const reader = body.getReader()
-      try { cancelResponseBody(reader) } finally { reader.releaseLock() }
-    } catch { /* Preserve the limit error if acquiring or releasing the reader fails. */ }
+function cancelReadableBody(body: LimitedBodyResponse['body']): void {
+  if (!body) return
+  if ('cancel' in body && typeof body.cancel === 'function') {
+    cancelResponseBody(body)
+    return
   }
+  try {
+    const reader = body.getReader()
+    try { cancelResponseBody(reader) } finally { reader.releaseLock() }
+  } catch { /* Preserve the caller error if acquiring or releasing the reader fails. */ }
+}
+
+function assertResponseLimit(limit: number, body: LimitedBodyResponse['body'], createLimitError: () => Error): void {
+  if (Number.isSafeInteger(limit) && limit >= 0) return
+  cancelReadableBody(body)
   throw createLimitError()
 }
 
-export function enforceContentLengthLimit(response: Pick<Response, 'headers' | 'body'>, limit: number, createLimitError: () => Error): void {
+export function enforceContentLengthLimit(response: { headers: { get(name: string): string | null }; body: LimitedBodyResponse['body'] }, limit: number, createLimitError: () => Error): void {
   assertResponseLimit(limit, response.body, createLimitError)
   const declared = response.headers.get('content-length')
   if (declared !== null && /^\d+$/u.test(declared) && Number(declared) > limit) {
-    if (response.body !== null) cancelResponseBody(response.body)
+    cancelReadableBody(response.body)
     throw createLimitError()
   }
 }
@@ -117,10 +126,11 @@ export async function readLimitedResponseBytes(
   const chunks: Buffer[] = []
   let total = 0
   let canceled = false
+  let completed = false
   try {
     for (;;) {
       const next = await reader.read()
-      if (next.done) break
+      if (next.done) { completed = true; break }
       if (!next.value) {
         if (options.rejectMissingChunk) throw new TypeError('missing-response-chunk')
         continue
@@ -136,7 +146,7 @@ export async function readLimitedResponseBytes(
     }
     return Buffer.concat(chunks, total)
   } finally {
-    if (options.cancelOnFinish && !canceled) cancelResponseBody(reader)
+    if ((!completed || options.cancelOnFinish) && !canceled) cancelResponseBody(reader)
     reader.releaseLock()
   }
 }

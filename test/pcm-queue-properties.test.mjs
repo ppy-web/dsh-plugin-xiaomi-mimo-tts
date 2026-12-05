@@ -124,3 +124,23 @@ test('invalid PCM queue limits fail immediately rather than waiting or accepting
     limit => assert.throws(() => new PcmQueue(limit, new AbortController().signal), { code: 'stream-buffer-limit' }),
   ), { seed: SEED + 6, numRuns: 50 })
 })
+
+test('even PCM16 writes keep 16-bit sample alignment even when the queue limit is odd', async () => {
+  await fc.assert(fc.asyncProperty(
+    fc.uint8Array({ minLength: 2, maxLength: 64 }).map(bytes => bytes.length % 2 === 0 ? bytes : bytes.subarray(0, bytes.length - 1)),
+    fc.integer({ min: 1, max: 7 }).map(n => n * 2 + 1),
+    async (bytes, limit) => {
+      const controller = new AbortController(), queue = new PcmQueue(limit, controller.signal), chunks = []
+      const producer = queue.write(bytes).then(() => queue.end(), error => { queue.end(error); throw error })
+      try {
+        for await (const chunk of queue) {
+          assert.equal(chunk.length % 2, 0)
+          assert.ok(chunk.length > 0 && chunk.length <= limit)
+          chunks.push(Buffer.from(chunk))
+        }
+        await producer
+        assert.deepEqual(Buffer.concat(chunks), Buffer.from(bytes))
+      } finally { controller.abort(); await producer.catch(() => {}) }
+    },
+  ), { seed: SEED + 8, numRuns: 150 })
+})

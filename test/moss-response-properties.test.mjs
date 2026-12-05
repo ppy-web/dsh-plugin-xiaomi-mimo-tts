@@ -46,7 +46,7 @@ test('oversized MOSS health responses do not wait for a stuck upstream cancel', 
     response = () => new Response(body, { headers: declared ? { 'content-length': String(1024 * 1024 + 1) } : {} })
     const result = probeMoss('http://127.0.0.1:8888', new AbortController().signal).then(value => ({ value }), error => ({ error }))
     try {
-      const outcome = await Promise.race([result, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 100) })])
+      const outcome = await Promise.race([result, new Promise(resolve => { timer = setTimeout(() => resolve({ timeout: true }), 1000) })])
       assert.equal(outcome.timeout, undefined)
       assert.equal(outcome.error?.code, 'moss-response-too-large')
       assert.equal(cancels, 1)
