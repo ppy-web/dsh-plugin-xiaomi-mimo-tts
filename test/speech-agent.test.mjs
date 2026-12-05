@@ -5,9 +5,10 @@ import { Context } from '@deepseek-ai/cordis'
 import ToolsService from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { createScope, scopeTarget } from '@deepseek-ai/dsh-scope'
-import { SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionStore } from '@deepseek-ai/dsh-session-store'
 import * as speechAgent from '../lib/speech-agent.js'
 import * as speechHost from '../lib/speech-host.js'
+import { createLiveSession } from './helpers/session-fixtures.mjs'
 
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
@@ -167,7 +168,7 @@ test('real scoped session events trigger QQ automatic replies without model spee
   const agent = { id: randomUUID() }, owner = createScope(ctx, agent, { parent: key })
   agent.ctx = owner.ctx
   await owner.ctx.plugin({ inject: ['sessions'], apply(child) {
-    agent.session = child.sessions.create(agent.id, { meta: { agentPreset: 'qq-speech-assistant' } })
+    agent.session = createLiveSession(child, agent.id, { agentPreset: 'qq-speech-assistant' })
   } }).await()
   agents.set(agent.id, agent)
   await preset.ctx.plugin(speechAgent, { delivery: 'qqbot' }).await()

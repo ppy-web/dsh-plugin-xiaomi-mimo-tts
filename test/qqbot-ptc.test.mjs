@@ -4,7 +4,6 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Context } from '@deepseek-ai/cordis'
-import { Session } from '@deepseek-ai/dsh-session'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import ToolsService from '@deepseek-ai/dsh-tools'
 import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
@@ -12,6 +11,7 @@ import PtcRuntime from '@deepseek-ai/dsh-ptc-runtime'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { createQqbotSpeechDelivery } from '../lib/qqbot.js'
 import * as qqAgent from '../lib/qqbot-agent.js'
+import { createDetachedSession } from './helpers/session-fixtures.mjs'
 
 class TestRuntime extends PtcRuntime {
   language = 'typescript'
@@ -40,7 +40,7 @@ async function setup(t, send) {
   await ctx.plugin(TestRuntime).await()
   const ptc = new PtcToolRegistry(ctx, { name: 'run_code' })
   ctx.tools.setRoot(ptc)
-  const session = Session.create('qq-agent')
+  const session = createDetachedSession('qq-agent')
   const agent = { id: session.id, session }
   const scope = createScope(ctx, agent)
   agent.ctx = scope.ctx

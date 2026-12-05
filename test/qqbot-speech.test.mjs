@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import Sessions from '@deepseek-ai/dsh-session'
+import Sessions from '@deepseek-ai/dsh-session-store'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Agents, { agentEvents } from '@deepseek-ai/dsh-agent'
 import Presets from '@deepseek-ai/dsh-agent-preset-registry'
@@ -23,6 +23,7 @@ import { pathToFileURL } from 'node:url'
 import { loadClientModule } from './helpers/client-modules.mjs'
 import { readFileSync } from 'node:fs'
 import * as yaml from 'js-yaml'
+import { createLiveSession } from './helpers/session-fixtures.mjs'
 
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
@@ -248,7 +249,7 @@ test('QQ speech follows an existing preset, preserves desktop delivery and rejec
       scopes.push(scope)
       agent.ctx = scope.ctx
       await scope.ctx.plugin({ inject: ['sessions'], apply(owner) {
-        agent.session = owner.sessions.create(agent.id, { meta: { agentPreset: preset, ...meta } })
+        agent.session = createLiveSession(owner, agent.id, { agentPreset: preset, ...meta })
       } }).await()
       await ctx.agentPresets.mount(scope.ctx, preset)
       await scope.ctx.plugin({ inject: ['agents'], async apply(owner) { await owner.agents.register(agent) } }).await()
@@ -570,7 +571,7 @@ test('QQ speech retries transient mapping gaps, accepts pre-step fallback, and b
         if (result.isError) toolErrors.push(result)
       })
       await scope.ctx.plugin({ inject: ['sessions'], apply(owner) {
-        agent.session = owner.sessions.create(agent.id, { meta: { agentPreset: preset } })
+      agent.session = createLiveSession(owner, agent.id, { agentPreset: preset })
       } }).await()
       await ctx.agentPresets.mount(scope.ctx, preset)
       await scope.ctx.plugin({ inject: ['agents'], async apply(owner) { await owner.agents.register(agent) } }).await()
