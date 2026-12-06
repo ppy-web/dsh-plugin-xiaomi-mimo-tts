@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { DEFAULT_WHALE_SETTINGS, WHALE_PERSONA_LIMITS } from '../../types/whale.js'

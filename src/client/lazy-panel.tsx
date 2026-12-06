@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import type { ComponentType, ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { hostRoute } from './host-route.js'
 import type { Translate } from './localization.js'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from './shared.js'

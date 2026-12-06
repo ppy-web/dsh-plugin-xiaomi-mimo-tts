@@ -1,7 +1,7 @@
 import { selectBrowserVoice } from '../../browser-voice.js'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { VoiceAvatar } from './voice-avatar.js'
 
 export interface LocalVoicePickerProps {

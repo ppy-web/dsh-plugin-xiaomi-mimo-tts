@@ -40,7 +40,7 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     const parent = context.parentURL
     if (!parent || !isHandledModule(parent)) return nextResolve(specifier, context)
-    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') {
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives' || specifier === '@deepseek-ai/dsh-client-ui-primitives/client') {
       return { shortCircuit: true, url: plainText }
     }
     if (!specifier.startsWith('.')) return nextResolve(specifier, context)

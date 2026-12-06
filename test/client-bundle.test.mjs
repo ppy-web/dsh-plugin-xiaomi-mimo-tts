@@ -30,14 +30,16 @@ async function loadBundle(failChunk = false, encode = encodeURIComponent) {
     crypto: globalThis.crypto, URL, TextEncoder, TextDecoder, queueMicrotask, setTimeout, clearTimeout, performance, structuredClone, AbortController, AbortSignal,
     encodeURIComponent: encode, console: { info() {}, warn: (...args) => warnings.push(args) },
   }
+  const uiPrimitives = new Proxy({}, { get: (_target, name) => {
+    if (name === 'Menu') return ({ anchor }) => anchor
+    if (name === 'Button') return ({ children, type, 'aria-label': label }) => createElement('button', { type, 'aria-label': label }, children)
+    return ({ children }) => children ?? null
+  } })
   const modules = new Map([
     ['react', require('react')], ['react/jsx-runtime', require('react/jsx-runtime')], ['react-dom', require('react-dom')],
     ['react-dom/client', require('react-dom/client')], ['@deepseek-ai/cordis', { Service: class {} }],
-    ['@deepseek-ai/dsh-client-ui-primitives', new Proxy({}, { get: (_target, name) => {
-      if (name === 'Menu') return ({ anchor }) => anchor
-      if (name === 'Button') return ({ children, type, 'aria-label': label }) => createElement('button', { type, 'aria-label': label }, children)
-      return ({ children }) => children ?? null
-    } })],
+    ['@deepseek-ai/dsh-client-ui-primitives', uiPrimitives],
+    ['@deepseek-ai/dsh-client-ui-primitives/client', uiPrimitives],
   ])
   const moduleRequire = specifier => {
     if (!modules.has(specifier)) {

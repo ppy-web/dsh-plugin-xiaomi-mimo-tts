@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiArrowLeftSLine, RiFileTextLine, RiSparkling2Line } from 'react-icons/ri'
 import { TTS_STUDIO_PREVIEW_ROUTE } from '../../constants.js'
 import type { ResolvedTtsSettings, StudioLine, StudioRole, StudioRoleProvider } from '../../shared.js'

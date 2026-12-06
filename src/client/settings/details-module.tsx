@@ -3,7 +3,7 @@ import { ExternalSpeechFields } from './external-speech-fields.js'
 import type { ReactElement } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { RiArrowDownSLine, RiEqualizerLine } from 'react-icons/ri'
-import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   TTS_LOCAL_SPEECH_MODES,
   DOUBAO_VOICE_PRESETS,

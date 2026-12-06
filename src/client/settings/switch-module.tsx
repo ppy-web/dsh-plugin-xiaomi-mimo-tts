@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useState } from 'react'
-import { Button, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { nextSelectableProvider, TTS_PROVIDER_CHARACTER_ASSET_ROUTES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, TTS_TOGGLE_CHARACTER_ASSET_ROUTE } from '../shared.js'
 import type { SelectableTtsProvider } from '../../types/providers.js'
 import type { Translate } from '../localization.js'

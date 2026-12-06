@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiCheckLine, RiDeleteBin6Line, RiEyeLine, RiEyeOffLine, RiFileCopyLine, RiKey2Line, RiLink, RiRefreshLine, RiTerminalBoxLine } from 'react-icons/ri'
 import { DEFAULT_PASSPORT_SETTINGS, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, type PassportConnectionStatus } from '../../types/passport.js'
 import { TTS_CAPABILITIES_ROUTE, TTS_DESKTOP_WRITE_HEADER } from '../shared.js'

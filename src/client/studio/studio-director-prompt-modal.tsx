@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import { Button, Input, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiCheckLine, RiFileCopyLine } from 'react-icons/ri'
 import type { StudioRole } from '../../shared.js'
 import { registeredExternalEngine } from '../engine-state.js'

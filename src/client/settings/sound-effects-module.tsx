@@ -1,4 +1,4 @@
-import { SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactElement } from 'react'
 import { useRef } from 'react'
 import { RiDiscLine } from 'react-icons/ri'

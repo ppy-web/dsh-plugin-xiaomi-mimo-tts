@@ -1,4 +1,4 @@
-import { ICON_SYMBOLS } from '@deepseek-ai/dsh-client-ui-primitives'
+import { ICON_SYMBOLS } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 /** ui-theme supplies these symbols in DSH; the standalone preview has no theme service. */
 export function installPreviewHostIcons(): () => void {

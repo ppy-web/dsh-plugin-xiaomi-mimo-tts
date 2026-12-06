@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiVoiceAiFill } from 'react-icons/ri'
 import type { TtsSettings } from '../shared.js'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'

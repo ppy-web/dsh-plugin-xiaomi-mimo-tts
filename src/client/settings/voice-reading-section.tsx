@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { resolveTtsSettings, TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
 import type { TtsSettings } from '../shared.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'

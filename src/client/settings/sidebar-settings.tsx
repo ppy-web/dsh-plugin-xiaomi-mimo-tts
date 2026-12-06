@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuPanelLeftClose, LuPanelLeftOpen } from 'react-icons/lu'
 import type { Translate } from '../localization.js'
 

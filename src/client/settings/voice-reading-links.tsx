@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { AiFillGithub, AiFillSetting, AiOutlineQq } from 'react-icons/ai'
-import { IconCloseOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_QQ_GROUP_ASSET_ROUTE, TTS_QQ_GROUP_NUMBER } from '../shared.js'
 import { hostRoute } from '../host-route.js'
 import type { Translate } from '../localization.js'

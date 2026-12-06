@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_MOSS_BASE_URL, mossVoiceChoices } from '../shared.js'
 import type { MossVoice, TtsLocalSpeechMode, TtsLocalVoiceEngine } from '../shared.js'
 import type { Translate } from '../localization.js'

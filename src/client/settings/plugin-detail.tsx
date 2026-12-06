@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AiFillGithub } from 'react-icons/ai'
 import { LuBookOpen, LuAudioLines } from 'react-icons/lu'
 import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'

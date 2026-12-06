@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import type { PluginActivationOwnerProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import { Button, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuAudioLines } from 'react-icons/lu'
 import { TTS_UPDATE_CELEBRATION_ASSET_ROUTE, TTS_VERSION } from '../shared.js'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Player } from '@livliv-dev/player'
 import { startLipSync } from '@livliv-dev/player/voice'
 import { startFaceTracking } from '@livliv-dev/player/tracking'

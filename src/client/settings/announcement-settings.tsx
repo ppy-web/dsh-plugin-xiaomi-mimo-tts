@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiArrowDownSLine, RiSettings3Line } from 'react-icons/ri'
 import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/settings.js'
 import type { Translate } from '../localization.js'

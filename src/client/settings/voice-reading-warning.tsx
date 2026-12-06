@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useState } from 'react'
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { useApiKeyStatus } from '../conversation/api-key-status.js'
 import type { Translate } from '../localization.js'

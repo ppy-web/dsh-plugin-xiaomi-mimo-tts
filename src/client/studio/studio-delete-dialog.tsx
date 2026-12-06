@@ -1,4 +1,4 @@
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReactElement } from 'react'
 import type { Translate } from '../localization.js'
 

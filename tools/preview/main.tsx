@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Live2dSettingsPage, Live2dWidget } from './live2d.js'
-import { Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuPanelLeft, LuChevronRight, LuPalette } from 'react-icons/lu'
 import { BundleSettingsCard } from '../../src/client/settings/bundle-settings.js'
 import { VoiceSettingsPage } from '../../src/client/settings/voice-settings-page.js'

@@ -3,7 +3,7 @@ import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
 import type { ReactElement, RefObject } from 'react'
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { GoHistory } from 'react-icons/go'
 import { RiSwitchFill } from 'react-icons/ri'
 import {

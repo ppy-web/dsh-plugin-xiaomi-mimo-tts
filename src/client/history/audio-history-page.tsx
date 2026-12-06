@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { RiArrowLeftSLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiDownloadLine, RiSearchLine } from 'react-icons/ri'
-import { Button, IconRefreshOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconRefreshOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AudioHistory, AudioHistoryEntry } from './audio-history.js'
 import type { Translate } from '../localization.js'
 import { filterAudioHistory, HistoryDownloads, historyFileSize, historyTime } from './history-list.js'

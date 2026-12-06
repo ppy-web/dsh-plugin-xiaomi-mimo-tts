@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useId } from 'react'
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_READ_SCOPES } from '../../shared.js'
 import type { TtsReadScope } from '../../shared.js'
 import type { Translate } from '../../localization.js'

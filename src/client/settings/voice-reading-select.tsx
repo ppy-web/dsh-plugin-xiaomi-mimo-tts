@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { useRef, useState } from 'react'
-import { Button, IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ButtonVariant } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ButtonVariant } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TactileButton } from './controls/tactile-button.js'
 
 export interface VoiceReadingSelectOption {

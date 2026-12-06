@@ -1,11 +1,25 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import semver from 'semver'
 import ts from 'typescript'
 
 const KEBAB_FILE_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/u
 const TEST_FILE_RE = /^[a-z0-9-]+\.test\.mjs$/u
 const EXACT_SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
+const IMPLICIT_CLIENT_PLATFORM_MODULES = new Set([
+  'react',
+  'react/jsx-runtime',
+  'react-dom',
+  'react-dom/client',
+  '@deepseek-ai/cordis',
+  'zod',
+  '@tanstack/react-virtual',
+  '@deepseek-ai/dsh-client-store',
+  '@deepseek-ai/dsh-client-ui-slots',
+  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-dockkit',
+])
 const SECRET_PATTERNS = [
   /\b(?:sk|tp)-[A-Za-z0-9_-]{24,}\b/gu,
   /\bark-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu,
@@ -249,12 +263,31 @@ export function checkPackageContracts(root) {
   }
 
   const dshEngine = pkg.engines?.dsh
+  if (typeof dshEngine !== 'string' || dshEngine.trim() === '' || semver.validRange(dshEngine) === null) {
+    errors.push(`package.json: engines.dsh must be a valid SemVer range (got ${JSON.stringify(dshEngine)})`)
+  } else if (pinnedVersions.size === 1) {
+    const [pinnedDsh] = pinnedVersions
+    if (!semver.satisfies(pinnedDsh, dshEngine, { includePrerelease: true })) {
+      errors.push(`package.json: engines.dsh (${dshEngine}) does not satisfy pinned DSH devDependency (${pinnedDsh})`)
+    }
+  }
   for (const [name, range] of Object.entries(pkg.peerDependencies ?? {})) {
     if (name.startsWith('@deepseek-ai/dsh-') && range !== dshEngine) {
       errors.push(`package.json: peerDependency ${name} (${range}) must match engines.dsh (${dshEngine})`)
+    } else if (name.startsWith('@deepseek-ai/')) {
+      const pinnedPeer = pkg.devDependencies?.[name]
+      if (typeof pinnedPeer === 'string' && EXACT_SEMVER_RE.test(pinnedPeer) && !semver.satisfies(pinnedPeer, range)) {
+        errors.push(`package.json: peerDependency ${name} (${range}) does not satisfy pinned devDependency (${pinnedPeer})`)
+      }
     }
     if (pkg.peerDependenciesMeta?.[name]?.optional !== true) {
       errors.push(`package.json: peerDependency ${name} must be marked optional in peerDependenciesMeta`)
+    }
+  }
+  for (const specifier of Array.isArray(pkg.dsh?.client?.external) ? pkg.dsh.client.external : []) {
+    const bare = typeof specifier === 'string' && specifier.endsWith('/client') ? specifier.slice(0, -'/client'.length) : specifier
+    if (IMPLICIT_CLIENT_PLATFORM_MODULES.has(bare)) {
+      errors.push(`package.json: dsh.client.external must not repeat implicit platform module ${specifier}`)
     }
   }
 

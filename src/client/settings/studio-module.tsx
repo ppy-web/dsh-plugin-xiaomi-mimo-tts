@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiClapperboardLine, RiExternalLinkLine, RiPauseMiniFill, RiPlayMiniFill, RiStopMiniFill } from 'react-icons/ri'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
 import type { StudioTask } from '../../types/studio.js'

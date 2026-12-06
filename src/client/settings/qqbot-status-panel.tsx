@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { QqbotStatus, QqToolStatus } from '../../types/qqbot-status.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { loadQqbotStatus } from './qqbot-status.js'

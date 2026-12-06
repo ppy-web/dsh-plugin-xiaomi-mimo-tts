@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { LuBookOpen, LuSettings } from 'react-icons/lu'
 import { AiFillGithub } from 'react-icons/ai'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SettingsCard } from './card.js'
 import type { SettingsCardProps } from './card.js'
 import { MANUAL_URL, SOURCE_URL } from './plugin-links.js'

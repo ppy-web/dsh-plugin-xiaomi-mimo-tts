@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { Button, Input, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   RiAddLine,
   RiArrowDownLine,

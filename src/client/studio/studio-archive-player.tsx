@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiPauseMiniFill, RiPlayMiniFill } from 'react-icons/ri'
 import type { StudioTask } from '../../types/studio.js'
 import { historyTime } from '../history/history-list.js'

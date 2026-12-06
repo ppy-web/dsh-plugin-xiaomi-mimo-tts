@@ -1,4 +1,4 @@
-import { IconWarningOutlineRegular, Toast } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconWarningOutlineRegular, Toast } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useCallback, useState } from 'react'
 import type { ReactElement } from 'react'
 

@@ -98,28 +98,45 @@ test('package contract lint rejects unpinned DSH devDeps, missing intro assets, 
     await writeFile(path.join(dir, 'assets', 'cover.svg'), '<svg/>')
     await writeFile(path.join(dir, 'intro.md'), '![cover](assets/cover.svg)\n')
     await writeFile(path.join(dir, 'package.json'), JSON.stringify({
-      engines: { dsh: '>=0.2.3-alpha.3 <0.3.0-0' },
+      engines: { dsh: '^0.2.3-alpha.4' },
+      dsh: { client: { platform: 'web', external: ['@deepseek-ai/dsh-client-ui-primitives'] } },
       devDependencies: {
+        '@deepseek-ai/cordis': '4.2.0-alpha.3',
         '@deepseek-ai/dsh-agent': '^0.2.3-alpha.3',
         '@deepseek-ai/dsh-tools': '0.2.3-alpha.2',
       },
-      peerDependencies: { '@deepseek-ai/dsh-agent': '>=0.2.0' },
+      peerDependencies: {
+        '@deepseek-ai/cordis': '>=4.1.0 <5.0.0',
+        '@deepseek-ai/dsh-agent': '>=0.2.0',
+      },
       peerDependenciesMeta: {},
       files: ['.agents', 'lib'],
     }))
     const errors = checkPackageContracts(dir)
     assert.ok(errors.some(e => e.includes('exact version')))
     assert.ok(errors.some(e => e.includes('engines.dsh')))
+    assert.ok(errors.some(e => e.includes('@deepseek-ai/cordis') && e.includes('pinned devDependency')))
+    assert.ok(errors.some(e => e.includes('implicit platform module')))
     assert.ok(errors.some(e => e.includes('optional')))
     assert.ok(errors.some(e => e.includes('.agents/')))
     assert.ok(errors.some(e => e.includes('intro.md')))
     assert.ok(errors.some(e => e.includes('assets/cover.svg')))
 
     await writeFile(path.join(dir, 'package.json'), JSON.stringify({
-      engines: { dsh: '>=0.2.3-alpha.3 <0.3.0-0' },
-      devDependencies: { '@deepseek-ai/dsh-agent': '0.2.3-alpha.3' },
-      peerDependencies: { '@deepseek-ai/dsh-agent': '>=0.2.3-alpha.3 <0.3.0-0' },
-      peerDependenciesMeta: { '@deepseek-ai/dsh-agent': { optional: true } },
+      engines: { dsh: '^0.2.3-alpha.4' },
+      dsh: { client: { platform: 'web', inject: ['@deepseek-ai/dsh-client-ui-primitives'] } },
+      devDependencies: {
+        '@deepseek-ai/cordis': '4.2.0-alpha.3',
+        '@deepseek-ai/dsh-agent': '0.2.3-alpha.4',
+      },
+      peerDependencies: {
+        '@deepseek-ai/cordis': '^4.2.0-alpha.3',
+        '@deepseek-ai/dsh-agent': '^0.2.3-alpha.4',
+      },
+      peerDependenciesMeta: {
+        '@deepseek-ai/cordis': { optional: true },
+        '@deepseek-ai/dsh-agent': { optional: true },
+      },
       files: ['intro.md', 'assets/*.svg', '!.agents/**'],
     }))
     assert.deepEqual(checkPackageContracts(dir), [])

@@ -6,7 +6,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 ## 开始使用
 
-宿主兼容声明为 `>=0.2.3-alpha.4 <0.3.0-0`，客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.0-alpha.2` 安装本预发布版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
+宿主兼容声明为 `^0.2.3-alpha.4`（要求 Node.js `^24.22.3 || >=26.13.1`），客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.0-alpha.3` 安装本预发布版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
 
 首次安装或更新版本后，浏览器加载插件并完成配置同步时，会显示居中的版本新功能弹窗，无需先打开插件管理页。关闭后，当前浏览器在同一宿主地址下不会因刷新或重启重复提醒同一版本；在宿主插件列表重新显式启用插件时仍可显示引导。按 Esc、点击遮罩或右上角关闭按钮可关闭弹窗；点击「不再提醒」会关闭后续版本的新功能引导。自动播报和 UI 音效默认关闭。
 
@@ -596,7 +596,7 @@ New-NetFirewallRule -DisplayName 'DSH AI Passport hotspot' -Direction Inbound -A
 
 ## 仓库依赖维护
 
-开发依赖与源码基线统一为 DSH `0.2.3-alpha.4`：所有 DSH npm 开发依赖精确锁定该版本，源码对照官方发布标签 `dsh-v0.2.3-alpha.4`，工具链采用 Node.js 24.9+、pnpm 11.28.5、TypeScript 6 和 React 19。语音标签浮层沿用宿主的 CSS 锚点定位。
+开发依赖与源码基线统一为 DSH `0.2.3-alpha.4`：所有 DSH npm 开发依赖精确锁定该版本，源码对照官方发布标签 `dsh-v0.2.3-alpha.4`，工具链采用 Node.js 24.22.3+（或 26.13.1+）、pnpm 11.28.5、TypeScript 6 和 React 19。语音标签浮层沿用宿主的 CSS 锚点定位。
 
 运行 `pnpm install --frozen-lockfile` 安装同版本的 npm 开发依赖，`pnpm typecheck` 和 `pnpm test` 对照这些发布包验证。安装宿主或升级开发依赖时显式指定 `0.2.3-alpha.4`。
 

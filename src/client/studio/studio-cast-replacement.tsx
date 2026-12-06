@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { StudioLine } from '../../shared.js'
 import type { Translate } from '../localization.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
