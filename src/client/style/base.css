@@ -1,100 +1,13 @@
-/*
- * Shared state styles: warning/error tints and failed state.
- */
-
-.xmimo-tts-api-key-warning {
-  color: var(--dsw-alias-state-error-primary, #dc2626) !important
-}
-
-.xmimo-tts-failed {
-  color: var(--dsw-alias-state-error-primary, #dc2626)
-}
-
-.xmimo-tts-status-badge {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 2px 9px;
-  border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 72%, transparent);
-  border-radius: 999px;
-  corner-shape: round;
-  color: var(--xmimo-ui-text-muted);
-  background: color-mix(in srgb, var(--xmimo-ui-border) 18%, transparent);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-
-.xmimo-tts-status-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 50%;
-  corner-shape: round;
-  background: currentColor;
-}
-
-.xmimo-tts-status-badge[data-tone='success'] {
-  color: var(--dsw-alias-status-success, #16a34a);
-  border-color: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 28%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 12%, transparent);
-}
-
-.xmimo-tts-status-badge[data-tone='pending'] {
-  color: var(--xmimo-ui-brand);
-  border-color: color-mix(in srgb, var(--xmimo-ui-brand) 30%, transparent);
-  background: color-mix(in srgb, var(--xmimo-ui-brand) 12%, transparent);
-}
-
-.xmimo-tts-status-badge[data-tone='warning'] {
-  color: #d97706;
-  border-color: color-mix(in srgb, #f59e0b 32%, transparent);
-  background: color-mix(in srgb, #f59e0b 14%, transparent);
-}
-
-.xmimo-tts-status-badge[data-tone='danger'] {
-  color: var(--dsw-alias-state-error-primary, #dc2626);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 30%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 12%, transparent);
-}
-
-button.xmimo-danger-action {
-  --dsh-button-outline-color: var(--dsw-alias-state-error-primary, #dc2626);
-  color: var(--dsh-button-outline-color);
-}
-
-button.xmimo-danger-action:is(:hover, :focus-visible, :active):not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, currentColor 10%, transparent));
-}
-
-.xmimo-tts-voice-avatar {
-  box-sizing: border-box;
-  display: block;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border: 1px solid color-mix(in srgb, var(--xmimo-ui-border, #d7dbe2) 60%, transparent);
-  border-radius: 32%;
-  object-fit: cover;
-  background: light-dark(#fff, color-mix(in srgb, #fff 84%, var(--xmimo-ui-surface, #23262c)));
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%), 0 1px 2px var(--xmimo-skeuo-drop-tight, rgb(0 0 0 / 10%));
-}
-
-.xmimo-tts-voice-avatar-fallback {
-  display: grid;
-  place-items: center;
-  color: var(--dsw-alias-brand-primary, #4f6ef7);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f6ef7) 12%, var(--dsw-alias-bg-layer-1, #fff));
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.xmimo-tts-voice-avatar-compact {
-  width: 20px;
-  height: 20px;
-  font-size: 11px;
-}
+.xmimo-tts-api-key-warning { color: var(--dsw-alias-state-error-primary, #dc2626) !important; }
+.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary, #dc2626); }
+.xmimo-tts-status-badge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 72%, transparent); border-radius: 999px; corner-shape: round; color: var(--xmimo-ui-text-muted); background: color-mix(in srgb, var(--xmimo-ui-border) 18%, transparent); font-size: 11.5px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
+.xmimo-tts-status-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; corner-shape: round; background: currentColor; }
+.xmimo-tts-status-badge[data-tone='success'] { color: var(--dsw-alias-status-success, #16a34a); border-color: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 28%, transparent); background: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 12%, transparent); }
+.xmimo-tts-status-badge[data-tone='pending'] { color: var(--xmimo-ui-brand); border-color: color-mix(in srgb, var(--xmimo-ui-brand) 30%, transparent); background: color-mix(in srgb, var(--xmimo-ui-brand) 12%, transparent); }
+.xmimo-tts-status-badge[data-tone='warning'] { color: #d97706; border-color: color-mix(in srgb, #f59e0b 32%, transparent); background: color-mix(in srgb, #f59e0b 14%, transparent); }
+.xmimo-tts-status-badge[data-tone='danger'] { color: var(--dsw-alias-state-error-primary, #dc2626); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 12%, transparent); }
+button.xmimo-danger-action { --dsh-button-outline-color: var(--dsw-alias-state-error-primary, #dc2626); color: var(--dsh-button-outline-color); }
+button.xmimo-danger-action:is(:hover, :focus-visible, :active):not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, currentColor 10%, transparent)); }
+.xmimo-tts-voice-avatar { box-sizing: border-box; display: block; width: 36px; height: 36px; flex: none; border: 1px solid color-mix(in srgb, var(--xmimo-ui-border, #d7dbe2) 60%, transparent); border-radius: 32%; object-fit: cover; background: light-dark(#fff, color-mix(in srgb, #fff 84%, var(--xmimo-ui-surface, #23262c))); box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%), 0 1px 2px var(--xmimo-skeuo-drop-tight, rgb(0 0 0 / 10%)); }
+.xmimo-tts-voice-avatar-fallback { display: grid; place-items: center; color: var(--dsw-alias-brand-primary, #4f6ef7); background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f6ef7) 12%, var(--dsw-alias-bg-layer-1, #fff)); font-size: 16px; font-weight: 600; }
+.xmimo-tts-voice-avatar-compact { width: 20px; height: 20px; font-size: 11px; }

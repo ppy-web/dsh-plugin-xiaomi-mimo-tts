@@ -1,182 +1,44 @@
-/*
- * Voice-design details module: collapsible header, summary chip, collapse animation.
- */
-
-.xmimo-tts-details {
-  padding: 0 !important;
-}
-
-.xmimo-tts-details-summary {
-  flex: 1;
-  flex-wrap: wrap;
-}
-
-.xmimo-tts-details-body {
-  min-height: 0;
-  overflow: hidden;
-  column-gap: 12px;
-}
-
-.xmimo-tts-details-body>* {
-  border-top: 0
-}
-
-
-.xmimo-tts-settings-segmented-wrap {
-  min-width: 0;
-}
-
-.xmimo-tts-settings-segmented {
-  display: grid;
-  width: inherit;
-  min-width: 0;
-}
-
-.xmimo-tts-speech-policy [role='tab'] {
-  min-width: 0;
-  height: auto;
-  min-height: 28px;
-  padding-inline: 8px;
-  white-space: normal;
-}
-
-.xmimo-tts-speech-policy [role='tab']::before {
-  display: inline-block;
-  width: 15px;
-  height: 15px;
-  margin-inline-end: 5px;
-  vertical-align: -3px;
-  background: currentColor;
-  content: '';
-  mask: var(--xmimo-speech-policy-icon) center / contain no-repeat;
-}
-
-#xmimo-tts-local-speech-mode-auto {
-  --xmimo-speech-policy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 19h10a4.5 4.5 0 0 0 .4-9 5.5 5.5 0 0 0-10.8 0A4.5 4.5 0 0 0 7 19Z'/%3E%3C/svg%3E");
-}
-
-#xmimo-tts-local-speech-mode-local-first {
-  --xmimo-speech-policy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='1'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E");
-}
-
-#xmimo-tts-local-speech-mode-disabled {
-  --xmimo-speech-policy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v10M3 7v9a1 1 0 0 0 1 1h12M8 21h8M12 17v4M3 3l18 18'/%3E%3C/svg%3E");
-}
-
-.xmimo-tts-xiaomi-models [role='tab'] {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.xmimo-tts-more-settings {
-  min-width: 0;
-}
-
+.xmimo-tts-details { padding: 0 !important; }
+.xmimo-tts-details-summary { flex: 1; flex-wrap: wrap; }
+.xmimo-tts-details-body { min-height: 0; overflow: hidden; column-gap: 12px; }
+.xmimo-tts-details-body>* { border-top: 0; }
+.xmimo-tts-settings-segmented-wrap { min-width: 0; }
+.xmimo-tts-settings-segmented { display: grid; width: inherit; min-width: 0; }
+.xmimo-tts-speech-policy [role='tab'] { min-width: 0; height: auto; min-height: 28px; padding-inline: 8px; white-space: normal; }
+.xmimo-tts-speech-policy [role='tab']::before { display: inline-block; width: 15px; height: 15px; margin-inline-end: 5px; vertical-align: -3px; background: currentColor; content: ''; mask: var(--xmimo-speech-policy-icon) center / contain no-repeat; }
+#xmimo-tts-local-speech-mode-auto { --xmimo-speech-policy-icon: url("data:image/svg+xml, %3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 19h10a4.5 4.5 0 0 0 .4-9 5.5 5.5 0 0 0-10.8 0A4.5 4.5 0 0 0 7 19Z'/%3E%3C/svg%3E"); }
+#xmimo-tts-local-speech-mode-local-first { --xmimo-speech-policy-icon: url("data:image/svg+xml, %3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='13' rx='1'/%3E%3Cpath d='M8 21h8M12 17v4'/%3E%3C/svg%3E"); }
+#xmimo-tts-local-speech-mode-disabled { --xmimo-speech-policy-icon: url("data:image/svg+xml, %3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v10M3 7v9a1 1 0 0 0 1 1h12M8 21h8M12 17v4M3 3l18 18'/%3E%3C/svg%3E"); }
+.xmimo-tts-xiaomi-models [role='tab'] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xmimo-tts-more-settings { min-width: 0; }
 @supports (interpolate-size: allow-keywords) {
-  .xmimo-tts-more-settings {
-    interpolate-size: allow-keywords;
-  }
-  .xmimo-tts-more-settings::details-content {
-    block-size: 0;
-    overflow: clip;
-    opacity: 0;
-    transition: block-size 220ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease, content-visibility 220ms allow-discrete;
-  }
-  .xmimo-tts-more-settings[open]::details-content {
-    block-size: auto;
-    opacity: 1;
-  }
+  .xmimo-tts-more-settings { interpolate-size: allow-keywords; }
+  .xmimo-tts-more-settings::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 220ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease, content-visibility 220ms allow-discrete; }
+  .xmimo-tts-more-settings[open]::details-content { block-size: auto; opacity: 1; }
 }
-
 @keyframes xmimo-tts-reveal {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
-.xmimo-tts-more-settings[open] > .xmimo-tts-more-settings-body {
-  animation: xmimo-tts-reveal 180ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.xmimo-tts-more-settings > summary {
-  box-sizing: border-box;
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-  min-height: 60px;
-  padding: 10px 12px;
-  border: 1px solid var(--xmimo-ui-border-soft);
-  border-radius: var(--xmimo-ui-control-radius, 10px);
-  background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-2, var(--xmimo-ui-hover)));
-  box-shadow: var(--xmimo-skeuo-key-shadow, none);
-  color: var(--xmimo-ui-text);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  list-style: none;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-
+.xmimo-tts-more-settings[open] > .xmimo-tts-more-settings-body { animation: xmimo-tts-reveal 180ms cubic-bezier(.22, 1, .36, 1); }
+.xmimo-tts-more-settings > summary { box-sizing: border-box; display: flex; width: 100%; min-width: 0; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--xmimo-ui-border-soft); border-radius: var(--xmimo-ui-control-radius, 10px); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-2, var(--xmimo-ui-hover))); box-shadow: var(--xmimo-skeuo-key-shadow, none); color: var(--xmimo-ui-text); font-size: 13px; font-weight: 600; line-height: 20px; list-style: none; cursor: pointer; transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
 .xmimo-tts-more-settings > summary::-webkit-details-marker { display: none; }
 .xmimo-tts-more-settings > summary[hidden] { display: none; }
-.xmimo-tts-more-settings > summary:hover {
-  border-color: var(--dsw-alias-label-dimmed, #c8ccd4);
-  background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, var(--xmimo-ui-hover)));
-  box-shadow: var(--xmimo-skeuo-key-hover-shadow, none);
-}
-.xmimo-tts-more-settings[open] > summary {
-  border-color: color-mix(in srgb, var(--xmimo-ui-brand) 36%, var(--xmimo-ui-border));
-  background: var(--xmimo-skeuo-well-bg, var(--dsw-alias-interactive-bg-hover, var(--xmimo-ui-hover)));
-  box-shadow: var(--xmimo-skeuo-pressed-shadow, none);
-}
-.xmimo-tts-more-settings > summary:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary, #4f6ef7);
-  outline-offset: 2px;
-}
+.xmimo-tts-more-settings > summary:hover { border-color: var(--dsw-alias-label-dimmed, #c8ccd4); background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, var(--xmimo-ui-hover))); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }
+.xmimo-tts-more-settings[open] > summary { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 36%, var(--xmimo-ui-border)); background: var(--xmimo-skeuo-well-bg, var(--dsw-alias-interactive-bg-hover, var(--xmimo-ui-hover))); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); }
+.xmimo-tts-more-settings > summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f6ef7); outline-offset: 2px; }
 .xmimo-tts-more-settings-icon { flex: none; color: var(--dsw-alias-label-secondary, var(--xmimo-ui-text)); }
 .xmimo-tts-more-settings-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
-.xmimo-tts-more-settings-hint {
-  min-width: 0;
-  color: var(--dsw-alias-label-tertiary, #737b89);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
+.xmimo-tts-more-settings-hint { min-width: 0; color: var(--dsw-alias-label-tertiary, #737b89); font-size: 12px; font-weight: 400; line-height: 18px; overflow-wrap: anywhere; }
 .xmimo-tts-more-settings[open] > summary .xmimo-tts-voice-picker-chevron { transform: rotate(180deg); }
-
 @media (prefers-reduced-motion: reduce) {
-  .xmimo-tts-more-settings > summary,
-  .xmimo-tts-more-settings > summary .xmimo-tts-voice-picker-chevron,
-  .xmimo-tts-more-settings::details-content { transition: none; }
+  .xmimo-tts-more-settings > summary, .xmimo-tts-more-settings > summary .xmimo-tts-voice-picker-chevron, .xmimo-tts-more-settings::details-content { transition: none; }
   .xmimo-tts-more-settings[open] > .xmimo-tts-more-settings-body { animation: none; }
 }
-
-.xmimo-tts-more-settings-body {
-  display: grid;
-  min-width: 0;
-  gap: 16px;
-  padding-block-start: 12px;
-  padding: var(--xmimo-ui-space-3);
-}
-
+.xmimo-tts-more-settings-body { display: grid; min-width: 0; gap: 16px; padding-block-start: 12px; padding: var(--xmimo-ui-space-3); }
 .xmimo-tts-playback-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
-
-.xmimo-tts-doubao-models button {
-  height: auto;
-  min-height: 28px;
-  white-space: normal;
-  overflow-wrap: anywhere
-}
-
+.xmimo-tts-doubao-models button { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  .xmimo-tts-details-body {
-    grid-template-columns: minmax(0, 1fr)
-  }
-
+  .xmimo-tts-details-body { grid-template-columns: minmax(0, 1fr); }
   .xmimo-tts-playback-controls { grid-template-columns: minmax(0, 1fr); }
 }

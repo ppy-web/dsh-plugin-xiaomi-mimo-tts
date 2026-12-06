@@ -4,71 +4,58 @@ import { hostRoute } from './client/host-route.js'
 import { SseRecordBuffer } from './utils/sse-records.js'
 import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
-
 export type PcmChunkConsumer = (pcmBase64: string) => void | Promise<void>
-
 const MAX_SSE_BUFFER_CHARS = 8 * 1024 * 1024
-
 function cancelBody(body: { cancel(reason?: unknown): Promise<unknown> } | null | undefined): void {
-  if (!body) return
-  try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation errors. */ }
+  if (!body) return; try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation errors. */ }
 }
-
-/** Request one preset-model PCM16 stream and deliver each decoded SSE audio payload in order. */
-export async function streamPcmAudio(text: string, signal: AbortSignal, consume: PcmChunkConsumer, selection?: TtsSelection): Promise<void> {
-  if (signal.aborted) {
-    return
+function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined') return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'); let binary = ''; const chunk = 0x8000
+  for (let i = 0; i < bytes.byteLength; i += chunk) { binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.byteLength))) } return btoa(binary)
+}
+export async function drainPcmResponse(
+  response: Response,
+  signal: AbortSignal,
+  consume: PcmChunkConsumer,
+  shouldContinue: () => boolean = () => !signal.aborted,
+): Promise<boolean> {
+  if (response.body === null) throw new Error('stream-response-empty'); const reader = response.body.getReader()
+  const isBinary = response.headers?.get?.('content-type')?.toLowerCase().startsWith('application/octet-stream') === true; let receivedPcm = false; let completed = false
+  if (isBinary) {
+    let carry: Uint8Array | null = null
+    try {
+      while (shouldContinue()) {
+        const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue() || !result.value?.byteLength) continue; let bytes = result.value
+        if (carry !== null) { const merged = new Uint8Array(carry.byteLength + bytes.byteLength); merged.set(carry); merged.set(bytes, carry.byteLength); bytes = merged; carry = null }
+        const aligned = bytes.byteLength - (bytes.byteLength & 1); if (aligned < bytes.byteLength) carry = bytes.subarray(aligned)
+        if (aligned > 0) { await consume(bytesToBase64(bytes.subarray(0, aligned))); receivedPcm = true }
+      }
+    } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
+    return receivedPcm
   }
-  const response = await fetch(hostRoute(TTS_STREAM_ROUTE), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' },
-    body: JSON.stringify(speechRequestBody({ text, ...(selection ?? {}) })),
-    signal,
-  })
-  if (signal.aborted) {
-    cancelBody(response.body)
-    return
-  }
-  if (!response.ok) {
-    cancelBody(response.body)
-    throw new Error(`stream-request-${response.status}`)
-  }
-  if (response.body === null) throw new Error('stream-response-empty')
-
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  const records = new SseRecordBuffer()
-  let receivedPcm = false
-  let completed = false
+  const decoder = new TextDecoder(); const records = new SseRecordBuffer()
   const consumeEvents = async (events: string[]): Promise<void> => {
-    for (const event of events) {
-      if (signal.aborted) return
-      const pcm = pcmDeltaFromSse(event)
-      if (pcm === null) continue
-      await consume(pcm)
-      receivedPcm = true
-    }
+    for (const event of events) { if (!shouldContinue()) return; const pcm = pcmDeltaFromSse(event); if (pcm === null) continue; await consume(pcm); receivedPcm = true }
   }
-
   try {
-    while (!signal.aborted) {
-      const result = await reader.read()
-      if (result.done) { completed = true; break }
-      if (signal.aborted) break
-      const chunk = decoder.decode(result.value, { stream: true })
-      if (records.pendingLength + chunk.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit')
-      await consumeEvents(records.append(chunk))
+    while (shouldContinue()) {
+      const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue()) break; const chunk = decoder.decode(result.value, { stream: true })
+      if (records.pendingLength + chunk.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit'); await consumeEvents(records.append(chunk))
     }
     const trailing = decoder.decode()
-    if (!signal.aborted) {
-      if (records.pendingLength + trailing.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit')
-      await consumeEvents(records.append(trailing))
+    if (shouldContinue()) {
+      if (records.pendingLength + trailing.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit'); await consumeEvents(records.append(trailing))
       await consumeEvents(records.finish())
     }
-  } finally {
-    if (!completed) cancelBody(reader)
-    reader.releaseLock()
-  }
-
-  if (!signal.aborted && !receivedPcm) throw new Error('stream-audio-empty')
+  } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
+  return receivedPcm
+}
+export async function streamPcmAudio(text: string, signal: AbortSignal, consume: PcmChunkConsumer, selection?: TtsSelection): Promise<void> {
+  if (signal.aborted) return
+  const response = await fetch(hostRoute(TTS_STREAM_ROUTE), {
+    method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/octet-stream, text/event-stream', [TTS_DESKTOP_WRITE_HEADER]: '1' },
+    body: JSON.stringify(speechRequestBody({ text, ...(selection ?? {}) })), signal,
+  })
+  if (signal.aborted) { cancelBody(response.body); return } if (!response.ok) { cancelBody(response.body); throw new Error(`stream-request-${response.status}`) }
+  const receivedPcm = await drainPcmResponse(response, signal, consume); if (!signal.aborted && !receivedPcm) throw new Error('stream-audio-empty')
 }

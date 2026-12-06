@@ -1,4 +1,3 @@
-/** Recommended MiMo v2.5 tags; the model also accepts custom sound descriptions. */
 export const XIAOMI_AUDIO_TAG_GROUPS = [
   { zh: '基础情绪', en: 'Emotions', english: ['happy', 'sad', 'angry', 'afraid', 'surprised', 'excited', 'aggrieved', 'calm', 'indifferent'], tags: ['开心', '悲伤', '愤怒', '恐惧', '惊讶', '兴奋', '委屈', '平静', '冷漠'] },
   { zh: '复合情绪', en: 'Mixed emotions', english: ['wistful', 'relieved', 'helpless', 'guilty', 'at peace', 'jealous', 'weary', 'uneasy', 'moved'], tags: ['怅然', '欣慰', '无奈', '愧疚', '释然', '嫉妒', '厌倦', '忐忑', '动情'] },
@@ -12,29 +11,15 @@ export const XIAOMI_AUDIO_TAG_GROUPS = [
   { zh: '语音特征', en: 'Vocal expression', english: ['trembling', 'shaky voice', 'pitch shift', 'voice break', 'nasal voice', 'breathy voice', 'hoarse voice'], tags: ['颤抖', '声音颤抖', '变调', '破音', '鼻音', '气声', '沙哑'] },
   { zh: '哭笑表达', en: 'Laughter & crying', english: ['laugh', 'chuckle', 'laugh loudly', 'scoff', 'sob', 'whimper', 'choked up', 'cry loudly'], tags: ['笑', '轻笑', '大笑', '冷笑', '抽泣', '呜咽', '哽咽', '嚎啕大哭'] },
 ] as const
-
 export const XIAOMI_AUDIO_TAG_GUIDANCE = ' Xiaomi MiMo audio tags (only for Xiaomi mimo-v2.5-tts, only in this tool\'s text argument, never in normal chat replies): '
   + XIAOMI_AUDIO_TAG_GROUPS.map(group => `${group.zh}: ${group.tags.join('/')}`).join('; ')
   + '. Put overall style at the beginning, e.g. (温柔 俏皮)你好; put local sound cues inline, e.g. 你好[轻笑]今天怎么样？ Chinese accepts (), （） or []; English accepts () or []. Custom sound descriptions and combined styles are supported, e.g. （紧张，深呼吸） or (soft, tired). Describe only audible delivery, emotion or sounds, never body actions. Use a few cues, do not pile them up. Singing requires (唱歌), (sing) or (singing) at the very beginning. VoiceDesign does not support audio tags: use speechInstruction instead. When retrying with another provider, remove these tags and use that provider\'s own syntax.'
-
-/** Match whole controls, including free-form and combined descriptions. */
 export const XIAOMI_AUDIO_TAG_PATTERN = /\([^()\r\n]+\)|（[^（）\r\n]+）|\[[^\[\]\r\n]+\]/gu
-
-const KNOWN_CUES = new Set<string>([
-  ...XIAOMI_AUDIO_TAG_GROUPS.flatMap(group => [...group.tags, ...group.english]).map(tag => tag.toLowerCase()),
-  'laughs', 'chuckles', 'giggles', '声音变轻',
-])
-
-/** In conversation prose, recognize documented cues and combinations of those cues. */
+const KNOWN_CUES = new Set<string>([ ...XIAOMI_AUDIO_TAG_GROUPS.flatMap(group => [...group.tags, ...group.english]).map(tag => tag.toLowerCase()), 'laughs', 'chuckles', 'giggles', '声音变轻'])
 export function isKnownXiaomiAudioTag(tag: string): boolean {
   const cue = tag.slice(1, -1).trim().toLowerCase()
   return cue.length > 0 && cue.split(/\s*[,，;；|、]\s*/u).every(part => {
-    const value = part.replace(/^(?:略微|稍微|有点)/u, '')
-    return KNOWN_CUES.has(value) || value.split(/\s+/u).every(word => KNOWN_CUES.has(word))
+    const value = part.replace(/^(?:略微|稍微|有点)/u, ''); return KNOWN_CUES.has(value) || value.split(/\s+/u).every(word => KNOWN_CUES.has(word))
   })
 }
-
-/** Browser speech must never pronounce inline sound descriptions. */
-export function stripXiaomiAudioTags(value: string, knownOnly = false): string {
-  return value.replace(XIAOMI_AUDIO_TAG_PATTERN, tag => !knownOnly || isKnownXiaomiAudioTag(tag) ? ' ' : tag)
-}
+export function stripXiaomiAudioTags(value: string, knownOnly = false): string { return value.replace(XIAOMI_AUDIO_TAG_PATTERN, tag => !knownOnly || isKnownXiaomiAudioTag(tag) ? ' ' : tag) }

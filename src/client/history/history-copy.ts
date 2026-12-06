@@ -1,0 +1,20 @@
+import { bilingual } from '../bilingual.js'
+export const { zh: historyZh, en: historyEn } = bilingual([
+  ["history.title", "音频历史", "Audio history"], ["history.shortTitle", "仓库", "Library"], ["history.backToSettings", "返回设置页", "Back to settings"],
+  ["history.search", "搜索音频摘要", "Search audio summaries"], ["history.source", "来源", "Source"], ["history.all", "全部", "All"], ["history.untitled", "未命名音频", "Untitled audio"],
+  ["history.characters", "字符", "characters"], ["history.expand", "展开或收起摘要", "Expand or collapse summary"], ["history.noResults", "没有匹配的音频。", "No matching audio."],
+  ["history.resetFilters", "重置查找条件", "Reset filters"], ["history.savedHere", "已保存", "Saved"], ["history.temporary", "仅本次打开有效", "Available for this visit only"],
+  ["history.clearConfirm", "清空全部音频历史？不受查找条件影响，且无法撤销。", "Clear all audio history? Includes filtered-out entries and cannot be undone."], ["history.confirmDelete", "确认删除", "Confirm delete"],
+  ["history.confirmClear", "确认", "Confirm"], ["history.cancel", "取消", "Cancel"], ["history.actionFailed", "操作未完成，请重试。", "The action could not be completed. Please try again."],
+  ["history.player", "历史音频播放器", "History audio player"], ["history.selectAudio", "选择一条音频重听。", "Select an audio entry to listen again."], ["history.play", "播放", "Play"],
+  ["history.pause", "暂停", "Pause"], ["history.retry", "重试播放", "Retry playback"], ["history.seek", "播放进度", "Playback position"], ["history.state.idle", "准备播放", "Ready to play"],
+  ["history.state.loading", "正在加载音频…", "Loading audio…"], ["history.state.playing", "正在播放", "Playing"], ["history.state.paused", "已暂停", "Paused"],
+  ["history.state.ended", "播放结束", "Playback ended"], ["history.error.blocked", "浏览器阻止了播放，请点击重试播放。", "The browser blocked playback. Select Retry playback."],
+  ["history.error.decode", "浏览器无法解码这条音频，可重试或下载文件。", "The browser cannot decode this audio. Retry or download the file."],
+  ["history.error.failed", "音频播放失败，请重试或下载文件。", "Audio playback failed. Retry or download the file."], ["history.hint", "最多 100 条 / 100 MB", "Up to 100 entries / 100 MB"],
+  ["history.empty", "还没有生成的音频", "No generated audio yet."], ["history.loading", "正在读取音频历史…", "Loading audio history…"],
+  ["history.memory", "浏览器存储不可用或已满；当前列表仅在本次打开期间保留，建议及时下载。", "Browser storage is unavailable or full. This list lasts only for this visit; download audio to keep it."],
+  ["history.skipped", "有音频超过 100 MB，未保留到历史列表。", "An audio file exceeded 100 MB and was not kept in history."], ["history.listen", "重听音频", "Listen again"],
+  ["history.download", "下载", "Download"], ["history.delete", "删除", "Delete"], ["history.clear", "清空", "Clear"], ["history.conversation", "对话朗读", "Conversation"],
+  ["history.preview", "设置试听", "Settings preview"], ["history.service", "服务播放", "Service playback"],
+])

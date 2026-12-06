@@ -8,67 +8,33 @@ import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { useSettingsSnapshot } from './scope.js'
 import { saveWhaleDraft, validateWhaleDraft } from './whale-draft.js'
-
-export interface WhaleSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<WhaleSettings>
-  t: Translate
-  changes?: SnapshotSource<boolean> | undefined
-}
-interface Draft {
-  value: WhaleSettings
-  base: WhaleSettings
-  revision: number
-}
+export interface WhaleSettingsProps extends PluginConfigViewProps { scope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean> | undefined }
+interface Draft { value: WhaleSettings; base: WhaleSettings; revision: number }
 const PERSONA_FIELDS: ReadonlyArray<{ field: keyof WhalePersona; label: LocaleKey; multiline?: boolean }> = [
-  { field: 'name', label: 'whale.name' },
-  { field: 'selfReference', label: 'whale.selfReference' },
-  { field: 'userAddress', label: 'whale.userAddress' },
-  { field: 'relationship', label: 'whale.relationship' },
-  { field: 'personality', label: 'whale.personality', multiline: true },
-  { field: 'replyStyle', label: 'whale.replyStyle', multiline: true },
-  { field: 'likes', label: 'whale.likes', multiline: true },
+  { field: 'name', label: 'whale.name' }, { field: 'selfReference', label: 'whale.selfReference' }, { field: 'userAddress', label: 'whale.userAddress' },
+  { field: 'relationship', label: 'whale.relationship' }, { field: 'personality', label: 'whale.personality', multiline: true },
+  { field: 'replyStyle', label: 'whale.replyStyle', multiline: true }, { field: 'likes', label: 'whale.likes', multiline: true },
   { field: 'boundaries', label: 'whale.boundaries', multiline: true },
 ]
-const ERROR_KEYS: Record<NonNullable<ReturnType<typeof validateWhaleDraft>>, LocaleKey> = {
-  persona: 'whale.errorPersona',
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }): ReactElement {
-  return <label className="xmimo-qq-field"><span>{label}</span>{children}</label>
-}
-
+const ERROR_KEYS: Record<NonNullable<ReturnType<typeof validateWhaleDraft>>, LocaleKey> = { persona: 'whale.errorPersona' }
+function Field({ label, children }: { label: string; children: ReactNode }): ReactElement { return <label className="xmimo-qq-field"><span>{label}</span>{children}</label> }
 export function WhalePersonaSettings(props: WhaleSettingsProps): ReactElement {
-  if (props.view === 'summary') return <>{props.t('qq.description')}</>
-  return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} />
+  if (props.view === 'summary') return <>{props.t('qq.description')}</>; return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} />
 }
-
 function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
-  const snapshot = useSettingsSnapshot(scope)
-  const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
-  const value = draft?.value ?? snapshot.value ?? DEFAULT_WHALE_SETTINGS
-  const ready = snapshot.status === 'ready'
-  const disabled = !ready || !snapshot.writable || changing || state === 'saving'
-  const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(draft.value)
-  const conflict = draft !== null && draft.revision !== snapshot.revision
-  const invalid = dirty ? validateWhaleDraft(value) : null
+  const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
+  const [draft, setDraft] = useState<Draft | null>(null); const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+  const value = draft?.value ?? snapshot.value ?? DEFAULT_WHALE_SETTINGS; const ready = snapshot.status === 'ready'
+  const disabled = !ready || !snapshot.writable || changing || state === 'saving'; const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(draft.value)
+  const conflict = draft !== null && draft.revision !== snapshot.revision; const invalid = dirty ? validateWhaleDraft(value) : null
   const edit = (change: (value: WhaleSettings) => WhaleSettings): void => {
-    if (disabled || snapshot.revision === undefined || !snapshot.value) return
-    const revision = snapshot.revision, accepted = snapshot.value
-    setDraft(previous => previous ? { ...previous, value: change(previous.value) } : { base: accepted, value: change(accepted), revision })
-    setState('idle')
+    if (disabled || snapshot.revision === undefined || !snapshot.value) return; const revision = snapshot.revision, accepted = snapshot.value
+    setDraft(previous => previous ? { ...previous, value: change(previous.value) } : { base: accepted, value: change(accepted), revision }); setState('idle')
   }
   const save = async (): Promise<void> => {
-    if (!draft || disabled || !dirty || invalid || conflict) return
-    setState('saving')
-    try {
-      await saveWhaleDraft(scope, draft.base, draft.value, draft.revision)
-      setDraft(null)
-      setState('saved')
-    } catch { setState('failed') }
+    if (!draft || disabled || !dirty || invalid || conflict) return; setState('saving')
+    try { await saveWhaleDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') } catch { setState('failed') }
   }
-
   if (!ready) return <p role="status">{t(snapshot.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
   return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.persona')} onSubmit={event => { event.preventDefault(); void save() }}>
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
@@ -86,15 +52,13 @@ function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<Wha
     </section>
     <section aria-label={t('whale.memory')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memory')}</h4>
-        <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled}
-          onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
+        <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
       </div>
       <p className="xmimo-qq-hint">{t('qq.personaMemoryHint')}</p>
     </section>
     <section aria-label={t('whale.memes')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memes')}</h4>
-        <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled}
-          onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
+        <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
       </div>
       <p className="xmimo-qq-hint">{t('qq.personaMemesHint')}</p>
     </section>

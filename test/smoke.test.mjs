@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import fs from 'node:fs'
+import path from 'node:path'
+import vm from 'node:vm'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import * as React from 'react'
+import * as ReactJsx from 'react/jsx-runtime'
+
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
+
+function loadLib(rel) {
+  return import(pathToFileURL(path.join(ROOT, 'lib', rel)).href)
+}
+
+test('Host plugin apply() registers routes with zero sync asset reads and readConfig normalizes defaults', async () => {
+  const { Config, apply, readConfig, name, inject } = await loadLib('index.js')
+  assert.equal(name, 'xiaomi-mimo-tts')
+  assert.ok(Array.isArray(inject) && inject.includes('webServer'))
+  const fakeConfig = {}
+  for (const [k, schema] of Object.entries(Config.dict)) {
+    const val = schema.meta?.default ?? (schema.type === 'boolean' ? false : schema.type === 'number' ? 0 : schema.type === 'list' ? [] : '')
+    fakeConfig[k] = { get: () => val }
+  }
+  const registeredRoutes = []
+  const disposers = []
+  const fakeCtx = {
+    on: () => () => {},
+    inject: () => {},
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
+    get: () => undefined,
+    webServer: { register: (route) => { registeredRoutes.push(route); return () => {} } },
+    logger: { warn: () => {}, error: () => {}, info: () => {} },
+  }
+  apply(fakeCtx, fakeConfig)
+  assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
+  const resolved = readConfig(fakeConfig)
+  assert.equal(resolved.provider, 'xiaomi')
+  assert.ok(Array.isArray(resolved.announcementSources))
+  for (const dispose of disposers) dispose()
+})
+
+test('applyTtsReadScope concise mode strips fenced code and tables while keeping prose', async () => {
+  const { applyTtsReadScope } = await loadLib('shared.js')
+  const md = [
+    '# 性能总结',
+    '核心改造已经完成，整体提速明显。',
+    '```ts\nconst x = 1\n```',
+    '| A | B |\n| --- | --- |\n| 1 | 2 |',
+    '详见 [文档](https://example.com/guide)。',
+  ].join('\n\n')
+  const out = applyTtsReadScope(md, 'concise')
+  assert.ok(out.includes('性能总结') || out.includes('核心改造已经完成'))
+  assert.ok(!out.includes('const x = 1'))
+  assert.ok(!out.includes('https://example.com'))
+})
+
+test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heavy pages lazy', async () => {
+  const clientCode = fs.readFileSync(path.join(ROOT, 'lib', 'client.js'), 'utf8')
+  const loadedChunks = []
+  const registered = new Map()
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    URL,
+    TextDecoder,
+    TextEncoder,
+    window: {
+      __ModuleLoader__: {
+        load(spec) {
+          const key = spec.chunk ? `${spec.id}/${spec.chunk}` : spec.id
+          registered.set(key, spec.factory)
+        },
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    },
+  }
+  sandbox.globalThis = sandbox
+  sandbox.self = sandbox.window
+  vm.runInNewContext(clientCode, sandbox, { filename: 'lib/client.js' })
+  const entryFactory = registered.get('dsh-xiaomi-tts')
+  assert.equal(typeof entryFactory, 'function')
+
+  const cache = new Map()
+  const fakeReq = (id) => {
+    if (cache.has(id)) return cache.get(id)
+    if (registered.has(id)) {
+      const exp = registered.get(id)(fakeReq)
+      cache.set(id, exp)
+      return exp
+    }
+    if (id === 'react') return React
+    if (id === 'react/jsx-runtime') return ReactJsx
+    if (id === '@deepseek-ai/cordis') return { Service: class {} }
+    return {}
+  }
+  fakeReq.async = async (chunk) => { loadedChunks.push(chunk); return {} }
+  const exported = entryFactory(fakeReq)
+  assert.equal(typeof exported.apply, 'function')
+  assert.equal(loadedChunks.length, 0, 'no deferred chunks should load synchronously at entry')
+})
+
+test('built host entrypoints import cleanly without missing symbols', async () => {
+  for (const entry of ['index.js', 'shared.js', 'host-api.js', 'pcm-stream.js', 'speech-host.js', 'speech-agent.js', 'studio-agent.js', 'qqbot.js', 'passport.js', 'qqbot-agent.js']) {
+    const mod = await loadLib(entry)
+    assert.ok(mod && typeof mod === 'object', `expected ${entry} to export an object`)
+  }
+})

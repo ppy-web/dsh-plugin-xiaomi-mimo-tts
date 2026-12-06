@@ -1,56 +1,16 @@
-/*
- * Settings modules: shared module surface plus the switch and API-key variants.
- */
-
-.xmimo-tts-switch-module {
-  padding: 0;
-  border: 0;
-  background: transparent
-}
-
-.xmimo-tts-switch-module .xmimo-tts-character-control {
-  border-radius: 16px;
-  justify-content: center;
-  min-height: 140px
-}
-
-.xmimo-tts-switch-module .xmimo-tts-character-toggle-on .xmimo-tts-character-control {
-  border-color: color-mix(in srgb, var(--xmimo-ui-brand) 44%, var(--xmimo-ui-border));
-}
-
-.xmimo-tts-switch-module .xmimo-tts-character-portrait {
-  width: 124px;
-  height: 114px
-}
-
-.xmimo-tts-api-key .xmimo-tts-field-heading {
-  padding-right: 70px;
-  align-items: flex-start
-}
-
-/* Shared accordion frame for all three settings panels. */
+.xmimo-tts-switch-module { padding: 0; border: 0; background: transparent; }
+.xmimo-tts-switch-module .xmimo-tts-character-control { border-radius: 16px; justify-content: center; min-height: 140px; }
+.xmimo-tts-switch-module .xmimo-tts-character-toggle-on .xmimo-tts-character-control { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 44%, var(--xmimo-ui-border)); }
+.xmimo-tts-switch-module .xmimo-tts-character-portrait { width: 124px; height: 114px; }
+.xmimo-tts-api-key .xmimo-tts-field-heading { padding-right: 70px; align-items: flex-start; }
 .xmimo-ui-accordion { padding: 0 !important; overflow-anchor: none; }
 .xmimo-ui-accordion-heading { margin: 0; font: inherit; }
 .xmimo-ui-accordion .xmimo-ui-module-toggle { align-items: center; gap: 12px; }
 .xmimo-ui-accordion .xmimo-ui-module-head { flex: 1; }
-.xmimo-ui-accordion-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  overflow: hidden;
-  transition: grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
-}
+.xmimo-ui-accordion-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; overflow: hidden; transition: grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease; }
 .xmimo-ui-accordion-collapse-open { grid-template-rows: 1fr; opacity: 1; }
 .xmimo-ui-accordion-content { min-height: 0; overflow: auto; overscroll-behavior-y: auto; }
-.xmimo-tts-card-minimal .xmimo-ui-accordion .xmimo-ui-module-head > strong {
-  display: block;
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip: auto;
-  clip-path: none;
-}
+.xmimo-tts-card-minimal .xmimo-ui-accordion .xmimo-ui-module-head > strong { display: block; position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 .xmimo-tts-sound-scope { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .xmimo-tts-sound-scope button { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {

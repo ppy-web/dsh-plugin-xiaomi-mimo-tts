@@ -1,141 +1,21 @@
-/*
- * API key input row: the input, the whale mascot and its speech bubble.
- */
-
-.xmimo-tts-api-key-logo {
-  display: block;
-  width: 88px;
-  height: 12px;
-  max-width: 100%;
-  color: var(--dsw-alias-label-primary, #1f2328);
-  background-color: currentColor;
-  -webkit-mask: var(--xmimo-tts-api-key-logo-image) center / 100% 100% no-repeat;
-  mask: var(--xmimo-tts-api-key-logo-image) center / 100% 100% no-repeat;
-}
-
-.xmimo-tts-api-key-input {
-  --xmimo-ui-control-height: 40px;
-  position: relative;
-  display: flex
-}
-
-.xmimo-tts-api-key-input>input {
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  flex: 1 1 auto;
-  z-index: 1
-}
-
-.xmimo-tts-shimmer-ring {
-  box-sizing: border-box;
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  overflow: hidden;
-  border-radius: var(--xmimo-ui-control-radius);
-  padding: 2px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  pointer-events: none
-}
-
-.xmimo-tts-card-actions .xmimo-tts-save > .xmimo-tts-shimmer-ring {
-  border-radius: inherit;
-  corner-shape: inherit
-}
-
-/* Compositor-only transform loop replaces background-position repaints. */
-.xmimo-tts-shimmer-ring::before {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 260%;
-  background: linear-gradient(110deg, #d9b885 0%, #f9e5b7 12.5%, #bd7942 25%, #d9b885 37.5%, #f9e5b7 50%, #bd7942 62.5%, #d9b885 75%, #f9e5b7 87.5%, #bd7942 100%);
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
-  animation: xmimo-tts-api-key-shimmer 4s linear infinite
-}
-
+.xmimo-tts-api-key-logo { display: block; width: 88px; height: 12px; max-width: 100%; color: var(--dsw-alias-label-primary, #1f2328); background-color: currentColor; -webkit-mask: var(--xmimo-tts-api-key-logo-image) center / 100% 100% no-repeat; mask: var(--xmimo-tts-api-key-logo-image) center / 100% 100% no-repeat; }
+.xmimo-tts-api-key-input { --xmimo-ui-control-height: 40px; position: relative; display: flex; }
+.xmimo-tts-api-key-input>input { position: relative; box-sizing: border-box; width: 100%; min-width: 0; flex: 1 1 auto; z-index: 1; }
+.xmimo-tts-shimmer-ring { box-sizing: border-box; position: absolute; z-index: 2; inset: 0; overflow: hidden; border-radius: var(--xmimo-ui-control-radius); padding: 2px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; pointer-events: none; }
+.xmimo-tts-card-actions .xmimo-tts-save > .xmimo-tts-shimmer-ring { border-radius: inherit; corner-shape: inherit; }
+.xmimo-tts-shimmer-ring::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 260%; background: linear-gradient(110deg, #d9b885 0%, #f9e5b7 12.5%, #bd7942 25%, #d9b885 37.5%, #f9e5b7 50%, #bd7942 62.5%, #d9b885 75%, #f9e5b7 87.5%, #bd7942 100%); transform: translate3d(0, 0, 0); will-change: transform; animation: xmimo-tts-api-key-shimmer 4s linear infinite; }
 @keyframes xmimo-tts-api-key-shimmer {
-  from { transform: translate3d(-50%, 0, 0) }
-  to { transform: translate3d(0, 0, 0) }
+  from { transform: translate3d(-50%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
 }
-
-.xmimo-tts-card-minimal .xmimo-tts-api-key-input-missing > .xmimo-tts-shimmer-ring {
-  top: auto;
-  height: 2px;
-  padding: 0;
-  border-radius: 0;
-  -webkit-mask: none;
-  mask: none
-}
-
+.xmimo-tts-card-minimal .xmimo-tts-api-key-input-missing > .xmimo-tts-shimmer-ring { top: auto; height: 2px; padding: 0; border-radius: 0; -webkit-mask: none; mask: none; }
 @media (prefers-reduced-motion: reduce) {
-  .xmimo-tts-shimmer-ring::before { animation: none; will-change: auto }
+  .xmimo-tts-shimmer-ring::before { animation: none; will-change: auto; }
 }
-
-.xmimo-tts-api-key-whale {
-  top: auto;
-  right: 8px;
-  bottom: calc(100% - 6px);
-  width: var(--xmimo-ui-mascot-size);
-  height: var(--xmimo-ui-mascot-size);
-  position: absolute;
-  z-index: 2;
-  display: block;
-  background-repeat: no-repeat;
-  background-position: left center;
-  background-size: 200% 100%;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .16));
-  transition: transform 160ms ease, filter 160ms ease
-}
-
-.xmimo-tts-api-key-input:focus-within .xmimo-tts-api-key-whale {
-  background-position: right center;
-  transform: translateY(1px) scale(.97);
-  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .12))
-}
-
-.xmimo-tts-character-bubble {
-  position: absolute;
-  z-index: 3;
-  right: 62px;
-  bottom: calc(100% + 7px);
-  max-width: calc(100% - 82px);
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 82%, transparent);
-  border-radius: 10px;
-  padding: 4px 9px;
-  color: var(--dsw-alias-label-secondary, #5f6875);
-  background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-1, #fff));
-  font-size: 11px;
-  line-height: 14px;
-  box-shadow: var(--xmimo-skeuo-key-shadow, 0 4px 12px rgb(0 0 0 / 10%));
-  text-overflow: ellipsis;
-  white-space: nowrap
-}
-
+.xmimo-tts-api-key-whale { top: auto; right: 8px; bottom: calc(100% - 6px); width: var(--xmimo-ui-mascot-size); height: var(--xmimo-ui-mascot-size); position: absolute; z-index: 2; display: block; background-repeat: no-repeat; background-position: left center; background-size: 200% 100%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .16)); transition: transform 160ms ease, filter 160ms ease; }
+.xmimo-tts-api-key-input:focus-within .xmimo-tts-api-key-whale { background-position: right center; transform: translateY(1px) scale(.97); filter: drop-shadow(0 2px 3px rgba(15, 23, 42, .12)); }
+.xmimo-tts-character-bubble { position: absolute; z-index: 3; right: 62px; bottom: calc(100% + 7px); max-width: calc(100% - 82px); overflow: hidden; border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 82%, transparent); border-radius: 10px; padding: 4px 9px; color: var(--dsw-alias-label-secondary, #5f6875); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-1, #fff)); font-size: 11px; line-height: 14px; box-shadow: var(--xmimo-skeuo-key-shadow, 0 4px 12px rgb(0 0 0 / 10%)); text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-tts-api-key-bubble { pointer-events: none; }
-
-.xmimo-tts-api-key-message {
-  margin-top: 8px;
-}
-
-.xmimo-tts-api-key-link[aria-disabled="true"] {
-  color: var(--xmimo-ui-text-subtle);
-  cursor: default
-}
-
-button.xmimo-tts-api-key-link {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font: inherit;
-  cursor: pointer
-}
+.xmimo-tts-api-key-message { margin-top: 8px; }
+.xmimo-tts-api-key-link[aria-disabled="true"] { color: var(--xmimo-ui-text-subtle); cursor: default; }
+button.xmimo-tts-api-key-link { border: 0; padding: 0; background: transparent; font: inherit; cursor: pointer; }

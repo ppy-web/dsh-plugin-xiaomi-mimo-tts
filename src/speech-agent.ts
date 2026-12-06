@@ -10,75 +10,53 @@ import { SpeechModeStore } from './host/speech-mode-store.js'
 import { TtsProviderError } from './host/provider-error.js'
 import type {} from './host/speech-service.js'
 import type {} from './host/qqbot-speech.js'
-
 export const name = 'speech-agent'
 export const inject = ['speechSynthesis', 'tools', 'agents']
 export const Config = z.object({
-  delivery: z.string().default('file'),
-  defaultMode: z.union(['manual', 'auto']).default('manual'),
-  maxAutoCharacters: z.number().step(1).min(0).default(300),
+  delivery: z.string().default('file'), defaultMode: z.union(['manual', 'auto']).default('manual'), maxAutoCharacters: z.number().step(1).min(0).default(300),
   maxDurationMs: z.number().step(1).min(0).default(60000),
 })
 export type Config = ReturnType<typeof Config>
-
 export function speechOwner(exec: ToolRunContext): Agent {
-  if (!exec.agent) throw new TtsProviderError('speech-agent-required', 'Use this tool inside an agent conversation.', 400)
-  return exec.agent
+  if (!exec.agent) throw new TtsProviderError('speech-agent-required', 'Use this tool inside an agent conversation.', 400); return exec.agent
 }
-
 const selection = {
   text: { type: 'string', description: 'Text to read. Preserve the requested content; do not add narration.' },
   provider: { type: 'string', enum: TTS_PROVIDERS, description: 'Omit to use the saved Host provider. After a synthesis failure, retry once with another configured provider (xiaomi, doubao, fish or breeze); its saved model, voice and credentials apply.' },
-  model: { type: 'string' },
-  voice: { type: 'string' },
+  model: { type: 'string' }, voice: { type: 'string' },
   speechInstruction: { type: 'string', description: 'Optional natural-language emotion, tone, dialect or delivery style for this call, written in the language of the text. Saved voice and model stay unchanged.' },
-  voiceDesignPrompt: { type: 'string' },
-  voiceRate: { type: 'number', minimum: 0.5, maximum: 2 },
+  voiceDesignPrompt: { type: 'string' }, voiceRate: { type: 'number', minimum: 0.5, maximum: 2 },
 } as const
-
 const EXTERNAL_SPEECH_GUIDANCE = ' When an external speech plugin has taken over, omit provider, model, voice, voiceDesignPrompt, speechInstruction and voiceRate to use its configured voice. Only pass model, voice, speechInstruction or audio tags when the external engine advertises support for those options. External engines do not accept voiceDesignPrompt or voiceRate overrides. Use WAV when the engine does not advertise MP3 support.'
-
 interface SpeakOptions { replyWithText?: boolean }
-
 export function speechRequest(args: unknown, signal: AbortSignal): SpeechRequest {
   if (!args || typeof args !== 'object' || typeof (args as SpeechRequest).text !== 'string') throw new TtsProviderError('text-required', 'Enter text to synthesize.', 400)
-  const { replyWithText: _, ...request } = args as SpeechRequest & SpeakOptions
-  return { ...request, signal }
+  const { replyWithText: _, ...request } = args as SpeechRequest & SpeakOptions; return { ...request, signal }
 }
-
 export function observeSpeech(ctx: Context, policy: SessionSpeechOptions, options: {
-  accepts?: (agent: Agent, session: Session) => boolean
-  suppressAutomatic?: (agent: Agent, turn: number) => boolean
-  global?: boolean
+  accepts?: (agent: Agent, session: Session) => boolean; suppressAutomatic?: (agent: Agent, turn: number) => boolean; global?: boolean
 } = {}): SessionSpeech {
   const { delivery } = policy
   const sessionSpeech = new SessionSpeech(ctx.speechSynthesis, new SpeechModeStore(), policy,
     (agent, result, automatic) => { ctx.emit('speech/delivered', { agent, result, automatic }) },
     (code, agent, automatic) => {
-      ctx.logger.warn(`Speech integration: ${code} agent=${agent.id} delivery=${delivery} automatic=${automatic}`)
-      ctx.emit('speech/failed', { agent, adapter: delivery, code, automatic })
+      ctx.logger.warn(`Speech integration: ${code} agent=${agent.id} delivery=${delivery} automatic=${automatic}`); ctx.emit('speech/failed', { agent, adapter: delivery, code, automatic })
     },
   )
   ctx.effect(() => () => sessionSpeech.dispose())
   ctx.on('session/event', (session, event) => {
-    const agent = ctx.agents.get(session.id)
-    if (!agent || options.accepts?.(agent, session) === false) return
-    const suppress = event.type === 'turn/end' && options.suppressAutomatic?.(agent, event.data.turn) === true
-    sessionSpeech.observe(agent, event, suppress)
+    const agent = ctx.agents.get(session.id); if (!agent || options.accepts?.(agent, session) === false) return
+    const suppress = event.type === 'turn/end' && options.suppressAutomatic?.(agent, event.data.turn) === true; sessionSpeech.observe(agent, event, suppress)
   }, options.global ? { global: true } : undefined)
-  ctx.on('agent/disposed', ({ agent }) => { sessionSpeech.release(agent) })
-  return sessionSpeech
+  ctx.on('agent/disposed', ({ agent }) => { sessionSpeech.release(agent) }); return sessionSpeech
 }
-
 export function qqSpeechPolicy(ctx: Context, turnScoped = false): SessionSpeechOptions {
   const limits = () => ctx.speechSynthesis.conversationDelivery?.('qqbot')?.policy.limits() ?? ctx.get('qqbotSpeechRules')?.current()
   return {
-    delivery: 'qqbot', defaultMode: 'manual', sourceControlled: true, turnScoped,
-    get maxAutoCharacters() { return limits()?.maxAutoCharacters ?? 0 },
+    delivery: 'qqbot', defaultMode: 'manual', sourceControlled: true, turnScoped, get maxAutoCharacters() { return limits()?.maxAutoCharacters ?? 0 },
     get maxDurationMs() { return limits()?.maxDurationMs ?? 0 },
   }
 }
-
 export function registerSpeak(
   ctx: Context,
   send: (request: SpeechRequest, exec: ToolRunContext) => Promise<SpeechDeliveryResult>,
@@ -101,28 +79,19 @@ export function registerSpeak(
     parameters: { type: 'object', properties: { ...properties, replyWithText }, required: ['text'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { adapter: { type: 'string' }, path: { type: 'string' }, messageId: { type: 'string' }, target: { type: 'string' } }, required: ['adapter'], additionalProperties: false },
-      // QQBot may forward tool output as another chat message.
       render: (_args, value) => (value as { adapter: string }).adapter === 'qqbot' ? [] : [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      const result = await send(speechRequest(args, exec.signal), exec)
-      if (result.adapter === 'qqbot' && (args as SpeakOptions | null)?.replyWithText !== true) exec.concludeTurn()
+      const result = await send(speechRequest(args, exec.signal), exec); if (result.adapter === 'qqbot' && (args as SpeakOptions | null)?.replyWithText !== true) exec.concludeTurn()
       return result
     },
   })
 }
-
 export function apply(ctx: Context, config: Config): void {
-  // Existing DSH profiles may still carry the former shared-preset value.
-  const delivery = config.delivery === 'conversation' ? 'file' : config.delivery
-  const qq = delivery === 'qqbot'
+  const delivery = config.delivery === 'conversation' ? 'file' : config.delivery; const qq = delivery === 'qqbot'
   const sessionSpeech = observeSpeech(ctx, qq ? qqSpeechPolicy(ctx) : { ...config, delivery }, {
-    suppressAutomatic: (agent, turn) => {
-      const bridge = ctx.get('qqbotSpeech')
-      return !!bridge && (qq || bridge.admitted(agent, turn))
-    },
+    suppressAutomatic: (agent, turn) => { const bridge = ctx.get('qqbotSpeech'); return !!bridge && (qq || bridge.admitted(agent, turn)) },
   })
-
   ctx.tools.register({
     name: 'synthesize_speech',
     description: 'Generate an audio file using the configured Host speech provider. Returns a local path for download, present or another delivery tool. Does not send it to a chat. Credentials stay on the Host. If synthesis fails, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings. Do not retry a canceled request.'
@@ -133,14 +102,11 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      const artifact = await ctx.speechSynthesis.exportAudio(speechRequest(args, exec.signal))
-      return { path: artifact.path, format: artifact.format, size: artifact.size }
+      const artifact = await ctx.speechSynthesis.exportAudio(speechRequest(args, exec.signal)); return { path: artifact.path, format: artifact.format, size: artifact.size }
     },
   })
   registerSpeak(ctx, async (input, exec) => {
-    const agent = speechOwner(exec)
-    const bridge = ctx.get('qqbotSpeech')
-    if (bridge && (qq || bridge.admitted(agent))) return bridge.say(agent, input)
+    const agent = speechOwner(exec); const bridge = ctx.get('qqbotSpeech'); if (bridge && (qq || bridge.admitted(agent))) return bridge.say(agent, input)
     return sessionSpeech.say(agent, input)
   }, qq)
   if (qq) return
@@ -153,10 +119,8 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     execute(args, exec) {
-      const mode = (args as { mode?: unknown } | null)?.mode
-      if (mode !== 'manual' && mode !== 'auto' && mode !== 'status') throw new TtsProviderError('invalid-speech-mode')
-      exec.signal.throwIfAborted()
-      const agent = speechOwner(exec)
+      const mode = (args as { mode?: unknown } | null)?.mode; if (mode !== 'manual' && mode !== 'auto' && mode !== 'status') throw new TtsProviderError('invalid-speech-mode')
+      exec.signal.throwIfAborted(); const agent = speechOwner(exec)
       if (ctx.get('qqbotSpeech')?.admitted(agent)) throw new TtsProviderError('speech-mode-source-controlled', 'Use the Host QQ Bot source to change automatic speech.', 409)
       return sessionSpeech.mode(agent, mode)
     },

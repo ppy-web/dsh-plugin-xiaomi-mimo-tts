@@ -1,82 +1,23 @@
-/*
- * Shared viewport and pointer overrides, loaded after the component styles.
- */
-
 @media (max-width: 520px) {
   .xmimo-tts-switch-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
 @media (max-width: 480px) {
-  .xmimo-tts-builtin-voice-menu {
-    grid-template-columns: 1fr
-  }
-
-  .xmimo-tts-switch-row {
-    gap: 8px
-  }
-  .xmimo-tts-character-control {
-    border-radius: 14px;
-    padding-right: 6px;
-    padding-left: 6px
-  }
-  .xmimo-tts-character-state {
-    top: 6px;
-    right: 6px;
-    padding: 1px 5px
-  }
-  .xmimo-tts-switch-module .xmimo-tts-character-portrait {
-    width: 76px;
-    height: 69px
-  }
-  .xmimo-tts-switch-module .xmimo-tts-character-control {
-    min-height: 96px
-  }
-  .xmimo-tts-api-key .xmimo-tts-field-heading {
-    min-height: 20px;
-    padding-right: 0
-  }
-  .xmimo-tts-character-bubble {
-    right: 58px;
-    max-width: calc(100% - 72px);
-    padding: 3px 6px;
-  }
-  /* Narrow screens: drop the API key idle/focus copy bubble to keep the row clean. */
-  .xmimo-tts-api-key .xmimo-tts-api-key-bubble {
-    display: none;
-  }
-  .xmimo-tts-sound-pack-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
-    gap: 6px
-  }
-  .xmimo-tts-sound-pack-option {
-    min-height: 46px;
-    padding-right: 28px;
-    padding-left: 12px;
-    font-size: 10px
-  }
-  .xmimo-tts-sound-previews {
-    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-    gap: 2px;
-    overflow: visible
-  }
-  .xmimo-tts-sound-previews button {
-    padding: 8px 1px 7px;
-    font-size: 9px
-  }
-  .xmimo-tts-sound-previews button>svg {
-    width: 16px;
-    height: 16px
-  }
+  .xmimo-tts-builtin-voice-menu { grid-template-columns: 1fr; }
+  .xmimo-tts-switch-row { gap: 8px; }
+  .xmimo-tts-character-control { border-radius: 14px; padding-right: 6px; padding-left: 6px; }
+  .xmimo-tts-character-state { top: 6px; right: 6px; padding: 1px 5px; }
+  .xmimo-tts-switch-module .xmimo-tts-character-portrait { width: 76px; height: 69px; }
+  .xmimo-tts-switch-module .xmimo-tts-character-control { min-height: 96px; }
+  .xmimo-tts-api-key .xmimo-tts-field-heading { min-height: 20px; padding-right: 0; }
+  .xmimo-tts-character-bubble { right: 58px; max-width: calc(100% - 72px); padding: 3px 6px; }
+  .xmimo-tts-api-key .xmimo-tts-api-key-bubble { display: none; }
+  .xmimo-tts-sound-pack-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); gap: 6px; }
+  .xmimo-tts-sound-pack-option { min-height: 46px; padding-right: 28px; padding-left: 12px; font-size: 10px; }
+  .xmimo-tts-sound-previews { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 2px; overflow: visible; }
+  .xmimo-tts-sound-previews button { padding: 8px 1px 7px; font-size: 9px; }
+  .xmimo-tts-sound-previews button>svg { width: 16px; height: 16px; }
 }
-
 @media (pointer: coarse) {
-  .xmimo-tts-sound-previews button {
-    min-height: 54px;
-    padding: 12px 5px 10px;
-    gap: 6px
-  }
-  .xmimo-tts-sound-previews button>svg {
-    width: 20px;
-    height: 20px
-  }
+  .xmimo-tts-sound-previews button { min-height: 54px; padding: 12px 5px 10px; gap: 6px; }
+  .xmimo-tts-sound-previews button>svg { width: 20px; height: 20px; }
 }

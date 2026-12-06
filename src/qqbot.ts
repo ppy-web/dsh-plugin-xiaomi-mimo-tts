@@ -16,7 +16,6 @@ import { cleanupSpeechArtifacts, writeSpeechArtifact } from './host/speech-files
 import { TtsProviderError } from './host/provider-error.js'
 import { cleanupQqbotMemes, loadWhaleMemes, QQBOT_MEDIA_ROOT, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
 import { QQ_PRESET_ID, registerQqbotSpeech } from './host/qqbot-speech.js'
-
 export { QqCompanion } from './host/qqbot-companion.js'
 export { QqMemoryStore, parseQqIdentity } from './host/qqbot-memory.js'
 export { QqIdentityReader, resolveQqbotHome } from './host/qqbot-identity.js'
@@ -24,105 +23,64 @@ export { QqMemoryAdmin } from './host/qqbot-memory-admin.js'
 export { QqVoiceStore } from './host/qqbot-voice-store.js'
 export { QqVoices } from './host/qqbot-voices.js'
 export { DEFAULT_WHALE_PERSONA } from './types/whale.js'
-
 export const name = 'speech-delivery-qqbot'
 export const inject = ['speechSynthesis', 'tools', 'agentPresets']
 export const Config: z<WhaleConfig> = z.object(whaleConfigFields())
 export type Config = WhaleConfig
-
 declare module '@deepseek-ai/cordis' {
-  interface Context {
-    qqbotSettings: { current(): WhaleSettings }
-  }
+  interface Context { qqbotSettings: { current(): WhaleSettings } }
 }
-
-/** Reuse qqbot's registered tool and its routing, whitelist and reply limiter. */
 export function createQqbotSpeechDelivery(ctx: Context, directory = QQBOT_MEDIA_ROOT): SpeechDeliveryAdapter {
   return {
     id: 'qqbot', format: 'silk',
     conversation: {
-      supports(agent, signal) {
-        signal.throwIfAborted()
-        return agent.session.header.origin !== 'subagent' && !!qqbotSendTool(ctx, agent)
-      },
+      supports(agent, signal) { signal.throwIfAborted(); return agent.session.header.origin !== 'subagent' && !!qqbotSendTool(ctx, agent) },
       limits: () => ctx.get('qqbotSpeechRules')?.current() ?? { maxAutoCharacters: 0, maxDurationMs: 0 },
     },
     check({ agent, signal }) {
-      signal.throwIfAborted()
-      if (!qqbotSendTool(ctx, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
+      signal.throwIfAborted(); if (!qqbotSendTool(ctx, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
     },
     async send(audio, context) {
-      const { agent, signal } = context
-      signal.throwIfAborted()
+      const { agent, signal } = context; signal.throwIfAborted()
       if (!qqbotSendTool(ctx, agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending speech.', 409)
       const artifact = await writeSpeechArtifact(audio, directory)
-      try {
-        signal.throwIfAborted()
-        return await sendQqbotFile(ctx, artifact.path, context)
-      } finally { await artifact.remove().catch(() => { ctx.logger.warn('QQ speech artifact cleanup failed.') }) }
+      try { signal.throwIfAborted(); return await sendQqbotFile(ctx, artifact.path, context) } finally { await artifact.remove().catch(() => { ctx.logger.warn('QQ speech artifact cleanup failed.') }) }
     },
   }
 }
-
 export function apply(ctx: Context, config: Config): void {
-  ctx.inject(['settings'], child => {
-    child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'speech-delivery-qqbot: custom settings page')
-  })
-  const current = () => readWhaleConfig(config)
-  ctx.provide('qqbotSettings', { current })
-  const companion = createQqCompanion(ctx, current)
-  ctx.provide('qqbotCompanion', companion)
-  ctx.effect(() => () => companion.dispose())
-  const admin = new QqMemoryAdmin(companion.store, companion.identity)
-  ctx.provide('qqbotMemoryAdmin', admin)
+  ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'speech-delivery-qqbot: custom settings page') })
+  const current = () => readWhaleConfig(config); ctx.provide('qqbotSettings', { current }); const companion = createQqCompanion(ctx, current); ctx.provide('qqbotCompanion', companion)
+  ctx.effect(() => () => companion.dispose()); const admin = new QqMemoryAdmin(companion.store, companion.identity); ctx.provide('qqbotMemoryAdmin', admin)
   ctx.inject(['webServer'], child => {
     child.effect(() => child.webServer.register({
       kind: 'exact', path: TTS_QQ_MEMORY_ROUTE,
       async handler(req, res: ServerResponse) {
-        if (!sameOriginRequest(req, req.method === 'POST')) {
-          json(res, 403, { error: 'cross-origin-denied' })
-          return
-        }
+        if (!sameOriginRequest(req, req.method === 'POST')) { json(res, 403, { error: 'cross-origin-denied' }); return }
         if (req.method === 'GET') { json(res, 200, { peers: await admin.list() }); return }
         if (req.method !== 'POST') { res.setHeader('allow', 'GET, POST'); json(res, 405, { error: 'method-not-allowed' }); return }
-        if (!isJsonContentType(req)) {
-          json(res, 415, { error: 'unsupported-media-type' })
-          return
-        }
+        if (!isJsonContentType(req)) { json(res, 415, { error: 'unsupported-media-type' }); return }
         try {
-          const body = await readJsonBody(req, 64 * 1024)
-          const updated = await admin.update(body as Parameters<typeof admin.update>[0])
-          companion.invalidate(updated.key)
+          const body = await readJsonBody(req, 64 * 1024); const updated = await admin.update(body as Parameters<typeof admin.update>[0]); companion.invalidate(updated.key)
           json(res, 200, updated)
         } catch (error) {
-          if (error instanceof TtsProviderError) {
-            json(res, error.status, { error: error.code })
-            return
-          }
-          const large = error instanceof Error && error.message === 'request-body-too-large'
+          if (error instanceof TtsProviderError) { json(res, error.status, { error: error.code }); return } const large = error instanceof Error && error.message === 'request-body-too-large'
           json(res, large ? 413 : 400, { error: large ? 'request-body-too-large' : 'qqbot-memory-update-failed' })
         }
       },
     }), 'dsh-xiaomi-tts: QQ memory route')
   })
-  ctx.provide('qqbotMemes', loadWhaleMemes())
-  ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx)))
+  ctx.provide('qqbotMemes', loadWhaleMemes()); ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx)))
   ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
   ctx.plugin(AgentPreset, {
-    id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘',
-    description: '独立配置的 QQ 鲸鱼娘，支持自动语音、本地表情与隔离记忆。', order: 42,
+    id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘', description: '独立配置的 QQ 鲸鱼娘，支持自动语音、本地表情与隔离记忆。', order: 42,
     plugins: [
-      { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' },
-      { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
+      { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' }, { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
       { id: 'speech-agent', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'qqbot' } },
     ],
   })
   ctx.effect(() => {
-    const clean = () => Promise.all([cleanupSpeechArtifacts(QQBOT_MEDIA_ROOT), cleanupQqbotMemes()])
-      .catch(() => { ctx.logger.warn('QQ media cleanup failed.') })
-    void clean()
-    const timer = setInterval(() => { void clean() }, 60 * 60 * 1000)
-    timer.unref()
-    return () => clearInterval(timer)
+    const clean = () => Promise.all([cleanupSpeechArtifacts(QQBOT_MEDIA_ROOT), cleanupQqbotMemes()]) .catch(() => { ctx.logger.warn('QQ media cleanup failed.') }); void clean()
+    const timer = setInterval(() => { void clean() }, 60 * 60 * 1000); timer.unref(); return () => clearInterval(timer)
   })
 }

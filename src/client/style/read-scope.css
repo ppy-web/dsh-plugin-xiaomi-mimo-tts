@@ -1,243 +1,40 @@
-.xmimo-read-scope,
-.xmimo-avatar-styles {
-  container-type: inline-size;
-  width: 100%;
-  min-width: 0;
-  color: var(--dsw-alias-label-primary, #1f2328);
-  --xmimo-scope-accent: var(--dsw-alias-brand-primary, #4f6ef7);
-}
-
-.xmimo-read-scope-fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.xmimo-read-scope-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(6px, 1.5cqi, 16px);
-}
-
-.xmimo-read-scope-option,
-.xmimo-tts-grid .xmimo-read-scope-option {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  cursor: pointer;
-}
-
-.xmimo-read-scope-sr-only,
-.xmimo-read-scope-option > input[type="radio"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.xmimo-read-scope-card {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: clamp(6px, 2cqi, 12px);
-  padding: clamp(5px, 2cqi, 10px);
-  border: 1px solid var(--dsw-alias-border-l2, #d7dbe2);
-  border-radius: 12px;
-  background: var(--xmimo-skeuo-key-bg, color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 65%, transparent));
-  box-shadow: var(--xmimo-skeuo-key-shadow, none);
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1);
-}
-
-.xmimo-read-scope-card::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  corner-shape: inherit;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--xmimo-scope-accent) 10%, transparent), color-mix(in srgb, var(--xmimo-scope-accent) 3%, transparent)),
-    var(--xmimo-skeuo-panel-bg, var(--dsw-alias-bg-layer-1, #fff));
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 180ms ease;
-}
-
-.xmimo-read-scope-option:hover > input:not(:disabled) + .xmimo-read-scope-card {
-  border-color: color-mix(in srgb, var(--xmimo-scope-accent) 70%, var(--dsw-alias-border-l2, #d7dbe2));
-  background: var(--xmimo-skeuo-key-hover-bg, color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 80%, transparent));
-  box-shadow: var(--xmimo-skeuo-key-hover-shadow, none);
-}
-
-.xmimo-read-scope-option:active > input:not(:disabled) + .xmimo-read-scope-card {
-  transform: translateY(1px);
-  box-shadow: var(--xmimo-skeuo-pressed-shadow, none);
-}
-
-.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card {
-  border-color: var(--xmimo-scope-accent);
-  box-shadow:
-    inset 0 1px 0 var(--xmimo-skeuo-specular, rgb(255 255 255 / 80%)),
-    inset 0 -1px 0 color-mix(in srgb, var(--xmimo-scope-accent) 16%, transparent),
-    0 2px 5px var(--xmimo-skeuo-drop-tight, rgb(0 0 0 / 10%)),
-    0 0 0 2px color-mix(in srgb, var(--xmimo-scope-accent) 14%, transparent);
-}
-
-.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card::before {
-  opacity: 1;
-}
-
-.xmimo-read-scope-option > input:focus-visible + .xmimo-read-scope-card {
-  outline: 2px solid var(--xmimo-scope-accent);
-  outline-offset: 3px;
-}
-
-.xmimo-read-scope-option > input:disabled + .xmimo-read-scope-card {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.xmimo-read-scope-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-}
-
+.xmimo-read-scope, .xmimo-avatar-styles { container-type: inline-size; width: 100%; min-width: 0; color: var(--dsw-alias-label-primary, #1f2328); --xmimo-scope-accent: var(--dsw-alias-brand-primary, #4f6ef7); }
+.xmimo-read-scope-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.xmimo-read-scope-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(6px, 1.5cqi, 16px); }
+.xmimo-read-scope-option, .xmimo-tts-grid .xmimo-read-scope-option { position: relative; display: flex; min-width: 0; flex-direction: column; cursor: pointer; }
+.xmimo-read-scope-sr-only, .xmimo-read-scope-option > input[type="radio"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.xmimo-read-scope-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex: 1; min-width: 0; flex-direction: column; gap: clamp(6px, 2cqi, 12px); padding: clamp(5px, 2cqi, 10px); border: 1px solid var(--dsw-alias-border-l2, #d7dbe2); border-radius: 12px; background: var(--xmimo-skeuo-key-bg, color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 65%, transparent)); box-shadow: var(--xmimo-skeuo-key-shadow, none); transition: border-color 160ms ease, box-shadow 160ms ease, transform 120ms cubic-bezier(.22, 1, .36, 1); }
+.xmimo-read-scope-card::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; corner-shape: inherit; background: linear-gradient(180deg, color-mix(in srgb, var(--xmimo-scope-accent) 10%, transparent), color-mix(in srgb, var(--xmimo-scope-accent) 3%, transparent)), var(--xmimo-skeuo-panel-bg, var(--dsw-alias-bg-layer-1, #fff)); opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
+.xmimo-read-scope-option:hover > input:not(:disabled) + .xmimo-read-scope-card { border-color: color-mix(in srgb, var(--xmimo-scope-accent) 70%, var(--dsw-alias-border-l2, #d7dbe2)); background: var(--xmimo-skeuo-key-hover-bg, color-mix(in srgb, var(--dsw-alias-bg-layer-1, #fff) 80%, transparent)); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }
+.xmimo-read-scope-option:active > input:not(:disabled) + .xmimo-read-scope-card { transform: translateY(1px); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); }
+.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card { border-color: var(--xmimo-scope-accent); box-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular, rgb(255 255 255 / 80%)), inset 0 -1px 0 color-mix(in srgb, var(--xmimo-scope-accent) 16%, transparent), 0 2px 5px var(--xmimo-skeuo-drop-tight, rgb(0 0 0 / 10%)), 0 0 0 2px color-mix(in srgb, var(--xmimo-scope-accent) 14%, transparent); }
+.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card::before { opacity: 1; }
+.xmimo-read-scope-option > input:focus-visible + .xmimo-read-scope-card { outline: 2px solid var(--xmimo-scope-accent); outline-offset: 3px; }
+.xmimo-read-scope-option > input:disabled + .xmimo-read-scope-card { opacity: 0.55; cursor: default; }
+.xmimo-read-scope-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
 .xmimo-read-scope-heading .xmimo-tts-experimental-tag { white-space: nowrap; }
-
-.xmimo-read-scope-radio {
-  box-sizing: border-box;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-inline-start: auto;
-  border: 1px solid var(--dsw-alias-label-secondary, #5f6875);
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--xmimo-skeuo-well-bg, transparent);
-  box-shadow: var(--xmimo-skeuo-well-shadow, none);
-  transition: border-width 150ms cubic-bezier(.22, 1, .36, 1), border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card .xmimo-read-scope-radio {
-  border: 4px solid var(--xmimo-scope-accent);
-  background: var(--dsw-alias-bg-layer-1, #fff);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--xmimo-scope-accent) 32%, transparent);
-}
-
-.xmimo-read-scope-sample {
-  display: grid;
-  gap: 9px;
-  margin-block-start: auto;
-  padding-block: 2px;
-}
-
-.xmimo-read-scope-paragraph {
-  display: grid;
-  gap: 4px;
-}
-
-.xmimo-read-scope-skeleton-line {
-  height: 5px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #5f6875) 22%, transparent);
-  transition: background-color 180ms ease;
-}
-
-.xmimo-read-scope-skeleton-line:first-child {
-  margin-inline-start: min(12px, 20%);
-}
-
-.xmimo-read-scope-skeleton-line:last-child {
-  width: 62%;
-}
-
-.xmimo-read-scope-paragraph:nth-child(2) > .xmimo-read-scope-skeleton-line:last-child {
-  width: 82%;
-}
-
-.xmimo-read-scope-paragraph[data-spoken="true"] > .xmimo-read-scope-skeleton-line {
-  background: color-mix(in srgb, var(--xmimo-scope-accent) 60%, transparent);
-}
-
-.xmimo-read-scope-hint {
-  margin: 6px 0 0;
-  padding-inline: 2px;
-  color: var(--dsw-alias-label-secondary, #5f6875);
-  font-size: 11px;
-  line-height: 17px;
-  overflow-wrap: anywhere;
-}
-
-.xmimo-voice-reading-row.xmimo-voice-reading-scope-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-}
-
+.xmimo-read-scope-radio { box-sizing: border-box; flex: none; width: 14px; height: 14px; margin-inline-start: auto; border: 1px solid var(--dsw-alias-label-secondary, #5f6875); border-radius: 50%; corner-shape: round; background: var(--xmimo-skeuo-well-bg, transparent); box-shadow: var(--xmimo-skeuo-well-shadow, none); transition: border-width 150ms cubic-bezier(.22, 1, .36, 1), border-color 150ms ease, box-shadow 150ms ease; }
+.xmimo-read-scope-option > input:checked + .xmimo-read-scope-card .xmimo-read-scope-radio { border: 4px solid var(--xmimo-scope-accent); background: var(--dsw-alias-bg-layer-1, #fff); box-shadow: 0 1px 3px color-mix(in srgb, var(--xmimo-scope-accent) 32%, transparent); }
+.xmimo-read-scope-sample { display: grid; gap: 9px; margin-block-start: auto; padding-block: 2px; }
+.xmimo-read-scope-paragraph { display: grid; gap: 4px; }
+.xmimo-read-scope-skeleton-line { height: 5px; border-radius: 2px; background: color-mix(in srgb, var(--dsw-alias-label-secondary, #5f6875) 22%, transparent); transition: background-color 180ms ease; }
+.xmimo-read-scope-skeleton-line:first-child { margin-inline-start: min(12px, 20%); }
+.xmimo-read-scope-skeleton-line:last-child { width: 62%; }
+.xmimo-read-scope-paragraph:nth-child(2) > .xmimo-read-scope-skeleton-line:last-child { width: 82%; }
+.xmimo-read-scope-paragraph[data-spoken="true"] > .xmimo-read-scope-skeleton-line { background: color-mix(in srgb, var(--xmimo-scope-accent) 60%, transparent); }
+.xmimo-read-scope-hint { margin: 6px 0 0; padding-inline: 2px; color: var(--dsw-alias-label-secondary, #5f6875); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
+.xmimo-voice-reading-row.xmimo-voice-reading-scope-row { flex-direction: column; align-items: stretch; gap: 6px; }
 @container (max-width: 560px) {
   .xmimo-read-scope-heading .xmimo-tts-experimental-tag { display: none; }
 }
-
 @container (max-width: 420px) {
-  .xmimo-read-scope-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px;
-  }
+  .xmimo-read-scope-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
   .xmimo-read-scope-radio { grid-column: 2; grid-row: 1; }
 }
-
-.xmimo-avatar-style-options {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
-  row-gap: clamp(8px, 1.5cqi, 12px);
-}
-
-.xmimo-avatar-style-options .xmimo-read-scope-card {
-  box-sizing: border-box;
-  min-height: 80px;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 10px 12px;
-}
-
-.xmimo-avatar-style-samples {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.xmimo-avatar-style-samples .xmimo-tts-voice-avatar {
-  flex: 0 1 32px;
-  width: 32px;
-  min-width: 0;
-  height: auto;
-  aspect-ratio: 1;
-}
-
+.xmimo-avatar-style-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); row-gap: clamp(8px, 1.5cqi, 12px); }
+.xmimo-avatar-style-options .xmimo-read-scope-card { box-sizing: border-box; min-height: 80px; justify-content: flex-start; gap: 6px; padding: 10px 12px; }
+.xmimo-avatar-style-samples { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.xmimo-avatar-style-samples .xmimo-tts-voice-avatar { flex: 0 1 32px; width: 32px; min-width: 0; height: auto; aspect-ratio: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .xmimo-read-scope-card::before,
-  .xmimo-read-scope-radio,
-  .xmimo-read-scope-skeleton-line {
-    transition: none;
-  }
+  .xmimo-read-scope-card::before, .xmimo-read-scope-radio, .xmimo-read-scope-skeleton-line { transition: none; }
 }

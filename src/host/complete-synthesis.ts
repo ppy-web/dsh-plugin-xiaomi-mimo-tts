@@ -10,41 +10,22 @@ import { TtsProviderError } from './provider-error.js'
 import { completeAudioLimit, synthesisOptions, validateSynthesisSettings } from './validation.js'
 import type { CompleteAudioFormat } from './validation.js'
 import type { SynthesizeBody } from './synthesis.js'
-
-export interface SynthesisRuntime {
-  connectDoubao?: NonNullable<DoubaoSessionOptions['connect']>
-}
-
+export interface SynthesisRuntime { connectDoubao?: NonNullable<DoubaoSessionOptions['connect']> }
 export function prepareSpeechRequest(current: ResolvedTtsSettings, body: SynthesizeBody): { settings: ResolvedTtsSettings; text: string } {
-  const settings = synthesisOptions(current, body)
-  const text = typeof body.text === 'string' ? prepareProviderTtsText(body.text, settings) : ''
+  const settings = synthesisOptions(current, body); const text = typeof body.text === 'string' ? prepareProviderTtsText(body.text, settings) : ''
   if (!text) throw new TtsProviderError('text-required', 'Enter text to synthesize.', 400)
   const providerLimit = settings.provider === 'breeze' ? Math.min(settings.maxTextLength, BREEZE_MAX_TEXT_LENGTH) : settings.maxTextLength
-  if (text.length > providerLimit) throw new TtsProviderError('text-too-long', 'Text exceeds the configured limit.', 413)
-  validateSynthesisSettings(settings)
-  return { settings, text }
+  if (text.length > providerLimit) throw new TtsProviderError('text-too-long', 'Text exceeds the configured limit.', 413); validateSynthesisSettings(settings); return { settings, text }
 }
-
-/** Shared by HTTP, agent tools and integrations; the caller owns cancellation. */
 export async function synthesizeCompleteAudio(settings: ResolvedTtsSettings, text: string, format: CompleteAudioFormat, controller: AbortController, runtime: SynthesisRuntime = {}): Promise<Buffer> {
-  controller.signal.throwIfAborted()
-  const limit = completeAudioLimit(settings, format)
+  controller.signal.throwIfAborted(); const limit = completeAudioLimit(settings, format)
   if (settings.provider === 'xiaomi') return synthesizeXiaomi(settings, text, format, limit, controller)
   if (settings.provider === 'fish') return synthesizeFish(settings, text, format, limit, controller.signal)
-  if (settings.provider === 'breeze') return synthesizeBreeze(settings, text, format, limit, controller.signal)
-  const chunks: Buffer[] = []
-  let size = 0
+  if (settings.provider === 'breeze') return synthesizeBreeze(settings, text, format, limit, controller.signal); const chunks: Buffer[] = []; let size = 0
   await synthesizeDoubao(text, {
-    ...(runtime.connectDoubao ? { connect: runtime.connectDoubao } : {}),
-    settings, signal: controller.signal, format: format === 'wav' ? 'pcm' : 'mp3',
-    onAudio: bytes => {
-      size += bytes.length
-      if (size + (format === 'wav' ? 44 : 0) > limit) throw new TtsProviderError('audio-too-large')
-      chunks.push(bytes)
-    },
+    ...(runtime.connectDoubao ? { connect: runtime.connectDoubao } : {}), settings, signal: controller.signal, format: format === 'wav' ? 'pcm' : 'mp3',
+    onAudio: bytes => { size += bytes.length; if (size + (format === 'wav' ? 44 : 0) > limit) throw new TtsProviderError('audio-too-large'); chunks.push(bytes) },
   })
-  const bytes = Buffer.concat(chunks)
-  const audio = format === 'wav' ? wrapPcmWav(bytes) : bytes
-  if (format === 'mp3' && !hasMp3Header(audio)) throw new TtsProviderError('invalid-audio-format')
-  return audio
+  const bytes = Buffer.concat(chunks); const audio = format === 'wav' ? wrapPcmWav(bytes) : bytes
+  if (format === 'mp3' && !hasMp3Header(audio)) throw new TtsProviderError('invalid-audio-format'); return audio
 }

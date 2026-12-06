@@ -13,64 +13,40 @@ import type { WhaleSettings } from '../../types/whale.js'
 import { WhalePersonaSettings } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
-
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<TtsSettings>
-  personaScope: ConfigForm<WhaleSettings>
-  t: Translate
-  changes?: SnapshotSource<boolean>
+  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>
 }
 export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
-  return <div>
-    <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} />
-    <QqbotSpeechPage {...props} />
-  </div>
+  return <div> <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} /> <QqbotSpeechPage {...props} /> </div>
 }
 function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeechSettingsProps): ReactElement {
-  const snapshot = useSettingsSnapshot(scope)
-  const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
+  const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const [draft, setDraft] = useState<{ base: QqSpeechDraft; value: QqSpeechDraft; revision: number } | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [memory, setMemory] = useState<{ status: 'loading' | 'ready' | 'unavailable'; peers: QqMemoryPeer[] }>({ status: 'loading', peers: [] })
-  const [memoryDrafts, setMemoryDrafts] = useState<Record<string, string>>({})
-  const [memoryState, setMemoryState] = useState<string>('')
-  const [memoryBusy, setMemoryBusy] = useState(false)
-  const [showDeleteError, deleteErrorToast] = useWarningToast()
+  const [memoryDrafts, setMemoryDrafts] = useState<Record<string, string>>({}); const [memoryState, setMemoryState] = useState<string>('')
+  const [memoryBusy, setMemoryBusy] = useState(false); const [showDeleteError, deleteErrorToast] = useWarningToast()
   const reportDeleteError = (): void => showDeleteError(t('qq.memoryError'))
   const refreshMemory = (): void => { void loadQqMemory().then(peers => setMemory({ status: 'ready', peers })).catch(() => setMemory({ status: 'unavailable', peers: [] })) }
   const runMemoryAction = async (action: () => Promise<unknown>, onError = () => setMemoryState('qq.memoryError')): Promise<void> => {
-    if (memoryBusy) return
-    setMemoryBusy(true)
-    setMemoryState('')
-    try { await action(); refreshMemory(); setMemoryState('qq.memorySaved') }
-    catch { onError() }
-    finally { setMemoryBusy(false) }
+    if (memoryBusy) return; setMemoryBusy(true); setMemoryState('')
+    try { await action(); refreshMemory(); setMemoryState('qq.memorySaved') } catch { onError() } finally { setMemoryBusy(false) }
   }
-  useEffect(() => { refreshMemory() }, [])
-  const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
+  useEffect(() => { refreshMemory() }, []); const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
   const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
-  const value = draft?.value ?? accepted
-  const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
-  const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(value)
-  const conflict = draft !== null && draft.revision !== snapshot.revision
+  const value = draft?.value ?? accepted; const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
+  const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(value); const conflict = draft !== null && draft.revision !== snapshot.revision
   const valid = validQqSpeechDraft(value)
   const edit = <K extends keyof QqSpeechDraft>(field: K, next: QqSpeechDraft[K]): void => {
-    if (disabled || snapshot.revision === undefined) return
-    const revision = snapshot.revision
-    setDraft(previous => ({ base: previous?.base ?? accepted, revision: previous?.revision ?? revision, value: { ...(previous?.value ?? accepted), [field]: next } }))
-    setState('idle')
+    if (disabled || snapshot.revision === undefined) return; const revision = snapshot.revision
+    setDraft(previous => ({ base: previous?.base ?? accepted, revision: previous?.revision ?? revision, value: { ...(previous?.value ?? accepted), [field]: next } })); setState('idle')
   }
   const save = async (): Promise<void> => {
-    if (!draft || disabled || !dirty || conflict || !valid) return
-    setState('saving')
-    try { await saveQqSpeechDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') }
-    catch { setState('failed') }
+    if (!draft || disabled || !dirty || conflict || !valid) return; setState('saving')
+    try { await saveQqSpeechDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') } catch { setState('failed') }
   }
-  if (snapshot.status !== 'ready') return <div className="xmimo-ui-scope xmimo-qq-settings">
-    <QqbotStatusPanel t={t} />
-    <p role="status">{t('qq.unavailable')}</p>
-  </div>
+  if (snapshot.status !== 'ready') return <div className="xmimo-ui-scope xmimo-qq-settings"> <QqbotStatusPanel t={t} /> <p role="status">{t('qq.unavailable')}</p> </div>
   return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.voice')} onSubmit={event => { event.preventDefault(); void save() }}>
     <section>
       <div className="xmimo-qq-heading"><h4>{t('qq.voice')}</h4>
@@ -106,8 +82,7 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeec
             <input disabled={memoryBusy} value={memoryDrafts[item.id] ?? item.text} maxLength={item.kind === 'topic' ? 80 : 300} onChange={event => setMemoryDrafts(current => ({ ...current, [item.id]: event.currentTarget.value }))} />
             <Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => { await updateQqMemory({ key: peer.key, action: 'save', id: item.id, kind: item.kind, text: memoryDrafts[item.id] ?? item.text }); setMemoryDrafts(current => { const next = { ...current }; delete next[item.id]; return next }) }) }}>{t('qq.editMemory')}</Button>
             <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-              await updateQqMemory({ key: peer.key, action: 'delete', id: item.id })
-              setMemoryDrafts(current => { const next = { ...current }; delete next[item.id]; return next })
+              await updateQqMemory({ key: peer.key, action: 'delete', id: item.id }); setMemoryDrafts(current => { const next = { ...current }; delete next[item.id]; return next })
             }, reportDeleteError) }}>{t('qq.deleteMemory')}</Button>
           </div>)}
         </div>)}

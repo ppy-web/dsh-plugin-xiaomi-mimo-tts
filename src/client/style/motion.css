@@ -1,53 +1,10 @@
-/*
- * Shared reduced-motion overrides, loaded after the component styles.
- */
-
 @media (prefers-reduced-motion: reduce) {
-  .xmimo-tts-detail-actions .xmimo-tts-star::before,
-  .xmimo-tts-detail-actions .xmimo-tts-star:is(:hover, :focus-visible)::before {
-    animation: none;
-    transform: none
-  }
-
-  .xmimo-tts-character-toggle>.xmimo-tts-character-control {
-    transform: none !important
-  }
-
-  .xmimo-tts-holo-canvas,
-  .xmimo-tts-holo-shadow {
-    display: none !important
-  }
-
-  .xmimo-tts-character-control,
-  .xmimo-tts-character-control::before,
-  .xmimo-tts-character-control::after,
-  .xmimo-tts-character-portrait,
-  .xmimo-tts-provider-flipper,
-  .xmimo-tts-api-key-whale,
-  .xmimo-ui-module,
-  .xmimo-tts-card-actions :is(button, a),
-  .xmimo-tts-preview-preset,
-  .xmimo-tts-instruction-tag,
-  .xmimo-tts-voice-picker-trigger,
-  .xmimo-tts-builtin-voice-trigger,
-  .xmimo-tts-builtin-voice-option,
-  .xmimo-read-scope-card,
-  .xmimo-tts-sound-pack-option,
-  .xmimo-tts-sound-previews button,
-  .xmimo-voice-reading-provider-face,
-  .xmimo-voice-reading-selector {
-    transition: none !important
-  }
+  .xmimo-tts-detail-actions .xmimo-tts-star::before, .xmimo-tts-detail-actions .xmimo-tts-star:is(:hover, :focus-visible)::before { animation: none; transform: none; }
+  .xmimo-tts-character-toggle>.xmimo-tts-character-control { transform: none !important; }
+  .xmimo-tts-holo-canvas, .xmimo-tts-holo-shadow { display: none !important; }
+  .xmimo-tts-character-control, .xmimo-tts-character-control::before, .xmimo-tts-character-control::after, .xmimo-tts-character-portrait, .xmimo-tts-provider-flipper, .xmimo-tts-api-key-whale, .xmimo-ui-module, .xmimo-tts-card-actions :is(button, a), .xmimo-tts-preview-preset, .xmimo-tts-instruction-tag, .xmimo-tts-voice-picker-trigger, .xmimo-tts-builtin-voice-trigger, .xmimo-tts-builtin-voice-option, .xmimo-read-scope-card, .xmimo-tts-sound-pack-option, .xmimo-tts-sound-previews button, .xmimo-voice-reading-provider-face, .xmimo-voice-reading-selector { transition: none !important; }
 }
-
 @media (prefers-reduced-motion: reduce) and (any-hover: hover) and (any-pointer: fine) {
-  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::before,
-  .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::before {
-    opacity: var(--xmimo-holo-strength)
-  }
-
-  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::after,
-  .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::after {
-    opacity: .8
-  }
+  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::before, .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::before { opacity: var(--xmimo-holo-strength); }
+  .xmimo-tts-character-toggle[data-xmimo-holo-preset]:hover>input:not(:disabled)+.xmimo-tts-character-control::after, .xmimo-tts-provider-toggle[data-xmimo-holo-preset]:hover:not(:disabled)>.xmimo-tts-character-control::after { opacity: .8; }
 }

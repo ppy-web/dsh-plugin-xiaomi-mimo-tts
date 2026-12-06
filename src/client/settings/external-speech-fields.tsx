@@ -6,27 +6,18 @@ import { SpeechInstructionPicker } from './controls/speech-instruction-picker.js
 import { VoiceAvatar } from './controls/voice-avatar.js'
 import { SettingFieldHeading } from './field-heading.js'
 import { useSettingsSearch } from './settings-search-context.js'
-
 function CatalogPicker({ items, value, label, disabled, onChange, voiceScope }: {
-  items: { id: string; name: string }[]; value: string; label: string; disabled: boolean; onChange: (value: string) => void
-  voiceScope?: { provider: string; model: string }
+  items: { id: string; name: string }[]; value: string; label: string; disabled: boolean; onChange: (value: string) => void; voiceScope?: { provider: string; model: string }
 }): ReactElement {
   return <VoicePresetPicker value={value} label={label} disabled={disabled} onChange={onChange} presets={items.map(item => ({
-    id: item.id,
-    value: item.id,
-    label: item.name,
-    summary: item.name === item.id ? '' : item.id,
+    id: item.id, value: item.id, label: item.name, summary: item.name === item.id ? '' : item.id,
     avatar: <VoiceAvatar voice={voiceScope && { ...voiceScope, id: item.id }} label={item.name} />,
   }))} />
 }
-
 export function ExternalSpeechFields({ engine, selection = engine.selection, writable, minimal, t, onChange }: {
-  engine: SpeechEngineState; selection?: ExternalSpeechSelection | undefined; writable: boolean; minimal: boolean; t: Translate
-  onChange: (selection: ExternalSpeechSelection) => void
+  engine: SpeechEngineState; selection?: ExternalSpeechSelection | undefined; writable: boolean; minimal: boolean; t: Translate; onChange: (selection: ExternalSpeechSelection) => void
 }): ReactElement {
-  const model = engine.models?.find(item => item.id === selection?.model)
-  const disabled = !writable || !engine.configurable || !selection
-  const { hide } = useSettingsSearch()
+  const model = engine.models?.find(item => item.id === selection?.model); const disabled = !writable || !engine.configurable || !selection; const { hide } = useSettingsSearch()
   return <>
     <div className="xmimo-tts-model xmimo-tts-external-catalog" hidden={hide('model')}>
       <SettingFieldHeading label={t('settings.model')} resettable={false} disabled={disabled} />

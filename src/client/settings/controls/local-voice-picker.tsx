@@ -3,103 +3,55 @@ import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { VoiceAvatar } from './voice-avatar.js'
-
 export interface LocalVoicePickerProps {
-  value: string
-  disabled?: boolean
-  label: string
-  minimal?: boolean
-  unavailableLabel: string
-  loadingLabel: string
-  offlineLabel: string
-  onlineLabel: string
-  onChange: (voiceURI: string) => void
-  onAvailabilityChange: (available: boolean) => void
+  value: string; disabled?: boolean; label: string; minimal?: boolean; unavailableLabel: string; loadingLabel: string; offlineLabel: string; onlineLabel: string
+  onChange: (voiceURI: string) => void; onAvailabilityChange: (available: boolean) => void
 }
-
 function availableVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || window.speechSynthesis === undefined) return []
   return [...window.speechSynthesis.getVoices()].sort((left, right) => {
     const rank = (voice: SpeechSynthesisVoice): number => {
-      if (voice.localService) return 0
-      const language = voice.lang.toLowerCase()
-      if (language === 'zh' || language.startsWith('zh-')) return 1
-      if (language === 'en' || language.startsWith('en-')) return 2
-      return 3
+      if (voice.localService) return 0; const language = voice.lang.toLowerCase(); if (language === 'zh' || language.startsWith('zh-')) return 1
+      if (language === 'en' || language.startsWith('en-')) return 2; return 3
     }
     return rank(left) - rank(right) || left.name.localeCompare(right.name) || left.lang.localeCompare(right.lang)
   })
 }
-
 export function LocalVoicePicker({ value, disabled = false, label, minimal = false, unavailableLabel, loadingLabel, offlineLabel, onlineLabel, onChange, onAvailabilityChange }: LocalVoicePickerProps): ReactElement {
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
-  const [voicesReady, setVoicesReady] = useState(false)
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const listboxId = useId()
-
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]); const [voicesReady, setVoicesReady] = useState(false); const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null); const triggerRef = useRef<HTMLButtonElement>(null); const optionRefs = useRef<Array<HTMLButtonElement | null>>([]); const listboxId = useId()
   useEffect(() => {
     if (typeof window === 'undefined' || window.speechSynthesis === undefined) { setVoicesReady(true); onAvailabilityChange(false); return }
-    const update = (): void => {
-      const nextVoices = availableVoices()
-      setVoices(nextVoices)
-      setVoicesReady(true)
-      onAvailabilityChange(nextVoices.length > 0)
-    }
-    update()
-    window.speechSynthesis.addEventListener('voiceschanged', update)
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', update)
+    const update = (): void => { const nextVoices = availableVoices(); setVoices(nextVoices); setVoicesReady(true); onAvailabilityChange(nextVoices.length > 0) }; update()
+    window.speechSynthesis.addEventListener('voiceschanged', update); return () => window.speechSynthesis.removeEventListener('voiceschanged', update)
   }, [])
-
   useEffect(() => {
     if (!open || typeof document === 'undefined') return
-    const close = (event: PointerEvent): void => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
+    const close = (event: PointerEvent): void => { if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false) }
+    document.addEventListener('pointerdown', close); return () => document.removeEventListener('pointerdown', close)
   }, [open])
-
-  useEffect(() => { if (disabled) setOpen(false) }, [disabled])
-
-  const selected = useMemo(() => selectBrowserVoice(voices, value), [value, voices])
+  useEffect(() => { if (disabled) setOpen(false) }, [disabled]); const selected = useMemo(() => selectBrowserVoice(voices, value), [value, voices])
   const selectedValue = selected?.voiceURI ?? value
-  const choose = (voice: SpeechSynthesisVoice): void => {
-    onChange(voice.voiceURI)
-    setOpen(false)
-    requestAnimationFrame(() => triggerRef.current?.focus())
-  }
-
+  const choose = (voice: SpeechSynthesisVoice): void => { onChange(voice.voiceURI); setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()) }
   const focusOption = (index: number): void => {
-    if (voices.length === 0) return
-    const normalized = (index + voices.length) % voices.length
-    requestAnimationFrame(() => optionRefs.current[normalized]?.focus())
+    if (voices.length === 0) return; const normalized = (index + voices.length) % voices.length; requestAnimationFrame(() => optionRefs.current[normalized]?.focus())
   }
-
   const handleTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
     if (voices.length === 0) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
-      event.preventDefault()
-      setOpen(true)
-      const selectedIndex = Math.max(0, voices.findIndex((voice) => voice.voiceURI === selectedValue))
+      event.preventDefault(); setOpen(true); const selectedIndex = Math.max(0, voices.findIndex((voice) => voice.voiceURI === selectedValue))
       focusOption(event.key === 'Home' ? 0 : event.key === 'End' ? voices.length - 1 : selectedIndex)
     }
   }
-
   const handleOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); focusOption(index + 1) }
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); focusOption(index - 1) }
     else if (event.key === 'Home') { event.preventDefault(); focusOption(0) }
     else if (event.key === 'End') { event.preventDefault(); focusOption(voices.length - 1) }
-    else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); triggerRef.current?.focus() }
-    else if (event.key === 'Tab') setOpen(false)
+    else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); triggerRef.current?.focus() } else if (event.key === 'Tab') setOpen(false)
   }
-
   const triggerText = selected?.name ?? (!voicesReady ? loadingLabel : unavailableLabel)
   const voiceSummary = (voice: SpeechSynthesisVoice): string => `${voice.lang} · ${voice.localService ? offlineLabel : onlineLabel}`
-
   return (
     <div className="xmimo-tts-builtin-voice-picker" ref={rootRef}>
       <button ref={triggerRef} type="button" className="xmimo-tts-builtin-voice-trigger" disabled={disabled || voices.length === 0} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listboxId : undefined} aria-label={label} onClick={() => setOpen((current) => !current)} onKeyDown={handleTriggerKeyDown}>

@@ -2,80 +2,37 @@ import type { ReactElement } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { availableSelectableProviders, TTS_PROVIDER_LOGO_ASSET_ROUTES } from '../shared.js'
 import type { SelectableTtsProvider, TtsProvider } from '../shared.js'
-import { RiPlugLine } from 'react-icons/ri'
+import { RiPlugLine } from '../core-icons.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
-
-const PROVIDER_NAMES: Record<TtsProvider, string> = {
-  xiaomi: 'Xiaomi-MiMo',
-  doubao: 'Doubao-Seed',
-  fish: 'Fish Audio',
-  breeze: 'Breeze Blue',
-}
-
-const SHORT_PROVIDER_NAMES: Record<TtsProvider, string> = {
-  xiaomi: 'Xiaomi',
-  doubao: 'Doubao',
-  fish: 'Fish',
-  breeze: 'Breeze',
-}
-
+const PROVIDER_NAMES: Record<TtsProvider, string> = { xiaomi: 'Xiaomi-MiMo', doubao: 'Doubao-Seed', fish: 'Fish Audio', breeze: 'Breeze Blue' }
+const SHORT_PROVIDER_NAMES: Record<TtsProvider, string> = { xiaomi: 'Xiaomi', doubao: 'Doubao', fish: 'Fish', breeze: 'Breeze' }
 function revealProvider(viewport: HTMLElement | null, input: HTMLInputElement, behavior: ScrollBehavior): void {
-  const option = input.closest('label')
-  if (!viewport || !option) return
-  const viewportRect = viewport.getBoundingClientRect()
-  const optionRect = option.getBoundingClientRect()
+  const option = input.closest('label'); if (!viewport || !option) return; const viewportRect = viewport.getBoundingClientRect(); const optionRect = option.getBoundingClientRect()
   const offset = (optionRect.left + optionRect.right - viewportRect.left - viewportRect.right) / 2
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   viewport.scrollBy({ left: offset, behavior: reducedMotion ? 'instant' : behavior })
 }
-
 interface VoiceReadingProviderProps {
-  value: SelectableTtsProvider
-  externalName?: string | undefined
-  doubaoEnabled: boolean
-  fishEnabled?: boolean
-  breezeEnabled: boolean
-  disabled: boolean
-  t: Translate
+  value: SelectableTtsProvider; externalName?: string | undefined; doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; disabled: boolean; t: Translate
   onChange: (provider: SelectableTtsProvider) => void
 }
-
 export function VoiceReadingProvider({ value, externalName, doubaoEnabled, fishEnabled = true, breezeEnabled, disabled, t, onChange }: VoiceReadingProviderProps): ReactElement | null {
-  const name = useId()
-  const providers = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, externalName !== undefined)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const name = useId(); const providers = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, externalName !== undefined); const scrollRef = useRef<HTMLDivElement>(null)
   const [overflow, setOverflow] = useState({ left: false, right: false })
+  useEffect(() => { const input = scrollRef.current?.querySelector<HTMLInputElement>('input:checked'); if (input) revealProvider(scrollRef.current, input, 'instant') }, [value, doubaoEnabled, fishEnabled, breezeEnabled, externalName])
   useEffect(() => {
-    const input = scrollRef.current?.querySelector<HTMLInputElement>('input:checked')
-    if (input) revealProvider(scrollRef.current, input, 'instant')
-  }, [value, doubaoEnabled, fishEnabled, breezeEnabled, externalName])
-  useEffect(() => {
-    const viewport = scrollRef.current
-    if (!viewport) return
+    const viewport = scrollRef.current; if (!viewport) return
     const updateOverflow = (): void => {
-      const bounds = viewport.getBoundingClientRect()
-      const left = bounds.left + viewport.clientLeft
-      const right = left + viewport.clientWidth
+      const bounds = viewport.getBoundingClientRect(); const left = bounds.left + viewport.clientLeft; const right = left + viewport.clientWidth
       const options = Array.from(viewport.children, option => option.getBoundingClientRect())
-      const next = {
-        left: options.some(option => option.left < left - 1),
-        right: options.some(option => option.right > right + 1),
-      }
+      const next = { left: options.some(option => option.left < left - 1), right: options.some(option => option.right > right + 1) }
       setOverflow(current => current.left === next.left && current.right === next.right ? current : next)
     }
-    updateOverflow()
-    viewport.addEventListener('scroll', updateOverflow, { passive: true })
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateOverflow)
-    observer?.observe(viewport)
-    window.addEventListener('resize', updateOverflow)
-    return () => {
-      viewport.removeEventListener('scroll', updateOverflow)
-      observer?.disconnect()
-      window.removeEventListener('resize', updateOverflow)
-    }
+    updateOverflow(); viewport.addEventListener('scroll', updateOverflow, { passive: true })
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateOverflow); observer?.observe(viewport); window.addEventListener('resize', updateOverflow)
+    return () => { viewport.removeEventListener('scroll', updateOverflow); observer?.disconnect(); window.removeEventListener('resize', updateOverflow) }
   }, [doubaoEnabled, fishEnabled, breezeEnabled, externalName])
-
   if (providers.length === 1) {
     return <div className="xmimo-voice-reading-provider-status">
       <small className="xmimo-tts-status-badge" data-tone="neutral" role="status">
@@ -84,7 +41,6 @@ export function VoiceReadingProvider({ value, externalName, doubaoEnabled, fishE
       </small>
     </div>
   }
-
   return <fieldset className="xmimo-voice-reading-provider" disabled={disabled}>
     <legend className="xmimo-voice-reading-row-title">{t('settings.provider')}</legend>
     <div className="xmimo-voice-reading-provider-wrap">

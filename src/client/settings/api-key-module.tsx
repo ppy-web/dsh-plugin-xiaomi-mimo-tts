@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactElement, Ref } from 'react'
 import { useId, useState } from 'react'
-import { RiKey2Line } from 'react-icons/ri'
+import { RiKey2Line } from '../icons.js'
 import type { TtsProvider } from '../../types/providers.js'
 import { TTS_API_KEY_WHALE_ASSET_ROUTE, TTS_MIMO_LOGO_ASSET_ROUTE } from '../shared.js'
 import type { Translate } from '../localization.js'
@@ -11,66 +11,27 @@ import { useEngineState } from '../use-engine-state.js'
 import type { SpeechEngineState } from '../../host-api.js'
 import type { ApiKeyViewState } from './api-key-state.js'
 import { useSettingsSearch } from './settings-search-context.js'
-
-const API_KEY_IDLE_COPY_KEYS = [
-  'settings.apiKeyIdleCopy1',
-  'settings.apiKeyIdleCopy2',
-  'settings.apiKeyIdleCopy3',
-  'settings.apiKeyIdleCopy4',
-] as const
-
-const API_KEY_FOCUS_COPY_KEYS = [
-  'settings.apiKeyFocusCopy1',
-  'settings.apiKeyFocusCopy2',
-  'settings.apiKeyFocusCopy3',
-  'settings.apiKeyFocusCopy4',
-] as const
-
+const API_KEY_IDLE_COPY_KEYS = [ 'settings.apiKeyIdleCopy1', 'settings.apiKeyIdleCopy2', 'settings.apiKeyIdleCopy3', 'settings.apiKeyIdleCopy4'] as const
+const API_KEY_FOCUS_COPY_KEYS = [ 'settings.apiKeyFocusCopy1', 'settings.apiKeyFocusCopy2', 'settings.apiKeyFocusCopy3', 'settings.apiKeyFocusCopy4'] as const
 type ApiKeyBubbleKey = typeof API_KEY_IDLE_COPY_KEYS[number] | typeof API_KEY_FOCUS_COPY_KEYS[number]
-
 function randomCopyKey<T extends readonly string[]>(keys: T, current?: string): T[number] {
-  if (keys.length < 2) return keys[0]!
-  let next = keys[Math.floor(Math.random() * keys.length)]!
-  while (next === current) next = keys[Math.floor(Math.random() * keys.length)]!
-  return next
+  if (keys.length < 2) return keys[0]!; let next = keys[Math.floor(Math.random() * keys.length)]!; while (next === current) next = keys[Math.floor(Math.random() * keys.length)]!; return next
 }
-
 export interface ApiKeyModuleProps {
-  provider: TtsProvider
-  external?: SpeechEngineState | null | undefined
-  t: Translate
-  value: string
-  message: string
-  status?: ApiKeyViewState | undefined
-  invalid: boolean
-  missing: boolean
-  writable: boolean
-  minimal: boolean
-  onChange: (value: string) => void
-  inputRef?: Ref<HTMLInputElement> | undefined
+  provider: TtsProvider; external?: SpeechEngineState | null | undefined; t: Translate; value: string; message: string; status?: ApiKeyViewState | undefined; invalid: boolean
+  missing: boolean; writable: boolean; minimal: boolean; onChange: (value: string) => void; inputRef?: Ref<HTMLInputElement> | undefined
   onOpenProviderSettings?: ((bundle: string) => void) | undefined
 }
-
 export function ApiKeyModule({ t, provider, external = null, value, message, status, invalid, missing, writable, minimal, onChange, onOpenProviderSettings, inputRef }: ApiKeyModuleProps): ReactElement {
-  const { hide } = useSettingsSearch()
-  const engineView = useEngineState()
+  const { hide } = useSettingsSearch(); const engineView = useEngineState()
   if (external) { message = `${external.name} · ${t(engineView.status !== 'ready' ? 'settings.externalDisconnected' : external.ready ? 'settings.externalManaged' : 'settings.externalNotReady')}`; invalid = false; writable = false }
   const tone = external
     ? (engineView.status !== 'ready' ? 'danger' : external.ready ? 'success' : 'pending')
     : (invalid || status === 'unrecognized' || status === 'pending-invalid')
         ? 'danger'
-        : status === 'recognized'
-          ? 'success'
-          : status === 'pending-save'
-            ? 'pending'
-            : (missing || status === 'missing')
-              ? 'warning'
-              : 'neutral'
-  const [bubbleKey, setBubbleKey] = useState<ApiKeyBubbleKey>(() => randomCopyKey(API_KEY_IDLE_COPY_KEYS))
-  const inputId = useId()
-  const messageId = useId()
+        : status === 'recognized' ? 'success' : status === 'pending-save' ? 'pending' : (missing || status === 'missing') ? 'warning' : 'neutral'
+  const [bubbleKey, setBubbleKey] = useState<ApiKeyBubbleKey>(() => randomCopyKey(API_KEY_IDLE_COPY_KEYS)); const inputId = useId(); const messageId = useId()
   const keyUrl = provider === 'doubao' ? 'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default' : provider === 'fish' ? 'https://fish.audio/?aff=EYEI4TKZPE26I' : provider === 'breeze' ? 'https://breezeblue.ai/zh?code=JHKLSJ' : 'https://platform.xiaomimimo.com?ref=GQDDDU'
-
   return <ModuleShell hidden={hide('apiKey')} className="xmimo-tts-settings-module xmimo-tts-api-key xmimo-ui-module-padded" title={<SettingFieldHeading
       label={<span className="xmimo-ui-module-title">
         <RiKey2Line size={14} aria-hidden="true" focusable="false" />
@@ -91,11 +52,7 @@ export function ApiKeyModule({ t, provider, external = null, value, message, sta
       <div className={`xmimo-tts-api-key-input${missing && !external && writable ? ' xmimo-tts-api-key-input-missing' : ''}`}>
       {missing && !external && writable ? <span className="xmimo-tts-shimmer-ring" aria-hidden="true" /> : null}
       {!minimal ? <span className="xmimo-tts-character-bubble xmimo-tts-api-key-bubble" aria-hidden="true">{t(bubbleKey)}</span> : null}
-      {!minimal ? <span
-        className="xmimo-tts-api-key-whale"
-        style={{ backgroundImage: `url(${hostRoute(TTS_API_KEY_WHALE_ASSET_ROUTE)})` }}
-        aria-hidden="true"
-      /> : null}
+      {!minimal ? <span className="xmimo-tts-api-key-whale" style={{ backgroundImage: `url(${hostRoute(TTS_API_KEY_WHALE_ASSET_ROUTE)})` }} aria-hidden="true" /> : null}
       <input
           ref={inputRef}
           id={inputId}

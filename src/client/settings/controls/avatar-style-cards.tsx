@@ -4,21 +4,9 @@ import { TTS_AVATAR_STYLES } from '../../shared.js'
 import type { TtsAvatarStyle } from '../../shared.js'
 import type { LocaleKey, Translate } from '../../localization.js'
 import { VoiceAvatar } from './voice-avatar.js'
-
-const LABELS: Record<TtsAvatarStyle, LocaleKey> = {
-  default: 'settings.avatarDefault',
-  pastel: 'settings.avatarPastel',
-  sunrise: 'settings.avatarSunrise',
-}
-
+const LABELS: Record<TtsAvatarStyle, LocaleKey> = { default: 'settings.avatarDefault', pastel: 'settings.avatarPastel', sunrise: 'settings.avatarSunrise' }
 const SAMPLE_IDS = ['b', 'c', 'd', 'e'] as const
-
-export function AvatarStyleCards({ value, disabled, t, onChange }: {
-  value: TtsAvatarStyle
-  disabled: boolean
-  t: Translate
-  onChange: (style: TtsAvatarStyle) => void
-}): ReactElement {
+export function AvatarStyleCards({ value, disabled, t, onChange }: { value: TtsAvatarStyle; disabled: boolean; t: Translate; onChange: (style: TtsAvatarStyle) => void }): ReactElement {
   const id = useId()
   return <fieldset className="xmimo-read-scope-fieldset xmimo-avatar-styles" disabled={disabled}>
     <legend className="xmimo-read-scope-sr-only">{t('settings.avatarStyle')}</legend>

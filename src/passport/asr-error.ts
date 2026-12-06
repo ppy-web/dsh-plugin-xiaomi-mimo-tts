@@ -1,26 +1,11 @@
 export const PASSPORT_ASR_ERROR_CODES = new Set([
-  'passport-asr-unavailable',
-  'passport-asr-disabled',
-  'passport-asr-key-required',
-  'passport-asr-auth-failed',
-  'passport-asr-permission-denied',
-  'passport-asr-quota-exceeded',
-  'passport-asr-rate-limited',
-  'passport-asr-timeout',
-  'passport-asr-network-failed',
-  'passport-asr-invalid-response',
-  'passport-asr-input-overflow',
-  'passport-recognition-failed',
+  'passport-asr-unavailable', 'passport-asr-disabled', 'passport-asr-key-required', 'passport-asr-auth-failed', 'passport-asr-permission-denied', 'passport-asr-quota-exceeded',
+  'passport-asr-rate-limited', 'passport-asr-timeout', 'passport-asr-network-failed', 'passport-asr-invalid-response', 'passport-asr-input-overflow', 'passport-recognition-failed',
 ])
-
 export function recognitionError(status: number, code = ''): Error {
   return Object.assign(new Error(status === 402 || /quota|balance|credit|额度|余额/iu.test(code) ? 'passport-asr-quota-exceeded'
-    : status === 401 ? 'passport-asr-auth-failed'
-    : status === 403 ? 'passport-asr-permission-denied'
-      : status === 429 ? 'passport-asr-rate-limited' : 'passport-recognition-failed'), { upstreamStatus: status })
+    : status === 401 ? 'passport-asr-auth-failed' : status === 403 ? 'passport-asr-permission-denied' : status === 429 ? 'passport-asr-rate-limited' : 'passport-recognition-failed'), { upstreamStatus: status })
 }
-
-/** Numeric ASR codes are distinct from the TTS protocol; prose is classified but never forwarded. */
 export function doubaoRecognitionError(code: number, detail = ''): Error {
   const message = code === 45000002 || code === 20000003 ? 'passport-no-speech'
     : code === 45000081 || code === 55001010 ? 'passport-asr-timeout'

@@ -1,6 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { RiArrowLeftSLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiDownloadLine, RiSearchLine } from 'react-icons/ri'
+import { icon } from '../core-icons.js'
+const RiArrowLeftSLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"}]]])
+const RiCheckLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.9993L3.63574 11.6354L5.04996 10.2212L9.9997 15.1709Z"}]]])
+const RiCloseLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"}]]])
+const RiDeleteBinLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"}]]])
+const RiDownloadLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M3 19H21V21H3V19ZM13 13.1716L19.0711 7.1005L20.4853 8.51472L12 17L3.51472 8.51472L4.92893 7.1005L11 13.1716V2H13V13.1716Z"}]]])
+const RiSearchLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"}]]])
 import { Button, IconRefreshOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AudioHistory, AudioHistoryEntry } from './audio-history.js'
 import type { Translate } from '../localization.js'
@@ -15,58 +21,32 @@ import { hostRoute } from '../host-route.js'
 import { PlaybackIcon } from '../playback/playback-icon.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
 import { PanelStatusView } from '../lazy-panel.js'
+import { extendTranslate } from '../core-localization.js'
+import { historyEn, historyZh } from './history-copy.js'
 import { HISTORY_CLIENT_STYLES } from '../style/history-styles.js'
 import { useClientStyle } from '../style/inject.js'
 import { useWarningToast } from '../use-warning-toast.js'
-
 export interface AudioHistoryPageProps {
-  history: AudioHistory
-  t: Translate
-  volume: number
-  voiceRate: number
-  minimalMode: boolean
-  speechActivity?: SpeechActivity | undefined
-  beforePlayback: () => boolean | void
+  history: AudioHistory; t: Translate; volume: number; voiceRate: number; minimalMode: boolean; speechActivity?: SpeechActivity | undefined; beforePlayback: () => boolean | void
   onBack: () => void
 }
-
 interface HistoryRowProps {
-  entry: AudioHistoryEntry
-  t: Translate
-  activePlayback: HistoryReplayView | null
-  expanded: boolean
-  deleting: boolean
-  pending: boolean
-  onTogglePlay: (entry: AudioHistoryEntry) => void
-  onSeek: (time: number) => void
-  onToggleExpand: (id: string) => void
-  onDownload: (entry: AudioHistoryEntry) => void
-  onDeleteBlur: (id: string) => void
-  onDeleteEscape: () => void
+  entry: AudioHistoryEntry; t: Translate; activePlayback: HistoryReplayView | null; expanded: boolean; deleting: boolean; pending: boolean; onTogglePlay: (entry: AudioHistoryEntry) => void
+  onSeek: (time: number) => void; onToggleExpand: (id: string) => void; onDownload: (entry: AudioHistoryEntry) => void; onDeleteBlur: (id: string) => void; onDeleteEscape: () => void
   onDeleteClick: (id: string) => void
 }
-
 const HistoryRow = memo(function HistoryRow({
   entry, t, activePlayback, expanded, deleting, pending,
   onTogglePlay, onSeek, onToggleExpand, onDownload, onDeleteBlur, onDeleteEscape, onDeleteClick,
 }: HistoryRowProps): ReactElement {
-  const label = entry.text.trim() || t('history.untitled')
-  const shortLabel = label.slice(0, 60)
-  const charCount = useMemo(() => Array.from(label).length, [label])
-  const created = useMemo(() => {
-    const date = new Date(entry.createdAt)
-    return { iso: date.toISOString(), local: date.toLocaleString() }
-  }, [entry.createdAt])
-  const selected = activePlayback !== null
-  const busy = selected && (activePlayback.status === 'loading' || activePlayback.status === 'playing')
-  const playbackLabel = selected
-    ? t(busy ? 'history.pause' : activePlayback.status === 'error' ? 'history.retry' : 'history.play')
-    : t('history.listen')
+  const label = entry.text.trim() || t('history.untitled'); const shortLabel = label.slice(0, 60); const charCount = useMemo(() => Array.from(label).length, [label])
+  const created = useMemo(() => { const date = new Date(entry.createdAt); return { iso: date.toISOString(), local: date.toLocaleString() } }, [entry.createdAt])
+  const selected = activePlayback !== null; const busy = selected && (activePlayback.status === 'loading' || activePlayback.status === 'playing')
+  const playbackLabel = selected ? t(busy ? 'history.pause' : activePlayback.status === 'error' ? 'history.retry' : 'history.play') : t('history.listen')
   const durationLabel = selected && activePlayback.duration > 0 ? historyTime(activePlayback.duration) : '--:--'
   const progressStyle = selected
     ? { '--xmimo-history-progress': `${activePlayback.duration > 0 ? Math.min(100, Math.max(0, activePlayback.currentTime / activePlayback.duration * 100)) : 0}%` } as CSSProperties
     : undefined
-
   return <li className={`xmimo-tts-history-row${selected ? ' xmimo-tts-history-row-selected' : ''}`} data-playing={busy ? 'true' : undefined}>
     <Button type="button" variant="primary" size="sm" className="xmimo-tts-history-player-toggle" title={playbackLabel} aria-label={`${playbackLabel}: ${shortLabel}`} onClick={() => onTogglePlay(entry)}>
       {selected && activePlayback.status === 'error' ? <IconRefreshOutlineMedium size={16} aria-hidden="true" /> : <PlaybackIcon state={!selected || !busy ? 'play' : 'pause'} />}
@@ -101,81 +81,43 @@ const HistoryRow = memo(function HistoryRow({
     </div>
   </li>
 })
-
-export function AudioHistoryPage({ history, t, volume, voiceRate, minimalMode, speechActivity, beforePlayback, onBack }: AudioHistoryPageProps): ReactElement {
-  const view = useSyncExternalStore(history.subscribe, history.getSnapshot)
+const HISTORY_DICTS = { zh: historyZh, en: historyEn }
+export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalMode, speechActivity, beforePlayback, onBack }: AudioHistoryPageProps): ReactElement {
+  const t = useMemo(() => extendTranslate(rawT, HISTORY_DICTS), [rawT]); const view = useSyncExternalStore(history.subscribe, history.getSnapshot)
   const [replay] = useState(() => new HistoryReplay(history, beforePlayback))
   useEffect(() => speechActivity?.register(() => isSpeechBusy(replay.getSnapshot().status), () => replay.stop()), [speechActivity, replay])
-  const playback = useSyncExternalStore(replay.subscribe, replay.getSnapshot)
-  const [downloads] = useState(() => new HistoryDownloads())
-  const [query, setQuery] = useState('')
-  const [source, setSource] = useState<HistorySource>('all')
-  const [expanded, setExpanded] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<string | null>(null)
-  const [clearing, setClearing] = useState(false)
-  const [pending, setPending] = useState(false)
-  const [downloadError, setDownloadError] = useState(false)
-  const [showDeleteError, deleteErrorToast] = useWarningToast()
-  const backRef = useRef<HTMLButtonElement>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const pageRef = useRef<HTMLElement>(null)
-  const pendingRef = useRef(pending)
-  pendingRef.current = pending
-  const deletingRef = useRef(deleting)
-  deletingRef.current = deleting
+  const playback = useSyncExternalStore(replay.subscribe, replay.getSnapshot); const [downloads] = useState(() => new HistoryDownloads()); const [query, setQuery] = useState('')
+  const [source, setSource] = useState<HistorySource>('all'); const [expanded, setExpanded] = useState<string | null>(null); const [deleting, setDeleting] = useState<string | null>(null)
+  const [clearing, setClearing] = useState(false); const [pending, setPending] = useState(false); const [downloadError, setDownloadError] = useState(false)
+  const [showDeleteError, deleteErrorToast] = useWarningToast(); const backRef = useRef<HTMLButtonElement>(null); const searchRef = useRef<HTMLInputElement>(null)
+  const pageRef = useRef<HTMLElement>(null); const pendingRef = useRef(pending); pendingRef.current = pending; const deletingRef = useRef(deleting); deletingRef.current = deleting
   useClientStyle('history', HISTORY_CLIENT_STYLES)
-  useEffect(() => {
-    void history.ensureLoaded()
-    replay.activate()
-    backRef.current?.focus({ preventScroll: true })
-    return () => { replay.deactivate(); downloads.dispose() }
-  }, [history, replay, downloads])
+  useEffect(() => { void history.ensureLoaded(); replay.activate(); backRef.current?.focus({ preventScroll: true }); return () => { replay.deactivate(); downloads.dispose() } }, [history, replay, downloads])
   useEffect(() => { replay.configure(volume, voiceRate, beforePlayback) }, [replay, volume, voiceRate, beforePlayback])
   useEffect(() => {
-    const page = pageRef.current
-    if (!page || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry && entry.contentRect.width <= 520) setQuery('')
-    })
-    observer.observe(page)
-    return () => { observer.disconnect() }
+    const page = pageRef.current; if (!page || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => { if (entry && entry.contentRect.width <= 520) setQuery('') }); observer.observe(page); return () => { observer.disconnect() }
   }, [])
-  const hasEntries = view.entries.length > 0
-  const entries = useMemo(() => filterAudioHistory(view.entries, query, source), [view.entries, query, source])
+  const hasEntries = view.entries.length > 0; const entries = useMemo(() => filterAudioHistory(view.entries, query, source), [view.entries, query, source])
   const totalBytes = useMemo(() => view.entries.reduce((sum, entry) => sum + entry.blob.size, 0), [view.entries])
   const mutate = useCallback(async (id?: string): Promise<void> => {
-    setPending(true)
-    setDownloadError(false)
+    setPending(true); setDownloadError(false)
     try {
-      if (id === undefined) await history.clear()
-      else await history.remove(id)
-      setDeleting(null)
-      setClearing(false)
-      const focusTarget = searchRef.current?.getClientRects().length ? searchRef.current : backRef.current
-      focusTarget?.focus({ preventScroll: true })
+      if (id === undefined) await history.clear(); else await history.remove(id); setDeleting(null); setClearing(false)
+      const focusTarget = searchRef.current?.getClientRects().length ? searchRef.current : backRef.current; focusTarget?.focus({ preventScroll: true })
     } catch { showDeleteError(t('history.actionFailed')) }
     finally { setPending(false) }
   }, [history, showDeleteError, t])
-  const download = useCallback((entry: AudioHistoryEntry): void => {
-    setDownloadError(false)
-    try { downloads.download(entry) } catch { setDownloadError(true) }
-  }, [downloads])
+  const download = useCallback((entry: AudioHistoryEntry): void => { setDownloadError(false); try { downloads.download(entry) } catch { setDownloadError(true) } }, [downloads])
   const togglePlay = useCallback((entry: AudioHistoryEntry): void => {
-    const current = replay.getSnapshot()
-    const isBusy = current.status === 'loading' || current.status === 'playing'
-    if (entry.id === current.entryId && isBusy) replay.pause()
-    else void replay.play(entry)
+    const current = replay.getSnapshot(); const isBusy = current.status === 'loading' || current.status === 'playing'
+    if (entry.id === current.entryId && isBusy) replay.pause(); else void replay.play(entry)
   }, [replay])
   const seek = useCallback((time: number): void => { replay.seek(time) }, [replay])
   const toggleExpand = useCallback((id: string): void => { setExpanded(current => current === id ? null : id) }, [])
-  const handleDeleteBlur = useCallback((id: string): void => {
-    if (!pendingRef.current) setDeleting(current => current === id ? null : current)
-  }, [])
+  const handleDeleteBlur = useCallback((id: string): void => { if (!pendingRef.current) setDeleting(current => current === id ? null : current) }, [])
   const handleDeleteEscape = useCallback((): void => { setDeleting(null) }, [])
-  const handleDeleteClick = useCallback((id: string): void => {
-    if (deletingRef.current === id) void mutate(id)
-    else { setDeleting(id); setClearing(false) }
-  }, [mutate])
+  const handleDeleteClick = useCallback((id: string): void => { if (deletingRef.current === id) void mutate(id); else { setDeleting(id); setClearing(false) } }, [mutate])
   return <section ref={pageRef} tabIndex={-1} className={minimalMode ? 'xmimo-ui-scope xmimo-tts-history-page xmimo-tts-history-page-minimal' : 'xmimo-ui-scope xmimo-tts-history-page'} aria-label={t('history.title')}>
     <header className="xmimo-tts-history-header">
       <h2 aria-label={t('history.title')}>
@@ -203,10 +145,7 @@ export function AudioHistoryPage({ history, t, volume, voiceRate, minimalMode, s
           title={t(clearing ? 'history.clearConfirm' : 'history.clear')}
           onBlur={() => { if (!pending) setClearing(false) }}
           onKeyDown={(event) => { if (event.key === 'Escape') setClearing(false) }}
-          onClick={() => {
-            if (clearing) void mutate()
-            else { setClearing(true); setDeleting(null) }
-          }}>{clearing ? <RiCheckLine aria-hidden="true" /> : <RiDeleteBinLine aria-hidden="true" />}<span>{t(clearing ? 'history.confirmClear' : 'history.clear')}</span></Button>
+          onClick={() => { if (clearing) void mutate(); else { setClearing(true); setDeleting(null) } }}>{clearing ? <RiCheckLine aria-hidden="true" /> : <RiDeleteBinLine aria-hidden="true" />}<span>{t(clearing ? 'history.confirmClear' : 'history.clear')}</span></Button>
       </div> : null}
     </header>
     {view.status === 'memory' ? <p className="xmimo-tts-history-warning" role="status">{t('history.memory')}</p> : null}

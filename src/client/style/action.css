@@ -1,74 +1,19 @@
-/*
- * Read-aloud action button in the assistant message toolbar.
- */
-
-.xmimo-tts-action {
-  box-sizing: border-box;
-  width: calc(28px + var(--dsh-content-font-delta, 0px));
-  height: calc(28px + var(--dsh-content-font-delta, 0px));
-  border-radius: var(--dsw-radius-sm);
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  justify-content: center;
-  align-items: center;
-  padding: 6px;
-  display: inline-flex;
-}
-
-.xmimo-tts-action svg {
-  flex: none;
-  width: calc(16px + var(--dsh-content-font-delta, 0px));
-  height: calc(16px + var(--dsh-content-font-delta, 0px));
-}
-
+.xmimo-tts-action { box-sizing: border-box; width: calc(28px + var(--dsh-content-font-delta, 0px)); height: calc(28px + var(--dsh-content-font-delta, 0px)); border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-label-tertiary); cursor: pointer; background: transparent; border: none; justify-content: center; align-items: center; padding: 6px; display: inline-flex; }
+.xmimo-tts-action svg { flex: none; width: calc(16px + var(--dsh-content-font-delta, 0px)); height: calc(16px + var(--dsh-content-font-delta, 0px)); }
 @media (hover: hover) {
-  .xmimo-tts-action:hover:not(:disabled) {
-    background: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-secondary);
-  }
+  .xmimo-tts-action:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
 }
-
-.xmimo-tts-action.xmimo-tts-failed {
-  color: var(--dsw-alias-state-error-primary, #dc2626);
-}
-
-.xmimo-tts-action:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.xmimo-tts-pulse {
-  animation: xmimo-pulse 1.2s ease-in-out infinite;
-}
-
+.xmimo-tts-action.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary, #dc2626); }
+.xmimo-tts-action:disabled { cursor: default; opacity: 0.45; }
+.xmimo-tts-pulse { animation: xmimo-pulse 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: no-preference) {
-  .xmimo-tts-audio-line {
-    transform-box: view-box;
-    transform-origin: center;
-    animation: xmimo-tts-audio-wave 880ms ease-in-out infinite backwards;
-  }
+  .xmimo-tts-audio-line { transform-box: view-box; transform-origin: center; animation: xmimo-tts-audio-wave 880ms ease-in-out infinite backwards; }
 }
-
 @keyframes xmimo-tts-audio-wave {
-  0%,
-  100% {
-    transform: scaleY(0.44);
-  }
-
-  50% {
-    transform: scaleY(1);
-  }
+  0%, 100% { transform: scaleY(0.44); }
+  50% { transform: scaleY(1); }
 }
-
 @keyframes xmimo-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.3;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
 }

@@ -4,96 +4,27 @@ import { usePresetDropdown } from './use-preset-dropdown.js'
 import { IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_VOICE_DESIGN_PRESETS } from '../../shared.js'
 import { VoiceAvatar } from './voice-avatar.js'
-
 export const CUSTOM_VOICE_DESIGN_OPTION = '__custom__'
-
-export function isPresetVoiceDesignPrompt(value: string): boolean {
-  return TTS_VOICE_DESIGN_PRESETS.some((item) => item.prompt === value)
-}
-
+export function isPresetVoiceDesignPrompt(value: string): boolean { return TTS_VOICE_DESIGN_PRESETS.some((item) => item.prompt === value) }
 const MINIMAL_VOICE_DESIGN_PRESET_IDS = new Set(['energetic-girl', 'liang-wenfeng', 'young-man', 'gentle-girlfriend'])
-
 function VoicePresetCheck(): ReactElement { return <svg className="xmimo-tts-builtin-voice-check" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" /><path d="m3.5 7 2.1 2.1 4.9-4.7" /></svg> }
-
-interface VoiceDesignPresetPickerProps {
-  value: string
-  disabled: boolean
-  label: string
-  customLabel: string
-  customSummary: string
-  minimal?: boolean
-  onChange: (value: string) => void
-}
-
+interface VoiceDesignPresetPickerProps { value: string; disabled: boolean; label: string; customLabel: string; customSummary: string; minimal?: boolean; onChange: (value: string) => void }
 export function VoiceDesignPresetPicker({ value, disabled, label, customLabel, customSummary, minimal = false, onChange }: VoiceDesignPresetPickerProps): ReactElement {
-  const { open, setOpen, rootRef } = usePresetDropdown(minimal, disabled)
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const listboxId = useId()
-  const visiblePresets = minimal
-    ? TTS_VOICE_DESIGN_PRESETS.filter((preset) => MINIMAL_VOICE_DESIGN_PRESET_IDS.has(preset.id))
-    : TTS_VOICE_DESIGN_PRESETS
-  const selectedPresetIndex = visiblePresets.findIndex((item) => item.prompt === value)
-  const selectedPreset = selectedPresetIndex < 0 ? undefined : visiblePresets[selectedPresetIndex]
-  const selectedOptionIndex = selectedPresetIndex + (minimal ? 0 : 1)
-  const optionCount = visiblePresets.length + (minimal ? 0 : 1)
+  const { open, setOpen, rootRef } = usePresetDropdown(minimal, disabled); const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]); const listboxId = useId()
+  const visiblePresets = minimal ? TTS_VOICE_DESIGN_PRESETS.filter((preset) => MINIMAL_VOICE_DESIGN_PRESET_IDS.has(preset.id)) : TTS_VOICE_DESIGN_PRESETS
+  const selectedPresetIndex = visiblePresets.findIndex((item) => item.prompt === value); const selectedPreset = selectedPresetIndex < 0 ? undefined : visiblePresets[selectedPresetIndex]
+  const selectedOptionIndex = selectedPresetIndex + (minimal ? 0 : 1); const optionCount = visiblePresets.length + (minimal ? 0 : 1)
   const customAvatar = <VoiceAvatar label={customLabel} fallback="+" />
-
-  const focusOption = (index: number): void => {
-    const normalized = (index + optionCount) % optionCount
-    requestAnimationFrame(() => optionRefs.current[normalized]?.focus())
-  }
-
-  const openAndFocus = (index: number): void => {
-    setOpen(true)
-    focusOption(index)
-  }
-
-  const choose = (next: string): void => {
-    onChange(next)
-    if (minimal) return
-    setOpen(false)
-    requestAnimationFrame(() => triggerRef.current?.focus())
-  }
-
+  const focusOption = (index: number): void => { const normalized = (index + optionCount) % optionCount; requestAnimationFrame(() => optionRefs.current[normalized]?.focus()) }
+  const openAndFocus = (index: number): void => { setOpen(true); focusOption(index) }
+  const choose = (next: string): void => { onChange(next); if (minimal) return; setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()) }
   const handleTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      openAndFocus(selectedOptionIndex)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      openAndFocus(selectedOptionIndex === 0 ? optionCount - 1 : selectedOptionIndex)
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      openAndFocus(0)
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      openAndFocus(optionCount - 1)
-    }
+    if (event.key === 'ArrowDown') { event.preventDefault(); openAndFocus(selectedOptionIndex) } else if (event.key === 'ArrowUp') { event.preventDefault(); openAndFocus(selectedOptionIndex === 0 ? optionCount - 1 : selectedOptionIndex) } else if (event.key === 'Home') { event.preventDefault(); openAndFocus(0) } else if (event.key === 'End') { event.preventDefault(); openAndFocus(optionCount - 1) }
   }
-
   const handleOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      focusOption(index + 1)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      focusOption(index - 1)
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      focusOption(0)
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      focusOption(optionCount - 1)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      setOpen(false)
-      triggerRef.current?.focus()
-    } else if (event.key === 'Tab') {
-      setOpen(false)
-    }
+    if (event.key === 'ArrowDown') { event.preventDefault(); focusOption(index + 1) } else if (event.key === 'ArrowUp') { event.preventDefault(); focusOption(index - 1) } else if (event.key === 'Home') { event.preventDefault(); focusOption(0) } else if (event.key === 'End') { event.preventDefault(); focusOption(optionCount - 1) } else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); triggerRef.current?.focus() } else if (event.key === 'Tab') { setOpen(false) }
   }
-
   return <div className="xmimo-tts-voice-picker xmimo-tts-builtin-voice-picker" ref={rootRef}>
     {!minimal ? <button
       ref={triggerRef}
@@ -108,10 +39,7 @@ export function VoiceDesignPresetPicker({ value, disabled, label, customLabel, c
       onKeyDown={handleTriggerKeyDown}
     >
       {selectedPreset === undefined ? customAvatar : <VoiceAvatar voice={{ provider: 'xiaomi-design', id: selectedPreset.id }} label={selectedPreset.label} />}
-      <span className="xmimo-tts-voice-option-copy">
-        <strong>{selectedPreset?.label ?? customLabel}</strong>
-        <small>{selectedPreset?.summary ?? customSummary}</small>
-      </span>
+      <span className="xmimo-tts-voice-option-copy"> <strong>{selectedPreset?.label ?? customLabel}</strong> <small>{selectedPreset?.summary ?? customSummary}</small> </span>
       {minimal
         ? <span className="xmimo-tts-voice-picker-text-caret" aria-hidden="true">⌄</span>
         : <IconChevronDownOutlineMedium className={open ? 'xmimo-tts-voice-picker-chevron xmimo-tts-voice-picker-chevron-open' : 'xmimo-tts-voice-picker-chevron'} size={14} />}

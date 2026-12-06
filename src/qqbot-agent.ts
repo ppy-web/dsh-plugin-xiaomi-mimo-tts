@@ -9,48 +9,29 @@ import { TtsProviderError } from './host/provider-error.js'
 import type { QqMemoryInput } from './host/qqbot-companion.js'
 import { cachedWhalePersona } from './host/whale-persona.js'
 import type {} from './qqbot.js'
-
 export { buildQqbotPersona, cleanupQqbotMemes, loadWhaleMemes } from './host/qqbot-media.js'
-
 export const name = 'qqbot-whale-memes'
 export const inject = ['tools']
-
-/** The QQ-only preset owns its persona and tools; speech routing never reads memory mappings. */
 export function apply(ctx: Context): void {
   const allowed = new Set(['speak', 'synthesize_speech', 'qqbot_memory', 'qqbot_voice', 'qqbot_send_meme', 'qqbot_send_file'])
   ctx.tools.guard(exec => !exec.agent || exec.agent.session.header.origin === 'subagent'
     ? 'A QQ conversation is required.'
     : allowed.has(exec.name) || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.')
-  // Retained conversations outlive the relay's services; their guard must stay active.
   ctx.inject(['systemPrompt', 'qqbotMemes', 'qqbotCompanion', 'qqbotSettings'], registerQqbotFeatures)
 }
-
 function registerQqbotFeatures(ctx: Context): void {
   const persona = cachedWhalePersona(() => ctx.qqbotSettings.current())
   ctx.systemPrompt.section({
-    name: 'deployment:persona-prefix',
-    order: ctx.systemPrompt.getSectionOrder?.('DEPLOYMENT_PERSONA_PREFIX') ?? 0,
-    complete: true,
-    interpolate: false,
-    text: ({ agent, toolStep }) => {
-      const voices = agent ? ctx.get('qqbotSpeech')?.voicePrompt(agent, toolStep) : ''
-      return voices ? `${persona()}\n\n${voices}` : persona()
-    },
+    name: 'deployment:persona-prefix', order: ctx.systemPrompt.getSectionOrder?.('DEPLOYMENT_PERSONA_PREFIX') ?? 0, complete: true, interpolate: false,
+    text: ({ agent, toolStep }) => { const voices = agent ? ctx.get('qqbotSpeech')?.voicePrompt(agent, toolStep) : ''; return voices ? `${persona()}\n\n${voices}` : persona() },
   })
-  // This preset adds the catalog to its complete system section instead.
   ctx.systemPrompt.context({ name: 'xiaomi:qqbot-voice-catalog', order: 311, required: true, interpolate: false, text: '' })
-  ctx.systemPrompt.context({
-    name: 'xiaomi:qqbot-memory', order: 300, required: true, interpolate: false,
-    text: ({ agent }) => agent ? ctx.qqbotCompanion.context(agent) : '',
-  })
+  ctx.systemPrompt.context({ name: 'xiaomi:qqbot-memory', order: 300, required: true, interpolate: false, text: ({ agent }) => agent ? ctx.qqbotCompanion.context(agent) : '' })
   ctx.systemPrompt.context({
     name: 'xiaomi:qqbot-speech', order: 310, required: true, interpolate: false,
     text: ({ agent }) => {
-      const speech = ctx.get('speechSynthesis')
-      const bridge = ctx.get('qqbotSpeech')
-      if (agent && bridge && (!bridge.visible(agent) || !speech?.hasDelivery('qqbot'))) return ''
-      const provider = speech?.currentProvider?.() ?? 'xiaomi'
-      const engine = speech?.engineState?.()
+      const speech = ctx.get('speechSynthesis'); const bridge = ctx.get('qqbotSpeech'); if (agent && bridge && (!bridge.visible(agent) || !speech?.hasDelivery('qqbot'))) return ''
+      const provider = speech?.currentProvider?.() ?? 'xiaomi'; const engine = speech?.engineState?.()
       const external = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : undefined)
       const externalTags = external?.models?.filter(model => model.audioTags?.length).map(model => ({ model: model.id, tags: model.audioTags!.map(tag => tag.value) })) ?? []
       return JSON.stringify({ automaticSpeech: speech?.isAutomaticDeliveryEnabled?.('qqbot') === true, delivery: 'qqbot', provider, voice: 'selected-qq-voice-or-saved-host-settings' })
@@ -69,30 +50,20 @@ function registerQqbotFeatures(ctx: Context): void {
     },
   })
   ctx.on('agent/pre-step', async ({ agent }, next) => {
-    if (ctx.qqbotSettings.current().memory.enabled) {
-      try { await ctx.qqbotCompanion.prepare(agent) } catch { /* Memory reports its diagnostic; voice and text remain available. */ }
-    }
+    if (ctx.qqbotSettings.current().memory.enabled) { try { await ctx.qqbotCompanion.prepare(agent) } catch { /* Memory reports its diagnostic; voice and text remain available. */ } }
     return next()
   })
-  ctx.on('agent/disposed', ({ agent }) => { ctx.qqbotCompanion.release(agent) })
-  registerQqbotMemeTool(ctx)
-  registerQqbotCompanionTools(ctx)
+  ctx.on('agent/disposed', ({ agent }) => { ctx.qqbotCompanion.release(agent) }); registerQqbotMemeTool(ctx); registerQqbotCompanionTools(ctx)
 }
-
 export function registerQqbotCompanionTools(ctx: Context): void {
-  const output = {
-    schema: { type: 'object' as const, additionalProperties: true },
-    render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: JSON.stringify(value) }],
-  }
+  const output = { schema: { type: 'object' as const, additionalProperties: true }, render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: JSON.stringify(value) }] }
   const registry = new AgentToolRegistry()
   registry.register({
     name: 'qqbot_memory',
     description: 'Manage local memory for this QQ conversation only. Save explicit stable requirements/preferences during normal chat; update by ID, list, forget, clear, pause or resume. Topics are short labels to continue during a later normal conversation; they do not schedule messages. Group memory is public to this group, not individual profiles. No background model calls. Confirm saving only after success.',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['save', 'list', 'forget', 'clear', 'pause', 'resume'] },
-      id: { type: 'string', maxLength: 64 },
-      kind: { type: 'string', enum: ['preference', 'requirement', 'topic'] },
-      text: { type: 'string', minLength: 1, maxLength: 300 },
+      action: { type: 'string', enum: ['save', 'list', 'forget', 'clear', 'pause', 'resume'] }, id: { type: 'string', maxLength: 64 },
+      kind: { type: 'string', enum: ['preference', 'requirement', 'topic'] }, text: { type: 'string', minLength: 1, maxLength: 300 },
       expiresInDays: { type: 'number', exclusiveMinimum: 0, maximum: 30 },
     }, required: ['action'], additionalProperties: false },
     output,
@@ -102,86 +73,40 @@ export function registerQqbotCompanionTools(ctx: Context): void {
       return ctx.qqbotCompanion.memory(exec.agent, args as QqMemoryInput, exec.signal)
     },
   })
-  ctx.tools.include(registry)
-
-  const checks = new WeakMap<Agent, object>()
+  ctx.tools.include(registry); const checks = new WeakMap<Agent, object>()
   const sync = async (agent: Agent, signal?: AbortSignal): Promise<void> => {
-    const token = {}
-    checks.set(agent, token)
-    if (!ctx.qqbotSettings.current().memory.enabled) {
-      registry.set(agent, [])
-      return
-    }
-    const route = await ctx.qqbotCompanion.identity.inspect(agent.id, signal)
-    signal?.throwIfAborted()
-    if (checks.get(agent) !== token) return
+    const token = {}; checks.set(agent, token); if (!ctx.qqbotSettings.current().memory.enabled) { registry.set(agent, []); return }
+    const route = await ctx.qqbotCompanion.identity.inspect(agent.id, signal); signal?.throwIfAborted(); if (checks.get(agent) !== token) return
     registry.set(agent, route.kind === 'qqbot' && ctx.qqbotSettings.current().memory.enabled ? ['qqbot_memory'] : [])
   }
-  const syncInBackground = (agent: Agent): void => {
-    void sync(agent).catch(() => {})
-  }
-  const scoped = scopeOf(ctx) as Agent | undefined
-  if (scoped) syncInBackground(scoped)
-  for (const agent of ctx.get('agents')?.list?.() ?? []) syncInBackground(agent)
-  ctx.on('agent/created', async ({ agent, signal }) => { await sync(agent, signal) })
-  ctx.on('agent/inbox/claimed', ({ agent }) => { syncInBackground(agent) })
-  ctx.on('agent/pre-step', async ({ agent, signal }, next) => {
-    await sync(agent, signal)
-    return next()
-  })
+  const syncInBackground = (agent: Agent): void => { void sync(agent).catch(() => {}) }; const scoped = scopeOf(ctx) as Agent | undefined; if (scoped) syncInBackground(scoped)
+  for (const agent of ctx.get('agents')?.list?.() ?? []) syncInBackground(agent); ctx.on('agent/created', async ({ agent, signal }) => { await sync(agent, signal) })
+  ctx.on('agent/inbox/claimed', ({ agent }) => { syncInBackground(agent) }); ctx.on('agent/pre-step', async ({ agent, signal }, next) => { await sync(agent, signal); return next() })
 }
-
 export function registerQqbotMemeTool(ctx: Context, options: { directory?: string } = {}): void {
-  const memes = ctx.qqbotMemes
-  if (!memes.length) return
-  const enabled = () => ctx.qqbotSettings.current().memes?.enabled !== false
-  const lifetime = new AbortController()
-  const pending = new Set<Promise<unknown>>()
-  ctx.effect(() => async () => {
-    lifetime.abort()
-    await Promise.allSettled(pending)
-  })
-  const registry = new AgentToolRegistry()
+  const memes = ctx.qqbotMemes; if (!memes.length) return; const enabled = () => ctx.qqbotSettings.current().memes?.enabled !== false; const lifetime = new AbortController()
+  const pending = new Set<Promise<unknown>>(); ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) }); const registry = new AgentToolRegistry()
   registry.register({
-    name: 'qqbot_send_meme',
-    description: 'Send one bundled Whale Girl reaction image to the current QQ conversation using its catalog ID.',
+    name: 'qqbot_send_meme', description: 'Send one bundled Whale Girl reaction image to the current QQ conversation using its catalog ID.',
     parameters: { type: 'object', properties: { meme: { type: 'string', enum: memes.map(meme => meme.id) } }, required: ['meme'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { adapter: { type: 'string' }, meme: { type: 'string' }, messageId: { type: 'string' }, target: { type: 'string' } }, required: ['adapter', 'meme'], additionalProperties: false },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      if (!exec.agent || exec.agent.session?.header?.origin === 'subagent') {
-        throw new TtsProviderError('qqbot-agent-required', 'Send memes from a QQ agent conversation.', 400)
-      }
+      if (!exec.agent || exec.agent.session?.header?.origin === 'subagent') { throw new TtsProviderError('qqbot-agent-required', 'Send memes from a QQ agent conversation.', 400) }
       if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ Whale Girl memes are disabled in settings.', 409)
       if (exec.agent.session && ctx.qqbotCompanion?.identity) {
         const route = await ctx.qqbotCompanion.identity.inspect(exec.agent.id, exec.signal)
         if (route.kind !== 'qqbot') throw new TtsProviderError('qqbot-agent-required', 'Send memes from a QQ agent conversation.', 400)
       }
       const meme = memes.find(entry => entry.id === (args as { meme?: unknown } | null)?.meme)
-      if (!meme) throw new TtsProviderError('qqbot-meme-unavailable', 'Choose an available meme from the catalog.', 400)
-      const signal = AbortSignal.any([exec.signal, lifetime.signal])
-      const task = sendWhaleMeme(ctx, meme, { agent: exec.agent, signal }, options.directory)
-        .then(result => ({ ...result, meme: meme.id }))
-      pending.add(task)
-      const done = () => { pending.delete(task) }
-      void task.then(done, done)
-      return task
+      if (!meme) throw new TtsProviderError('qqbot-meme-unavailable', 'Choose an available meme from the catalog.', 400); const signal = AbortSignal.any([exec.signal, lifetime.signal])
+      const task = sendWhaleMeme(ctx, meme, { agent: exec.agent, signal }, options.directory) .then(result => ({ ...result, meme: meme.id })); pending.add(task)
+      const done = () => { pending.delete(task) }; void task.then(done, done); return task
     },
   })
-  ctx.tools.include(registry)
-
-  const sync = (agent: Agent): void => {
-    registry.set(agent, enabled() ? ['qqbot_send_meme'] : [])
-  }
-  const scoped = scopeOf(ctx) as Agent | undefined
-  if (scoped) sync(scoped)
-  for (const agent of ctx.get('agents')?.list?.() ?? []) sync(agent)
-  ctx.on('agent/created', ({ agent }) => { sync(agent) })
-  ctx.on('agent/inbox/claimed', ({ agent }) => { sync(agent) })
-  ctx.on('agent/pre-step', async ({ agent }, next) => {
-    sync(agent)
-    return next()
-  })
+  ctx.tools.include(registry); const sync = (agent: Agent): void => { registry.set(agent, enabled() ? ['qqbot_send_meme'] : []) }; const scoped = scopeOf(ctx) as Agent | undefined
+  if (scoped) sync(scoped); for (const agent of ctx.get('agents')?.list?.() ?? []) sync(agent); ctx.on('agent/created', ({ agent }) => { sync(agent) })
+  ctx.on('agent/inbox/claimed', ({ agent }) => { sync(agent) }); ctx.on('agent/pre-step', async ({ agent }, next) => { sync(agent); return next() })
 }

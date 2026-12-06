@@ -1,19 +1,10 @@
-/**
- * Deployment prompt copied from the MOSS local voice panel.
- *
- * Keep this goal/address/direction oriented: it is handed to an agent that can
- * choose its own commands, so concrete shell snippets would only duplicate the
- * verified repository and deployment context.
- */
 export const MOSS_DEPLOY_PROMPT = String.raw`目标：在 Windows 上部署 MOSS-TTS-Nano 本地 TTS 服务（非windows环境可参考），不使用管理员权限，不要 conda。服务最终监听 127.0.0.1:18083，供 DSH 插件通过健康检查、预热状态和合成接口接入。
-
 资源：
 - uv Windows 包：https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip
 - 源码：https://github.com/OpenMOSS/MOSS-TTS-Nano
 - 模型：OpenMOSS-Team/MOSS-TTS-Nano、OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano
 - 建议目录：根目录 <根>；工具链 <根>\.tools\uv；虚拟环境 <根>\.venv；模型缓存 <根>\models\hf
 - 服务地址：http://127.0.0.1:18083
-
 步骤：
 1. 用 uv 安装 Python 3.12、创建虚拟环境，并从源码安装项目。
 2. 依赖中跳过 WeTextProcessing（Windows 没有 pynini 轮子），改用 wetext 提供中英文文本正则化。

@@ -1,15 +1,8 @@
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReactElement } from 'react'
 import type { Translate } from '../localization.js'
-
 export function StudioDeleteDialog({ t, title, name, description, confirmLabel, onCancel, onConfirm }: {
-  t: Translate
-  title: string
-  name: string
-  description: string
-  confirmLabel?: string
-  onCancel: () => void
-  onConfirm: () => void
+  t: Translate; title: string; name: string; description: string; confirmLabel?: string; onCancel: () => void; onConfirm: () => void
 }): ReactElement {
   return (
     <Modal

@@ -2,50 +2,29 @@ import type { ReactElement, RefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { RiArrowDownSLine, RiPushpinFill, RiPushpinLine } from 'react-icons/ri'
+import { RiArrowDownSLine, RiPushpinFill, RiPushpinLine } from '../../icons.js'
 import { BREEZE_AUDIO_TAG_GROUPS, type BreezeAudioTagLanguage } from '../breeze-audio-tags.js'
 import { XIAOMI_AUDIO_TAG_GROUPS } from '../../../text/xiaomi-audio-tags.js'
 import type { Translate } from '../../localization.js'
-
-/** Continuous insertion keeps the palette open only while working with its text field. */
 export function AudioTagPicker({ provider, disabled, textRef, onInsert, t, tags }: { provider: 'xiaomi' | 'breeze' | 'external'; disabled: boolean; textRef: RefObject<HTMLTextAreaElement | null>; onInsert: (tag: string, placement?: 'start') => void; t: Translate; tags?: { value: string; name: string }[] | undefined }): ReactElement {
-  const [language, setLanguage] = useState<BreezeAudioTagLanguage>('zh')
-  const [open, setOpen] = useState(false)
-  const [continuous, setContinuous] = useState(false)
-  const panelId = useId()
-  const anchorName = `--xmimo-audio-tags-${panelId.replaceAll(':', '')}`
-  const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const expanded = open && !disabled
+  const [language, setLanguage] = useState<BreezeAudioTagLanguage>('zh'); const [open, setOpen] = useState(false); const [continuous, setContinuous] = useState(false)
+  const panelId = useId(); const anchorName = `--xmimo-audio-tags-${panelId.replaceAll(':', '')}`; const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null); const panelRef = useRef<HTMLDivElement>(null); const expanded = open && !disabled
   useEffect(() => {
     if (!expanded) return
     const dismissOutside = (event: Event): void => {
       const target = event.target
-      if (!(target instanceof Node) || rootRef.current?.contains(target) || panelRef.current?.contains(target)
-        || (continuous && textRef.current?.contains(target))) return
-      setOpen(false)
+      if (!(target instanceof Node) || rootRef.current?.contains(target) || panelRef.current?.contains(target) || (continuous && textRef.current?.contains(target))) return; setOpen(false)
     }
-    document.addEventListener('pointerdown', dismissOutside)
-    document.addEventListener('focusin', dismissOutside)
-    return () => {
-      document.removeEventListener('pointerdown', dismissOutside)
-      document.removeEventListener('focusin', dismissOutside)
-    }
+    document.addEventListener('pointerdown', dismissOutside); document.addEventListener('focusin', dismissOutside)
+    return () => { document.removeEventListener('pointerdown', dismissOutside); document.removeEventListener('focusin', dismissOutside) }
   }, [expanded, continuous, textRef])
   useEffect(() => {
-    if (!expanded) return
-    panelRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    if (!expanded) return; panelRef.current?.querySelector('button')?.focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        setOpen(false)
-        triggerRef.current?.focus({ preventScroll: true })
-      }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); triggerRef.current?.focus({ preventScroll: true }) }
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown); return () => document.removeEventListener('keydown', onKeyDown)
   }, [expanded])
   const groups: readonly { label: string; tags: readonly string[]; placement?: 'start' }[] = provider === 'xiaomi'
     ? XIAOMI_AUDIO_TAG_GROUPS.map(group => ({ label: group[language], tags: (language === 'zh' ? group.tags : group.english).map(tag => `(${tag})`), ...('placement' in group ? { placement: group.placement } : {}) }))

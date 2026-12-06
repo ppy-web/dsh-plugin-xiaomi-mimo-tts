@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
-import { RiDownloadLine, RiRadio2Line } from 'react-icons/ri'
+import { RiDownloadLine, RiRadio2Line } from '../icons.js'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PreviewError, PreviewRecording, PreviewSource, PreviewStatus } from '../playback/preview-player.js'
 import { CollapsibleModule } from './collapsible-module.js'
@@ -19,77 +19,37 @@ import { PREVIEW_PRESETS } from './preview-presets.js'
 import { HistoryDownloads } from '../history/history-list.js'
 import type { SettingsValues, SettingField } from './types.js'
 import type { Translate } from '../localization.js'
-
 export const BROADCAST_FIELDS = [
-  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled',
-  'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS,
+  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS,
 ] as const satisfies readonly SettingField[]
-
 export interface PreviewVoiceSummary {
-  voiceLabel: string
-  providerLabel: string
-  avatar?: { provider: string; id: string; model?: string | undefined } | undefined
-  instructionLabel?: string | null | undefined
-  instructionTitle?: string | undefined
-  rateLabel?: string | null | undefined
+  voiceLabel: string; providerLabel: string; avatar?: { provider: string; id: string; model?: string | undefined } | undefined; instructionLabel?: string | null | undefined
+  instructionTitle?: string | undefined; rateLabel?: string | null | undefined
 }
-
 export interface PreviewModuleProps {
-  external?: SpeechEngineState | null | undefined
-  t: Translate
-  writable: boolean
-  draft: Pick<SettingsValues, typeof BROADCAST_FIELDS[number]>
-  overrides: readonly SettingField[]
-  enabled: boolean
-  status: PreviewStatus
-  source: PreviewSource
-  error: PreviewError | null
-  text: string
-  recording: PreviewRecording | null
-  onToggle: () => void
-  onTextChange: (value: string) => void
-  open: boolean
-  onToggleOpen: () => void
-  audioTagProvider?: 'xiaomi' | 'breeze' | undefined
-  externalSelection?: ExternalSpeechSelection | undefined
-  onSettingChange: (field: AnnouncementToggleField, value: boolean) => void
-  resetField: (field: AnnouncementToggleField) => void
-  onSourcesChange: (sources: AnnouncementSourceId[]) => void
-  onSourcesReset: () => void
-  onQqbotChange: (enabled: boolean) => void
-  onAcceptExternalProvidersChange: (enabled: boolean) => void
-  onMossEnabledChange: (enabled: boolean) => void
-  onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void
-  openApi?: OpenApiSettingsProps | undefined
-  voiceSummary?: PreviewVoiceSummary | undefined
+  external?: SpeechEngineState | null | undefined; t: Translate; writable: boolean; draft: Pick<SettingsValues, typeof BROADCAST_FIELDS[number]>; overrides: readonly SettingField[]
+  enabled: boolean; status: PreviewStatus; source: PreviewSource; error: PreviewError | null; text: string; recording: PreviewRecording | null; onToggle: () => void
+  onTextChange: (value: string) => void; open: boolean; onToggleOpen: () => void; audioTagProvider?: 'xiaomi' | 'breeze' | undefined; externalSelection?: ExternalSpeechSelection | undefined
+  onSettingChange: (field: AnnouncementToggleField, value: boolean) => void; resetField: (field: AnnouncementToggleField) => void; onSourcesChange: (sources: AnnouncementSourceId[]) => void
+  onSourcesReset: () => void; onQqbotChange: (enabled: boolean) => void; onAcceptExternalProvidersChange: (enabled: boolean) => void; onMossEnabledChange: (enabled: boolean) => void
+  onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi?: OpenApiSettingsProps | undefined; voiceSummary?: PreviewVoiceSummary | undefined
 }
-
 export function PreviewModule({
   t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
   onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, voiceSummary,
 }: PreviewModuleProps): ReactElement {
-  const { result: search, hide } = useSettingsSearch()
-  const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
-  const textRef = useRef<HTMLTextAreaElement>(null)
-  const [downloads] = useState(() => new HistoryDownloads())
-  const [downloadFailed, setDownloadFailed] = useState(false)
-  useEffect(() => () => downloads.dispose(), [downloads])
-  const changeText = (next: string): void => { setDownloadFailed(false); onTextChange(next) }
+  const { result: search, hide } = useSettingsSearch(); const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
+  const textRef = useRef<HTMLTextAreaElement>(null); const [downloads] = useState(() => new HistoryDownloads()); const [downloadFailed, setDownloadFailed] = useState(false)
+  useEffect(() => () => downloads.dispose(), [downloads]); const changeText = (next: string): void => { setDownloadFailed(false); onTextChange(next) }
   const download = (): void => {
-    if (recording === null) return
-    setDownloadFailed(false)
-    try { downloads.downloadBlob(recording.blob, `tts-preview-${Date.now()}.${recording.format}`) }
-    catch { setDownloadFailed(true) }
+    if (recording === null) return; setDownloadFailed(false)
+    try { downloads.downloadBlob(recording.blob, `tts-preview-${Date.now()}.${recording.format}`) } catch { setDownloadFailed(true) }
   }
   const insertTag = (tag: string, placement?: 'start'): void => {
-    const textarea = textRef.current
-    if (textarea === null) return
-    const start = placement === 'start' ? 0 : textarea.selectionStart ?? text.length
-    const end = placement === 'start' ? 0 : textarea.selectionEnd ?? start
-    const spacer = start > 0 && !/\s$/u.test(text.slice(0, start)) ? ' ' : ''
-    const next = `${text.slice(0, start)}${spacer}${tag}${text.slice(end)}`
-    changeText(next)
+    const textarea = textRef.current; if (textarea === null) return; const start = placement === 'start' ? 0 : textarea.selectionStart ?? text.length
+    const end = placement === 'start' ? 0 : textarea.selectionEnd ?? start; const spacer = start > 0 && !/\s$/u.test(text.slice(0, start)) ? ' ' : ''
+    const next = `${text.slice(0, start)}${spacer}${tag}${text.slice(end)}`; changeText(next)
     requestAnimationFrame(() => { textarea.focus(); const position = start + spacer.length + tag.length; textarea.setSelectionRange(position, position) })
   }
   const busy = status === 'loading' || status === 'playing'
@@ -106,11 +66,7 @@ export function PreviewModule({
         ? 'settings.previewErrorRateLimited'
         : error === 'timeout'
           ? 'settings.previewErrorTimeout'
-          : error === 'local-voice-unavailable'
-            ? 'settings.previewErrorLocalUnavailable'
-            : error === 'autoplay-blocked'
-              ? 'settings.previewErrorAutoplay'
-              : 'settings.previewFailed'
+          : error === 'local-voice-unavailable' ? 'settings.previewErrorLocalUnavailable' : error === 'autoplay-blocked' ? 'settings.previewErrorAutoplay' : 'settings.previewFailed'
   const messageKey = external && source === null ? external.ready ? 'settings.externalManaged' : 'settings.externalNotReady' : source === 'external' && status !== 'error' ? status === 'loading' ? 'settings.externalLoading' : status === 'playing' ? 'settings.externalPlaying' : 'settings.externalCompleted' : status === 'error'
     ? errorKey
     : status === 'loading'
@@ -118,15 +74,10 @@ export function PreviewModule({
       : status === 'playing'
         ? source === 'doubao' ? 'settings.previewPlayingDoubao' : source === 'fish' ? 'settings.previewPlayingFish' : source === 'breeze' ? 'settings.previewPlayingBreeze' : source === 'local' ? 'settings.previewPlayingLocal' : 'settings.previewPlayingMimo'
         : source === 'doubao' ? 'settings.previewCompletedDoubao' : source === 'fish' ? 'settings.previewCompletedFish' : source === 'breeze' ? 'settings.previewCompletedBreeze' : source === 'local' ? 'settings.previewCompletedLocal'
-          : source === 'mimo'
-            ? 'settings.previewCompletedMimo'
-            : 'settings.previewHint'
-
+          : source === 'mimo' ? 'settings.previewCompletedMimo' : 'settings.previewHint'
   const toggles = Object.fromEntries(ANNOUNCEMENT_TOGGLE_FIELDS.map(field => [field, {
-    value: draft[field], overridden: overrides.includes(field),
-    onChange: (value: boolean) => onSettingChange(field, value), onReset: () => resetField(field),
+    value: draft[field], overridden: overrides.includes(field), onChange: (value: boolean) => onSettingChange(field, value), onReset: () => resetField(field),
   } satisfies AnnouncementToggle])) as Record<AnnouncementToggleField, AnnouncementToggle>
-
   return <CollapsibleModule className="xmimo-tts-settings-module xmimo-tts-broadcast"
     title={<span className="xmimo-ui-module-title"><RiRadio2Line size={14} aria-hidden="true" focusable="false" /><span>{t('settings.previewTitle')}</span><span className="xmimo-ui-module-subtitle">{t('settings.broadcastSubtitle')}</span></span>}
     ariaLabel={t('settings.previewTitle')}

@@ -5,23 +5,9 @@ import { TTS_READ_SCOPES } from '../../shared.js'
 import type { TtsReadScope } from '../../shared.js'
 import type { Translate } from '../../localization.js'
 import { readScopeHintKey, readScopeLabelKey } from '../voice-reading-options.js'
-
 const SAMPLE_PARAGRAPH_LINES = [2, 3, 2] as const
-
-// A schematic reply: opening segment, supporting detail, then the key takeaway.
-const PREVIEW_PARAGRAPHS: Record<TtsReadScope, readonly number[]> = {
-  smart: [0],
-  full: [0, 1, 2],
-  concise: [0, 2],
-}
-
-interface ReadScopeCardsProps {
-  value: TtsReadScope
-  disabled: boolean
-  t: Translate
-  onChange: (value: TtsReadScope) => void
-}
-
+const PREVIEW_PARAGRAPHS: Record<TtsReadScope, readonly number[]> = { smart: [0], full: [0, 1, 2], concise: [0, 2] }
+interface ReadScopeCardsProps { value: TtsReadScope; disabled: boolean; t: Translate; onChange: (value: TtsReadScope) => void }
 export function ReadScopeCards({ value, disabled, t, onChange }: ReadScopeCardsProps): ReactElement {
   const id = useId()
   return <div className="xmimo-read-scope">
