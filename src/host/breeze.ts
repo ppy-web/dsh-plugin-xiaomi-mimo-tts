@@ -1,9 +1,12 @@
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { BREEZE_TTS_MODEL } from '../types/providers.js'
 import { cancelResponseBody } from './http.js'
+import { TtsProviderError } from './provider-error.js'
 import { checkedProviderStream, readProviderAudio } from './provider-response.js'
 import type { CompleteAudioFormat } from './validation.js'
 const BREEZE_BASE_URL = 'https://api.breeze.blue/v1'
+const FIRST_PCM_CHUNK_BYTES = 2400
+const STREAM_PCM_CHUNK_BYTES = 4800
 function voiceEndpoint(settings: ResolvedTtsSettings, format: string, stream = false): string {
   return `${BREEZE_BASE_URL}/text-to-speech/${encodeURIComponent(settings.breezeVoice.trim())}${stream ? '/stream' : ''}?output_format=${format}`
 }
@@ -26,16 +29,29 @@ export async function streamBreeze(settings: ResolvedTtsSettings, text: string, 
     method: 'POST', redirect: 'error', signal,
     headers: { 'xi-api-key': settings.breezeApiKey.trim(), 'content-type': 'application/json', accept: 'audio/pcm', 'user-agent': 'dsh-xiaomi-tts' }, body: requestBody(settings, text),
   })
-  return checkedProviderStream(response, 'breeze')
+  const checked = await checkedProviderStream(response, 'breeze')
+  const contentType = checked.headers.get('content-type')?.toLowerCase().split(';')[0]?.trim() ?? ''
+  if (contentType && contentType !== 'audio/pcm' && contentType !== 'application/octet-stream') {
+    if (checked.body) cancelResponseBody(checked.body)
+    throw new TtsProviderError('invalid-audio-format', `Breeze returned an unsupported stream format (${contentType}).`)
+  }
+  return checked
 }
 export async function* evenPcmChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Buffer> {
-  const reader = body.getReader(); let pending: Buffer | null = null; let completed = false
+  const reader = body.getReader(); let parts: Buffer[] = []; let buffered = 0; let first = true; let completed = false
   try {
     while (true) {
       const { done, value } = await reader.read(); if (done) { completed = true; break } if (value === undefined || value.byteLength === 0) continue
-      let chunk: Buffer = pending === null ? Buffer.from(value) : Buffer.concat([pending, Buffer.from(value)]); pending = null
-      if (chunk.length % 2 === 1) { pending = Buffer.from(chunk.subarray(chunk.length - 1)); chunk = chunk.subarray(0, chunk.length - 1) } if (chunk.length > 0) yield chunk
+      const piece = Buffer.from(value); parts.push(piece); buffered += piece.length
+      const target = first ? FIRST_PCM_CHUNK_BYTES : STREAM_PCM_CHUNK_BYTES
+      if (buffered < target) continue
+      const merged = parts.length === 1 ? parts[0]! : Buffer.concat(parts, buffered); const aligned = merged.length - (merged.length & 1)
+      parts = aligned < merged.length ? [Buffer.from(merged.subarray(aligned))] : []; buffered = parts.length ? 1 : 0; first = false
+      if (aligned > 0) yield merged.subarray(0, aligned)
     }
-    if (pending !== null) yield Buffer.from([pending[0]!, 0])
+    if (buffered > 0) {
+      const merged = parts.length === 1 ? parts[0]! : Buffer.concat(parts, buffered)
+      yield merged.length % 2 === 1 ? Buffer.concat([merged, Buffer.from([0])], merged.length + 1) : merged
+    }
   } finally { if (!completed) cancelResponseBody(reader); reader.releaseLock() }
 }

@@ -6,6 +6,14 @@ import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
 export type PcmChunkConsumer = (pcmBase64: string) => void | Promise<void>
 const MAX_SSE_BUFFER_CHARS = 8 * 1024 * 1024
+const FIRST_BINARY_PCM_BYTES = 2400
+const STREAM_BINARY_PCM_BYTES = 4800
+function concatBytes(parts: Uint8Array[], total: number): Uint8Array {
+  if (parts.length === 1) return parts[0]!
+  const merged = new Uint8Array(total); let offset = 0
+  for (const part of parts) { merged.set(part, offset); offset += part.byteLength }
+  return merged
+}
 function cancelBody(body: { cancel(reason?: unknown): Promise<unknown> } | null | undefined): void {
   if (!body) return; try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation errors. */ }
 }
@@ -22,14 +30,19 @@ export async function drainPcmResponse(
   if (response.body === null) throw new Error('stream-response-empty'); const reader = response.body.getReader()
   const isBinary = response.headers?.get?.('content-type')?.toLowerCase().startsWith('application/octet-stream') === true; let receivedPcm = false; let completed = false
   if (isBinary) {
-    let carry: Uint8Array | null = null
+    let parts: Uint8Array[] = []; let buffered = 0; let first = true
+    const flush = async (force: boolean): Promise<void> => {
+      if (buffered < 2 || (!force && buffered < (first ? FIRST_BINARY_PCM_BYTES : STREAM_BINARY_PCM_BYTES))) return
+      const merged = concatBytes(parts, buffered); const aligned = merged.byteLength - (merged.byteLength & 1)
+      parts = aligned < merged.byteLength ? [merged.slice(aligned)] : []; buffered = parts.length ? 1 : 0; first = false
+      if (aligned > 0) { await consume(bytesToBase64(merged.subarray(0, aligned))); receivedPcm = true }
+    }
     try {
       while (shouldContinue()) {
-        const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue() || !result.value?.byteLength) continue; let bytes = result.value
-        if (carry !== null) { const merged = new Uint8Array(carry.byteLength + bytes.byteLength); merged.set(carry); merged.set(bytes, carry.byteLength); bytes = merged; carry = null }
-        const aligned = bytes.byteLength - (bytes.byteLength & 1); if (aligned < bytes.byteLength) carry = bytes.subarray(aligned)
-        if (aligned > 0) { await consume(bytesToBase64(bytes.subarray(0, aligned))); receivedPcm = true }
+        const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue() || !result.value?.byteLength) continue
+        parts.push(result.value); buffered += result.value.byteLength; await flush(false)
       }
+      if (shouldContinue()) await flush(true)
     } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
     return receivedPcm
   }

@@ -118,7 +118,7 @@ export class PcmAudioQueue {
     const sampleCount = Math.floor(bytes.byteLength / 2); const buffer = context.createBuffer(1, sampleCount, 24000); const channel = buffer.getChannelData(0)
     const pcm = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); for (let index = 0; index < sampleCount; index += 1) channel[index] = pcm.getInt16(index * 2, true) / 0x8000
     const source = context.createBufferSource(); source.buffer = buffer; applyPcmVoiceRate(source, this.playbackRate); source.connect(this.getGain(context))
-    const startAt = Math.max(context.currentTime + 0.03, this.scheduledAt); const duration = pcmPlaybackDuration(buffer.duration, this.playbackRate); this.sources.add(source)
+    const startAt = this.scheduledAt > context.currentTime + 0.005 ? this.scheduledAt : context.currentTime + 0.03; const duration = pcmPlaybackDuration(buffer.duration, this.playbackRate); this.sources.add(source)
     this.sourceBytes.set(source, bytes.byteLength); this.queuedBytes += bytes.byteLength
     source.addEventListener('ended', () => {
       if (revision !== this.revision) return; this.sources.delete(source); this.queuedBytes -= this.sourceBytes.get(source) ?? 0; this.sourceBytes.delete(source)
@@ -155,7 +155,7 @@ export class PcmAudioQueue {
   }
   private getContext(): AudioContext {
     if (this.context === null) {
-      this.context = new AudioContext()
+      try { this.context = new AudioContext({ sampleRate: 24000 }) } catch { this.context = new AudioContext() }
     }
     return this.context
   }
