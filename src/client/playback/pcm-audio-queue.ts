@@ -192,7 +192,7 @@ export class PcmAudioQueue {
     source.buffer = buffer
     applyPcmVoiceRate(source, this.playbackRate)
     source.connect(this.getGain(context))
-    const startAt = Math.max(context.currentTime + 0.03, this.scheduledAt)
+    const startAt = this.scheduledAt > context.currentTime + 0.005 ? this.scheduledAt : context.currentTime + 0.03
     const duration = pcmPlaybackDuration(buffer.duration, this.playbackRate)
     this.scheduledAt = startAt + duration
     if (this.userPaused && this.queuedBytes + bytes.byteLength > this.maxPausedPcmBytes) throw new Error('pcm-pause-buffer-limit')
@@ -253,7 +253,7 @@ export class PcmAudioQueue {
 
   private getContext(): AudioContext {
     if (this.context === null) {
-      this.context = new AudioContext()
+      try { this.context = new AudioContext({ sampleRate: 24000 }) } catch { this.context = new AudioContext() }
     }
     return this.context
   }

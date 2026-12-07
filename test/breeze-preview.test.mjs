@@ -42,7 +42,7 @@ test('Breeze preview sends its own voice and instruction and reports the Breeze 
   }, { fetch: () => new Response('mp3 bytes') })
 })
 
-test('Breeze stream frames stay 16-bit aligned across upstream chunk boundaries', async () => {
+test('Breeze stream frames stay 16-bit aligned and coalesce tiny upstream chunks', async () => {
   const source = new ReadableStream({
     start(controller) {
       controller.enqueue(new Uint8Array([1, 2, 3]))
@@ -53,8 +53,33 @@ test('Breeze stream frames stay 16-bit aligned across upstream chunk boundaries'
   })
   const frames = []
   for await (const frame of evenPcmChunks(source)) frames.push([...frame])
-  assert.deepEqual(frames, [[1, 2], [3, 4], [5, 6]])
+  assert.deepEqual(frames, [[1, 2, 3, 4, 5, 6]])
   assert.ok(frames.every(frame => frame.length % 2 === 0))
+
+  const microChunks = []
+  let seq = 0
+  for (let i = 0; i < 400; i += 1) {
+    const size = i % 3 === 0 ? 27 : i % 3 === 1 ? 91 : 63
+    const chunk = new Uint8Array(size)
+    for (let j = 0; j < size; j += 1) chunk[j] = (seq++) & 0xff
+    microChunks.push(chunk)
+  }
+  const microStream = new ReadableStream({
+    start(controller) {
+      for (const chunk of microChunks) controller.enqueue(chunk)
+      controller.close()
+    },
+  })
+  const coalesced = []
+  for await (const frame of evenPcmChunks(microStream)) coalesced.push(frame)
+  assert.ok(coalesced.length < 20, `expected tiny chunks to coalesce, got ${coalesced.length}`)
+  assert.ok(coalesced[0].length >= 2400 && coalesced[0].length % 2 === 0)
+  for (let i = 1; i < coalesced.length - 1; i += 1) {
+    assert.ok(coalesced[i].length >= 4800 && coalesced[i].length % 2 === 0)
+  }
+  const expected = Buffer.concat(microChunks)
+  const expectedPadded = expected.length % 2 === 1 ? Buffer.concat([expected, Buffer.from([0])]) : expected
+  assert.deepEqual(Buffer.concat(coalesced), expectedPadded)
 
   const trailingOdd = new ReadableStream({
     start(controller) {

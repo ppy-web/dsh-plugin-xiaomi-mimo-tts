@@ -89,6 +89,23 @@ test('a pending PCM resume cannot override a later pause', async () => {
   })
 })
 
+test('PCM queue stitches contiguous chunks without inserting artificial gaps when headroom is under 30ms', async () => {
+  await withBrowserPlayback(async state => {
+    const queue = new PcmAudioQueue({ onBusyChange() {}, onPlaybackStart() {} })
+    try {
+      await queue.enqueueBytes(new Uint8Array(960))
+      const context = state.contexts[0]
+      assert.ok(Math.abs(context.sources[0].startTime - 0.03) < 1e-6)
+      context.currentTime = 0.035
+      await queue.enqueueBytes(new Uint8Array(960))
+      assert.ok(Math.abs(context.sources[1].startTime - 0.05) < 1e-6, `expected seamless stitch at 0.05, got ${context.sources[1].startTime}`)
+      context.currentTime = 0.1
+      await queue.enqueueBytes(new Uint8Array(960))
+      assert.ok(Math.abs(context.sources[2].startTime - 0.13) < 1e-6)
+    } finally { await queue.dispose() }
+  })
+})
+
 test('PCM chunks arriving while paused retain paused state and can resume', async () => {
   let stream
   await withBrowserPlayback(async () => {

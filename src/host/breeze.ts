@@ -8,6 +8,8 @@ import type { CompleteAudioFormat } from './validation.js'
 const ERROR_BODY_LIMIT = 64 * 1024
 
 const BREEZE_BASE_URL = 'https://api.breeze.blue/v1'
+const FIRST_PCM_CHUNK_BYTES = 2400
+const STREAM_PCM_CHUNK_BYTES = 4800
 
 function voiceEndpoint(settings: ResolvedTtsSettings, format: string, stream = false): string {
   return `${BREEZE_BASE_URL}/text-to-speech/${encodeURIComponent(settings.breezeVoice.trim())}${stream ? '/stream' : ''}?output_format=${format}`
@@ -67,31 +69,45 @@ export async function streamBreeze(settings: ResolvedTtsSettings, text: string, 
   })
   if (!response.ok) await upstreamError(response)
   if (!response.body) throw new TtsProviderError('invalid-breeze-response')
+  const contentType = response.headers.get('content-type')?.toLowerCase().split(';')[0]?.trim() ?? ''
+  if (contentType && contentType !== 'audio/pcm' && contentType !== 'application/octet-stream') {
+    await response.body.cancel().catch(() => {})
+    throw new TtsProviderError('invalid-audio-format', `Breeze returned an unsupported stream format (${contentType}).`)
+  }
   return response
 }
 
 /**
- * Upstream chunks are not guaranteed to end on a 16-bit sample boundary. The
- * player decodes every SSE event independently, so carry the odd byte into
- * the next frame and emit even-sized PCM only.
+ * Upstream chunks are often tiny and not guaranteed to end on a 16-bit sample
+ * boundary. Coalesce micro-chunks into steady even-sized PCM frames so the
+ * browser does not schedule hundreds of sub-millisecond buffers.
  */
 export async function* evenPcmChunks(body: ReadableStream<Uint8Array>): AsyncGenerator<Buffer> {
   const reader = body.getReader()
-  let pending: Buffer | null = null
+  let parts: Buffer[] = []
+  let buffered = 0
+  let first = true
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       if (value === undefined || value.byteLength === 0) continue
-      let chunk: Buffer = pending === null ? Buffer.from(value) : Buffer.concat([pending, Buffer.from(value)])
-      pending = null
-      if (chunk.length % 2 === 1) {
-        pending = Buffer.from(chunk.subarray(chunk.length - 1))
-        chunk = chunk.subarray(0, chunk.length - 1)
-      }
-      if (chunk.length > 0) yield chunk
+      const piece = Buffer.from(value)
+      parts.push(piece)
+      buffered += piece.length
+      const target = first ? FIRST_PCM_CHUNK_BYTES : STREAM_PCM_CHUNK_BYTES
+      if (buffered < target) continue
+      const merged = parts.length === 1 ? parts[0]! : Buffer.concat(parts, buffered)
+      const aligned = merged.length - (merged.length & 1)
+      parts = aligned < merged.length ? [Buffer.from(merged.subarray(aligned))] : []
+      buffered = parts.length ? 1 : 0
+      first = false
+      if (aligned > 0) yield merged.subarray(0, aligned)
     }
-    if (pending !== null) yield Buffer.from([pending[0]!, 0])
+    if (buffered > 0) {
+      const merged = parts.length === 1 ? parts[0]! : Buffer.concat(parts, buffered)
+      yield merged.length % 2 === 1 ? Buffer.concat([merged, Buffer.from([0])], merged.length + 1) : merged
+    }
   } finally {
     reader.releaseLock()
   }
