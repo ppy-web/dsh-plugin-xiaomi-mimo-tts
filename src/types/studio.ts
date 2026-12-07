@@ -1,5 +1,5 @@
 import { TTS_VOICE_DESIGN_PRESETS } from './models.js'
-import { BREEZE_TTS_MODEL, FISH_TTS_MODELS, FISH_VOICE_PRESETS } from './providers.js'
+import { FISH_TTS_MODELS } from './providers.js'
 import type { TtsProvider } from './providers.js'
 import { battleThroughHeavensRoles } from '../studio-presets/battle-through-heavens.js'
 export const STUDIO_MAX_LINES_PER_SCRIPT = 300
@@ -52,40 +52,8 @@ export function createBuiltinStudioRoles(now = Date.now()): StudioRole[] {
       createdAt: now, updatedAt: now,
     },
     {
-      id: 'builtin-bingtang', name: '冰糖 · 元气少女', color: '#ec4899', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '冰糖', speechInstruction: '清甜活泼，俏皮灵动', voiceRate: 1.05, builtin: true,
-      createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-whale', name: '鲸鱼娘 · 傲娇女仆', color: '#06b6d4', ...xiaomiStudioVoiceDesign('energetic-girl'), speechInstruction: '轻快灵动，略带小傲娇与自然口语感', voiceRate: 1, builtin: true,
-      createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-suda', name: '苏打 · 阳光少年', color: '#f59e0b', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '苏打', speechInstruction: '明亮朝气，热情干脆', voiceRate: 1.05, builtin: true,
-      createdAt: now, updatedAt: now,
-    },
-    {
       id: 'builtin-moli', name: '茉莉 · 知性解说', color: '#8b5cf6', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: '茉莉', speechInstruction: '温婉知性，吐字清晰从容', voiceRate: 1, builtin: true,
       createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-suspense', name: '裴沉舟 · 悬疑解说', color: '#6366f1', ...xiaomiStudioVoiceDesign('suspense-narrator'), speechInstruction: '低沉神秘，带压迫与悬念感', voiceRate: 0.95, builtin: true,
-      createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-empress', name: '高冷御姐', color: '#a855f7', provider: 'doubao', model: 'seed-tts-2.0', voice: 'zh_female_gaolengyujie_uranus_bigtts', speechInstruction: '冷静从容，略带疏离与气场',
-      voiceRate: 1, builtin: true, createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-vivi', name: 'Vivi · 亲和女主', color: '#f97316', provider: 'doubao', model: 'seed-tts-2.0', voice: 'zh_female_vv_uranus_bigtts', speechInstruction: '自然亲切，情感细腻真实',
-      voiceRate: 1, builtin: true, createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-thinker', name: '深思先生 · 沉着智囊', color: '#10b981', provider: 'breeze', model: BREEZE_TTS_MODEL, voice: 'voc_reys5un5t4ed', speechInstruction: '温和理性，条理清晰', voiceRate: 0.95,
-      builtin: true, createdAt: now, updatedAt: now,
-    },
-    {
-      id: 'builtin-fish-soft', name: '清澜 · 柔和双语', color: '#14b8a6', provider: 'fish', model: FISH_TTS_MODELS[0], voice: FISH_VOICE_PRESETS[0].value, speechInstruction: '自然柔和，中英切换流畅',
-      voiceRate: 1, builtin: true, createdAt: now, updatedAt: now,
     },
     {
       id: 'builtin-night-host', name: '沈听澜 · 深夜电台主播', color: '#7c3aed', ...xiaomiStudioVoiceDesign('asmr-whisper'), speechInstruction: '像在对一个听众说话，音量平稳，短句轻轻落下', voiceRate: 0.92, builtin: true,
@@ -102,6 +70,15 @@ export function createBuiltinStudioRoles(now = Date.now()): StudioRole[] {
     {
       id: 'builtin-dean', name: 'Dean · 英文男声', color: '#2563eb', provider: 'xiaomi', model: 'mimo-v2.5-tts', voice: 'Dean',
       speechInstruction: 'Speak clear, natural English at an even pace, with distinct pronunciation of numbers and times.', voiceRate: 1, builtin: true, createdAt: now, updatedAt: now,
+    },
+    {
+      id: 'builtin-bite-of-china', name: '舌尖上的中国 · 美食旁白', color: '#d97706', provider: 'fish', model: FISH_TTS_MODELS[0], voice: '974cff79957e4b96b13256d90df4ff11',
+      speechInstruction: '浑厚温润，语速舒缓，字里行间带着烟火气与仪式感', voiceRate: 0.96, builtin: true, createdAt: now, updatedAt: now,
+    },
+    {
+      id: 'builtin-leather-hawker', name: '大喇叭老陈 · 街头叫卖', color: '#ef4444', provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign', voice: '',
+      voiceDesignPrompt: '成年男性35-45岁，普通话带一点接地气的市井江湖气，嗓门洪亮厚实、穿透力极强，中气十足略带微哑的扩音喇叭质感，语速偏快有强节奏感，抑扬顿挫夸张有力，街头清仓甩卖广播与夜市叫卖场景。',
+      speechInstruction: '像拿大喇叭在街头清仓甩卖，字字铿锵、气势拉满，关键数字和金额重读强调', voiceRate: 1.08, builtin: true, createdAt: now, updatedAt: now,
     },
     ...battleThroughHeavensRoles.map(role => ({ ...role, provider: 'doubao' as const, model: 'seed-tts-2.0', builtin: true, createdAt: now, updatedAt: now })),
   ]

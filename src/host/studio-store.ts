@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { SPEECH_DATA_ROOT } from './speech-files.js'
 import { writeAtomicFile, writeAtomicJson } from './atomic-json.js'
-import { releaseFileLock, staleFileLockOwner } from './file-lock.js'
+import { releaseFileLock, releaseOwnedFileLock, staleFileLockOwner } from './file-lock.js'
 import { TtsProviderError } from './provider-error.js'
 import { STUDIO_MAX_STORAGE_BYTES, createBuiltinStudioRoles } from '../types/studio.js'
 import type { StudioRole, StudioScript, StudioTask, StudioTaskLine } from '../types/studio.js'
@@ -17,11 +17,36 @@ interface PersistedStudioManifest extends Omit<StudioRecords, 'directorRequests'
 function notFound(error: unknown): boolean { return (error as NodeJS.ErrnoException).code === 'ENOENT' }
 async function fileSize(filename: string): Promise<number> { try { return (await stat(filename)).size } catch (error) { if (!notFound(error)) throw error; return 0 } }
 async function fileExists(filename: string): Promise<boolean> { try { return (await stat(filename)).isFile() } catch (error) { if (!notFound(error)) throw error; return false } }
+const STUDIO_LOCK_HEARTBEAT_MS = 10_000
+const STUDIO_LOCK_LEASE_MS = 35_000
 async function lockStudioRoot(root: string): Promise<() => Promise<void>> {
-  await mkdir(root, { recursive: true }); const lock = join(root, 'manifest.lock'); const token = `${process.pid}:${randomUUID()}`
+  await mkdir(root, { recursive: true })
+  const lock = join(root, 'manifest.lock')
+  const token = `${process.pid}:${randomUUID()}`
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    try { await writeFile(lock, token, { flag: 'wx', mode: 0o600 }); return async () => { if (await readFile(lock, 'utf8') === token) await rm(lock, { force: true }) } } catch (error) {
-      if (!['EEXIST', 'EPERM', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error; const holder = await staleFileLockOwner(lock, 1000)
+    try {
+      await writeFile(lock, token, { flag: 'wx', mode: 0o600 })
+      let released = false
+      const heartbeat = setInterval(() => {
+        if (released) return
+        void (async () => {
+          try {
+            if (await readFile(lock, 'utf8') !== token) return
+            const now = new Date()
+            await utimes(lock, now, now)
+          } catch { /* ignore transient lock refresh errors */ }
+        })()
+      }, STUDIO_LOCK_HEARTBEAT_MS)
+      heartbeat.unref()
+      return async () => {
+        if (released) return
+        released = true
+        clearInterval(heartbeat)
+        await releaseOwnedFileLock(lock, token)
+      }
+    } catch (error) {
+      if (!['EEXIST', 'EPERM', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+      const holder = await staleFileLockOwner(lock, 1000, STUDIO_LOCK_LEASE_MS)
       if (holder === undefined || !await releaseFileLock(lock, holder)) break
     }
   }

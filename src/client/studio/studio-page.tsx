@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { RiArrowLeftSLine, RiFileTextLine, RiSparkling2Line } from '../icons.js'
+import { RiArrowLeftSLine, RiErrorWarningLine, RiFileTextLine, RiRefreshLine, RiSparkling2Line } from '../icons.js'
 import { TTS_STUDIO_PREVIEW_ROUTE } from '../../constants.js'
 import type { ResolvedTtsSettings, StudioLine, StudioRole, StudioRoleProvider } from '../../shared.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
@@ -95,9 +95,14 @@ export function StudioPage({
     {directorNotice ? <div className="xmimo-studio-banner" role="status">{directorNotice}</div> : null}
     {studio.status === 'demo' ? <div className="xmimo-studio-banner" role="status">{t('studio.previewDemoBanner')}</div> : null}
     {studio.status === 'loading' ? <p className="xmimo-studio-loading" role="status">{t('studio.state.loading')}</p> : null}
-    {studio.status === 'error' ? <div className="xmimo-studio-banner" role="status">
-      <span>{studio.errorCode === 'studio-store-busy' || studio.errorCode === 'studio-store-corrupt' ? studioErrorMessage(studio.errorCode, t) : t('studio.state.unavailable')}</span>{' '}
-      <Button type="button" variant="outline" size="sm" onClick={() => { void refreshStudioState() }}>{t('studio.state.retry')}</Button>
+    {studio.status === 'error' ? <div className="xmimo-studio-banner xmimo-studio-banner-error" role="alert">
+      <div className="xmimo-studio-banner-body">
+        <RiErrorWarningLine className="xmimo-studio-banner-icon" size={16} aria-hidden="true" />
+        <span className="xmimo-studio-banner-text">{studio.errorCode === 'studio-store-busy' || studio.errorCode === 'studio-store-corrupt' ? studioErrorMessage(studio.errorCode, t) : t('studio.state.unavailable')}</span>
+      </div>
+      <Button type="button" variant="outline" size="sm" className="xmimo-studio-outline-button xmimo-studio-banner-retry" onClick={() => { void refreshStudioState() }}>
+        <RiRefreshLine size={14} aria-hidden="true" /><span>{t('studio.state.retry')}</span>
+      </Button>
     </div> : null}
     {previewErrorToast}{deleteErrorToast}
     {studio.revision === 0 ? null : <div role="tabpanel" id={tabsId + '-' + tab + '-panel'} aria-labelledby={tabsId + '-' + tab}>

@@ -29,11 +29,16 @@ export async function releaseOwnedFileLock(lock: string, token: string): Promise
     catch (error) { const code = (error as NodeJS.ErrnoException).code; if (typeof code === 'string' && TRANSIENT_LOCK_ERRORS.has(code)) { await delay(20); continue } return }
   }
 }
-export async function staleFileLockOwner(lock: string, minAgeMs: number): Promise<string | undefined> {
+export async function staleFileLockOwner(lock: string, minAgeMs: number, maxLeaseMs?: number): Promise<string | undefined> {
   try {
-    await using file = await open(lock, 'r'); if (Date.now() - (await file.stat()).mtimeMs <= minAgeMs) return; const holder = await file.readFile('utf8')
+    await using file = await open(lock, 'r')
+    const ageMs = Date.now() - (await file.stat()).mtimeMs
+    if (ageMs <= minAgeMs) return
+    const holder = await file.readFile('utf8')
+    if (maxLeaseMs !== undefined && ageMs > maxLeaseMs) return holder
     const pid = Number(/^([1-9][0-9]*):/u.exec(holder)?.[1])
-    if (Number.isSafeInteger(pid) && pid <= 0x7fffffff) { try { process.kill(pid, 0); return } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return } } return holder
+    if (Number.isSafeInteger(pid) && pid <= 0x7fffffff) { try { process.kill(pid, 0); return } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') return } }
+    return holder
   } catch (error) { if (!['ENOENT', 'EPERM', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error }
 }
 function releaseGuardPath(lock: string, holder: string): string {

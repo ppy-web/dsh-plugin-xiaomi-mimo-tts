@@ -8,7 +8,12 @@
 .xmimo-studio-page .xmimo-studio-outline-button { border-color: var(--dsh-button-outline-color, var(--dsw-alias-border-l3)); box-shadow: none; }
 .xmimo-studio-main-tabs[role='tablist'] { grid-auto-columns: minmax(0, 1fr); min-width: 0; width: 100%; box-sizing: border-box; }
 .xmimo-studio-main-tabs[role='tablist'] > [role='tab'] { height: auto; min-height: 30px; padding: 3px 7px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
-.xmimo-studio-banner { padding: 8px 12px; border-radius: var(--xmimo-ui-control-radius); font-size: 12px; color: var(--xmimo-ui-text); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-control-surface)); border-inline-start: 3px solid var(--xmimo-ui-brand); }
+.xmimo-studio-banner { padding: 10px 14px; border-radius: var(--xmimo-ui-control-radius); border: 1px solid color-mix(in srgb, var(--xmimo-ui-brand) 28%, var(--xmimo-ui-border)); font-size: 12.5px; line-height: 1.5; color: var(--xmimo-ui-text); background: color-mix(in srgb, var(--xmimo-ui-brand) 6%, var(--xmimo-skeuo-well-bg, var(--xmimo-ui-control-surface))); }
+.xmimo-studio-banner-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; border-color: color-mix(in srgb, var(--xmimo-studio-warn, #f59e0b) 38%, var(--xmimo-ui-border)); background: color-mix(in srgb, var(--xmimo-studio-warn, #f59e0b) 8%, var(--xmimo-skeuo-well-bg, var(--xmimo-ui-control-surface))); }
+.xmimo-studio-banner-body { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; }
+.xmimo-studio-banner-icon { flex: none; color: var(--xmimo-studio-warn, #f59e0b); }
+.xmimo-studio-banner-text { min-width: 0; overflow-wrap: anywhere; }
+.xmimo-studio-banner-retry { flex: none; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .xmimo-studio-loading { display: flex; align-items: center; justify-content: center; min-block-size: min(36dvh, 22rem); margin: 0; color: var(--xmimo-ui-text-muted); }
 .xmimo-studio-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .xmimo-studio-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
