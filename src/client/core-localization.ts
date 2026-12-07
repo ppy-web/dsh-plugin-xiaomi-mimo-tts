@@ -69,7 +69,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["settings.voiceReadingHintDoubaoStandard", "豆包标准合成音色", "Doubao standard synthesis voices"],
   ["settings.voiceReadingHintDoubaoCloned", "选择用过的复刻音色 ID", "Choose a previously used cloned voice ID"], ["settings.voiceReadingCustomVoice", "自定义（当前）", "Custom (current)"],
   ["settings.voiceReadingVolume", "朗读音量", "Reading volume"], ["settings.voiceReadingRate", "朗读语速", "Reading speed"], ["settings.voiceReadingAutoPlay", "自动播报", "Automatic playback"],
-  ["settings.voiceReadingSound", "音效", "Sound effects"], ["settings.voiceReadingSoundHint", "播放点击与任务音效", "Play click and task sounds"],
+  ["settings.voiceReadingSound", "音效", "Sound effects"],
   ["settings.voiceReadingReadOnly", "设置只读，无法修改", "Settings are read-only"], ["settings.voiceReadingUnavailable", "语音设置不可用", "Speech settings are unavailable"],
   ["settings.voiceReadingSaveFailed", "保存失败，请重试", "Could not save. Please try again"], ["settings.readScope", "朗读范围", "Read-aloud range"], ["settings.readScopeSmart", "切片", "Excerpt"],
   ["settings.readScopeFull", "全文", "Full"], ["settings.readScopeConcise", "精简", "Concise"], ["settings.readScopeSmartHint", "自动读首个切片，手动读全文", "Auto: first segment. Manual: full reply"],

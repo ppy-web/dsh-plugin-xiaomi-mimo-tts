@@ -41,8 +41,7 @@ export function VoiceReadingProvider({ value, externalName, doubaoEnabled, fishE
       </small>
     </div>
   }
-  return <fieldset className="xmimo-voice-reading-provider" disabled={disabled}>
-    <legend className="xmimo-voice-reading-row-title">{t('settings.provider')}</legend>
+  return <fieldset className="xmimo-voice-reading-provider" disabled={disabled} aria-label={t('settings.provider')}>
     <div className="xmimo-voice-reading-provider-wrap">
       <div className="xmimo-voice-reading-provider-surface">
         <div ref={scrollRef} className={providers.length >= 3 ? 'xmimo-voice-reading-provider-options xmimo-voice-reading-provider-options-many' : 'xmimo-voice-reading-provider-options'}

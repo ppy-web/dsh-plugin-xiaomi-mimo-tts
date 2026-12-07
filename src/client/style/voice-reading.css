@@ -51,8 +51,6 @@
   .xmimo-voice-reading-range-row { gap: 6px; }
 }
 .xmimo-voice-reading-provider { min-width: 0; margin: 4px 0; border: 0; padding: 0; }
-.xmimo-voice-reading-provider legend { padding: 0; }
-.xmimo-voice-reading-provider-wrap { margin-top: 9px; }
 .xmimo-voice-reading-provider-surface { position: relative; isolation: isolate; }
 .xmimo-voice-reading-provider-options { --xmimo-provider-fade-left: 0px; --xmimo-provider-fade-right: 0px; display: flex; gap: 8px; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding: 3px; scrollbar-width: none; }
 .xmimo-voice-reading-provider-options::-webkit-scrollbar { display: none; }
