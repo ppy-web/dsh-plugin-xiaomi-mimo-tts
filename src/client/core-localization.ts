@@ -77,6 +77,9 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["settings.readScopeConciseHint", "回答完成后自动提炼重点播报文案", "Automatically extract key points for read-aloud once the answer is complete"], ["settings.model", "模型选择", "Voice source settings"],
   ["settings.experimental", "实验性", "Experimental"],
   ["settings.providerMinimum", "小米始终开启。豆包、Fish Audio 鱼声和 Breeze 可按需开启或关闭。", "Xiaomi is always enabled. Turn Doubao, Fish Audio, and Breeze on or off as needed."],
+  ["settings.save", "保存", "Save"], ["settings.saving", "保存中…", "Saving…"], ["settings.saved", "已保存", "Saved"], ["settings.discard", "放弃修改", "Discard changes"],
+  ["settings.failed", "保存失败，请重试", "Save failed. Try again"], ["settings.source", "赏个Star", "View source"], ["settings.readOnly", "当前 DSH 设置为只读", "DSH settings are read-only"],
+  ["whale.conflict", "配置已在其他位置更新。请放弃修改并重新编辑，避免覆盖新设置。", "Settings changed elsewhere. Discard your draft and edit again to avoid overwriting newer settings."],
 ])
 export function extendTranslate(
   t: Translate,

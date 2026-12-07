@@ -61,12 +61,18 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
   const registered = new Map()
   const sandbox = {
     console,
+    crypto: globalThis.crypto,
+    AbortController,
+    MutationObserver: class { observe() {} disconnect() {} },
+    EventSource: class { addEventListener() {} removeEventListener() {} close() {} },
     setTimeout,
     clearTimeout,
     URL,
     TextDecoder,
     TextEncoder,
+    fetch: async () => ({ ok: false, status: 503, json: async () => ({}) }),
     window: {
+      location: { href: 'http://localhost/', origin: 'http://localhost' },
       __ModuleLoader__: {
         load(spec) {
           const key = spec.chunk ? `${spec.id}/${spec.chunk}` : spec.id
@@ -101,6 +107,58 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
   const exported = entryFactory(fakeReq)
   assert.equal(typeof exported.apply, 'function')
   assert.equal(loadedChunks.length, 0, 'no deferred chunks should load synchronously at entry')
+
+  const registeredLocales = {}
+  const noopStore = {
+    getSnapshot: () => ({ status: 'ready', value: {}, base: {}, user: {}, writable: true, revision: 1 }),
+    subscribe: () => () => {},
+  }
+  const disposers = []
+  const fakeDoc = {
+    baseURI: 'http://localhost/',
+    visibilityState: 'visible',
+    hasFocus: () => false,
+    head: { appendChild() {}, querySelector: () => null },
+    createElement: () => ({ dataset: {}, setAttribute() {}, remove() {}, textContent: '' }),
+    addEventListener() {},
+    removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  }
+  const fakeStorage = { getItem: () => null, setItem() {}, removeItem() {} }
+  sandbox.document = fakeDoc
+  sandbox.window.document = fakeDoc
+  sandbox.localStorage = fakeStorage
+  sandbox.window.localStorage = fakeStorage
+  sandbox.navigator = { languages: ['zh-CN'], language: 'zh-CN' }
+  const fakeClientCtx = {
+    locale: {
+      bind: () => (key) => key,
+      register: (ns, dicts) => { registeredLocales[ns] = dicts; return () => {} },
+      subscribe: () => () => {},
+      getSnapshot: () => ({ revision: 1 }),
+    },
+    configForms: { get: () => noopStore },
+    pluginChanges: { bundle: () => ({ subscribe: () => () => {}, getSnapshot: () => false }) },
+    slots: { inject: () => () => {}, register: () => () => {} },
+    pluginNavigation: { openBundle() {} },
+    layout: { selectPanel() {} },
+    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => [] }, get: () => undefined },
+    uiConversation: { subscribe: () => () => {}, getSnapshot: () => ({}) },
+    remote: {},
+    on: () => () => {},
+    inject: () => () => {},
+    effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
+    logger: { warn() {}, error() {}, info() {} },
+  }
+  exported.apply(fakeClientCtx)
+  const dicts = registeredLocales['xiaomi-mimo-tts']
+  assert.ok(dicts && dicts.zh && dicts.en, 'expected core zh/en locale dictionaries to register')
+  for (const key of ['settings.save', 'settings.saving', 'settings.saved', 'settings.discard', 'settings.failed', 'settings.source', 'settings.readOnly', 'whale.conflict']) {
+    assert.ok(typeof dicts.zh[key] === 'string' && dicts.zh[key] !== key, `expected zh core translation for ${key}`)
+    assert.ok(typeof dicts.en[key] === 'string' && dicts.en[key] !== key, `expected en core translation for ${key}`)
+  }
+  for (const dispose of disposers) dispose()
 })
 
 test('built host entrypoints import cleanly without missing symbols', async () => {

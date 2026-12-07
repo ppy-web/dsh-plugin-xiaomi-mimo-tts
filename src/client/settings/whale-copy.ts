@@ -4,7 +4,6 @@ export const { zh: whaleZh, en: whaleEn } = bilingual([
   ["whale.selfReference", "自称", "Self reference"], ["whale.userAddress", "默认用户称呼", "Default user address"], ["whale.relationship", "关系与背景", "Relationship and background"],
   ["whale.personality", "性格补充", "Additional personality"], ["whale.replyStyle", "回复风格", "Reply style"], ["whale.likes", "角色喜好", "Character interests"],
   ["whale.boundaries", "避雷与禁忌", "Boundaries and topics to avoid"], ["whale.memory", "记忆能力", "Memory"], ["whale.memes", "表情包能力", "Memes"], ["whale.memesEnabled", "允许使用表情包", "Allow memes"],
-  ["whale.conflict", "配置已在其他位置更新。请放弃修改并重新编辑，避免覆盖新设置。", "Settings changed elsewhere. Discard your draft and edit again to avoid overwriting newer settings."],
   ["whale.errorPersona", "角色名和自称不能为空，其他字段请控制在长度限制内。", "Character name and self reference are required. Keep the remaining fields within their length limits."],
   ["qq.description", "为 QQ 会话发送语音，并配置内置 QQ 鲸鱼娘。", "Send voice replies to QQ chats and configure the built-in QQ Whale Girl."], ["qq.persona", "QQ 鲸鱼娘人设", "QQ Whale Girl persona"],
   ["qq.personaUnavailable", "请先启用「QQ Bot 传声筒」组件，再打开此页。", "Enable QQ Bot Megaphone before opening this page."],

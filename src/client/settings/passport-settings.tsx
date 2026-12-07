@@ -18,7 +18,7 @@ import { IDLE_PLUGIN_CHANGES } from '../plugin-activity.js'
 import type { SnapshotSource } from '../plugin-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { savePassportDraft, validatePassportDraft, refreshPassportSession, generatePassportPairingCode } from './passport-draft.js'
-import { useSettingsSnapshot } from './scope.js'
+import { useSettingsSnapshot, useSettingsTranslation } from './scope.js'
 import { hostRoute } from '../host-route.js'
 import { PASSPORT_PRESET_PROMPT } from './passport-prompt.js'
 import { copyText } from './copy-text.js'
@@ -29,7 +29,7 @@ import { passportEn, passportZh } from './passport-copy.js'
 import { PASSPORT_CLIENT_STYLES } from '../style/passport-styles.js'
 import { useClientStyle } from '../style/inject.js'
 export interface PassportSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string
+  scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string
   connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void
 }
 const GROUPS = [
@@ -131,7 +131,7 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
 })
 const PASSPORT_DICTS = { zh: passportZh, en: passportEn }
 export function PassportSettingsPage(props: PassportSettingsProps): ReactElement {
-  const t = useMemo(() => extendTranslate(props.t, PASSPORT_DICTS), [props.t]); if (props.view === 'summary') return <>{t('passport.description')}</>
+  const baseT = useSettingsTranslation(props.t, props.localeRevision); const t = useMemo(() => extendTranslate(baseT, PASSPORT_DICTS), [baseT]); if (props.view === 'summary') return <>{t('passport.description')}</>
   return <PassportForm {...props} t={t} />
 }
 function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {

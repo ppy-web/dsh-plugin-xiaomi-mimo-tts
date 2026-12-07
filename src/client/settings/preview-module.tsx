@@ -98,7 +98,6 @@ export function PreviewModule({
       {ANNOUNCEMENT_SOURCE_OPTIONS.filter(option => draft.announcementSources.includes(option.id)).map(option => <span key={option.id}>{t(option.label)}</span>)}
       {draft.qqbotEnabled ? <span>{t('settings.qqbotIntegration')}</span> : null}
       {toggles.voiceRecognitionService.value ? <span>{t('settings.voiceRecognitionService')}</span> : null}
-      {toggles.voiceSynthesisService.value ? <span>{t('settings.voiceSynthesisService')}</span> : null}
       {draft.announcementSources.length === 0 && !draft.qqbotEnabled ? <span>{t('settings.announcementsNone')}</span> : null}
     </span>
       {!open && status === 'error' ? <small className="xmimo-tts-preview-summary-status xmimo-tts-failed" role="status">{t(messageKey)}</small> : null}

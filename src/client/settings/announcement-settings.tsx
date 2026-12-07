@@ -8,7 +8,7 @@ import { FieldInfo } from './controls/field-info.js'
 import { OpenApiSettings, type OpenApiSettingsProps } from './open-api-settings.js'
 import { useNestedDisclosure } from './use-nested-disclosure.js'
 import { useSettingsSearch } from './settings-search-context.js'
-export type AnnouncementToggleField = 'voiceSynthesisService' | 'voiceRecognitionService' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
+export type AnnouncementToggleField = 'voiceRecognitionService' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
 export interface AnnouncementToggle { value: boolean; overridden: boolean; onChange: (value: boolean) => void; onReset: () => void }
 export interface AnnouncementSettingsProps {
   children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
@@ -28,7 +28,6 @@ const SOURCE_GROUPS = [
   { label: 'settings.announcementsPlugins', hint: 'settings.announcementsPluginsHint', options: PLUGIN_SOURCE_OPTIONS },
 ] as const
 const HOST_TOGGLE_ROWS = [
-  { field: 'voiceSynthesisService', label: 'settings.voiceSynthesisService', hint: 'settings.voiceSynthesisServiceHint' },
   { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
   { field: 'directorModeEnabled', label: 'settings.directorMode', hint: 'settings.directorModeHint' },
   { field: 'avoidHostReadAloud', label: 'settings.avoidHostReadAloud', hint: 'settings.avoidHostReadAloudHint' },

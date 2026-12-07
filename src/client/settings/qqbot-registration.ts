@@ -15,9 +15,9 @@ function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
   if (props.view === 'summary') return createElement(FragmentWrapper, null, props.t('qq.description')); return createElement(LazyQqbotSpeechPage, props)
 }
 function FragmentWrapper({ children }: { children?: string }): ReactElement { return children as unknown as ReactElement }
-export function registerQqbotSpeechSettings(ctx: Context, t: Translate, changes: SnapshotSource<boolean>): () => void {
+export function registerQqbotSpeechSettings(ctx: Context, t: Translate, changes: SnapshotSource<boolean>, localeRevision?: SnapshotSource<number>): () => void {
   return ctx.slots.register({
     name: 'plugins.row.config', key: 'dsh-xiaomi-tts#speech-delivery-qqbot', locale: NS,
-    inject: () => ({ scope: ctx.configForms.get<TtsSettings>(TTS_SETTINGS_NAMESPACE), personaScope: ctx.configForms.get<WhaleSettings>('speech-delivery-qqbot'), t, changes }),
+    inject: () => ({ scope: ctx.configForms.get<TtsSettings>(TTS_SETTINGS_NAMESPACE), personaScope: ctx.configForms.get<WhaleSettings>('speech-delivery-qqbot'), t, changes, localeRevision }),
   }, QqbotSpeechSettings)
 }

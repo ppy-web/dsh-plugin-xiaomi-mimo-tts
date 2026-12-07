@@ -14,7 +14,7 @@ import { WhalePersonaSettings } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>
+  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined
 }
 export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
   if (props.view === 'summary') return <>{props.t('qq.description')}</>

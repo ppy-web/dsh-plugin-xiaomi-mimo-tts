@@ -202,7 +202,7 @@ export function apply(ctx: Context): void {
   registerSlotContribution(ctx, 'plugins.bundle.config', () => registerBundleSettings(ctx, {
     ...settingsPageProps, onSidebarChange: mounted => { if (mounted) ctx.layout.selectPanel(VOICE_SETTINGS_PANEL_ID as MainPanelId) },
   }))
-  registerSlotContribution(ctx, 'plugins.row.config', () => [registerQqbotSpeechSettings(ctx, t, changes), registerPassportSettings(ctx, t, changes)])
+  registerSlotContribution(ctx, 'plugins.row.config', () => [registerQqbotSpeechSettings(ctx, t, changes, localeRevision), registerPassportSettings(ctx, t, changes, localeRevision)])
   ctx.effect(featureGuide.start, 'xiaomi-mimo-tts: feature guide')
   registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'xiaomi-mimo-tts-feature-guide', locale: NS,
