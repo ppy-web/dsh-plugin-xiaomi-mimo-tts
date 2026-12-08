@@ -38,6 +38,7 @@ export async function apply(ctx: Context) {
 | `capabilities()` | 读取当前保存的供应商、模型、音色及功能支持情况，不发起上游请求。返回结构见下方能力查询。 |
 | `currentProvider()` | 返回当前有效供应商 ID；用户可在内置供应商与已注册外部供应商之间选择。 |
 | `supportsAudioTags()` | 当前供应商与模型是否支持正文内音频标签。 |
+| `prepareSynthesis(options?)` | 在宿主内解析完整音频合成选项，返回实际 `provider`、`format`、`engineRevision`、`configFingerprint`，以及可确定的 `model` 和 `voice`。不接收正文，也不调用上游。 |
 | `synthesize(request)` | 返回 `SpeechAudio`：`data: Buffer`、`text`、`provider`、`format`、`contentType`、可选 `durationMs`。不写文件。 |
 | `exportAudio(request)` | 返回 `SpeechArtifact`：`path`、`size`、`format`、`contentType`、可选 `durationMs` 与幂等的 `remove()`。不会自动生成下载 URL。 |
 | `registerDelivery(adapter)` | 注册 `{ id, format, check?, send }`，返回注销函数。`file` 是保留 ID。 |
@@ -52,6 +53,7 @@ export async function apply(ctx: Context) {
 | `text` | 必填字符串，按所选供应商规则清理后合成。 |
 | `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎。显式指定供应商时使用其保存配置，与日常选择无关。 |
 | `engineRevision` | 可选引擎状态版本。浏览器请求携带此值；过期返回 `speech-engine-changed`，不会改用其他引擎执行。 |
+| `expectedConfigFingerprint` | 可选，仅宿主完整音频合成使用。传入 `prepareSynthesis()` 返回的指纹，配置不匹配时在查缓存和请求上游前返回 `speech-engine-changed`（409）。 |
 | `model` / `voice` | 可选模型或音色覆盖；省略时使用所选供应商保存的值。Fish Audio 支持 `s2.1-pro-free`（默认）、`s2.1-pro` 与 `drama-3`，`voice` 留空时使用默认声线。Breeze 固定为 `breeze-tts-2`。 |
 | `speechInstruction` | 本次语气、情绪、方言等自然语言指令，不写回设置；支持小米、豆包标准音色和 Breeze（Fish Audio 不使用此字段）。空字符串清除本次请求的默认指令。 |
 | `voiceDesignPrompt` | 小米 VoiceDesign 的本次声音描述。 |
@@ -62,6 +64,19 @@ export async function apply(ctx: Context) {
 | `splitLongText` | 仅渠道 `deliver()` 使用；设为 `true` 后按供应商单次限制分段，依次合成并发送。不合并成一个文件。 |
 
 请求不接受供应商密钥、上游地址或输出路径。单次覆盖不改变保存的配置。托管文件位于宿主用户目录下的 `.dsh-xiaomi-tts/audio`，超过 24 小时后由启动及每小时清理任务删除；应及时取走需要长期保留的文件。
+
+`configFingerprint` 是按实际合成配置生成的不透明值，不含凭据、上游地址、正文或提示词原文。调用方可把它和正文一起作为音频缓存键。外部供应商的指纹仅在当前服务实例内复用。预读和合成应传相同的覆盖项，例如指定的 `format`、`voice` 和 `voiceRate`。
+
+```ts
+const options = { format: 'wav' } as const
+const prepared = ctx.speechSynthesis.prepareSynthesis(options)
+const audio = await ctx.speechSynthesis.synthesize({
+  ...options,
+  text: '欢迎回来。',
+  engineRevision: prepared.engineRevision,
+  expectedConfigFingerprint: prepared.configFingerprint,
+})
+```
 
 适配器的 `check(context)` 在合成前检查渠道前提，`send(audio, context)` 负责会话路由、权限及发送后的临时文件清理。用 `ctx.effect(() => ctx.speechSynthesis.registerDelivery(adapter))` 绑定注销。遵守取消信号，发送失败、部分成功或结果不明时不要自动重发。
 
@@ -134,7 +149,7 @@ Authorization: Bearer <openApiToken>
 | 字段 | 含义 |
 | --- | --- |
 | `id` | 模型 ID。 |
-| `voices[]` | 插件内置的推荐音色，每项包含 `id`、`name`。不是上游账户的完整授权音色列表。 |
+| `voices[]` | 内置推荐音色或外部适配器提供的目录，每项包含 `id`、`name`，可额外提供 `language`（`zh` / `en` / `ja` / `ko`）、`gender`（`female` / `male`）和 `ageGroup`（`child` / `teen` / `young` / `adult` / `middle` / `elder`）。 |
 | `customVoice` | 是否支持传入自定义或复刻音色 ID。豆包复刻模型的清单为空，需使用自己的复刻 ID。 |
 | `voiceDesign` | 是否支持声音描述生成。 |
 | `speechInstruction` | 是否支持自然语言语音指令。 |

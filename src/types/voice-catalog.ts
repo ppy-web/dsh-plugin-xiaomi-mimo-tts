@@ -1,6 +1,9 @@
-export type VoiceGender = 'female' | 'male'
-export type VoiceLanguageCode = 'zh' | 'en' | 'ja' | 'ko'
-export type VoiceAgeGroup = 'child' | 'teen' | 'young' | 'adult' | 'middle' | 'elder'
+export const VOICE_GENDERS = ['female', 'male'] as const
+export const VOICE_LANGUAGES = ['zh', 'en', 'ja', 'ko'] as const
+export const VOICE_AGE_GROUPS = ['child', 'teen', 'young', 'adult', 'middle', 'elder'] as const
+export type VoiceGender = typeof VOICE_GENDERS[number]
+export type VoiceLanguageCode = typeof VOICE_LANGUAGES[number]
+export type VoiceAgeGroup = typeof VOICE_AGE_GROUPS[number]
 export type BuiltinVoiceProvider = 'xiaomi' | 'xiaomi-design' | 'doubao' | 'fish' | 'breeze'
 export type DoubaoVoiceScene = '通用' | '角色' | '配音' | '阅读'
 

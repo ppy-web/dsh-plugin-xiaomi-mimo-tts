@@ -8,9 +8,12 @@ export function apiErrorMessage(status: number, parsed: XiaomiAudioResponse | un
   const detail = typeof parsed?.error === 'string' ? parsed.error : parsed?.error?.message ?? parsed?.message
   return detail && detail.length > 0 ? detail : `Xiaomi MiMo TTS request failed (HTTP ${status})`
 }
-export function requestMessages(options: ResolvedTtsSettings, text: string): Array<{ role: 'user' | 'assistant'; content: string }> {
+export function xiaomiSpeechContext(options: ResolvedTtsSettings): string {
   const instruction = options.instruction.trim()
-  const context = options.model === 'mimo-v2.5-tts-voicedesign' ? [options.voiceDesignPrompt.trim(), instruction].filter(Boolean).join('\n') : instruction || options.presetStylePrompt.trim()
+  return options.model === 'mimo-v2.5-tts-voicedesign' ? [options.voiceDesignPrompt.trim(), instruction].filter(Boolean).join('\n') : instruction || options.presetStylePrompt.trim()
+}
+export function requestMessages(options: ResolvedTtsSettings, text: string): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const context = xiaomiSpeechContext(options)
   const messages: Array<{ role: 'user' | 'assistant'; content: string }> = []; if (context.length > 0) messages.push({ role: 'user', content: context })
   messages.push({ role: 'assistant', content: text }); return messages
 }

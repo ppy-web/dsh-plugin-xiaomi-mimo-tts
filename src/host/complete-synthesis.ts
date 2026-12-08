@@ -12,10 +12,17 @@ import type { CompleteAudioFormat } from './validation.js'
 import type { SynthesizeBody } from './synthesis.js'
 export interface SynthesisRuntime { connectDoubao?: NonNullable<DoubaoSessionOptions['connect']> }
 export function prepareSpeechRequest(current: ResolvedTtsSettings, body: SynthesizeBody): { settings: ResolvedTtsSettings; text: string } {
-  const settings = synthesisOptions(current, body); const text = typeof body.text === 'string' ? prepareProviderTtsText(body.text, settings) : ''
+  const settings = synthesisOptions(current, body)
+  const text = prepareSpeechText(settings, body.text)
+  validateSynthesisSettings(settings)
+  return { settings, text }
+}
+export function prepareSpeechText(settings: ResolvedTtsSettings, value: unknown): string {
+  const text = typeof value === 'string' ? prepareProviderTtsText(value, settings) : ''
   if (!text) throw new TtsProviderError('text-required', 'Enter text to synthesize.', 400)
   const providerLimit = settings.provider === 'breeze' ? Math.min(settings.maxTextLength, BREEZE_MAX_TEXT_LENGTH) : settings.maxTextLength
-  if (text.length > providerLimit) throw new TtsProviderError('text-too-long', 'Text exceeds the configured limit.', 413); validateSynthesisSettings(settings); return { settings, text }
+  if (text.length > providerLimit) throw new TtsProviderError('text-too-long', 'Text exceeds the configured limit.', 413)
+  return text
 }
 export async function synthesizeCompleteAudio(settings: ResolvedTtsSettings, text: string, format: CompleteAudioFormat, controller: AbortController, runtime: SynthesisRuntime = {}): Promise<Buffer> {
   controller.signal.throwIfAborted(); const limit = completeAudioLimit(settings, format)

@@ -3,27 +3,28 @@ import { encode, getDuration, getWavFileInfo } from 'silk-wasm'
 import { BREEZE_MAX_TEXT_LENGTH, prepareExternalTtsText, prepareProviderTtsText, supportsXiaomiAudioTags, XIAOMI_AUDIO_TAG_PATTERN, resolveTtsSettings, splitBreezeTtsSegments } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import type { ExternalSpeechProvider, SpeechEngineState, SpeechAudio, SpeechArtifact, SpeechConversationCapability, SpeechDeliveryAdapter, SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
-import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
+import { prepareSpeechRequest, prepareSpeechText, synthesizeCompleteAudio } from './complete-synthesis.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
-import { completeAudioFormat, completeAudioLimit, CompleteAudioResponseError, synthesisOptions } from './validation.js'
+import { completeAudioLimit, CompleteAudioResponseError, synthesisOptions, validateSynthesisSettings } from './validation.js'
 import { supportsDuplexTts, ttsApiKey, ttsSelection, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './speech-files.js'
 import { speechCapabilities } from './capabilities.js'
 import { ExternalProviders, validateExternalAudio } from './external-providers.js'
+import type { ExternalSpeechAction, PreparedExternalSpeech } from './external-providers.js'
 import { abortable } from './abortable.js'
-import { externalRequestOptions } from './external-catalog.js'
 import { streamSynthesis } from './stream-synthesis.js'
 import { PcmQueue } from './pcm-queue.js'
 import { PassportRecognition } from '../passport/recognition.js'
 import { HostSpeechStudioService } from './studio-service.js'
 import { StudioDiskStore } from './studio-store.js'
-import type { ExternalSpeechConfigurationChange, ExternalSpeechEngineState, RegisterExternalProviderOptions, SpeechProviderId } from '../host-api.js'
+import type { ExternalSpeechConfigurationChange, ExternalSpeechEngineState, PreparedSpeechSynthesis, RegisterExternalProviderOptions, SpeechCapabilities, SpeechProviderId, SpeechSynthesisOptions } from '../host-api.js'
 import type { QqbotVoice } from '../types/qqbot-voice.js'
 import { isSupportedTtsApiKey } from '../types/settings.js'
 import { markSynthesisBeforeDelivery } from './delivery-error.js'
-import { AudioCache, buildAudioCacheKey, credentialFingerprint } from './audio-cache.js'
+import { AudioCache, buildAudioCacheKey } from './audio-cache.js'
+import { describeExternalSynthesis, prepareBuiltinSynthesis } from './synthesis-config.js'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number; voices: readonly QqbotVoice[]; providers?: Partial<Record<TtsProvider, boolean>> } }
@@ -32,6 +33,11 @@ declare module '@deepseek-ai/cordis' {
 function engineSettings(value: ResolvedTtsSettings) {
   const settings = resolveTtsSettings(value)
   return { selection: ttsSelectionKey(settings), key: ttsApiKey(settings), baseURL: settings.provider === 'xiaomi' ? settings.baseURL : undefined, maxTextLength: settings.maxTextLength }
+}
+function checkSynthesisFingerprint(request: SpeechRequest, snapshot: PreparedSpeechSynthesis): void {
+  if (request.expectedConfigFingerprint !== undefined && request.expectedConfigFingerprint !== snapshot.configFingerprint) {
+    throw new TtsProviderError('speech-engine-changed', undefined, 409)
+  }
 }
 export class HostSpeechService implements SpeechSynthesisService {
   private readonly adapters = new Map<string, SpeechDeliveryAdapter>(); private readonly controllers = new Set<AbortController>(); private readonly pending = new Set<Promise<unknown>>()
@@ -71,28 +77,44 @@ export class HostSpeechService implements SpeechSynthesisService {
     await this.track(this.external.configure(request, this.current(), request.signal)); return this.engineState()
   }
   engineState(): SpeechEngineState {
-    const settings = resolveTtsSettings(this.current()); const external = this.external.state(settings); if (external && this.isExternalActive()) return { ...external, external }
-    const current = speechCapabilities(settings).providers.find(provider => provider.id === settings.provider)!; const selected = ttsSelection(settings)
+    const settings = resolveTtsSettings(this.current())
+    return this.engineStateOf(settings, this.external.state(settings))
+  }
+  private engineStateOf(settings: ResolvedTtsSettings, external: ExternalSpeechEngineState | undefined, capabilities?: SpeechCapabilities): SpeechEngineState {
+    if (external && this.useExternal) return { ...external, external }
+    const current = (capabilities ?? speechCapabilities(settings)).providers.find(provider => provider.id === settings.provider)!
     return { provider: settings.provider, revision: this.external.revision, name: settings.provider, ready: current.ready,
       ...(current.unavailableReason ? { unavailableReason: current.unavailableReason } : {}), formats: ['mp3', 'wav'], maxTextLength: current.maxTextLength, streaming: current.models.find(model => model.id === current.selectedModel)?.streaming ?? false,
-      selection: { model: selected.model, voice: selected.voice }, ...(external ? { external } : {}) }
+      selection: { model: current.selectedModel, voice: current.selectedVoice }, ...(external ? { external } : {}) }
   }
   resolveProvider(request: Pick<SpeechRequest, 'provider' | 'engineRevision'>) {
+    return this.resolveProviderOf(request, resolveTtsSettings(this.current()))
+  }
+  private resolveProviderOf(request: Pick<SpeechRequest, 'provider' | 'engineRevision'>, settings: ResolvedTtsSettings) {
     if (this.disposed) throw new TtsProviderError('speech-service-disposed', undefined, 503)
     if (request.provider !== undefined && typeof request.provider !== 'string') throw new TtsProviderError('invalid-provider', undefined, 400)
     if (request.engineRevision !== undefined && (!Number.isSafeInteger(request.engineRevision) || request.engineRevision !== this.external.revision)) throw new TtsProviderError('speech-engine-changed', undefined, 409)
-    const id = request.provider ?? this.currentProvider()
+    const id = request.provider ?? this.effectiveProvider(settings)
     if (!TTS_PROVIDERS.includes(id as TtsProvider)) {
       if (typeof id !== 'string' || !id.startsWith('external:')) throw new TtsProviderError('invalid-provider', undefined, 400)
       if (id !== this.external.id) throw new TtsProviderError('external-provider-unavailable', undefined, 409)
     }
     return id
   }
+  prepareSynthesis(options: SpeechSynthesisOptions = {}): PreparedSpeechSynthesis {
+    const settings = resolveTtsSettings(this.current())
+    const provider = this.resolveProviderOf(options, settings)
+    const request = { ...options, provider }
+    if (provider.startsWith('external:')) return describeExternalSynthesis(this.external.prepare(request, settings), request.format)
+    const prepared = prepareBuiltinSynthesis(settings, request, this.external.revision)
+    validateSynthesisSettings(prepared.settings)
+    return prepared.snapshot
+  }
   async streamPcm(request: SpeechRequest, consume: (bytes: Uint8Array) => void | Promise<void>): Promise<void> { return this.track(this.streamPcmAudio(request, consume)) }
-  private async runExternal<T>(request: SpeechRequest, action: (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, state: ExternalSpeechEngineState) => Promise<T>): Promise<T> {
-    const controller = new AbortController(); const isDefault = request.provider === undefined || request.engineRevision !== undefined && request.provider === this.currentProvider()
+  private async runExternal<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: ExternalSpeechAction<T>, prepared?: PreparedExternalSpeech): Promise<T> {
+    const controller = new AbortController(); const isDefault = request.provider === undefined || request.engineRevision !== undefined && request.provider === this.effectiveProvider(settings)
     if (isDefault) this.defaultJobs.add(controller); const signal = request.signal ? AbortSignal.any([request.signal, controller.signal]) : controller.signal
-    try { return await this.external.run({ ...request, signal }, this.current(), action) } finally { this.defaultJobs.delete(controller); controller.abort() }
+    try { return await this.external.run({ ...request, signal }, settings, action, prepared) } finally { this.defaultJobs.delete(controller); controller.abort() }
   }
   private async streamPcmAudio(request: SpeechRequest, consume: (bytes: Uint8Array) => void | Promise<void>): Promise<void> {
     if (request.maxDurationMs !== undefined && (!Number.isFinite(request.maxDurationMs) || request.maxDurationMs <= 0)) throw new TtsProviderError('invalid-duration-limit', undefined, 400)
@@ -113,11 +135,11 @@ export class HostSpeechService implements SpeechSynthesisService {
       } finally { clearTimeout(timer); controller.abort(); this.controllers.delete(controller); this.defaultJobs.delete(controller) }
       return
     }
-    return this.track(this.runExternal(request, async (provider, text, signal, state) => {
+    return this.track(this.runExternal(request, this.current(), async (provider, text, signal, { state, options }) => {
       if (!provider.streamPcm) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
       if (!state.streaming) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
       if (state.models?.find(model => model.id === (request.model ?? state.selection?.model))?.streaming === false) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
-      const iterator = provider.streamPcm({ text, signal, ...externalRequestOptions(request, state) })[Symbol.asyncIterator](); let carry = Buffer.alloc(0); let size = 0
+      const iterator = provider.streamPcm({ text, signal, ...options })[Symbol.asyncIterator](); let carry = Buffer.alloc(0); let size = 0
       try {
         while (true) {
           const chunk = await abortable(iterator.next(), signal); if (chunk.done) break; if (!(chunk.value instanceof Uint8Array)) throw new TtsProviderError('invalid-audio-format')
@@ -132,14 +154,20 @@ export class HostSpeechService implements SpeechSynthesisService {
     }))
   }
   private track<T>(task: Promise<T>): Promise<T> { this.pending.add(task); void task.then(() => this.pending.delete(task), () => this.pending.delete(task)); return task }
-  currentProvider() { return this.isExternalActive() ? this.external.id! : resolveTtsSettings(this.current()).provider }
+  private effectiveProvider(settings: ResolvedTtsSettings): SpeechProviderId {
+    return (this.useExternal ? this.external.id : undefined) ?? settings.provider
+  }
+  currentProvider() { return this.effectiveProvider(resolveTtsSettings(this.current())) }
   capabilities() {
-    const capabilities = speechCapabilities(resolveTtsSettings(this.current())); const state = this.external.state(this.current()); const engine = this.engineState()
+    const settings = resolveTtsSettings(this.current())
+    const capabilities = speechCapabilities(settings)
+    const state = this.external.state(settings)
+    const engine = this.engineStateOf(settings, state, capabilities)
     const publicSelection = (selection: NonNullable<SpeechEngineState['selection']>) => ({ model: selection.model, voice: selection.voice })
     const publicEngine = { ...engine, ...(engine.selection ? { selection: publicSelection(engine.selection) } : {}),
       ...(engine.external ? { external: { ...engine.external, ...(engine.external.selection ? { selection: publicSelection(engine.external.selection) } : {}) } } : {}) }
     if (!state) return { ...capabilities, engine: publicEngine }
-    return { ...capabilities, engine: publicEngine, provider: this.currentProvider(), formats: this.isExternalActive() ? [...state.formats, 'silk' as const] : capabilities.formats, providers: [...capabilities.providers, {
+    return { ...capabilities, engine: publicEngine, provider: engine.provider, formats: engine.provider === state.provider ? [...state.formats, 'silk' as const] : capabilities.formats, providers: [...capabilities.providers, {
       id: state.provider, configured: state.ready, ready: state.ready, ...(state.unavailableReason ? { unavailableReason: state.unavailableReason } : {}),
       selectedModel: state.selection?.model ?? state.modelName ?? '', selectedVoice: state.selection?.voice ?? state.voiceName ?? '', maxTextLength: state.maxTextLength,
       models: (state.models ?? []).map(model => ({ id: model.id, voices: model.voices, customVoice: false, voiceDesign: false, speechInstruction: model.speechInstruction === true, audioTags: !!model.audioTags?.length, voiceRate: false, streaming: model.streaming === true, duplex: false })),
@@ -158,50 +186,62 @@ export class HostSpeechService implements SpeechSynthesisService {
   }
   private async synthesizeAudio(request: SpeechRequest): Promise<SpeechAudio> {
     if (this.disposed) throw new TtsProviderError('speech-service-disposed')
-    if (!request || typeof request !== 'object' || Array.isArray(request)) throw new TtsProviderError('invalid-request', undefined, 400); const selected = this.resolveProvider(request)
-    if (selected.startsWith('external:')) return this.runExternal(request, async (provider, text, signal, state) => {
-      const format = request.format ?? (state.formats.includes('mp3') ? 'mp3' : 'wav'); const upstreamFormat = format === 'silk' ? 'wav' : format
-      if (!state.formats.includes(upstreamFormat)) throw new TtsProviderError('audio-format-unsupported', undefined, 400); const extOpts = externalRequestOptions(request, state)
-      const cacheKey = request.bypassCache ? null : buildAudioCacheKey({
-        kind: 'ext', provider: provider.id, rev: this.external.revision, cfg: state.configurationId ?? '', model: extOpts.model ?? state.selection?.model ?? '', voice: extOpts.voice ?? state.selection?.voice ?? '',
-        instruction: extOpts.speechInstruction ?? state.selection?.speechInstruction ?? '', format, text,
-      })
-      if (cacheKey !== null) {
-        const cached = this.audioCache.get(cacheKey); if (cached !== undefined) { signal.throwIfAborted(); this.checkDurationLimit(request, cached.durationMs); return cached }
-      }
-      const result = await provider.synthesize({ text, format: upstreamFormat, signal, ...extOpts }); signal.throwIfAborted()
-      if (!result || result.format !== upstreamFormat) throw new TtsProviderError('invalid-audio-format')
-      const data = validateExternalAudio(result.data, upstreamFormat, completeAudioLimit(this.current(), upstreamFormat)); let durationMs: number | undefined
-      if (upstreamFormat === 'wav') {
-        const info = getWavFileInfo(data)
-        durationMs = info.chunkInfo.filter(chunk => chunk.chunkId === 'data').reduce((size, chunk) => size + chunk.dataLength, 0) / info.fmt.bytesPerSec * 1000
-      }
-      this.checkDurationLimit(request, durationMs)
-      if (format === 'silk') {
-        const encoded = await encode(data, 0); signal.throwIfAborted(); const silkDurationMs = getDuration(encoded.data); this.checkDurationLimit(request, silkDurationMs)
-        const audio: SpeechAudio = { data: Buffer.from(encoded.data), text, provider: provider.id, format, contentType: 'audio/silk', durationMs: silkDurationMs }
-        if (cacheKey !== null) this.audioCache.set(cacheKey, audio); return audio
-      }
-      const audio: SpeechAudio = { data, text, provider: provider.id, format, contentType: format === 'wav' ? 'audio/wav' : 'audio/mpeg', ...(durationMs === undefined ? {} : { durationMs }) }
-      if (cacheKey !== null) this.audioCache.set(cacheKey, audio); return audio
-    })
+    if (!request || typeof request !== 'object' || Array.isArray(request)) throw new TtsProviderError('invalid-request', undefined, 400)
+    const current = resolveTtsSettings(this.current())
+    const selected = this.resolveProviderOf(request, current)
+    const selectedRequest = { ...request, provider: selected }
+    if (selected.startsWith('external:')) {
+      const prepared = this.external.prepare(selectedRequest, current)
+      const snapshot = describeExternalSynthesis(prepared, request.format)
+      checkSynthesisFingerprint(request, snapshot)
+      return this.runExternal(request, current, async (provider, text, signal, { options }) => {
+        const { format, configFingerprint } = snapshot
+        const upstreamFormat = format === 'silk' ? 'wav' : format
+        const cacheKey = request.bypassCache ? null : buildAudioCacheKey({ configFingerprint, text })
+        if (cacheKey !== null) {
+          const cached = this.audioCache.get(cacheKey)
+          if (cached !== undefined) { signal.throwIfAborted(); this.checkDurationLimit(request, cached.durationMs); return cached }
+        }
+        const result = await provider.synthesize({ text, format: upstreamFormat, signal, ...options })
+        signal.throwIfAborted()
+        if (!result || result.format !== upstreamFormat) throw new TtsProviderError('invalid-audio-format')
+        let data = validateExternalAudio(result.data, upstreamFormat, completeAudioLimit(current, upstreamFormat))
+        let durationMs: number | undefined
+        if (upstreamFormat === 'wav') {
+          const info = getWavFileInfo(data)
+          durationMs = info.chunkInfo.filter(chunk => chunk.chunkId === 'data').reduce((size, chunk) => size + chunk.dataLength, 0) / info.fmt.bytesPerSec * 1000
+        }
+        this.checkDurationLimit(request, durationMs)
+        if (format === 'silk') {
+          const encoded = await encode(data, 0)
+          signal.throwIfAborted()
+          data = Buffer.from(encoded.data)
+          durationMs = getDuration(encoded.data)
+          this.checkDurationLimit(request, durationMs)
+        }
+        const contentType = format === 'silk' ? 'audio/silk' : format === 'wav' ? 'audio/wav' : 'audio/mpeg'
+        const audio: SpeechAudio = { data, text, provider: provider.id, format, contentType, ...(durationMs === undefined ? {} : { durationMs }) }
+        if (cacheKey !== null) this.audioCache.set(cacheKey, audio)
+        return audio
+      }, prepared)
+    }
     const controller = new AbortController(); const cancel = () => controller.abort(request.signal?.reason); request.signal?.throwIfAborted()
     request.signal?.addEventListener('abort', cancel, { once: true }); this.controllers.add(controller)
     if (request.provider === undefined || request.engineRevision !== undefined) this.defaultJobs.add(controller); let timeout: ReturnType<typeof setTimeout> | undefined
-    let settings = resolveTtsSettings({})
+    let settings = current
     try {
-      settings = resolveTtsSettings(this.current()); const prepared = prepareSpeechRequest(settings, { ...request, provider: selected }); settings = prepared.settings
-      const format = request.format ?? completeAudioFormat(settings)
-      if (!['mp3', 'wav', 'silk'].includes(format)) throw new TtsProviderError('invalid-audio-format', 'Select MP3, WAV or SILK.', 400)
-      const cacheKey = request.bypassCache ? null : buildAudioCacheKey({
-        kind: 'builtin', sel: ttsSelectionKey(settings), cred: credentialFingerprint(ttsApiKey(settings)), base: settings.provider === 'xiaomi' ? settings.baseURL : '',
-        rate: settings.voiceRate, format, text: prepared.text,
-      })
+      const prepared = prepareBuiltinSynthesis(current, selectedRequest, this.external.revision)
+      settings = prepared.settings
+      checkSynthesisFingerprint(request, prepared.snapshot)
+      const text = prepareSpeechText(settings, request.text)
+      validateSynthesisSettings(settings)
+      const { format, configFingerprint } = prepared.snapshot
+      const cacheKey = request.bypassCache ? null : buildAudioCacheKey({ configFingerprint, text })
       if (cacheKey !== null) {
         const cached = this.audioCache.get(cacheKey); if (cached !== undefined) { controller.signal.throwIfAborted(); this.checkDurationLimit(request, cached.durationMs); return cached }
       }
       if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
-      const data = await synthesizeCompleteAudio(settings, prepared.text, format === 'silk' ? 'wav' : format, controller, this.runtime); controller.signal.throwIfAborted()
+      const data = await synthesizeCompleteAudio(settings, text, format === 'silk' ? 'wav' : format, controller, this.runtime); controller.signal.throwIfAborted()
       let durationMs: number | undefined
       if (format !== 'mp3') {
         const info = getWavFileInfo(data); const bytes = info.chunkInfo.filter(chunk => chunk.chunkId === 'data').reduce((size, chunk) => size + chunk.dataLength, 0)
@@ -210,10 +250,10 @@ export class HostSpeechService implements SpeechSynthesisService {
       this.checkDurationLimit(request, durationMs)
       if (format === 'silk') {
         const silk = await encode(data, 0); controller.signal.throwIfAborted(); const silkDurationMs = getDuration(silk.data); this.checkDurationLimit(request, silkDurationMs)
-        const audio: SpeechAudio = { data: Buffer.from(silk.data), text: prepared.text, provider: settings.provider, format, contentType: 'audio/silk', durationMs: silkDurationMs }
+        const audio: SpeechAudio = { data: Buffer.from(silk.data), text, provider: settings.provider, format, contentType: 'audio/silk', durationMs: silkDurationMs }
         if (cacheKey !== null) this.audioCache.set(cacheKey, audio); return audio
       }
-      const audio: SpeechAudio = { data, text: prepared.text, provider: settings.provider, format, contentType: format === 'wav' ? 'audio/wav' : 'audio/mpeg', ...(durationMs === undefined ? {} : { durationMs }) }
+      const audio: SpeechAudio = { data, text, provider: settings.provider, format, contentType: format === 'wav' ? 'audio/wav' : 'audio/mpeg', ...(durationMs === undefined ? {} : { durationMs }) }
       if (cacheKey !== null) this.audioCache.set(cacheKey, audio); return audio
     } catch (error) {
       if (controller.signal.reason instanceof TtsProviderError && controller.signal.reason.code === 'speech-engine-changed') throw controller.signal.reason

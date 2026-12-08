@@ -1,4 +1,5 @@
-import type { ExternalSpeechModel, ExternalSpeechSelection, ExternalSpeechProviderSnapshot } from '../host-api.js'
+import type { ExternalSpeechModel, ExternalSpeechSelection, ExternalSpeechProviderSnapshot, SpeechVoiceCapabilities } from '../host-api.js'
+import { VOICE_AGE_GROUPS, VOICE_GENDERS, VOICE_LANGUAGES } from '../types/voice-catalog.js'
 import { TtsProviderError } from './provider-error.js'
 const invalid = (): never => { throw new TtsProviderError('external-provider-invalid', undefined, 400) }
 function label(value: unknown, maximum = 200): string { if (typeof value !== 'string' || !value.trim() || value.length > maximum) return invalid(); return value.trim() }
@@ -6,12 +7,23 @@ function entries(value: unknown): { id: string; name: string }[] {
   if (!Array.isArray(value) || value.length > 2000) return invalid(); const rows = value.map(item => ({ id: label(item?.id), name: label(item?.name) }))
   if (new Set(rows.map(item => item.id)).size !== rows.length) return invalid(); return rows
 }
+function voicesFromCatalog(voices: SpeechVoiceCapabilities[]): SpeechVoiceCapabilities[] {
+  return entries(voices).map((entry, index) => {
+    const { language, gender, ageGroup } = voices[index]
+    return {
+      ...entry,
+      ...(language !== undefined && VOICE_LANGUAGES.includes(language) ? { language } : {}),
+      ...(gender !== undefined && VOICE_GENDERS.includes(gender) ? { gender } : {}),
+      ...(ageGroup !== undefined && VOICE_AGE_GROUPS.includes(ageGroup) ? { ageGroup } : {}),
+    }
+  })
+}
 export function externalCatalog(value: ExternalSpeechProviderSnapshot): Pick<ExternalSpeechProviderSnapshot, 'models' | 'selection' | 'managementPath' | 'managementBundle' | 'configurationId' | 'configurations'> {
   const result: ReturnType<typeof externalCatalog> = {}
   if (value.models !== undefined) {
     if (!Array.isArray(value.models) || value.models.length > 200) return invalid()
     const models: ExternalSpeechModel[] = value.models.map(model => ({
-      id: label(model.id), name: label(model.name), voices: entries(model.voices), streaming: model.streaming === true, speechInstruction: model.speechInstruction === true, ...(model.instructions === undefined ? {} : { instructions: entries(model.instructions) }),
+      id: label(model.id), name: label(model.name), voices: voicesFromCatalog(model.voices), streaming: model.streaming === true, speechInstruction: model.speechInstruction === true, ...(model.instructions === undefined ? {} : { instructions: entries(model.instructions) }),
       ...(model.audioTags === undefined ? {} : { audioTags: entries(model.audioTags.map(tag => ({ id: tag.value, name: tag.name }))).map(tag => ({ value: tag.id, name: tag.name })) }),
     }))
     if (new Set(models.map(model => model.id)).size !== models.length) return invalid(); result.models = models

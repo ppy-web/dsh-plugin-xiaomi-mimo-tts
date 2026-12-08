@@ -1,11 +1,23 @@
-import type { SpeechCapabilities, SpeechModelCapabilities } from '../host-api.js'
+import type { SpeechCapabilities, SpeechModelCapabilities, SpeechVoiceCapabilities } from '../host-api.js'
 import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
-import { TTS_VOICES } from '../types/models.js'
+import { TTS_VOICES, XIAOMI_VOICE_CATALOG } from '../types/models.js'
+import type { BuiltinVoice } from '../types/voice-catalog.js'
 import { BREEZE_TTS_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { DOUBAO_VOICE_PRESETS } from '../doubao-voices.js'
 import { TtsProviderError } from './provider-error.js'
 import { validateSynthesisSettings } from './validation.js'
+
+function catalogVoice(voice: BuiltinVoice): SpeechVoiceCapabilities {
+  return {
+    id: voice.value,
+    name: voice.name,
+    language: voice.language,
+    ...(voice.gender === undefined ? {} : { gender: voice.gender }),
+    ...(voice.ageGroup === undefined ? {} : { ageGroup: voice.ageGroup }),
+  }
+}
+
 export function speechCapabilities(settings: ResolvedTtsSettings): SpeechCapabilities {
   return {
     provider: settings.provider, formats: ['mp3', 'wav', 'silk'],
@@ -14,20 +26,24 @@ export function speechCapabilities(settings: ResolvedTtsSettings): SpeechCapabil
       try { validateSynthesisSettings(selected) } catch (error) { unavailableReason = error instanceof TtsProviderError ? error.code : 'invalid-configuration' }
       let models: SpeechModelCapabilities[]
       if (id === 'xiaomi') {
+        const voices = TTS_VOICES.map(id => {
+          const voice = XIAOMI_VOICE_CATALOG.findByValue(id)
+          return voice === undefined ? { id, name: id } : catalogVoice(voice)
+        })
         models = ['mimo-v2.5-tts', 'mimo-v2.5-tts-voicedesign'].map(model => ({
-          id: model, voices: model === 'mimo-v2.5-tts' ? TTS_VOICES.map(voice => ({ id: voice, name: voice })) : [], customVoice: false, voiceDesign: model.endsWith('-voicedesign'), speechInstruction: true, audioTags: model === 'mimo-v2.5-tts', voiceRate: false, streaming: model === 'mimo-v2.5-tts', duplex: false,
+          id: model, voices: model === 'mimo-v2.5-tts' ? voices : [], customVoice: false, voiceDesign: model.endsWith('-voicedesign'), speechInstruction: true, audioTags: model === 'mimo-v2.5-tts', voiceRate: false, streaming: model === 'mimo-v2.5-tts', duplex: false,
         }))
       } else if (id === 'doubao') {
         models = DOUBAO_TTS_MODELS.map(model => ({
-          id: model, voices: model === 'seed-tts-2.0' ? DOUBAO_VOICE_PRESETS.map(voice => ({ id: voice.value, name: voice.name })) : [], customVoice: true, voiceDesign: false, speechInstruction: model === 'seed-tts-2.0', audioTags: false, voiceRate: true, streaming: true, duplex: true,
+          id: model, voices: model === 'seed-tts-2.0' ? DOUBAO_VOICE_PRESETS.map(catalogVoice) : [], customVoice: true, voiceDesign: false, speechInstruction: model === 'seed-tts-2.0', audioTags: false, voiceRate: true, streaming: true, duplex: true,
         }))
       } else if (id === 'fish') {
         models = FISH_TTS_MODELS.map(model => ({
-          id: model, voices: FISH_VOICE_PRESETS.map(voice => ({ id: voice.value, name: voice.name })), customVoice: true, voiceDesign: false, speechInstruction: false, audioTags: false, voiceRate: true, streaming: true, duplex: false,
+          id: model, voices: FISH_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: false, audioTags: false, voiceRate: true, streaming: true, duplex: false,
         }))
       } else {
         models = [{
-          id: BREEZE_TTS_MODEL, voices: BREEZE_VOICE_PRESETS.map(voice => ({ id: voice.value, name: voice.name })), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: false,
+          id: BREEZE_TTS_MODEL, voices: BREEZE_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: false,
         }]
       }
       return {

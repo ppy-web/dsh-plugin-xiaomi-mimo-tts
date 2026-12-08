@@ -1,7 +1,7 @@
 import { abortable } from './abortable.js'
 export { abortable } from './abortable.js'
 import { hasMp3Header, hasWavHeader } from './audio-format.js'
-import type { ExternalSpeechConfigurationChange, ExternalSpeechProvider, ExternalSpeechProviderSnapshot, ExternalSpeechEngineState, SpeechRequest } from '../host-api.js'
+import type { ExternalSpeechConfigurationChange, ExternalSpeechProvider, ExternalSpeechProviderSnapshot, ExternalSpeechEngineState, ExternalSpeechSelection, SpeechRequest, SpeechSynthesisOptions } from '../host-api.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { prepareExternalTtsText } from '../shared.js'
 import { TtsProviderError } from './provider-error.js'
@@ -26,6 +26,14 @@ function snapshot(provider: ExternalSpeechProvider): ExternalSpeechProviderSnaps
     ...externalCatalog(value), configurable: typeof provider.configure === 'function',
   }
 }
+
+export interface PreparedExternalSpeech {
+  state: ExternalSpeechEngineState
+  options: Partial<ExternalSpeechSelection>
+}
+
+export type ExternalSpeechAction<T> = (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, prepared: PreparedExternalSpeech) => Promise<T>
+
 export class ExternalProviders {
   private active: { provider: ExternalSpeechProvider; state: ExternalSpeechProviderSnapshot; off: () => void } | undefined; private readonly listeners = new Set<() => void>()
   private readonly jobs = new Set<AbortController>(); revision = nextRevision(); private disposed = false; private configuring = false; private enabled = true
@@ -75,18 +83,31 @@ export class ExternalProviders {
     } catch (error) { this.active = undefined; throw externalError(error) }
     if (this.enabled) this.changed(); return () => { if (this.active !== entry) return; this.active = undefined; try { entry.off() } finally { if (this.enabled) this.changed() } }
   }
-  async run<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, state: ExternalSpeechEngineState) => Promise<T>): Promise<T> {
+  prepare(request: SpeechSynthesisOptions, settings: ResolvedTtsSettings): PreparedExternalSpeech {
+    const state = this.state(settings)
+    if (!state || (request.provider !== undefined && request.provider !== state.provider)) throw new TtsProviderError('external-provider-unavailable', undefined, 409)
+    if (!state.ready) throw new TtsProviderError(state.unavailableReason ?? 'external-provider-not-ready', undefined, 409)
+    if (request.voiceDesignPrompt !== undefined || request.voiceRate !== undefined) throw new TtsProviderError('external-option-unsupported', undefined, 400)
+    return { state, options: externalRequestOptions(request, state) }
+  }
+  async run<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: ExternalSpeechAction<T>, prepared = this.prepare(request, settings)): Promise<T> {
     const entry = this.active
-    if (!this.enabled || !entry || (request.provider !== undefined && request.provider !== entry.provider.id)) throw new TtsProviderError('external-provider-unavailable', undefined, 409)
-    const state = this.state(settings)!; if (!state.ready) throw new TtsProviderError(state.unavailableReason ?? 'external-provider-not-ready', undefined, 409)
-    if (['voiceDesignPrompt', 'voiceRate'].some(key => request[key as keyof SpeechRequest] !== undefined)) throw new TtsProviderError('external-option-unsupported', undefined, 400)
-    externalRequestOptions(request, state); if (typeof request.text !== 'string') throw new TtsProviderError('text-required', undefined, 400)
-    const model = state.models?.find(model => model.id === (request.model ?? state.selection?.model))
+    const { state, options } = prepared
+    if (!this.enabled || !entry || entry.provider.id !== state.provider || this.revision !== state.revision) throw new TtsProviderError('speech-engine-changed', undefined, 409)
+    if (typeof request.text !== 'string') throw new TtsProviderError('text-required', undefined, 400)
+    const model = state.models?.find(model => model.id === (options.model ?? state.selection?.model))
     const text = prepareExternalTtsText(request.text, model?.audioTags?.map(tag => tag.value)); if (!text.trim()) throw new TtsProviderError('text-required', undefined, 400)
     if (text.length > state.maxTextLength) throw new TtsProviderError('text-too-long', undefined, 413); const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, ...(request.signal ? [request.signal] : [])]); if (signal.aborted) throw new TtsProviderError('tts-canceled', undefined, 499)
     this.jobs.add(controller); const timer = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', undefined, 504)), settings.requestTimeoutMs)
-    try { const result = await abortable(Promise.resolve().then(() => action(entry.provider, text, signal, state)), signal); signal.throwIfAborted(); return result } catch (error) {
+    try {
+      const result = await abortable(Promise.resolve().then(() => {
+        signal.throwIfAborted()
+        return action(entry.provider, text, signal, prepared)
+      }), signal)
+      signal.throwIfAborted()
+      return result
+    } catch (error) {
       if (signal.aborted) { if (signal.reason instanceof TtsProviderError) throw signal.reason; throw new TtsProviderError('tts-canceled', undefined, 499) } throw externalError(error)
     } finally { clearTimeout(timer); this.jobs.delete(controller); controller.abort() }
   }

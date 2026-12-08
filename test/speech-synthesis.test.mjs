@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from 'undici'
+import { apply } from '../lib/speech-host.js'
+import { resolveTtsSettings } from '../lib/shared.js'
+
+function createService(t, initial = {}) {
+  let settings = resolveTtsSettings(initial)
+  let speech
+  apply({
+    inject() {},
+    plugin(Plugin) {
+      new Plugin({
+        provide(name, value) { if (name === 'speechSynthesis') speech = value },
+        get() {},
+        effect() {},
+      }, { current: () => settings })
+    },
+  }, {})
+  assert.ok(speech)
+  t.after(() => speech.dispose())
+  return { speech, update: patch => { settings = resolveTtsSettings({ ...settings, ...patch }) } }
+}
+
+test('MiMo shares cached audio across ignored rates and rejects a stale voice before synthesis', async t => {
+  const previousDispatcher = getGlobalDispatcher()
+  const dispatcher = new MockAgent()
+  dispatcher.disableNetConnect()
+  setGlobalDispatcher(dispatcher)
+  t.after(async () => { setGlobalDispatcher(previousDispatcher); await dispatcher.close() })
+
+  const baseURL = 'https://mimo-snapshot.test/v1'
+  const { speech, update } = createService(t, { apiKey: 'sk-snapshot-test', baseURL, voice: '冰糖', format: 'mp3' })
+  const upstreamVoices = []
+  dispatcher.get('https://mimo-snapshot.test').intercept({ path: '/v1/chat/completions', method: 'POST' }).reply(200, ({ body }) => {
+    const { audio } = JSON.parse(body)
+    upstreamVoices.push(audio.voice)
+    return { choices: [{ message: { audio: { data: Buffer.from(`ID3${audio.voice}`).toString('base64') } } }] }
+  }).persist()
+
+  const first = speech.prepareSynthesis({ voiceRate: 1 })
+  assert.equal(first.provider, 'xiaomi')
+  assert.equal(first.model, 'mimo-v2.5-tts')
+  assert.equal(first.voice, '冰糖')
+  assert.equal(first.format, 'mp3')
+  assert.match(first.configFingerprint, /^[a-f0-9]{64}$/)
+  assert.equal(speech.prepareSynthesis({ voiceRate: 1.5 }).configFingerprint, first.configFingerprint)
+
+  const request = { text: '你好。', expectedConfigFingerprint: first.configFingerprint }
+  const firstAudio = await speech.synthesize({ ...request, voiceRate: 1 })
+  const faster = await speech.synthesize({ ...request, voiceRate: 1.5 })
+  assert.deepEqual(faster.data, firstAudio.data)
+  assert.deepEqual(upstreamVoices, ['冰糖'])
+
+  update({ voice: '茉莉' })
+  const changed = speech.prepareSynthesis()
+  assert.equal(changed.engineRevision, first.engineRevision)
+  assert.notEqual(changed.configFingerprint, first.configFingerprint)
+  await assert.rejects(speech.synthesize(request), { code: 'speech-engine-changed', status: 409 })
+  assert.deepEqual(upstreamVoices, ['冰糖'])
+  const changedAudio = await speech.synthesize({ ...request, expectedConfigFingerprint: changed.configFingerprint })
+  assert.notDeepEqual(changedAudio.data, firstAudio.data)
+  assert.deepEqual(upstreamVoices, ['冰糖', '茉莉'])
+
+  update({ presetStylePrompt: '轻声朗读' })
+  assert.notEqual(speech.prepareSynthesis().configFingerprint, changed.configFingerprint)
+  assert.notEqual(speech.prepareSynthesis({ format: 'wav' }).configFingerprint, speech.prepareSynthesis({ format: 'mp3' }).configFingerprint)
+})
+
+test('Breeze fingerprints the normalized provider speed and exposes catalog language metadata', async t => {
+  const { speech, update } = createService(t, { breezeApiKey: 'snapshot-test' })
+  const options = { provider: 'breeze', format: 'mp3' }
+  const regular = speech.prepareSynthesis(options)
+  assert.notEqual(speech.prepareSynthesis({ ...options, voiceRate: 1.5 }).configFingerprint, regular.configFingerprint)
+  assert.equal(speech.prepareSynthesis({ ...options, voiceRate: 1.01 }).configFingerprint, regular.configFingerprint)
+  const fetch = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected upstream request') })
+  update({ voiceRate: 1.5 })
+  await assert.rejects(speech.synthesize({ ...options, text: '你好。', expectedConfigFingerprint: regular.configFingerprint }), { code: 'speech-engine-changed', status: 409 })
+  assert.equal(fetch.mock.callCount(), 0)
+  const breeze = speech.capabilities().providers.find(provider => provider.id === 'breeze')
+  assert.deepEqual(breeze.models[0].voices.find(voice => voice.name === '玲子'), {
+    id: 'voc_6tdsy3xy38pz', name: '玲子', language: 'ja', gender: 'female', ageGroup: 'adult',
+  })
+})
+
+test('external voice metadata is optional and configuration changes invalidate the fingerprint', async t => {
+  const { speech } = createService(t)
+  const voices = [{ id: 'legacy', name: 'Legacy' }, { id: 'ja', name: 'Japanese', language: 'ja', gender: 'female', ageGroup: 'adult' }]
+  let configurationId = 'first'
+  let changed
+  let upstreamCalls = 0
+  const mp3 = Buffer.from('ID3external-mock')
+  speech.registerProvider({
+    apiVersion: 1,
+    id: 'external:test',
+    getSnapshot: () => ({
+      name: 'External mock', ready: true, formats: ['mp3', 'wav'], maxTextLength: 100,
+      models: [{ id: 'external-model', name: 'Model', voices }], selection: { model: 'external-model', voice: 'legacy' }, configurationId,
+    }),
+    subscribe(listener) { changed = listener; return () => {} },
+    async synthesize() { upstreamCalls++; return { data: mp3, format: 'mp3' } },
+  })
+  assert.deepEqual(speech.capabilities().providers.find(provider => provider.id === 'external:test').models[0].voices, voices)
+  const first = speech.prepareSynthesis()
+  assert.equal(first.voice, 'legacy')
+  const request = { text: 'Hello.', expectedConfigFingerprint: first.configFingerprint }
+  assert.deepEqual((await speech.synthesize(request)).data, mp3)
+  assert.deepEqual((await speech.synthesize(request)).data, mp3)
+  configurationId = 'second'
+  changed()
+  assert.notEqual(speech.prepareSynthesis().configFingerprint, first.configFingerprint)
+  await assert.rejects(speech.synthesize(request), { code: 'speech-engine-changed', status: 409 })
+  assert.equal(upstreamCalls, 1)
+})
