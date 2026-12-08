@@ -109,7 +109,7 @@ export default defineConfig(({ command }) => ({
   },
   optimizeDeps: {
     exclude: ['@deepseek-ai/dsh-client-ui-primitives', '@deepseek-ai/dsh-client-ui-primitives/client'],
-    include: ['anser'],
+    include: ['anser', 'mdast-util-from-markdown > micromark > debug'],
   },
   define: {
     'process.env.NODE_ENV': JSON.stringify(command === 'serve' ? 'development' : 'production'),

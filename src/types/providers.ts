@@ -1,5 +1,6 @@
 import type { TtsModel } from './models.js'
 import type { ResolvedTtsSettings } from './settings.js'
+import { BreezeBuiltinVoice, FishBuiltinVoice, VoiceCatalog } from './voice-catalog.js'
 import { normalizeVoiceRate } from '../utils/encoding.js'
 export const TTS_PROVIDERS = ['xiaomi', 'doubao', 'fish', 'breeze'] as const
 export type TtsProvider = typeof TTS_PROVIDERS[number]
@@ -23,42 +24,83 @@ export const DOUBAO_TTS_MODELS = ['seed-tts-2.0', 'seed-icl-2.0'] as const
 export type DoubaoTtsModel = typeof DOUBAO_TTS_MODELS[number]
 export const FISH_TTS_MODELS = ['s2.1-pro-free', 's2.1-pro', 'drama-3'] as const
 export type FishTtsModel = typeof FISH_TTS_MODELS[number]
-export const FISH_VOICE_PRESETS = [
-  { value: '74c6aba5cbf94a15bbdc547ffce5cb38', name: '雨桐', language: 'zh' }, { value: '5d29a99739c14d4ca3e4fe42193105b2', name: '子轩', language: 'zh' },
-  { value: '7f92f8afb8ec43bf81429cc1c9199cb1', name: 'AD学姐', language: 'zh' }, { value: 'efc1ce3726a64bbc947d53a1465204aa', name: '派蒙', language: 'zh' },
-  { value: 'f6ce6be14f7e46cdbde6e755860ae9b8', name: '雷电将军', language: 'zh' }, { value: '5a9fc65e513245698fe1f9f77617b849', name: '八重神子', language: 'zh' },
-  { value: '8413d380d1d54f7599d9b68b5cc1faea', name: '纳西妲', language: 'zh' }, { value: '4753a1ccefa945eda02809ce52970572', name: '钟离', language: 'zh' },
-  { value: '20643195c6ed4d60b4fdbe12cb3a6873', name: '流浪者', language: 'zh' }, { value: '6d7e170683ef4feb96124ed33a03a418', name: '萧炎', language: 'zh' },
-  { value: 'a2d3cb9fd5b448cf952b66194296baea', name: '萧熏儿', language: 'zh' }, { value: 'c028181136d145a5b335c3c5c8f6d61f', name: '御姐', language: 'zh' },
-  { value: '06b31e4aacb64ff59b4ad2c81f5352c4', name: '魅惑耳语', language: 'zh' }, { value: '460cc7c87ab34e86af76c0d9cb81caaa', name: '李白', language: 'zh' },
-  { value: '8bbf820dbec3435cad0c73cf3866c024', name: '朵莉亚', language: 'zh' }, { value: '0dc128ae10c84dbbae618f8b16fae04d', name: '孙尚香', language: 'zh' },
-  { value: '8cffbeb8db414a8ba11bc89d24f392c8', name: '少司缘', language: 'zh' }, { value: '7120a3d7498f404ca83844507b243a25', name: '大肥鱼空灵版', language: 'zh' },
-  { value: '901be428c02c44a6b42127df1385658e', name: '卡夫卡', language: 'zh' }, { value: '91648d8a8d9841c5a1c54fb18e54ab04', name: '潘天鸿Tim', language: 'zh' },
-  { value: '0f08cacd3e354471a4b94dd00b4cc4a3', name: '曼波', language: 'zh' }, { value: 'fbe02f8306fc4d3d915e9871722a39d5', name: '嘉岚3.0', language: 'zh' },
-  { value: '6ce7ea8ada884bf3889fa7c7fb206691', name: '茉莉', language: 'zh' }, { value: '72c76aac8453436fb6b5b9bad5dd81f4', name: '影视解说', language: 'zh' },
-  { value: 'f06eb73a578f496ab334493d5fd4b4d0', name: '乌萨奇', language: 'zh' }, { value: 'aebaa2305aa2452fbdc8f41eec852a79', name: '雷军', language: 'zh' },
-  { value: 'e228d9fee8d14bf2b891fa38bd115d0a', name: '余承东', language: 'zh' }, { value: '918a8277663d476b95e2c4867da0f6a6', name: '蒋介石', language: 'zh' },
-  { value: 'd7f9fafe40de426eac31d938f2bb0a54', name: '刘晓燕', language: 'zh' }, { value: '974cff79957e4b96b13256d90df4ff11', name: '舌尖上的中国', language: 'zh' },
-  { value: '2e576989a8f94e888bf218de90f8c19a', name: '李云龙', language: 'zh' }, { value: '405736979e244634914add64e37290b0', name: '麦克阿瑟', language: 'zh' },
-  { value: 'e4642e5edccd4d9ab61a69e82d4f8a14', name: '蔡徐坤', language: 'zh' }, { value: '54a5170264694bfc8e9ad98df7bd89c3', name: '丁真', language: 'zh' },
-] as const
+export const FISH_VOICE_CATALOG = new VoiceCatalog('fish', [
+  new FishBuiltinVoice({ value: '74c6aba5cbf94a15bbdc547ffce5cb38', name: '雨桐', gender: 'female', ageGroup: 'young', language: 'zh', description: '温柔清甜的自然女声' }),
+  new FishBuiltinVoice({ value: '5d29a99739c14d4ca3e4fe42193105b2', name: '子轩', gender: 'male', ageGroup: 'young', language: 'zh', description: '清朗自然的青年男声' }),
+  new FishBuiltinVoice({ value: '7f92f8afb8ec43bf81429cc1c9199cb1', name: 'AD学姐', gender: 'female', ageGroup: 'young', language: 'zh', description: '亲切活泼的校园学姐声' }),
+  new FishBuiltinVoice({ value: 'efc1ce3726a64bbc947d53a1465204aa', name: '派蒙', gender: 'female', ageGroup: 'child', language: 'zh', description: '元气软萌的二次元伙伴声' }),
+  new FishBuiltinVoice({ value: 'f6ce6be14f7e46cdbde6e755860ae9b8', name: '雷电将军', gender: 'female', ageGroup: 'adult', language: 'zh', description: '清冷威严的御姐角色声' }),
+  new FishBuiltinVoice({ value: '5a9fc65e513245698fe1f9f77617b849', name: '八重神子', gender: 'female', ageGroup: 'adult', language: 'zh', description: '慵懒妩媚、带笑意的优雅女声' }),
+  new FishBuiltinVoice({ value: '8413d380d1d54f7599d9b68b5cc1faea', name: '纳西妲', gender: 'female', ageGroup: 'child', language: 'zh', description: '空灵温柔的清澈少女声' }),
+  new FishBuiltinVoice({ value: '4753a1ccefa945eda02809ce52970572', name: '钟离', gender: 'male', ageGroup: 'middle', language: 'zh', description: '低沉醇厚、沉稳从容的男中音' }),
+  new FishBuiltinVoice({ value: '20643195c6ed4d60b4fdbe12cb3a6873', name: '流浪者', gender: 'male', ageGroup: 'teen', language: 'zh', description: '清冷傲娇的少年角色声' }),
+  new FishBuiltinVoice({ value: '6d7e170683ef4feb96124ed33a03a418', name: '萧炎', gender: 'male', ageGroup: 'young', language: 'zh', description: '热血坚毅的玄幻男主声' }),
+  new FishBuiltinVoice({ value: 'a2d3cb9fd5b448cf952b66194296baea', name: '萧熏儿', gender: 'female', ageGroup: 'teen', language: 'zh', description: '温婉清灵的古风少女声' }),
+  new FishBuiltinVoice({ value: 'c028181136d145a5b335c3c5c8f6d61f', name: '御姐', gender: 'female', ageGroup: 'adult', language: 'zh', description: '成熟自信、富有磁性的御姐声' }),
+  new FishBuiltinVoice({ value: '06b31e4aacb64ff59b4ad2c81f5352c4', name: '魅惑耳语', gender: 'female', ageGroup: 'adult', language: 'zh', description: '轻柔贴耳、带呼吸感的低语女声' }),
+  new FishBuiltinVoice({ value: '460cc7c87ab34e86af76c0d9cb81caaa', name: '李白', gender: 'male', ageGroup: 'young', language: 'zh', description: '潇洒不羁的古风侠客男声' }),
+  new FishBuiltinVoice({ value: '8bbf820dbec3435cad0c73cf3866c024', name: '朵莉亚', gender: 'female', ageGroup: 'teen', language: 'zh', description: '清甜灵动的人鱼少女声' }),
+  new FishBuiltinVoice({ value: '0dc128ae10c84dbbae618f8b16fae04d', name: '孙尚香', gender: 'female', ageGroup: 'teen', language: 'zh', description: '飒爽傲娇的活力少女声' }),
+  new FishBuiltinVoice({ value: '8cffbeb8db414a8ba11bc89d24f392c8', name: '少司缘', gender: 'female', ageGroup: 'teen', language: 'zh', description: '灵巧古风的俏皮少女声' }),
+  new FishBuiltinVoice({ value: '7120a3d7498f404ca83844507b243a25', name: '大肥鱼空灵版', gender: 'female', ageGroup: 'teen', language: 'zh', description: '轻盈空灵的二次元少女声' }),
+  new FishBuiltinVoice({ value: '901be428c02c44a6b42127df1385658e', name: '卡夫卡', gender: 'female', ageGroup: 'adult', language: 'zh', description: '从容优雅、微带慵懒的御姐声' }),
+  new FishBuiltinVoice({ value: '91648d8a8d9841c5a1c54fb18e54ab04', name: '潘天鸿Tim', gender: 'male', ageGroup: 'young', language: 'zh', description: '轻松自然的科技数码测评男声' }),
+  new FishBuiltinVoice({ value: '0f08cacd3e354471a4b94dd00b4cc4a3', name: '曼波', gender: 'female', ageGroup: 'teen', language: 'zh', description: '搞怪魔性的二次元趣味声线' }),
+  new FishBuiltinVoice({ value: 'fbe02f8306fc4d3d915e9871722a39d5', name: '嘉岚3.0', gender: 'female', ageGroup: 'young', language: 'zh', description: '清晰温润的现代通用女声' }),
+  new FishBuiltinVoice({ value: '6ce7ea8ada884bf3889fa7c7fb206691', name: '茉莉', gender: 'female', ageGroup: 'young', language: 'zh', description: '柔和甜美的日常陪伴女声' }),
+  new FishBuiltinVoice({ value: '72c76aac8453436fb6b5b9bad5dd81f4', name: '影视解说', gender: 'male', ageGroup: 'adult', language: 'zh', description: '节奏紧凑的短视频影视解说男声' }),
+  new FishBuiltinVoice({ value: 'f06eb73a578f496ab334493d5fd4b4d0', name: '乌萨奇', gender: 'female', ageGroup: 'child', language: 'zh', description: '活泼鬼马的可爱卡通声线' }),
+  new FishBuiltinVoice({ value: 'aebaa2305aa2452fbdc8f41eec852a79', name: '雷军', gender: 'male', ageGroup: 'middle', language: 'zh', description: '亲切诚恳的科技发布会男声' }),
+  new FishBuiltinVoice({ value: 'e228d9fee8d14bf2b891fa38bd115d0a', name: '余承东', gender: 'male', ageGroup: 'middle', language: 'zh', description: '沉稳有力的硬核发布会男声' }),
+  new FishBuiltinVoice({ value: '918a8277663d476b95e2c4867da0f6a6', name: '蒋介石', gender: 'male', ageGroup: 'elder', language: 'zh', description: '特色鲜明的复古演讲男声' }),
+  new FishBuiltinVoice({ value: 'd7f9fafe40de426eac31d938f2bb0a54', name: '刘晓燕', gender: 'female', ageGroup: 'middle', language: 'zh', description: '犀利风趣的课堂讲师女声' }),
+  new FishBuiltinVoice({ value: '974cff79957e4b96b13256d90df4ff11', name: '舌尖上的中国', gender: 'male', ageGroup: 'middle', language: 'zh', description: '醇厚深情的经典纪录片旁白' }),
+  new FishBuiltinVoice({ value: '2e576989a8f94e888bf218de90f8c19a', name: '李云龙', gender: 'male', ageGroup: 'middle', language: 'zh', description: '粗犷豪迈的经典影视男声' }),
+  new FishBuiltinVoice({ value: '405736979e244634914add64e37290b0', name: '麦克阿瑟', gender: 'male', ageGroup: 'elder', language: 'zh', description: '厚重庄严的纪录片评论男声' }),
+  new FishBuiltinVoice({ value: 'e4642e5edccd4d9ab61a69e82d4f8a14', name: '蔡徐坤', gender: 'male', ageGroup: 'young', language: 'zh', description: '轻快辨识度高的青年偶像男声' }),
+  new FishBuiltinVoice({ value: '54a5170264694bfc8e9ad98df7bd89c3', name: '丁真', gender: 'male', ageGroup: 'young', language: 'zh', description: '质朴纯净、带高原口音的青年男声' }),
+])
+export const FISH_VOICE_PRESETS = FISH_VOICE_CATALOG.items
 export function fishVoiceLabel(voiceId: string): string {
-  const trimmed = voiceId.trim(); if (!trimmed) return '默认声线'; return FISH_VOICE_PRESETS.find(voice => voice.value === trimmed)?.name ?? voiceId
+  return FISH_VOICE_CATALOG.labelOf(voiceId, '默认声线')
 }
 export const BREEZE_TTS_MODEL = 'breeze-tts-2' as const
-export const BREEZE_VOICE_PRESETS = [
-  { value: 'voc_rh6e8hdbraz6', name: '哈基米娘', language: 'zh' }, { value: 'voc_b86bfwct4cjn', name: '香农小姐', language: 'zh' }, { value: 'voc_8yud7hz7c9q2', name: '大肥鱼（迷糊版）', language: 'zh' },
-  { value: 'voc_u3nxkd5578wc', name: '大肥鱼（机灵版）', language: 'zh' }, { value: 'voc_reys5un5t4ed', name: '深思先生', language: 'zh' }, { value: 'voc_pczdutjax3bc', name: '实录观察者', language: 'zh' },
-  { value: 'voc_ytteeuvt48pm', name: '岁月回声', language: 'zh' }, { value: 'voc_mmbkawdhpk29', name: '晨光记录员', language: 'zh' }, { value: 'voc_dzumjsqzf948', name: '素言叙事', language: 'zh' },
-  { value: 'voc_3n4rhszjst3f', name: '青衿师语', language: 'zh' }, { value: 'voc_zbggdxky3yu3', name: '深夜观察者', language: 'zh' }, { value: 'voc_xb3zjqcmwp44', name: '晨曦讲解员', language: 'zh' },
-  { value: 'voc_ynfyjw6yrv7p', name: '雅致述评人', language: 'zh' }, { value: 'voc_vhv3b2252en7', name: '星海引路人', language: 'zh' }, { value: 'voc_tzneby749yja', name: '灵动汐语', language: 'zh' },
-  { value: 'voc_nmea5hnwvwcu', name: '幽兰语者', language: 'zh' }, { value: 'voc_t2kpg5h4ebah', name: '热点快评员', language: 'zh' }, { value: 'voc_rye44d226x46', name: '雅韵谈锋', language: 'zh' },
-  { value: 'voc_kvzxd25fpshp', name: '晨露花语', language: 'zh' }, { value: 'voc_chsmgh7pkufq', name: '元气茶香', language: 'zh' }, { value: 'voc_7jsxftc2rm3n', name: '墨香少女', language: 'zh' },
-  { value: 'voc_csdwmam68z4k', name: '疾风信使', language: 'zh' }, { value: 'voc_shetwnrd3q3q', name: '静谧流年', language: 'zh' }, { value: 'voc_2z7zu82z2eu3', name: '林间漫语者', language: 'zh' },
-  { value: 'voc_wuwu3ckdfe4q', name: '云端播报员', language: 'zh' }, { value: 'voc_yu7t5b4tx7c7', name: '深夜树洞', language: 'zh' }, { value: 'voc_9zyu28uzmjsk', name: '八方馆掌柜', language: 'zh' },
-  { value: 'voc_2b358584ukkb', name: '晨曦热血少年', language: 'zh' }, { value: 'voc_ge466ug83952', name: '智械管家', language: 'zh' }, { value: 'voc_f3zbgr88pz5m', name: '月夜低语者', language: 'zh' },
-] as const
-export function breezeVoiceLabel(voiceId: string): string { return BREEZE_VOICE_PRESETS.find(voice => voice.value === voiceId.trim())?.name ?? voiceId }
+export const BREEZE_VOICE_CATALOG = new VoiceCatalog('breeze', [
+  new BreezeBuiltinVoice({ value: 'voc_8yud7hz7c9q2', name: '大肥鱼（迷糊版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '软糯迷糊的二次元少女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_u3nxkd5578wc', name: '大肥鱼（机灵版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '古灵精怪的轻快少女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_rn489h83rcvs', name: '大肥鱼（偶像版）', gender: 'female', ageGroup: 'young', language: 'zh', description: '明亮轻盈、带气息与旋律感的亲近女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_d7fhsuhdaptx', name: '大肥鱼（破晓版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '清脆明亮、语速轻快的动画少女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_rh6e8hdbraz6', name: '哈基米娘', gender: 'female', ageGroup: 'teen', language: 'zh', description: '甜美俏皮的萌系少女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_b86bfwct4cjn', name: '香农小姐', gender: 'female', ageGroup: 'young', language: 'zh', description: '优雅知性的清亮女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_tzneby749yja', name: '灵动汐语', gender: 'female', ageGroup: 'young', language: 'zh', description: '灵动清澈的温柔女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_nmea5hnwvwcu', name: '幽兰语者', gender: 'female', ageGroup: 'young', language: 'zh', description: '温婉雅致的抒情女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_dcccp6b9p466', name: '幽兰影', gender: 'female', ageGroup: 'young', language: 'zh', description: '清甜柔软，温柔与冷静自如切换' }),
+  new BreezeBuiltinVoice({ value: 'voc_krfera5vn6mm', name: '流光私语', gender: 'female', ageGroup: 'young', language: 'zh', description: '轻柔舒缓、富有呼吸感的优雅女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_shetwnrd3q3q', name: '静谧流年', gender: 'female', ageGroup: 'adult', language: 'zh', description: '宁静温润的治愈叙事女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_yu7t5b4tx7c7', name: '深夜树洞', gender: 'female', ageGroup: 'young', language: 'zh', description: '温暖轻柔的深夜陪伴声线' }),
+  new BreezeBuiltinVoice({ value: 'voc_4sbruew3tg84', name: '律政辩护者', gender: 'female', ageGroup: 'adult', language: 'zh', description: '清亮坚韧、理性干练的职场女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_88a7brnfb4tb', name: '敏之组长', gender: 'female', ageGroup: 'adult', language: 'zh', description: '质地清冷、干练镇定的职场女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_wkzpcy2xxwch', name: '寒蝉余音', gender: 'female', ageGroup: 'adult', language: 'zh', description: '克制微沙哑、细腻坚韧的中低女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_uj7r56g5ghbb', name: '邻里阿婆', gender: 'female', ageGroup: 'elder', language: 'zh', description: '苍老温厚、亲切有生活气的老人声' }),
+  new BreezeBuiltinVoice({ value: 'voc_xb3zjqcmwp44', name: '晨曦讲解员', gender: 'male', ageGroup: 'young', language: 'zh', description: '清晰自然的知识讲解男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_x4hhzeszbqd2', name: '游戏解说', gender: 'male', ageGroup: 'young', language: 'zh', description: '节奏明快的游戏实况解说男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_9zyu28uzmjsk', name: '八方馆掌柜', gender: 'male', ageGroup: 'middle', language: 'zh', description: '豪爽老道的古风客栈掌柜声' }),
+  new BreezeBuiltinVoice({ value: 'voc_srr3pqyvrajd', name: '幕府谋臣', gender: 'male', ageGroup: 'middle', language: 'zh', description: '沉稳有张力、自带威慑的权谋男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_rzuy48n64v8b', name: '落拓剑客', gender: 'male', ageGroup: 'adult', language: 'zh', description: '低沉磁性、慵懒沧桑的武侠男中音' }),
+  new BreezeBuiltinVoice({ value: 'voc_3hj6ndqpa7v9', name: '古岳山君', gender: 'male', ageGroup: 'middle', language: 'zh', description: '宽厚笃定、从容带笑的古风神祇声' }),
+  new BreezeBuiltinVoice({ value: 'voc_m9kcqkupqpfr', name: '海岛晨语（台湾）', gender: 'female', ageGroup: 'young', language: 'zh', languageNote: '台湾', description: '清甜温柔的台湾腔女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_2ruyyteuyqnf', name: '杰哥不要啊（台湾）', gender: 'male', ageGroup: 'young', language: 'zh', languageNote: '台湾', description: '辨识度极高的经典台湾腔男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_rpabqqxus4p5', name: 'Amara', gender: 'female', ageGroup: 'adult', language: 'en', description: '温暖治愈的英文旁白女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_7x4fars2tu82', name: 'Dexter', gender: 'male', ageGroup: 'young', language: 'en', description: '清晰活泼的英文科普讲解男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_6tdsy3xy38pz', name: '玲子', gender: 'female', ageGroup: 'adult', language: 'ja', description: '柔和礼貌、亲切自然的中音日语女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_xge7cc62rn8h', name: '和人', gender: 'male', ageGroup: 'adult', language: 'ja', description: '低沉浑厚、节奏清晰的日语男声' }),
+  new BreezeBuiltinVoice({ value: 'voc_k6rd75pvqz3x', name: '통영의 길잡이', gender: 'female', ageGroup: 'young', language: 'ko', description: '清亮亲切、带庆尚道口音的韩语导览女声' }),
+  new BreezeBuiltinVoice({ value: 'voc_x4j8n2f9mbx3', name: '든든한 길잡이', gender: 'male', ageGroup: 'adult', language: 'ko', description: '沉稳清晰、适合学习播客的韩语男声' }),
+])
+export const BREEZE_VOICE_PRESETS = BREEZE_VOICE_CATALOG.items
+export function breezeVoiceLabel(voiceId: string): string {
+  return BREEZE_VOICE_CATALOG.labelOf(voiceId)
+}
 export type TtsSelection =
   | { provider: 'xiaomi'; model: TtsModel; voice: string; voiceDesignPrompt: string; speechInstruction?: string }
   | { provider: 'doubao'; model: DoubaoTtsModel; voice: string; voiceRate?: number; speechInstruction?: string }

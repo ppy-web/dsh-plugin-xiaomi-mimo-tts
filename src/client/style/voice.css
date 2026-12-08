@@ -2,32 +2,34 @@
 .xmimo-tts-voice-picker-trigger { min-height: 54px; border-radius: var(--xmimo-ui-control-radius, 10px); padding: 6px 10px; color: var(--dsw-alias-label-primary, #1f2328); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-2, #f3f4f6)); box-shadow: var(--xmimo-skeuo-key-shadow, none); transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 120ms ease; }
 .xmimo-tts-voice-picker-trigger:hover:not(:disabled) { border-color: var(--dsw-alias-label-dimmed, #c8ccd4); background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, #eef0f3)); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }
 .xmimo-tts-voice-picker-trigger:active:not(:disabled) { background: var(--xmimo-skeuo-key-active-bg, var(--dsw-alias-interactive-bg-hover, #eef0f3)); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); transform: translateY(1px); }
-.xmimo-tts-voice-option-copy, .xmimo-tts-builtin-voice-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
+.xmimo-tts-voice-option-copy, .xmimo-tts-builtin-voice-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.xmimo-tts-builtin-voice-heading { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.xmimo-tts-builtin-voice-option .xmimo-tts-builtin-voice-heading { padding-right: 16px; }
+.xmimo-tts-voice-gender { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; corner-shape: round; }
+.xmimo-tts-voice-gender svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.xmimo-tts-voice-gender-female { color: #e54868; background: color-mix(in srgb, #e54868 15%, transparent); }
+.xmimo-tts-voice-gender-male { color: #3b82f6; background: color-mix(in srgb, #3b82f6 15%, transparent); }
+.xmimo-tts-builtin-voice-badges { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.xmimo-tts-voice-badge { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 999px; corner-shape: round; font-size: 10.5px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.xmimo-tts-voice-badge-lang { color: var(--dsw-alias-label-secondary, #5f6875); background: color-mix(in srgb, var(--xmimo-ui-text, #1f2328) 7%, transparent); border: 1px solid color-mix(in srgb, var(--xmimo-ui-text, #1f2328) 10%, transparent); }
+.xmimo-tts-voice-badge-age { color: color-mix(in srgb, var(--xmimo-ui-brand, #d97706) 82%, var(--xmimo-ui-text, #1f2328)); background: color-mix(in srgb, var(--xmimo-ui-brand, #d97706) 11%, transparent); border: 1px solid color-mix(in srgb, var(--xmimo-ui-brand, #d97706) 18%, transparent); }
 .xmimo-tts-voice-option-copy strong { overflow: hidden; font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-tts-voice-option-copy small { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-tts-voice-picker-chevron { flex: none; color: var(--dsw-alias-label-tertiary, #8b93a1); transition: transform 160ms ease; }
 .xmimo-tts-voice-picker-chevron-open { transform: rotate(180deg); }
 .xmimo-tts-builtin-voice-picker { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
-.xmimo-tts-builtin-voice-trigger, .xmimo-tts-builtin-voice-option { border-radius: var(--xmimo-ui-control-radius, 10px); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-1, #fff)); box-shadow: var(--xmimo-skeuo-key-shadow, none); transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 120ms ease; }
-.xmimo-tts-builtin-voice-trigger { min-height: 54px; padding: 8px 11px; }
-.xmimo-tts-builtin-voice-trigger:hover:not(:disabled), .xmimo-tts-builtin-voice-option:hover { border-color: var(--dsw-alias-label-dimmed, #c8ccd4); background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, #f7f7f5)); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }
-.xmimo-tts-builtin-voice-trigger:active:not(:disabled), .xmimo-tts-builtin-voice-option:active:not(:disabled) { background: var(--xmimo-skeuo-key-active-bg, var(--dsw-alias-interactive-bg-hover, #f7f7f5)); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); transform: translateY(1px); }
+.xmimo-tts-builtin-voice-trigger, .xmimo-tts-builtin-voice-option { border-radius: var(--xmimo-ui-control-radius, 10px); background: var(--xmimo-ui-surface, #fff); }
+.xmimo-tts-builtin-voice-trigger { min-height: 54px; padding: 8px 11px; background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-1, #fff)); box-shadow: var(--xmimo-skeuo-key-shadow, none); transition: border-color 120ms ease, background-color 120ms ease; }
+.xmimo-tts-builtin-voice-trigger:hover:not(:disabled), .xmimo-tts-builtin-voice-option:hover { border-color: var(--dsw-alias-label-dimmed, #c8ccd4); background: var(--dsw-alias-interactive-bg-hover, #f7f7f5); }
+.xmimo-tts-builtin-voice-trigger:active:not(:disabled), .xmimo-tts-builtin-voice-option:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, #f7f7f5); }
 .xmimo-tts-voice-picker-trigger:focus-visible, .xmimo-tts-builtin-voice-trigger:focus-visible, .xmimo-tts-builtin-voice-option:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f6ef7); outline-offset: 1px; }
 .xmimo-tts-voice-picker-trigger:disabled, .xmimo-tts-builtin-voice-trigger:disabled, .xmimo-tts-builtin-voice-option:disabled { cursor: not-allowed; opacity: .55; }
 .xmimo-tts-builtin-voice-copy strong { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-tts-builtin-voice-copy small { overflow: hidden; color: var(--dsw-alias-label-tertiary, #77736b); font-size: 12px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; }
-.xmimo-tts-builtin-voice-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 320px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--dsw-alias-border-l2, #e5e7eb); border-radius: var(--xmimo-ui-module-radius, 14px); padding: 10px; background: var(--xmimo-skeuo-panel-bg, var(--dsw-alias-bg-layer-1, #fff)); box-shadow: var(--xmimo-skeuo-popover-shadow, 0 10px 28px rgba(15, 23, 42, .12)); transform-origin: top center; animation: xmimo-tts-menu-in 180ms cubic-bezier(.22, 1, .36, 1); }
-@keyframes xmimo-tts-menu-in {
-  from { opacity: 0; transform: translateY(-4px) scale(.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.xmimo-tts-builtin-voice-option { position: relative; min-height: 60px; padding: 9px 12px; content-visibility: auto; contain-intrinsic-size: auto 60px; }
-.xmimo-tts-builtin-voice-option-selected { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 48%, var(--xmimo-ui-border)); background: linear-gradient(180deg, color-mix(in srgb, var(--xmimo-ui-brand) 10%, transparent), color-mix(in srgb, var(--xmimo-ui-brand) 4%, transparent)), var(--xmimo-skeuo-well-bg, var(--dsw-alias-bg-layer-1, #fff)); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); }
-.xmimo-tts-builtin-voice-check { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; animation: xmimo-tts-check-pop 180ms cubic-bezier(.22, 1, .36, 1); }
-@keyframes xmimo-tts-check-pop {
-  from { opacity: 0; transform: scale(.6); }
-  to { opacity: 1; transform: scale(1); }
-}
+.xmimo-tts-builtin-voice-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-height: 320px; overflow: auto; overscroll-behavior: contain; contain: layout style paint; will-change: scroll-position; transform: translateZ(0); border: 1px solid var(--dsw-alias-border-l2, #e5e7eb); border-radius: var(--xmimo-ui-module-radius, 14px); padding: 10px; background: var(--dsw-alias-bg-layer-1, #fff); box-shadow: 0 4px 12px rgb(15 23 42 / 8%); }
+.xmimo-tts-builtin-voice-option { position: relative; min-height: 60px; padding: 9px 12px; contain: layout style; }
+.xmimo-tts-builtin-voice-option-selected { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 48%, var(--xmimo-ui-border)); background: color-mix(in srgb, var(--xmimo-ui-brand) 7%, var(--xmimo-ui-surface, #fff)); }
+.xmimo-tts-builtin-voice-check { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; }
 .xmimo-tts-builtin-voice-check circle { fill: var(--xmimo-ui-brand, #383932); }
 .xmimo-tts-builtin-voice-check path { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .xmimo-tts-builtin-voice-option-custom { grid-column: 1/-1; }

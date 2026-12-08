@@ -32,6 +32,8 @@ const ENTRIES = {
   breezeEnabled: { group: 'providers', terms: ['settings.breezeEnabled'] }, mossEnabled: { group: 'providers', terms: ['settings.mossProvider'] },
   'settings.acceptExternalProviders': { group: 'providers', terms: ['settings.acceptExternalProviders', 'settings.acceptExternalProvidersHint'] },
   'settings.audioResponse': { group: 'portraits', terms: ['settings.audioResponse', 'settings.audioResponseHint', 'settings.audioResponseEffects'], aliases: '响应球 Aura Field Siri Wave Line Siri Sheet' },
+  'settings.readAloudWave': { group: 'portraits', terms: ['settings.readAloudWave', 'settings.readAloudWaveHint', 'settings.readAloudWaveEffects', 'settings.readAloudWaveDefault', 'settings.readAloudWaveStagger', 'settings.readAloudWaveDots', 'settings.readAloudWaveFlow'], aliases: '波形 音柱 点阵 声波 朗读 waveform wave' },
+  'settings.readAloudWaveRainbow': { group: 'portraits', terms: ['settings.readAloudWaveRainbowLabel', 'settings.readAloudWaveRainbowHint'], aliases: '彩虹 波形 音柱 rainbow waveform' },
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
   'settings.directorMode': { group: 'host', terms: ['settings.directorMode', 'settings.directorModeHint'], aliases: '导演 写剧本 director script' },

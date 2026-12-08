@@ -10,7 +10,7 @@ export function useAccordionViewport(open: boolean, onToggle: () => void) {
     }
     const page = document.scrollingElement as HTMLElement | null; if (page && !/hidden|clip/.test(getComputedStyle(page).overflowY)) scrollers.push(page)
     const header = section.querySelector<HTMLElement>('.xmimo-ui-module-header')
-    const siblings = Array.from(section.parentElement?.querySelectorAll<HTMLElement>('.xmimo-ui-accordion-collapse') ?? []); let cachedBounds = { top: 12, bottom: window.innerHeight - 12 }
+    let cachedBounds = { top: 12, bottom: window.innerHeight - 12 }
     const measureBounds = () => {
       const viewport = window.visualViewport; let top = viewport?.offsetTop ?? 0; let bottom = top + (viewport?.height ?? window.innerHeight)
       for (const scroller of scrollers) {
@@ -22,8 +22,8 @@ export function useAccordionViewport(open: boolean, onToggle: () => void) {
     const sizeContent = () => {
       const { top, bottom } = measureBounds(); const headerHeight = header?.offsetHeight ?? 0; content.style.maxHeight = `${Math.max(0, bottom - top - headerHeight - 2)}px`
     }
-    sizeContent(); let frame = 0; let cancelled = false; const startedAt = performance.now(); const cancel = () => { cancelled = true; cancelAnimationFrame(frame) }
-    const align = (now: number) => {
+    sizeContent(); let frame = 0; let cancelled = false; const cancel = () => { cancelled = true; cancelAnimationFrame(frame) }
+    const align = () => {
       if (cancelled || anchor.current === null) return; const { top, bottom } = cachedBounds; const rect = section.getBoundingClientRect()
       const target = Math.max(top, Math.min(anchor.current, bottom - rect.height)); let remaining = rect.top - target
       if (Math.abs(remaining) >= 1) {
@@ -33,7 +33,7 @@ export function useAccordionViewport(open: boolean, onToggle: () => void) {
           if (Math.abs(applied) >= 0.5) { scroller.scrollTo({ top: next, behavior: 'instant' }); remaining -= applied }
         }
       }
-      if (now - startedAt < 450 && siblings.some(element => element.getAnimations().some(animation => animation.playState === 'running'))) { frame = requestAnimationFrame(align) }
+      anchor.current = null
     }
     frame = requestAnimationFrame(align); window.addEventListener('resize', sizeContent); window.visualViewport?.addEventListener('resize', sizeContent)
     const gestures = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const; for (const event of gestures) window.addEventListener(event, cancel, { passive: true }); let sizeFrame = 0

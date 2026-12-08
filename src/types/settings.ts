@@ -11,6 +11,8 @@ export type AnnouncementSourceId = typeof ANNOUNCEMENT_SOURCES[number]
 export const QQBOT_SPEECH_LIMITS = { qqbotMaxAutoCharacters: 12000, qqbotMaxDurationSeconds: 6000 } as const
 export const AUDIO_RESPONSE_STYLES = ['aura-field', 'siri-wave-line', 'siri-sheet'] as const
 export type AudioResponseStyle = typeof AUDIO_RESPONSE_STYLES[number]
+export const READ_ALOUD_WAVE_STYLES = ['default', 'stagger', 'dots', 'wave'] as const
+export type ReadAloudWaveStyle = typeof READ_ALOUD_WAVE_STYLES[number]
 export interface TtsSettings {
   showInSidebar?: boolean; showInHostSettings?: boolean; showFeatureGuide?: boolean; acceptExternalProviders?: boolean; useExternalProvider?: boolean; avoidHostReadAloud?: boolean
   directorModeEnabled?: boolean; voiceRecognitionService?: boolean; voiceSynthesisService?: boolean; qqbotEnabled?: boolean; qqbotMaxAutoCharacters?: number; qqbotMaxDurationSeconds?: number
@@ -21,6 +23,7 @@ export interface TtsSettings {
   mossVoiceName?: string; voice?: string; voiceDesignPrompt?: string; voiceDesignCustomPrompt?: string; presetStylePrompt?: string; format?: TtsFormat
   voiceDesignPlaybackMode?: TtsVoiceDesignPlaybackMode; avatarStyle?: TtsAvatarStyle | 'greyscale'; showHoloCards?: boolean; showAvatarStyle?: boolean
   readScope?: TtsReadScope | 'first-segment'; autoPlay?: boolean; showReadingCaptions?: boolean; showAudioResponse?: boolean; audioResponseStyle?: AudioResponseStyle
+  customizeReadAloudWave?: boolean; readAloudWaveStyle?: ReadAloudWaveStyle | 'center' | 'breathe'; readAloudWaveRainbow?: boolean
   importantAnnouncementsFirst?: boolean; instruction?: string; maxTextLength?: number; requestTimeoutMs?: number; maxMp3AudioBytes?: number; maxWavAudioBytes?: number
   maxPausedPcmBytes?: number; voiceVolume?: number; voiceRate?: number; soundEnabled?: boolean; soundVolume?: number; soundPack?: SoundPack; taskSounds?: boolean; clickSounds?: boolean
 }
@@ -33,6 +36,7 @@ export interface ResolvedTtsSettings {
   localVoiceURI: string; localVoiceEngine: TtsLocalVoiceEngine; mossEnabled: boolean; mossBaseURL: string; mossVoice: string; mossVoiceName: string; voice: string; voiceDesignPrompt: string
   voiceDesignCustomPrompt: string; presetStylePrompt: string; format: TtsFormat; voiceDesignPlaybackMode: TtsVoiceDesignPlaybackMode; avatarStyle: TtsAvatarStyle; showHoloCards: boolean
   showAvatarStyle: boolean; readScope: TtsReadScope; autoPlay: boolean; showReadingCaptions: boolean; showAudioResponse: boolean; audioResponseStyle: AudioResponseStyle
+  customizeReadAloudWave: boolean; readAloudWaveStyle: ReadAloudWaveStyle; readAloudWaveRainbow: boolean
   importantAnnouncementsFirst: boolean; instruction: string; maxTextLength: number; requestTimeoutMs: number; maxMp3AudioBytes: number; maxWavAudioBytes: number; maxPausedPcmBytes: number
   voiceVolume: number; voiceRate: number; soundEnabled: boolean; soundVolume: number; soundPack: SoundPack; taskSounds: boolean; clickSounds: boolean
 }
@@ -45,9 +49,12 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   localSpeechMode: 'auto', localVoiceURI: '', localVoiceEngine: 'browser', mossEnabled: false, mossBaseURL: DEFAULT_MOSS_BASE_URL, mossVoice: '', mossVoiceName: '', voice: '冰糖',
   voiceDesignPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', voiceDesignCustomPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', presetStylePrompt: '', format: 'pcm',
   voiceDesignPlaybackMode: 'complete', avatarStyle: 'default', showHoloCards: false, showAvatarStyle: false, readScope: 'smart', autoPlay: false, showReadingCaptions: false,
-  showAudioResponse: false, audioResponseStyle: 'aura-field', importantAnnouncementsFirst: false, instruction: '', maxTextLength: 12000, requestTimeoutMs: 120000,
+  showAudioResponse: false, audioResponseStyle: 'aura-field', customizeReadAloudWave: false, readAloudWaveStyle: 'default', readAloudWaveRainbow: false, importantAnnouncementsFirst: false, instruction: '', maxTextLength: 12000, requestTimeoutMs: 120000,
   maxMp3AudioBytes: DEFAULT_MAX_MP3_AUDIO_BYTES, maxWavAudioBytes: DEFAULT_MAX_WAV_AUDIO_BYTES, maxPausedPcmBytes: DEFAULT_MAX_PAUSED_PCM_BYTES, voiceVolume: 1, voiceRate: 1,
   ...DEFAULT_SOUND_SETTINGS,
+}
+export function effectiveReadAloudWaveStyle(settings: Pick<ResolvedTtsSettings, 'customizeReadAloudWave' | 'readAloudWaveStyle'>): ReadAloudWaveStyle {
+  return settings.customizeReadAloudWave ? settings.readAloudWaveStyle : 'default'
 }
 export function resolveTtsBaseURL(apiKey: string, configuredBaseURL: string): string { return apiKey.trim().startsWith('tp-') ? TOKEN_PLAN_TTS_BASE_URL : configuredBaseURL }
 export function isSupportedTtsApiKey(apiKey: string, provider: TtsProvider = 'xiaomi'): boolean {

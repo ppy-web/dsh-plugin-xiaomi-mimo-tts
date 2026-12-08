@@ -3,13 +3,14 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiVoiceAiFill } from '../core-icons.js'
 import type { TtsSettings } from '../shared.js'
+import { effectiveReadAloudWaveStyle } from '../shared.js'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { Translate } from '../localization.js'
 import type { LiveSpeechController, LocalSpeechController, PlaybackController } from '../playback/index.js'
 import { resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
-import { selectConversationSettings } from '../settings/conversation-settings.js'
+import { selectConversationSettings, selectReadAloudWaveSettings } from '../settings/conversation-settings.js'
 import { AnimatedAudioLines } from './animated-audio-lines.js'
 import { automaticAssistantMessageId, messageText, messageTime, messageLiveIdentity } from './message-text.js'
 import { automaticReplyMode } from './automatic-reading.js'
@@ -43,6 +44,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const observedTurn = useSyncExternalStore(observedTurns.subscribe, observedTurns.getSnapshot, observedTurns.getSnapshot); const sessionSnapshot = useSession(snapshot => snapshot)
   const legacy = useChat(chat => chat.legacy); const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings); const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot())
+  const waveSettings = useSettingsSlice(settings, selectReadAloudWaveSettings)
   const replyMode = automaticReplyMode(foldedReplies, resolvedSettings.readScope); const latestMessageId = useChat(chat => automaticAssistantMessageId(chat, replyMode))
   const running = sessionSnapshot.running
   const message = useMemo(() => ({ text: messageText(legacy, messageId), time: messageTime(legacy, messageId), identity: messageLiveIdentity(legacy, messageId) }), [legacy, messageId])
@@ -87,7 +89,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
         disabled={status === 'loading' && source === 'complete'}
         onClick={() => { audioFocus.claim(); if (audioFocus.canPlay()) { automaticReading.markManual(); handleReadAloudClick(latestRequest(), view) } }}
       >
-        {status === 'playing' ? <AnimatedAudioLines size={16} /> : <RiVoiceAiFill className={status === 'loading' ? 'xmimo-tts-pulse' : undefined} size={16} />}
+        {status === 'playing' ? <AnimatedAudioLines size={16} variant={effectiveReadAloudWaveStyle(waveSettings)} rainbow={waveSettings.readAloudWaveRainbow} /> : <RiVoiceAiFill className={status === 'loading' ? 'xmimo-tts-pulse' : undefined} size={16} />}
       </button>
     </Tooltip>
   )

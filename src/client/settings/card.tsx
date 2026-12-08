@@ -74,6 +74,7 @@ const SettingsSwitches = memo(SwitchModule)
 const SettingsApiKey = memo(ApiKeyModule)
 const SettingsDetails = memo(DetailsModule, compareModuleProps)
 const SettingsBroadcast = memo(PreviewModule, compareModuleProps)
+const SettingsStudio = memo(StudioModule)
 const SettingsSounds = memo(SoundEffectsPanel, (
   { overrides: prevOv = [], ...prevRest }: Parameters<typeof SoundEffectsPanel>[0],
   { overrides: nextOv = [], ...nextRest }: Parameters<typeof SoundEffectsPanel>[0],
@@ -125,7 +126,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const external = effectiveProvider === 'external' ? registeredExternal : null
   const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
-    avatarStyle, showHoloCards, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle } = draft
+    avatarStyle, showHoloCards, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle, customizeReadAloudWave, readAloudWaveStyle, readAloudWaveRainbow } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'; const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
   const setupKeyProvider = TTS_PROVIDERS.find(item => item === studioSetupProvider); const keyProvider = setupKeyProvider ?? provider
   const apiKey = apiKeys[keyProvider], apiKeyField = API_KEY_BY_PROVIDER[keyProvider]; const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -257,6 +258,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeMossEnabled(next: boolean) { previewPlayer.stop(); edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next }) },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) { previewPlayer.stop(); edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) }) },
     toggleMixer() { togglePanel('mixer') }, toggleSound() { togglePanel('sound') }, toggleBroadcast() { togglePanel('broadcast') }, toggleStudio() { togglePanel('studio') },
+    claimPlayback,
+    openStudio(tab?: 'scripts' | 'roles' | 'tasks') { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') },
     togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
@@ -264,6 +267,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeShowHoloCards(v: boolean) { change('showHoloCards', v) }, changeShowAvatarStyle(v: boolean) { change('showAvatarStyle', v) },
     changeAvatarStyle(v: DraftSettings['avatarStyle']) { change('avatarStyle', v) }, changeShowReadingCaptions(v: boolean) { change('showReadingCaptions', v) },
     changeShowAudioResponse(v: boolean) { change('showAudioResponse', v) }, changeAudioResponseStyle(v: DraftSettings['audioResponseStyle']) { change('audioResponseStyle', v) },
+    changeCustomizeReadAloudWave(v: boolean) { change('customizeReadAloudWave', v) }, changeReadAloudWaveStyle(v: DraftSettings['readAloudWaveStyle']) { change('readAloudWaveStyle', v) },
+    changeReadAloudWaveRainbow(v: boolean) { change('readAloudWaveRainbow', v) },
     changeAcceptExternalProviders(v: boolean) { edit(v ? { acceptExternalProviders: true } : { acceptExternalProviders: false, useExternalProvider: false }) },
     changeQqbotEnabled(v: boolean) { change('qqbotEnabled', v) }, changeAnnouncementSources(v: DraftSettings['announcementSources']) { change('announcementSources', v) },
     resetAnnouncementSources() { resetField('announcementSources') },
@@ -376,22 +381,24 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onMossEnabledChange={actions.changeMossEnabled} onProviderEnabledChange={actions.changeProviderEnabled}
             openApi={openApiSettings} voiceSummary={previewVoiceSummary}
           />
-          {!minimalMode || search?.visible.has('studio') ? <StudioModule
+          {!minimalMode || search?.visible.has('studio') ? <SettingsStudio
             t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}
-            onPreloadStudio={StudioPage.preload} beforePlayback={claimPlayback}
-            onOpenStudio={tab => { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') }}
+            onPreloadStudio={StudioPage.preload} beforePlayback={actions.claimPlayback}
+            onOpenStudio={actions.openStudio}
           /> : null}
-          {!minimalMode || soundEnabled || search?.visible.has('avatarStyle') || search?.visible.has('settings.readingCaptions') || search?.visible.has('settings.audioResponse') ? <SettingsSounds
+          {!minimalMode || soundEnabled || search?.visible.has('avatarStyle') || search?.visible.has('settings.readingCaptions') || search?.visible.has('settings.audioResponse') || search?.visible.has('settings.readAloudWave') || search?.visible.has('settings.readAloudWaveRainbow') ? <SettingsSounds
             t={t} controller={controller} enabled={soundEnabled} volume={soundVolume} pack={soundPack}
             taskSounds={taskSounds} clickSounds={clickSounds} showHoloCards={showHoloCards} showAvatarStyle={showAvatarStyle}
             avatarStyle={avatarStyle} showReadingCaptions={showReadingCaptions} showAudioResponse={showAudioResponse}
-            audioResponseStyle={audioResponseStyle} overrides={PERSONALIZATION_FIELDS.filter(fieldOverridden)}
+            audioResponseStyle={audioResponseStyle} customizeReadAloudWave={customizeReadAloudWave} readAloudWaveStyle={readAloudWaveStyle} readAloudWaveRainbow={readAloudWaveRainbow} overrides={PERSONALIZATION_FIELDS.filter(fieldOverridden)}
             writable={writable} minimal={minimalMode} provider={provider} open={openPanel === 'sound'}
             onToggle={actions.toggleSound} onScopeChange={actions.changeSoundScope} onVolumeChange={actions.changeSoundVolume}
             onPackChange={actions.changeSoundPack} onShowHoloCardsChange={actions.changeShowHoloCards}
             onShowAvatarStyleChange={actions.changeShowAvatarStyle} onAvatarStyleChange={actions.changeAvatarStyle}
             onShowReadingCaptionsChange={actions.changeShowReadingCaptions} onShowAudioResponseChange={actions.changeShowAudioResponse}
             onAudioResponseStyleChange={actions.changeAudioResponseStyle} onResetField={actions.resetField}
+            onCustomizeReadAloudWaveChange={actions.changeCustomizeReadAloudWave} onReadAloudWaveStyleChange={actions.changeReadAloudWaveStyle}
+            onReadAloudWaveRainbowChange={actions.changeReadAloudWaveRainbow}
           /> : null}
           <div className="xmimo-tts-card-footer">
             <div className="xmimo-tts-card-actions">

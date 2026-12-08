@@ -82,7 +82,7 @@ const GeneratedVoiceAvatar = memo(function GeneratedVoiceAvatar({ voice, label, 
   const className = compact ? 'xmimo-tts-voice-avatar xmimo-tts-voice-avatar-compact' : 'xmimo-tts-voice-avatar'
   if (source === null) { return <span className={`${className} xmimo-tts-voice-avatar-fallback`} aria-hidden="true">{fallback ?? Array.from(label.trim())[0]}</span> }
   const size = compact ? 20 : 36
-  return <img key={requestKey} className={className} src={source} alt="" width={size} height={size} loading="lazy" decoding="async" onError={() => {
+  return <img key={requestKey} className={className} src={source} alt="" width={size} height={size} decoding="async" onError={() => {
     if (!reportedImageFailure) { reportedImageFailure = true; console.warn('[dsh-xiaomi-tts] Voice avatar image could not be loaded.') } setFailedSeed(requestKey)
   }} />
 })

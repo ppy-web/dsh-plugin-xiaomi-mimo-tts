@@ -1,20 +1,30 @@
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from 'react'
 import { useId, useRef } from 'react'
-import { usePresetDropdown } from './use-preset-dropdown.js'
 import { IconChevronDownOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { TTS_VOICE_DESIGN_PRESETS } from '../../shared.js'
+import { XIAOMI_DESIGN_VOICE_CATALOG } from '../../shared.js'
+import { VoiceOptionCopy } from './built-in-voice-picker.js'
+import { usePresetDropdown } from './use-preset-dropdown.js'
 import { VoiceAvatar } from './voice-avatar.js'
+
 export const CUSTOM_VOICE_DESIGN_OPTION = '__custom__'
-export function isPresetVoiceDesignPrompt(value: string): boolean { return TTS_VOICE_DESIGN_PRESETS.some((item) => item.prompt === value) }
+export function isPresetVoiceDesignPrompt(value: string): boolean { return XIAOMI_DESIGN_VOICE_CATALOG.has(value) }
 const MINIMAL_VOICE_DESIGN_PRESET_IDS = new Set(['energetic-girl', 'liang-wenfeng', 'young-man', 'gentle-girlfriend'])
+
 function VoicePresetCheck(): ReactElement { return <svg className="xmimo-tts-builtin-voice-check" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" /><path d="m3.5 7 2.1 2.1 4.9-4.7" /></svg> }
+
 interface VoiceDesignPresetPickerProps { value: string; disabled: boolean; label: string; customLabel: string; customSummary: string; minimal?: boolean; onChange: (value: string) => void }
+
 export function VoiceDesignPresetPicker({ value, disabled, label, customLabel, customSummary, minimal = false, onChange }: VoiceDesignPresetPickerProps): ReactElement {
-  const { open, setOpen, rootRef } = usePresetDropdown(minimal, disabled); const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]); const listboxId = useId()
-  const visiblePresets = minimal ? TTS_VOICE_DESIGN_PRESETS.filter((preset) => MINIMAL_VOICE_DESIGN_PRESET_IDS.has(preset.id)) : TTS_VOICE_DESIGN_PRESETS
-  const selectedPresetIndex = visiblePresets.findIndex((item) => item.prompt === value); const selectedPreset = selectedPresetIndex < 0 ? undefined : visiblePresets[selectedPresetIndex]
-  const selectedOptionIndex = selectedPresetIndex + (minimal ? 0 : 1); const optionCount = visiblePresets.length + (minimal ? 0 : 1)
+  const { open, setOpen, rootRef } = usePresetDropdown(minimal, disabled)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const listboxId = useId()
+  const visiblePresets = minimal ? XIAOMI_DESIGN_VOICE_CATALOG.filter((preset) => MINIMAL_VOICE_DESIGN_PRESET_IDS.has(preset.id)) : XIAOMI_DESIGN_VOICE_CATALOG.items
+  const selectedPresetIndex = visiblePresets.findIndex((item) => item.prompt === value)
+  const selectedPreset = selectedPresetIndex < 0 ? undefined : visiblePresets[selectedPresetIndex]
+  const selectedMeta = selectedPreset?.toDisplayMeta()
+  const selectedOptionIndex = selectedPresetIndex + (minimal ? 0 : 1)
+  const optionCount = visiblePresets.length + (minimal ? 0 : 1)
   const customAvatar = <VoiceAvatar label={customLabel} fallback="+" />
   const focusOption = (index: number): void => { const normalized = (index + optionCount) % optionCount; requestAnimationFrame(() => optionRefs.current[normalized]?.focus()) }
   const openAndFocus = (index: number): void => { setOpen(true); focusOption(index) }
@@ -38,8 +48,14 @@ export function VoiceDesignPresetPicker({ value, disabled, label, customLabel, c
       onClick={() => { setOpen((current) => !current) }}
       onKeyDown={handleTriggerKeyDown}
     >
-      {selectedPreset === undefined ? customAvatar : <VoiceAvatar voice={{ provider: 'xiaomi-design', id: selectedPreset.id }} label={selectedPreset.label} />}
-      <span className="xmimo-tts-voice-option-copy"> <strong>{selectedPreset?.label ?? customLabel}</strong> <small>{selectedPreset?.summary ?? customSummary}</small> </span>
+      {selectedPreset === undefined ? customAvatar : <VoiceAvatar voice={{ provider: 'xiaomi-design', id: selectedPreset.id }} label={selectedPreset.name} />}
+      <VoiceOptionCopy
+        label={selectedPreset?.name ?? customLabel}
+        summary={selectedMeta?.description ?? customSummary}
+        gender={selectedMeta?.gender}
+        languageBadge={selectedMeta?.languageBadge}
+        ageBadge={selectedMeta?.ageBadge}
+      />
       {minimal
         ? <span className="xmimo-tts-voice-picker-text-caret" aria-hidden="true">⌄</span>
         : <IconChevronDownOutlineMedium className={open ? 'xmimo-tts-voice-picker-chevron xmimo-tts-voice-picker-chevron-open' : 'xmimo-tts-voice-picker-chevron'} size={14} />}
@@ -56,24 +72,27 @@ export function VoiceDesignPresetPicker({ value, disabled, label, customLabel, c
         onKeyDown={(event) => { handleOptionKeyDown(event, 0) }}
       >
         {customAvatar}
-        <span className="xmimo-tts-voice-option-copy"><strong>{customLabel}</strong><small>{customSummary}</small></span>
+        <VoiceOptionCopy label={customLabel} summary={customSummary} />
         {selectedPreset === undefined ? <VoicePresetCheck /> : null}
       </button> : null}
-      {visiblePresets.map((preset, index) => <button
-        key={preset.id}
-        ref={(node) => { optionRefs.current[index + (minimal ? 0 : 1)] = node }}
-        type="button"
-        role="option"
-        aria-selected={selectedPreset?.id === preset.id}
-        disabled={disabled}
-        className={selectedPreset?.id === preset.id ? 'xmimo-tts-builtin-voice-option xmimo-tts-builtin-voice-option-selected' : 'xmimo-tts-builtin-voice-option'}
-        onClick={() => { choose(preset.prompt) }}
-        onKeyDown={(event) => { handleOptionKeyDown(event, index + (minimal ? 0 : 1)) }}
-      >
-        {minimal ? null : <VoiceAvatar voice={{ provider: 'xiaomi-design', id: preset.id }} label={preset.label} />}
-        <span className="xmimo-tts-voice-option-copy"><strong>{preset.label}</strong><small>{preset.summary}</small></span>
-        {selectedPreset?.id === preset.id ? <VoicePresetCheck /> : null}
-      </button>)}
+      {visiblePresets.map((preset, index) => {
+        const meta = preset.toDisplayMeta()
+        return <button
+          key={preset.id}
+          ref={(node) => { optionRefs.current[index + (minimal ? 0 : 1)] = node }}
+          type="button"
+          role="option"
+          aria-selected={selectedPreset?.id === preset.id}
+          disabled={disabled}
+          className={selectedPreset?.id === preset.id ? 'xmimo-tts-builtin-voice-option xmimo-tts-builtin-voice-option-selected' : 'xmimo-tts-builtin-voice-option'}
+          onClick={() => { choose(preset.prompt) }}
+          onKeyDown={(event) => { handleOptionKeyDown(event, index + (minimal ? 0 : 1)) }}
+        >
+          {minimal ? null : <VoiceAvatar voice={{ provider: 'xiaomi-design', id: preset.id }} label={preset.name} />}
+          <VoiceOptionCopy label={preset.name} summary={meta.description} gender={meta.gender} languageBadge={meta.languageBadge} ageBadge={meta.ageBadge} minimal={minimal} />
+          {selectedPreset?.id === preset.id ? <VoicePresetCheck /> : null}
+        </button>
+      })}
     </div> : null}
   </div>
 }

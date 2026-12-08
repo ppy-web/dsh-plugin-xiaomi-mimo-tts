@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { resolveTtsSettings } from '../../src/shared.js'
+import { effectiveReadAloudWaveStyle, resolveTtsSettings } from '../../src/shared.js'
 import type { PreviewSettingsScope } from './mock-settings.js'
 import { ReadingCaptionLines } from '../../src/client/conversation/reading-caption-bar.js'
 import { CaptionVisual, CaptionVisualPicker } from '../../src/client/conversation/caption-visual.js'
@@ -32,6 +32,7 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
   const [copied, setCopied] = useState(false)
   const [reaction, setReaction] = useState<'up' | 'down' | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
+  const [isPaused, setIsPaused] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [simulatedState, setSimulatedState] = useState<OrbState>('idle')
   const [captionIndex, setCaptionIndex] = useState(0)
@@ -69,6 +70,7 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
       }
       setIsLoading(false)
       setIsPlaying(false)
+      setIsPaused(false)
     }
   }, [canRead, settings.voiceRate, settings.voiceVolume])
 
@@ -120,9 +122,9 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
         <ActionButton label={copied ? '已复制' : '复制'} onClick={() => { void copy() }}><CopyIcon size={17} /></ActionButton>
         <ActionButton label="点赞" selected={reaction === 'up'} onClick={() => setReaction(reaction === 'up' ? null : 'up')}><ThumbsUpIcon size={17} /></ActionButton>
         <ActionButton label="点踩" selected={reaction === 'down'} onClick={() => setReaction(reaction === 'down' ? null : 'down')}><ThumbsDownIcon size={17} /></ActionButton>
-        <ActionButton label={isLoading ? '加载中' : isPlaying ? '暂停朗读' : '朗读'} selected={isPlaying} onClick={togglePlayback}>
+        <ActionButton label={isLoading ? '生成中' : isPlaying ? '暂停' : isPaused ? '继续' : '朗读'} selected={isPlaying} onClick={togglePlayback}>
           {isPlaying
-            ? <AnimatedAudioLines size={18} />
+            ? <AnimatedAudioLines size={18} variant={effectiveReadAloudWaveStyle(settings)} rainbow={settings.readAloudWaveRainbow} />
             : <RiVoiceAiFill className={isLoading ? 'xmimo-tts-pulse' : undefined} size={18} />}
         </ActionButton>
         <ActionButton label="分享"><ShareIcon size={17} /></ActionButton>
@@ -133,9 +135,9 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
         ref={audioRef}
         preload="auto"
         src={`${import.meta.env.BASE_URL}plugins/xiaomi-mimo-tts/preview-audio/hello.mp3`}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onPlay={() => { setIsPlaying(true); setIsPaused(false) }}
+        onPause={event => { setIsPlaying(false); setIsPaused(!event.currentTarget.ended && event.currentTarget.currentTime > 0) }}
+        onEnded={() => { setIsPlaying(false); setIsPaused(false) }}
         aria-label="对话模拟朗读音频"
       />
     </div>

@@ -1,5 +1,5 @@
 import type { TtsSettings, ResolvedTtsSettings } from '../types/index.js'
-import { AUDIO_RESPONSE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
+import { AUDIO_RESPONSE_STYLES, READ_ALOUD_WAVE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
 import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
@@ -37,6 +37,9 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     autoPlay: resolved.enabled ? resolved.autoPlay : false, showReadingCaptions: resolved.showReadingCaptions === true, showAudioResponse: resolved.showAudioResponse === true,
     showHoloCards: resolved.showHoloCards === true, showAvatarStyle: resolved.showAvatarStyle === true,
     audioResponseStyle: AUDIO_RESPONSE_STYLES.includes(resolved.audioResponseStyle) ? resolved.audioResponseStyle : DEFAULT_TTS_SETTINGS.audioResponseStyle,
+    customizeReadAloudWave: resolved.customizeReadAloudWave === true,
+    readAloudWaveStyle: resolved.readAloudWaveStyle !== 'center' && resolved.readAloudWaveStyle !== 'breathe' && READ_ALOUD_WAVE_STYLES.includes(resolved.readAloudWaveStyle) ? resolved.readAloudWaveStyle : DEFAULT_TTS_SETTINGS.readAloudWaveStyle,
+    readAloudWaveRainbow: resolved.readAloudWaveRainbow === true,
     importantAnnouncementsFirst: resolved.importantAnnouncementsFirst === true, soundVolume, voiceVolume, voiceRate, readScope,
     avatarStyle: resolved.avatarStyle !== 'greyscale' && TTS_AVATAR_STYLES.includes(resolved.avatarStyle) ? resolved.avatarStyle : DEFAULT_TTS_SETTINGS.avatarStyle,
     soundPack: SOUND_PACKS.includes(resolved.soundPack) ? resolved.soundPack : DEFAULT_TTS_SETTINGS.soundPack,

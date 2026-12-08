@@ -1,7 +1,7 @@
 import { bilingual } from '../bilingual.js'
 export const { zh: studioZh, en: studioEn } = bilingual([
   ["settings.mixerSubtitle", "音色、语速、情绪与本地兜底", "Voice, speed, style & local fallback"], ["settings.broadcastSubtitle", "试听、服务商、联动与开放接口", "Preview, providers, integrations & Open API"],
-  ["settings.personalizationSubtitle", "全息闪卡、实时字幕与交互音效", "Holo cards, live captions & UI sounds"], ["settings.soundEffectsSubtitle", "点击与任务状态交互音效", "Click & task status sound effects"],
+  ["settings.personalizationSubtitle", "全息闪卡、字幕、波形与交互音效", "Holo cards, captions, waveforms & UI sounds"], ["settings.soundEffectsSubtitle", "点击与任务状态交互音效", "Click & task status sound effects"],
   ["studio.title", "录音棚", "Recording Studio"], ["studio.cardSubtitle", "多角色剧本编排与后台合成", "Multi-role scripts & background render"],
   ["studio.subtitle", "多角色剧情编排与常驻后台合成", "Multi-role drama scripts & background synthesis"], ["studio.enter", "进入录音棚", "Open Studio"], ["studio.back", "返回工坊", "Back to Workbench"],
   ["studio.tab.scripts", "剧本编排", "Scripts"], ["studio.tab.roles", "角色库", "Cast"], ["studio.tab.tasks", "任务与成品", "Recordings"], ["studio.copyDirectorPrompt", "编剧提示词", "Director Prompt"],

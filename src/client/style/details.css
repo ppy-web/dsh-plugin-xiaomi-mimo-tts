@@ -11,16 +11,6 @@
 #xmimo-tts-local-speech-mode-disabled { --xmimo-speech-policy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16a1 1 0 0 1 1 1v10M3 7v9a1 1 0 0 0 1 1h12M8 21h8M12 17v4M3 3l18 18'/%3E%3C/svg%3E"); }
 .xmimo-tts-xiaomi-models [role='tab'] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-tts-more-settings { min-width: 0; }
-@supports (interpolate-size: allow-keywords) {
-  .xmimo-tts-more-settings { interpolate-size: allow-keywords; }
-  .xmimo-tts-more-settings::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 220ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease, content-visibility 220ms allow-discrete; }
-  .xmimo-tts-more-settings[open]::details-content { block-size: auto; opacity: 1; }
-}
-@keyframes xmimo-tts-reveal {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.xmimo-tts-more-settings[open] > .xmimo-tts-more-settings-body { animation: xmimo-tts-reveal 180ms cubic-bezier(.22, 1, .36, 1); }
 .xmimo-tts-more-settings > summary { box-sizing: border-box; display: flex; width: 100%; min-width: 0; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--xmimo-ui-border-soft); border-radius: var(--xmimo-ui-control-radius, 10px); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-layer-2, var(--xmimo-ui-hover))); box-shadow: var(--xmimo-skeuo-key-shadow, none); color: var(--xmimo-ui-text); font-size: 13px; font-weight: 600; line-height: 20px; list-style: none; cursor: pointer; transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
 .xmimo-tts-more-settings > summary::-webkit-details-marker { display: none; }
 .xmimo-tts-more-settings > summary[hidden] { display: none; }

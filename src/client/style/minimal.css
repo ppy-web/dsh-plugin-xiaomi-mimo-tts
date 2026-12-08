@@ -29,8 +29,9 @@
 .xmimo-tts-card-minimal .xmimo-tts-details-body > :not(.xmimo-tts-volume):not(.xmimo-tts-external-catalog):not(.xmimo-tts-doubao-voice):not(.xmimo-tts-speech-instruction) > .xmimo-tts-field-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
 .xmimo-tts-card-minimal .xmimo-tts-builtin-voice-menu:not(.xmimo-tts-external-catalog *) { grid-template-columns: repeat(4, minmax(0, 1fr)); background: none; box-shadow: none; gap: 6px; padding: 6px; animation: none; }
 .xmimo-tts-card-minimal .xmimo-tts-builtin-voice-option:not(.xmimo-tts-external-catalog *) { min-width: 0; min-height: 42px; padding: 6px; }
-.xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *), .xmimo-tts-card-minimal .xmimo-tts-voice-option-copy { align-items: baseline; flex-direction: row; gap: 6px; }
-.xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *) > strong, .xmimo-tts-card-minimal .xmimo-tts-voice-option-copy > strong { min-width: 0; flex: 0 1 auto; }
+.xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *), .xmimo-tts-card-minimal .xmimo-tts-voice-option-copy { align-items: center; flex-direction: row; gap: 6px; }
+.xmimo-tts-card-minimal .xmimo-tts-builtin-voice-option .xmimo-tts-builtin-voice-heading { padding-right: 0; }
+.xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *) > .xmimo-tts-builtin-voice-heading, .xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *) > strong, .xmimo-tts-card-minimal .xmimo-tts-voice-option-copy > strong { min-width: 0; flex: 0 1 auto; }
 .xmimo-tts-card-minimal .xmimo-tts-builtin-voice-copy:not(.xmimo-tts-external-catalog *) > small, .xmimo-tts-card-minimal .xmimo-tts-voice-option-copy > small { min-width: 0; flex: 1 1 0; }
 .xmimo-tts-card-minimal .xmimo-tts-builtin-voice-option-custom:not(.xmimo-tts-external-catalog *) { grid-column: auto; }
 .xmimo-tts-card-minimal .xmimo-tts-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }

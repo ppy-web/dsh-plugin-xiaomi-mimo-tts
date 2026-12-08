@@ -6,3 +6,7 @@ export function selectConversationSettings(snapshot: ConfigFormSnapshot<TtsSetti
   const settings = resolvedSettingsSnapshot(snapshot); const { readScope, localSpeechMode, localVoiceEngine, localVoiceURI, mossBaseURL, mossVoice } = settings
   return { enabled: snapshot.value?.enabled, autoPlay: snapshot.value?.autoPlay, selection: ttsSelectionKey(settings), readScope, localSpeechMode, localVoiceEngine, localVoiceURI, mossBaseURL, mossVoice }
 }
+export function selectReadAloudWaveSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
+  const settings = resolvedSettingsSnapshot(snapshot)
+  return { customizeReadAloudWave: settings.customizeReadAloudWave, readAloudWaveStyle: settings.readAloudWaveStyle, readAloudWaveRainbow: settings.readAloudWaveRainbow }
+}

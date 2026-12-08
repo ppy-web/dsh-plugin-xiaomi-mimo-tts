@@ -32,6 +32,16 @@
   .xmimo-read-scope-radio { grid-column: 2; grid-row: 1; }
 }
 .xmimo-avatar-style-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); row-gap: clamp(8px, 1.5cqi, 12px); }
+.xmimo-read-aloud-wave-options { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 8px; }
+.xmimo-read-aloud-wave-options .xmimo-read-scope-card { min-height: 74px; }
+.xmimo-read-aloud-wave-sample { display: grid; min-height: 32px; place-items: center; }
+.xmimo-read-aloud-wave-note { margin: 0 0 8px; color: var(--dsw-alias-label-secondary, #5f6875); font-size: 12px; line-height: 18px; }
+@container xmimo-broadcast (max-width: 560px) {
+  .xmimo-read-aloud-wave-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container xmimo-broadcast (max-width: 240px) {
+  .xmimo-read-aloud-wave-options { grid-template-columns: minmax(0, 1fr); }
+}
 .xmimo-avatar-style-options .xmimo-read-scope-card { box-sizing: border-box; min-height: 80px; justify-content: flex-start; gap: 6px; padding: 10px 12px; }
 .xmimo-avatar-style-samples { display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 .xmimo-avatar-style-samples .xmimo-tts-voice-avatar { flex: 0 1 32px; width: 32px; min-width: 0; height: auto; aspect-ratio: 1; }

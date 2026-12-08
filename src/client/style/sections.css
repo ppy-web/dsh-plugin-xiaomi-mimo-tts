@@ -7,8 +7,8 @@
 .xmimo-ui-accordion-heading { margin: 0; font: inherit; }
 .xmimo-ui-accordion .xmimo-ui-module-toggle { align-items: center; gap: 12px; }
 .xmimo-ui-accordion .xmimo-ui-module-head { flex: 1; }
-.xmimo-ui-accordion-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; overflow: hidden; transition: grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease; }
-.xmimo-ui-accordion-collapse-open { grid-template-rows: 1fr; opacity: 1; }
+.xmimo-ui-accordion-collapse { display: none; overflow: hidden; }
+.xmimo-ui-accordion-collapse-open { display: block; }
 .xmimo-ui-accordion-content { min-height: 0; overflow: auto; overscroll-behavior-y: auto; }
 .xmimo-tts-card-minimal .xmimo-ui-accordion .xmimo-ui-module-head > strong { display: block; position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 .xmimo-tts-sound-scope { grid-template-columns: repeat(3, minmax(0, 1fr)); }
