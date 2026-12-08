@@ -14,13 +14,15 @@ import { WhalePersonaSettings } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined
+  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined
 }
 export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
+  const [personaDirty, setPersonaDirty] = useState(false); const [speechDirty, setSpeechDirty] = useState(false)
+  useEffect(() => { props.onDirtyChange?.(personaDirty || speechDirty) }, [personaDirty, speechDirty, props.onDirtyChange])
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
-  return <div> <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} /> <QqbotSpeechPage {...props} /> </div>
+  return <div> <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} onDirtyChange={setPersonaDirty} /> <QqbotSpeechPage {...props} onDirtyChange={setSpeechDirty} /> </div>
 }
-function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeechSettingsProps): ReactElement {
+function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
   const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const [draft, setDraft] = useState<{ base: QqSpeechDraft; value: QqSpeechDraft; revision: number } | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
@@ -37,6 +39,8 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: QqbotSpeec
   const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
   const value = draft?.value ?? accepted; const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
   const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(value); const conflict = draft !== null && draft.revision !== snapshot.revision
+  const pendingMemoryEdits = Object.keys(memoryDrafts).length > 0
+  useEffect(() => { onDirtyChange?.(dirty || pendingMemoryEdits) }, [dirty, pendingMemoryEdits, onDirtyChange])
   const valid = validQqSpeechDraft(value)
   const edit = <K extends keyof QqSpeechDraft>(field: K, next: QqSpeechDraft[K]): void => {
     if (disabled || snapshot.revision === undefined) return; const revision = snapshot.revision

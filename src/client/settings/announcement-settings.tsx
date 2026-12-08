@@ -8,12 +8,13 @@ import { FieldInfo } from './controls/field-info.js'
 import { OpenApiSettings, type OpenApiSettingsProps } from './open-api-settings.js'
 import { useNestedDisclosure } from './use-nested-disclosure.js'
 import { useSettingsSearch } from './settings-search-context.js'
+import type { ComponentSettingsId } from './component-settings-types.js'
 export type AnnouncementToggleField = 'voiceRecognitionService' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
 export interface AnnouncementToggle { value: boolean; overridden: boolean; onChange: (value: boolean) => void; onReset: () => void }
 export interface AnnouncementSettingsProps {
   children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; qqbotEnabled: boolean; onQqbotChange: (enabled: boolean) => void; toggles: Record<AnnouncementToggleField, AnnouncementToggle>
-  openApi?: OpenApiSettingsProps | undefined
+  openApi?: OpenApiSettingsProps | undefined; onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
 }
 const HOST_SOURCE_OPTIONS = [
   { id: 'question-titles', label: 'settings.announcementsQuestions', hint: 'settings.announcementsQuestionsHint', href: null },
@@ -36,7 +37,7 @@ const HOST_TOGGLE_ROWS = [
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
 ] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
-export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, openApi, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
+export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, openApi, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const showMore = search !== null && (search.groups.has('host') || search.groups.has('sources') || search.groups.has('integrations'))
   const moreSettings = useNestedDisclosure(parentOpen, showMore); const hostOptions = HOST_TOGGLE_ROWS.map(row => ({ ...row, ...toggles[row.field] }))
   return <details {...moreSettings} className="xmimo-tts-more-settings" hidden={search !== null && !showMore}>
@@ -71,7 +72,12 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
         </div>)}
         {index === 1 ? <><div className="xmimo-tts-announcement-source" hidden={hide('qqbot')}>
           <div>
-            <a href="https://github.com/tencent-connect/dsh-qqbot" target="_blank" rel="noopener noreferrer">{t('settings.qqbotIntegration')} ↗</a>
+            <div className="xmimo-tts-announcement-heading">
+              <a href="https://github.com/tencent-connect/dsh-qqbot" target="_blank" rel="noopener noreferrer">{t('settings.qqbotIntegration')} ↗</a>
+              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openQqbotComponent')} aria-label={t('settings.openQqbotComponent')} onClick={() => onOpenComponentSettings('qqbot')}>
+                <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.qqbotComponent')}</span>
+              </button> : null}
+            </div>
             <small>{t('settings.qqbotIntegrationHint')}</small>
           </div>
           <Switch checked={qqbotEnabled} disabled={!writable} label={t('settings.qqbotIntegration')} onChange={onQqbotChange} />
@@ -84,7 +90,12 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
         </div>
         <div className="xmimo-tts-announcement-source" hidden={hide('passport')}>
           <div>
-            <a href="https://github.com/ppy-web/whaletalk-passport#readme" target="_blank" rel="noopener noreferrer">{t('settings.passportIntegration')} ↗</a>
+            <div className="xmimo-tts-announcement-heading">
+              <a href="https://github.com/ppy-web/whaletalk-passport#readme" target="_blank" rel="noopener noreferrer">{t('settings.passportIntegration')} ↗</a>
+              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openPassportComponent')} aria-label={t('settings.openPassportComponent')} onClick={() => onOpenComponentSettings('passport')}>
+                <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.passportComponent')}</span>
+              </button> : null}
+            </div>
             <small>{t('settings.passportIntegrationHint')}</small>
           </div>
         </div>

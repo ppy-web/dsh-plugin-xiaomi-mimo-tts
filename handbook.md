@@ -58,7 +58,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 流式 PCM 朗读时，点击消息上的暂停按钮会立即静音并停止字幕换行。暂停期间收到的音频会继续缓冲。点击继续播放后，音频以当前设置的音量接着朗读，字幕随实际播放进度继续。
 
-「插件联动」中的「Ai Passport 应用」是不带开关的项目链接，点击可查看 [WhaleTalk Passport（鲸语通行证）](https://github.com/ppy-web/whaletalk-passport#readme)的设备应用与接入说明。
+「插件联动」中的「Ai Passport 应用」是不带开关的项目链接，点击可查看 [WhaleTalk Passport（鲸语通行证）](https://github.com/ppy-web/whaletalk-passport#readme)的设备应用与接入说明。QQ Bot 和 Ai Passport 项目旁的齿轮入口可分别直接打开「QQ Bot 传声筒」和「AI Passport 连接器」的配置；返回设置页时保留工坊中尚未保存的草稿。组件未启用时，可通过配置页中的「管理组件」进入插件详情启用。
 
 安装独立的 [dsh-audio-reactive](https://github.com/ppy-web/dsh-audio-reactive) 主题插件后，宿主设置「音频响应」可以把当前网页的流式朗读显示为聊天正文背后的频谱。它读取本插件的 PCM 播放信号，不需要打开本插件的实时字幕或响应球。浏览器内置语音和历史音频文件当前不向该主题提供分析信号。
 

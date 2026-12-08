@@ -9,6 +9,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { TTS_SETTINGS_NAMESPACE, resolveTtsSettings, ttsSelectionKey } from './shared.js'
 import type { TtsSettings } from './shared.js'
+import type { PassportSettings } from '../types/passport.js'
+import type { WhaleSettings } from '../types/whale.js'
 import { AutomaticReading } from './conversation/automatic-reading.js'
 import { ObservedTurns } from './conversation/observed-turns.js'
 import { ReadAloudAction } from './conversation/read-aloud.js'
@@ -196,6 +198,11 @@ export function apply(ctx: Context): void {
   }, PluginDetailBadge))
   const settingsPageProps = { scope, t, localeRevision, controller: soundEffects, history, audioFocus, speechActivity, changes, beforePreview: stopAllPlayback, beforeHistoryPlayback: stopAllPlayback,
     onOpenProviderSettings: (bundle: string) => ctx.pluginNavigation.openBundle(bundle),
+    componentSettings: {
+      qqbotScope: ctx.configForms.get<WhaleSettings>('speech-delivery-qqbot'), passportScope: ctx.configForms.get<PassportSettings>('speech-delivery-passport'),
+      openPluginSettings: () => ctx.pluginNavigation.openBundle('dsh-xiaomi-tts'),
+      openHostAsrSettings: () => ctx.pluginNavigation.openBundle('@deepseek-ai/dsh-experimental-voice-input-bundle'),
+    },
     onWriteWithDsh: () => import('./studio/launch-director-session.js').then(({ buildStudioDirectorDraftInput, launchStudioDirectorSession }) =>
       launchStudioDirectorSession(ctx, { prompt: buildStudioDirectorDraftInput(t('studio.directorDraftGuide')) })),
   }

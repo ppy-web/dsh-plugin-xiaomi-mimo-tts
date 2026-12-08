@@ -7,6 +7,7 @@ import { useSettingsSearch } from './settings-search-context.js'
 import { AnnouncementSettings, ANNOUNCEMENT_SOURCE_OPTIONS, ANNOUNCEMENT_TOGGLE_FIELDS } from './announcement-settings.js'
 import type { AnnouncementToggle, AnnouncementToggleField } from './announcement-settings.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
+import type { ComponentSettingsId } from './component-settings-types.js'
 import { PlaybackIcon } from '../playback/playback-icon.js'
 import { AudioTagPicker } from './controls/audio-tag-picker.js'
 import { TactileButton } from './controls/tactile-button.js'
@@ -33,11 +34,12 @@ export interface PreviewModuleProps {
   onSettingChange: (field: AnnouncementToggleField, value: boolean) => void; resetField: (field: AnnouncementToggleField) => void; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; onQqbotChange: (enabled: boolean) => void; onAcceptExternalProvidersChange: (enabled: boolean) => void; onMossEnabledChange: (enabled: boolean) => void
   onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi?: OpenApiSettingsProps | undefined; voiceSummary?: PreviewVoiceSummary | undefined
+  onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
 }
 export function PreviewModule({
   t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
-  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, voiceSummary,
+  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, voiceSummary, onOpenComponentSettings,
 }: PreviewModuleProps): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
   const textRef = useRef<HTMLTextAreaElement>(null); const [downloads] = useState(() => new HistoryDownloads()); const [downloadFailed, setDownloadFailed] = useState(false)
@@ -156,7 +158,7 @@ export function PreviewModule({
         doubaoEnabled={draft.doubaoEnabled} fishEnabled={draft.fishEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />
-      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open}
+      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings}
         sources={draft.announcementSources} sourcesOverridden={overrides.includes('announcementSources')}
         onSourcesChange={onSourcesChange} onSourcesReset={onSourcesReset}
         qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange} openApi={openApi} />

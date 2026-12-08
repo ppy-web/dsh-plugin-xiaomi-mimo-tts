@@ -35,6 +35,11 @@
 .xmimo-tts-announcement-source > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
 .xmimo-tts-announcement-source a { align-self: flex-start; color: var(--xmimo-ui-brand); }
 .xmimo-tts-announcement-source > button { flex-shrink: 0; }
+.xmimo-tts-announcement-heading { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.xmimo-tts-component-link { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; border: 0; padding: 1px 3px; color: var(--xmimo-ui-text-muted); background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.xmimo-tts-component-link:hover { color: var(--xmimo-ui-brand); }
+.xmimo-tts-component-link:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
+.xmimo-tts-component-link svg { flex: none; }
 .xmimo-tts-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; }
 .xmimo-tts-switch-grid > .xmimo-tts-field-heading { grid-column: 1 / -1; }
 .xmimo-tts-switch-grid > .xmimo-tts-announcement-source { min-width: 0; }

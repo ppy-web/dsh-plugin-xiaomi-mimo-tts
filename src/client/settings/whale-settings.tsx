@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -8,7 +8,7 @@ import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { useSettingsSnapshot } from './scope.js'
 import { saveWhaleDraft, validateWhaleDraft } from './whale-draft.js'
-export interface WhaleSettingsProps extends PluginConfigViewProps { scope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean> | undefined }
+export interface WhaleSettingsProps extends PluginConfigViewProps { scope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined }
 interface Draft { value: WhaleSettings; base: WhaleSettings; revision: number }
 const PERSONA_FIELDS: ReadonlyArray<{ field: keyof WhalePersona; label: LocaleKey; multiline?: boolean }> = [
   { field: 'name', label: 'whale.name' }, { field: 'selfReference', label: 'whale.selfReference' }, { field: 'userAddress', label: 'whale.userAddress' },
@@ -19,13 +19,14 @@ const PERSONA_FIELDS: ReadonlyArray<{ field: keyof WhalePersona; label: LocaleKe
 const ERROR_KEYS: Record<NonNullable<ReturnType<typeof validateWhaleDraft>>, LocaleKey> = { persona: 'whale.errorPersona' }
 function Field({ label, children }: { label: string; children: ReactNode }): ReactElement { return <label className="xmimo-qq-field"><span>{label}</span>{children}</label> }
 export function WhalePersonaSettings(props: WhaleSettingsProps): ReactElement {
-  if (props.view === 'summary') return <>{props.t('qq.description')}</>; return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} />
+  if (props.view === 'summary') return <>{props.t('qq.description')}</>; return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} onDirtyChange={props.onDirtyChange} />
 }
-function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
+function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
   const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const [draft, setDraft] = useState<Draft | null>(null); const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const value = draft?.value ?? snapshot.value ?? DEFAULT_WHALE_SETTINGS; const ready = snapshot.status === 'ready'
   const disabled = !ready || !snapshot.writable || changing || state === 'saving'; const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(draft.value)
+  useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   const conflict = draft !== null && draft.revision !== snapshot.revision; const invalid = dirty ? validateWhaleDraft(value) : null
   const edit = (change: (value: WhaleSettings) => WhaleSettings): void => {
     if (disabled || snapshot.revision === undefined || !snapshot.value) return; const revision = snapshot.revision, accepted = snapshot.value

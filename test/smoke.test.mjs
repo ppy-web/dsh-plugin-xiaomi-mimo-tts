@@ -114,6 +114,9 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     subscribe: () => () => {},
   }
   const disposers = []
+  const scopes = new Map()
+  const registeredSlots = []
+  const openedBundles = []
   const fakeDoc = {
     baseURI: 'http://localhost/',
     visibilityState: 'visible',
@@ -138,10 +141,19 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
       subscribe: () => () => {},
       getSnapshot: () => ({ revision: 1 }),
     },
-    configForms: { get: () => noopStore },
+    configForms: { get: (namespace) => {
+      if (!scopes.has(namespace)) scopes.set(namespace, { ...noopStore })
+      return scopes.get(namespace)
+    } },
     pluginChanges: { bundle: () => ({ subscribe: () => () => {}, getSnapshot: () => false }) },
-    slots: { inject: () => () => {}, register: () => () => {} },
-    pluginNavigation: { openBundle() {} },
+    slots: {
+      inject: (name, register) => {
+        if (name === 'plugins.bundle.config') disposers.push(register())
+        return () => {}
+      },
+      register: (entry) => { registeredSlots.push(entry); return () => {} },
+    },
+    pluginNavigation: { openBundle: (name) => { openedBundles.push(name) } },
     layout: { selectPanel() {} },
     sessions: { list: { subscribe: () => () => {}, getSnapshot: () => [] }, get: () => undefined },
     uiConversation: { subscribe: () => () => {}, getSnapshot: () => ({}) },
@@ -158,6 +170,13 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     assert.ok(typeof dicts.zh[key] === 'string' && dicts.zh[key] !== key, `expected zh core translation for ${key}`)
     assert.ok(typeof dicts.en[key] === 'string' && dicts.en[key] !== key, `expected en core translation for ${key}`)
   }
+  const bundleSettings = registeredSlots.find(entry => entry.name === 'plugins.bundle.config' && entry.key === 'dsh-xiaomi-tts')?.inject()
+  assert.ok(bundleSettings, 'expected the bundle settings view to register')
+  assert.equal(bundleSettings.componentSettings.qqbotScope, scopes.get('speech-delivery-qqbot'))
+  assert.equal(bundleSettings.componentSettings.passportScope, scopes.get('speech-delivery-passport'))
+  bundleSettings.componentSettings.openPluginSettings()
+  bundleSettings.componentSettings.openHostAsrSettings()
+  assert.deepEqual(openedBundles, ['dsh-xiaomi-tts', '@deepseek-ai/dsh-experimental-voice-input-bundle'])
   for (const dispose of disposers) dispose()
 })
 

@@ -30,7 +30,7 @@ import { PASSPORT_CLIENT_STYLES } from '../style/passport-styles.js'
 import { useClientStyle } from '../style/inject.js'
 export interface PassportSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string
-  connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void
+  connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void; onDirtyChange?: ((dirty: boolean) => void) | undefined
 }
 const GROUPS = [
   { id: 'connection', fields: ['host', 'port', 'accessToken', 'deviceId'] }, { id: 'workspace', fields: ['cwd'] },
@@ -134,7 +134,7 @@ export function PassportSettingsPage(props: PassportSettingsProps): ReactElement
   const baseT = useSettingsTranslation(props.t, props.localeRevision); const t = useMemo(() => extendTranslate(baseT, PASSPORT_DICTS), [baseT]); if (props.view === 'summary') return <>{t('passport.description')}</>
   return <PassportForm {...props} t={t} />
 }
-function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
+function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
   const id = useId(); useClientStyle('passport', PASSPORT_CLIENT_STYLES); const snapshot = useSettingsSnapshot(scope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot); const source = tokenConfigured ?? IDLE_PLUGIN_CHANGES
   const savedToken = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot)
@@ -159,6 +159,7 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
   const accepted = { ...DEFAULT_PASSPORT_SETTINGS, ...snapshot.value, asrProvider: resolvePassportAsrProvider(snapshot.value?.asrProvider), accessToken: snapshot.value?.accessToken ?? '' }
   const value = draft?.value ?? accepted; const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
   const dirty = draft !== null && Object.keys(DEFAULT_PASSPORT_SETTINGS).some(field => draft.base[field as keyof PassportSettings] !== value[field as keyof PassportSettings])
+  useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
   const conflict = draft !== null && draft.revision !== snapshot.revision; const invalid = validatePassportDraft(value, hasToken)
   const knownPreset = !value.agentPreset || roster?.some(item => item.id === value.agentPreset && !item.unavailable)
   const edit = (field: keyof PassportSettings, next: string | number): void => {

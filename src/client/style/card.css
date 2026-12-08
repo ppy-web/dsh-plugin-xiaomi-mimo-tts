@@ -47,6 +47,17 @@
 
 .xmimo-tts-settings-page { --xmimo-studio-page-inset: 24px; box-sizing: border-box; height: 100%; min-height: 0; overflow-y: auto; padding: var(--xmimo-studio-page-inset); padding-block-start: calc(var(--xmimo-studio-page-inset) + var(--dsh-frame-top-clearance, 0px)); color: var(--xmimo-ui-text); }
 .xmimo-tts-settings-page-content { width: 100%; max-width: 1200px; margin-inline: auto; container-type: inline-size; }
+.xmimo-tts-component-workbench { display: contents; }
+.xmimo-tts-component-workbench[hidden] { display: none; }
+.xmimo-tts-component-page { max-width: 960px; margin-inline: auto; }
+.xmimo-tts-component-header { display: grid; gap: 12px; margin-bottom: 20px; }
+.xmimo-tts-component-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.xmimo-tts-component-heading h2 { margin: 0; color: var(--xmimo-ui-text); font-size: 22px; line-height: 1.4; }
+.xmimo-tts-component-heading h2:focus { outline: none; }
+.xmimo-tts-component-note { color: var(--xmimo-ui-text-muted); font-size: 13px; }
+.xmimo-tts-component-nav { justify-self: start; border: 0; padding: 4px 0; color: var(--xmimo-ui-brand); background: transparent; font: inherit; cursor: pointer; }
+.xmimo-tts-component-nav:hover { text-decoration: underline; }
+.xmimo-tts-component-nav:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
 .xmimo-tts-settings-search { box-sizing: border-box; display: flex; flex: 1 1 112px; width: 176px; min-width: min(100%, 112px); max-width: 176px; height: var(--xmimo-studio-action-size); align-items: center; gap: 6px; padding-inline: 8px 2px; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); color: var(--xmimo-ui-text-muted); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-control-surface)); box-shadow: var(--xmimo-skeuo-well-shadow, none); }
 .xmimo-tts-settings-search:focus-within { outline: 2px solid var(--xmimo-ui-brand); outline-offset: 2px; }
 .xmimo-tts-settings-search > svg { flex: none; }
@@ -103,7 +114,7 @@
 .xmimo-voice-reading-actions.xmimo-tts-settings-page-actions .xmimo-voice-reading-action:is(:active, [aria-expanded='true']) { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 48%, var(--xmimo-ui-border)); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-hover)); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); transform: translateY(1px); }
 .xmimo-voice-reading-actions.xmimo-tts-settings-page-actions .xmimo-voice-reading-qq { position: static; }
 @container (max-width: 600px) {
-  .xmimo-tts-settings-page-content:has(> .xmimo-studio-page) > .xmimo-tts-settings-page-header { display: none; }
+  .xmimo-tts-settings-page-content:has(> .xmimo-tts-component-workbench > .xmimo-studio-page) > .xmimo-tts-component-workbench > .xmimo-tts-settings-page-header { display: none; }
   .xmimo-tts-settings-page-header { align-items: stretch; flex-direction: column; gap: 10px; }
   .xmimo-tts-settings-page-identity { flex-basis: auto; gap: 12px; }
   .xmimo-tts-settings-page-icon { width: 56px; height: 56px; border-radius: 18px; }

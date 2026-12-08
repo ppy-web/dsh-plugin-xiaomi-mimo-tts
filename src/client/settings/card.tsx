@@ -1,8 +1,8 @@
 import { availableTtsProviders, TTS_PROVIDERS, TTS_PROVIDER_SWITCH, type SelectableTtsProvider } from '../../types/providers.js'
 import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
-import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { memo, useCallback, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { GoHistory, RiSwitchFill } from '../icons.js'
 import { DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
@@ -43,13 +43,17 @@ import { WORKBENCH_CLIENT_STYLES } from '../style/workbench.js'
 import { useClientStyle } from '../style/inject.js'
 import { studioWorkspaceStore, useStudioOpenTab } from '../studio/studio-workspace-store.js'
 import { useStudioState } from '../studio/studio-client-store.js'
+import type { ComponentSettingsAccess, ComponentSettingsId } from './component-settings-types.js'
+import type { ComponentSettingsPageProps } from './component-settings-page.js'
 const AudioHistoryPage = lazyPanel(() => import('../history/audio-history-page.js').then(m => m.AudioHistoryPage))
 const StudioPage = lazyPanel(() => import('../studio/studio-page.js').then(m => m.StudioPage))
 const ActivationGuide = lazyPanel<ActivationGuideProps>(() => import('./activation-guide.js').then(m => m.ActivationGuide), { silentLoading: true })
+const ComponentSettingsPage = lazyPanel<ComponentSettingsPageProps>(() => import('./component-settings-page.js').then(m => m.ComponentSettingsPage))
 export function shouldOpenFeatureGuide(field: EditableSettingField, previous: boolean, next: unknown): boolean { return field === 'showFeatureGuide' && previous === false && next === true }
 export interface SettingsCardProps {
   view: 'summary' | 'page'; renderHeader?: (search?: { query: string; onQueryChange: (query: string) => void }) => ReactElement; onSidebarChange?: ((mounted: boolean) => void) | undefined
   onOpenProviderSettings?: ((bundle: string) => void) | undefined; onWriteWithDsh?: (() => Promise<boolean> | boolean | void) | undefined; scope: ConfigForm<TtsSettings>; t: Translate; localeRevision?: SnapshotSource<number> | undefined; controller: SoundEffectsController; beforePreview?: (() => void) | undefined; beforeHistoryPlayback?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined; history?: AudioHistory | undefined; audioFocus?: AudioFocus | undefined; speechActivity?: SpeechActivity | undefined
+  componentSettings?: ComponentSettingsAccess | undefined
 }
 const layerSettings = (value: unknown): TtsSettings | undefined => isRecord(value) ? value as TtsSettings : undefined
 const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction'])
@@ -114,8 +118,40 @@ function StudioProcessingSound({ controller, enabled, visible, audioFocus }: { c
 const API_KEY_VIEW_KEYS: Record<string, LocaleKey> = {
   loading: 'settings.apiKeyLoading', missing: 'settings.apiKeyMissing', unrecognized: 'settings.apiKeyUnsupportedSaved', unavailable: 'settings.apiKeyUnavailable', 'pending-save': 'settings.apiKeyPendingSave',
 }
-export function SettingsCard(props: SettingsCardProps): ReactElement | null { return props.view === 'summary' ? <>{props.t('settings.description')}</> : <SettingsPage {...props} /> }
-const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onWriteWithDsh, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'>): ReactElement | null {
+export function SettingsCard(props: SettingsCardProps): ReactElement | null { return props.view === 'summary' ? <>{props.t('settings.description')}</> : <SettingsPageContainer {...props} /> }
+function SettingsPageContainer(props: SettingsCardProps): ReactElement {
+  const [component, setComponent] = useState<ComponentSettingsId | null>(null); const returnFocus = useRef<HTMLElement | null>(null)
+  const discardWorkbench = useRef<(() => void) | null>(null)
+  const [workbenchDirty, setWorkbenchDirty] = useState(false); const [componentDirty, setComponentDirty] = useState(false)
+  const [pendingLeave, setPendingLeave] = useState<'back' | 'manage' | 'host-asr' | null>(null)
+  const openComponent = useCallback((next: ComponentSettingsId): void => {
+    returnFocus.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setComponent(next)
+  }, [])
+  const leave = (target: 'back' | 'manage' | 'host-asr'): void => {
+    if (target !== 'back' && workbenchDirty) discardWorkbench.current?.()
+    setPendingLeave(null); setComponent(null); setComponentDirty(false)
+    if (target === 'manage') props.componentSettings?.openPluginSettings()
+    else if (target === 'host-asr') props.componentSettings?.openHostAsrSettings()
+    else requestAnimationFrame(() => returnFocus.current?.focus())
+  }
+  const requestLeave = (target: 'back' | 'manage' | 'host-asr'): void => {
+    if (componentDirty || (target !== 'back' && workbenchDirty)) setPendingLeave(target)
+    else leave(target)
+  }
+  return <>
+    <div className="xmimo-tts-component-workbench" hidden={component !== null}><SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined} /></div>
+    {component && props.componentSettings ? <ComponentSettingsPage component={component} access={props.componentSettings} scope={props.scope} t={props.t}
+      changes={props.changes} localeRevision={props.localeRevision} workbenchDirty={workbenchDirty} onDirtyChange={setComponentDirty}
+      onBack={() => requestLeave('back')} onManageComponents={() => requestLeave('manage')} onOpenHostAsrSettings={() => requestLeave('host-asr')} /> : null}
+    {pendingLeave ? <Modal open tone="warning" title={props.t('settings.leaveUnsavedTitle')} description={props.t('settings.leaveUnsavedHint')}
+      closeLabel={props.t('settings.keepEditing')} onClose={() => setPendingLeave(null)} footer={<>
+        <Button type="button" variant="outline" data-modal-autofocus onClick={() => setPendingLeave(null)}>{props.t('settings.keepEditing')}</Button>
+        <Button type="button" variant="outline" onClick={() => leave(pendingLeave)}>{props.t('settings.leaveUnsavedConfirm')}</Button>
+      </>} /> : null}
+  </>
+}
+const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onDirtyChange, discardRef, onWriteWithDsh, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
   const t = useSettingsTranslation(translate, localeRevision); useClientStyle('workbench', WORKBENCH_CLIENT_STYLES); useEngineState(); const registeredExternal = registeredExternalEngine()
   const externalDraft = useExternalSelection(registeredExternal); const snapshot = useSettingsSlice(scope, selectCardSettings)
   const changing = useSyncExternalStore(pluginChanges.subscribe, pluginChanges.getSnapshot, pluginChanges.getSnapshot); const writable = snapshot.writable && !changing
@@ -166,6 +202,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const openApiToken = edits.openApiToken ?? '', openApiPendingClear = changes.openApiToken?.kind === 'clear'
   const openApiDirty = hasPendingOpenApiToken(changes, edits.openApiToken, openApiStatus === 'recognized')
   const dirty = (Object.keys(changes) as SettingField[]).some(f => f !== 'openApiToken' && !isApiKeyField(f) && fieldDirty(f)) || apiKeyDirty || openApiDirty || externalDraft.dirty
+  useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   const validationError = external ? null : validateSettingsDraft(draft)
   const apiKeyViewState = resolveApiKeyViewState(apiKey, isSupportedTtsApiKey(apiKey, keyProvider), apiKeyStatus, apiKeyField ? changes[apiKeyField]?.kind : undefined)
   const apiKeyMessage = t(apiKeyViewState === 'recognized'
@@ -196,6 +233,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     edit({ [field]: next }, 'clear'); if (field === 'mossEnabled' && !base.mossEnabled && localVoiceEngine === 'moss') edit({ localVoiceEngine: 'browser' })
   }
   const discard = (): void => { externalDraft.discard(); setEdits(EMPTY_DRAFT); previewPlayer.stop(); clearSaveMessage() }
+  useImperativeHandle(discardRef, () => discard)
   const save = async (sidebar?: boolean): Promise<void> => {
     if (!writable || pluginChanges.getSnapshot() || saveInFlight.current) return; saveInFlight.current = true; setState('saving'); setSaveError(null)
     try {
@@ -260,6 +298,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     toggleMixer() { togglePanel('mixer') }, toggleSound() { togglePanel('sound') }, toggleBroadcast() { togglePanel('broadcast') }, toggleStudio() { togglePanel('studio') },
     claimPlayback,
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') },
+    openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
     togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
@@ -379,7 +418,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onSourcesChange={actions.changeAnnouncementSources} onSourcesReset={actions.resetAnnouncementSources}
             onQqbotChange={actions.changeQqbotEnabled} onAcceptExternalProvidersChange={actions.changeAcceptExternalProviders}
             onMossEnabledChange={actions.changeMossEnabled} onProviderEnabledChange={actions.changeProviderEnabled}
-            openApi={openApiSettings} voiceSummary={previewVoiceSummary}
+            openApi={openApiSettings} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined}
           />
           {!minimalMode || search?.visible.has('studio') ? <SettingsStudio
             t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}

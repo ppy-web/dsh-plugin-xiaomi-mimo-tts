@@ -41,7 +41,7 @@ export function lazyPanel<Props extends PanelProps>(load: () => Promise<Componen
   function DeferredPanel(props: Props): ReactElement {
     const [attempt, setAttempt] = useState(0)
     const Panel = useMemo(() => { if (resolved !== null) return null; if (attempt === 0) { sharedLazy ??= createLazy(); return sharedLazy } return createLazy() }, [attempt])
-    if (resolved !== null) { const Loaded = resolved; return <Loaded {...props} /> } const retry = (): void => { sharedLazy = null; setAttempt(current => current + 1) }
+    if (Panel === null) { const Loaded = resolved!; return <Loaded {...props} /> } const retry = (): void => { sharedLazy = null; setAttempt(current => current + 1) }
     const ActivePanel = Panel!; return <Suspense fallback={options?.silentLoading ? null : <PanelStatus {...props} />}><ActivePanel panelProps={props} onRetry={retry} /></Suspense>
   }
   DeferredPanel.preload = (): void => { if (resolved === null && inFlight === null) { void loadOnce().catch(() => {}) } }; return DeferredPanel

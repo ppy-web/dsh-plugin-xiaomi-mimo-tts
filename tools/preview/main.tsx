@@ -5,6 +5,9 @@ import { Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuPanelLeft, LuChevronRight, LuPalette } from 'react-icons/lu'
 import { BundleSettingsCard } from '../../src/client/settings/bundle-settings.js'
 import { VoiceSettingsPage } from '../../src/client/settings/voice-settings-page.js'
+import { DEFAULT_WHALE_SETTINGS } from '../../src/types/whale.js'
+import { DEFAULT_PASSPORT_SETTINGS } from '../../src/types/passport.js'
+import { componentScope } from './persona-settings-preview.js'
 import { PluginDetailActions } from '../../src/client/settings/plugin-detail.js'
 import { createSoundEffectsController } from '../../src/client/sound-effects/index.js'
 import { CORE_CLIENT_STYLES } from '../../src/client/style/core.js'
@@ -46,6 +49,8 @@ import './preview-shell.css'
 import './preview-palettes.css'
 
 const scope = new PreviewSettingsScope()
+const qqbotScope = componentScope(DEFAULT_WHALE_SETTINGS)
+const passportScope = componentScope(DEFAULT_PASSPORT_SETTINGS)
 enableStudioDemo()
 // Inject plugin styles into <head> before first render so there is zero FOUC or duplicate style injection.
 const removePreviewStyles = [
@@ -128,6 +133,11 @@ function PreviewApp() {
   const openWorkbench = (): void => { window.location.hash = 'workbench' }
   const settingsPageProps = { scope, t, controller: soundEffects, history,
     onSidebarChange: (mounted: boolean) => { window.location.hash = mounted ? 'workbench' : 'detail' },
+    componentSettings: {
+      qqbotScope, passportScope,
+      openPluginSettings: () => { window.location.hash = 'components' },
+      openHostAsrSettings: () => { window.location.hash = 'passport' },
+    },
   }
   const sidebarProps = {
     voiceSettingsLabel: savedSettings.value?.showInSidebar ? t('settings.voiceSettingsNav') : undefined,
