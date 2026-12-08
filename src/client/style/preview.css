@@ -38,7 +38,6 @@
 .xmimo-tts-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; }
 .xmimo-tts-switch-grid > .xmimo-tts-field-heading { grid-column: 1 / -1; }
 .xmimo-tts-switch-grid > .xmimo-tts-announcement-source { min-width: 0; }
-.xmimo-tts-rainbow-inline { margin-inline-start: 6px; vertical-align: -0.2em; }
 .xmimo-tts-switch-grid .xmimo-tts-announcement-source small, .xmimo-tts-switch-grid .xmimo-tts-announcement-source a { overflow-wrap: anywhere; }
 @container xmimo-broadcast (max-width: 560px) {
   .xmimo-tts-switch-grid { grid-template-columns: minmax(0, 1fr); }

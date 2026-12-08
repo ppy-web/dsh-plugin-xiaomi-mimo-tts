@@ -1,7 +1,19 @@
 import { normalizeVoiceRate } from '../shared.js'
 import { applyPcmVoiceRate, pcmPlaybackDuration } from './voice-rate.js'
+const AUTO_RESUME_TIMEOUT_MS = 1500
+const MANUAL_RESUME_TIMEOUT_MS = 3000
+const IDLE_CLOSE_DELAY_MS = 60_000
+const UNLOCK_WINDOW_MS = 15_000
 export interface PcmAudioQueueCallbacks {
   onBusyChange: (busy: boolean) => void; onPlaybackStart: () => void
+}
+export interface PcmAudioQueueOptions {
+  autoResumeTimeoutMs?: number; manualResumeTimeoutMs?: number; idleCloseDelayMs?: number
+}
+function createAutoplayBlockedError(): Error {
+  return typeof DOMException !== 'undefined'
+    ? new DOMException('autoplay-blocked', 'NotAllowedError')
+    : Object.assign(new Error('autoplay-blocked'), { name: 'NotAllowedError' })
 }
 export class PcmAudioQueue {
   private static readonly activeQueues = new Set<PcmAudioQueue>()
@@ -18,7 +30,13 @@ export class PcmAudioQueue {
   private scheduledAt = 0; private firstSampleAt = 0; private readonly sources = new Set<AudioBufferSourceNode>(); private readonly sourceBytes = new Map<AudioBufferSourceNode, number>()
   private readonly markers = new Set<AudioBufferSourceNode>(); private revision = 0; private controlRevision = 0; private chain: Promise<void> = Promise.resolve(); private busy = false
   private userPaused = false; private queuedBytes = 0; private maxPausedPcmBytes = 32 * 1024 * 1024
-  constructor(private readonly callbacks: PcmAudioQueueCallbacks) {}
+  private idleTimer: ReturnType<typeof setTimeout> | null = null; private unlockedUntil = 0
+  private readonly autoResumeTimeoutMs: number; private readonly manualResumeTimeoutMs: number; private readonly idleCloseDelayMs: number
+  constructor(private readonly callbacks: PcmAudioQueueCallbacks, options: PcmAudioQueueOptions = {}) {
+    this.autoResumeTimeoutMs = options.autoResumeTimeoutMs ?? AUTO_RESUME_TIMEOUT_MS
+    this.manualResumeTimeoutMs = options.manualResumeTimeoutMs ?? MANUAL_RESUME_TIMEOUT_MS
+    this.idleCloseDelayMs = options.idleCloseDelayMs ?? IDLE_CLOSE_DELAY_MS
+  }
   getAnalyser(): AnalyserNode | null {
     if (!this.context || !this.gain) return null
     if (!this.analyser) {
@@ -38,15 +56,61 @@ export class PcmAudioQueue {
   }
   setPlaybackRate(value: number): void { this.playbackRate = normalizeVoiceRate(value) }
   getPlaybackRate(): number { return this.playbackRate }
-  private async resumeContext(context: AudioContext, timeoutMs = 500): Promise<void> {
-    if (context.state === 'running') return; let timer: ReturnType<typeof setTimeout> | undefined
+  private clearIdleClose(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer)
+      this.idleTimer = null
+    }
+  }
+  private scheduleIdleClose(): void {
+    if (this.idleCloseDelayMs <= 0 || this.context === null || this.busy || this.userPaused || this.sources.size > 0) return
+    this.clearIdleClose()
+    const idleTimer: ReturnType<typeof setTimeout> & { unref?: () => void } = setTimeout(() => {
+      this.idleTimer = null
+      if (!this.busy && !this.userPaused && this.sources.size === 0) this.releaseContext()
+    }, this.idleCloseDelayMs)
+    idleTimer.unref?.()
+    this.idleTimer = idleTimer
+  }
+  private releaseContext(): void {
+    this.clearIdleClose()
+    const context = this.context
+    this.context = null
+    this.analyser?.disconnect()
+    this.analyser = null
+    this.gain?.disconnect()
+    this.gain = null
+    this.scheduledAt = 0
+    this.firstSampleAt = 0
+    if (context !== null && context.state !== 'closed') {
+      void context.close().catch(() => {})
+    }
+  }
+  unlock(): void {
+    this.clearIdleClose()
+    this.unlockedUntil = Date.now() + UNLOCK_WINDOW_MS
+    try {
+      const context = this.getContext()
+      if (context.state !== 'running' && !this.userPaused) {
+        void context.resume().catch(() => {})
+      }
+    } catch {
+      // Best-effort user-gesture unlock.
+    }
+  }
+  private async resumeContext(context: AudioContext, timeoutMs?: number): Promise<void> {
+    if (context.state === 'running') return
+    const effectiveTimeout = timeoutMs ?? (Date.now() <= this.unlockedUntil ? this.manualResumeTimeoutMs : this.autoResumeTimeoutMs)
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
       await Promise.race([
         context.resume(),
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => {
-            reject(Object.assign(new Error('autoplay-blocked'), { name: 'NotAllowedError' }))
-          }, timeoutMs)
+          const timeout: ReturnType<typeof setTimeout> & { unref?: () => void } = setTimeout(() => {
+            reject(createAutoplayBlockedError())
+          }, effectiveTimeout)
+          timeout.unref?.()
+          timer = timeout
         }),
       ])
     } finally {
@@ -54,6 +118,7 @@ export class PcmAudioQueue {
     }
   }
   async pause(): Promise<void> {
+    this.clearIdleClose()
     const control = ++this.controlRevision; const context = this.context; this.userPaused = true; this.applyOutputVolume()
     try {
       if (context !== null && context.state === 'running') await context.suspend()
@@ -64,11 +129,13 @@ export class PcmAudioQueue {
       throw error
     }
     if (context === this.context && context !== null
-      && !this.userPaused && this.sources.size > 0 && context.state !== 'running') await this.resumeContext(context)
+      && !this.userPaused && this.sources.size > 0 && context.state !== 'running') await this.resumeContext(context, this.manualResumeTimeoutMs)
   }
   async resume(): Promise<void> {
+    this.clearIdleClose()
+    this.unlockedUntil = Date.now() + UNLOCK_WINDOW_MS
     const control = ++this.controlRevision; const revision = this.revision; const context = this.context
-    if (context !== null && context.state !== 'running') await this.resumeContext(context)
+    if (context !== null && context.state !== 'running') await this.resumeContext(context, this.manualResumeTimeoutMs)
     if (revision === this.revision && control === this.controlRevision) {
       this.userPaused = false; this.applyOutputVolume()
     } else if (context === this.context && context !== null && this.userPaused && context.state === 'running') await context.suspend()
@@ -80,6 +147,7 @@ export class PcmAudioQueue {
     const revision = this.revision; const run = this.chain.then(() => this.schedule(bytes, revision, onStart, onSchedule)); this.chain = run.catch(() => {}); return run
   }
   stop(): void {
+    this.clearIdleClose()
     this.revision += 1; this.controlRevision += 1; this.scheduledAt = 0; this.chain = Promise.resolve(); this.queuedBytes = 0
     for (const source of this.sources) {
       try {
@@ -97,9 +165,14 @@ export class PcmAudioQueue {
       this.userPaused = false; this.applyOutputVolume()
     }
     this.setBusy(false)
+    if (this.context !== null && this.context.state !== 'running') this.releaseContext()
+    else this.scheduleIdleClose()
   }
   async dispose(): Promise<void> {
-    this.stop(); const context = this.context; this.context = null; this.analyser?.disconnect(); this.analyser = null; this.gain?.disconnect(); this.gain = null
+    this.clearIdleClose()
+    this.stop()
+    this.clearIdleClose()
+    const context = this.context; this.context = null; this.analyser?.disconnect(); this.analyser = null; this.gain?.disconnect(); this.gain = null
     if (context !== null && context.state !== 'closed') await context.close()
   }
   private async schedule(bytes: Uint8Array, revision: number, onStart?: () => void, onSchedule?: (elapsed: () => number, duration: number) => void): Promise<void> {
@@ -110,9 +183,19 @@ export class PcmAudioQueue {
     if (bytes.byteLength < 2) {
       return
     }
-    const context = this.getContext()
+    this.clearIdleClose()
+    const reused = this.context !== null && this.context.state !== 'closed'
+    let context = this.getContext()
     if (context.state !== 'running' && !this.userPaused) {
-      await this.resumeContext(context); if (context === this.context && this.userPaused && (context.state as AudioContextState) === 'running') await context.suspend()
+      try {
+        await this.resumeContext(context)
+      } catch (error) {
+        if (revision !== this.revision || !reused || this.userPaused || this.sources.size > 0) throw error
+        this.releaseContext()
+        context = this.getContext()
+        if (context.state !== 'running') await this.resumeContext(context)
+      }
+      if (context === this.context && this.userPaused && (context.state as AudioContextState) === 'running') await context.suspend()
     }
     if (revision !== this.revision) return; if (this.userPaused && this.queuedBytes + bytes.byteLength > this.maxPausedPcmBytes) throw new Error('pcm-pause-buffer-limit')
     const sampleCount = Math.floor(bytes.byteLength / 2); const buffer = context.createBuffer(1, sampleCount, 24000); const channel = buffer.getChannelData(0)
@@ -149,11 +232,25 @@ export class PcmAudioQueue {
   }
   private setBusy(busy: boolean): void {
     if (this.busy === busy) return; this.busy = busy
-    if (busy) PcmAudioQueue.activeQueues.add(this)
-    else PcmAudioQueue.activeQueues.delete(this)
+    if (busy) {
+      this.clearIdleClose()
+      PcmAudioQueue.activeQueues.add(this)
+    } else {
+      PcmAudioQueue.activeQueues.delete(this)
+      if (!this.userPaused && this.sources.size === 0) this.scheduleIdleClose()
+    }
     this.callbacks.onBusyChange(busy)
   }
   private getContext(): AudioContext {
+    if (this.context !== null && this.context.state === 'closed') {
+      this.analyser?.disconnect()
+      this.analyser = null
+      this.gain?.disconnect()
+      this.gain = null
+      this.context = null
+      this.scheduledAt = 0
+      this.firstSampleAt = 0
+    }
     if (this.context === null) {
       try { this.context = new AudioContext({ sampleRate: 24000 }) } catch { this.context = new AudioContext() }
     }

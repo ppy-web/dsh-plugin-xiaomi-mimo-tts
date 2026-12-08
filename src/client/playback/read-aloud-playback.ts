@@ -35,7 +35,7 @@ function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scop
       playback.cancelPlayback(sessionId)
       live.playCompleted(sessionId, messageId, scopedText, () => {
         if (localFallback !== undefined) localFallback(); else void playback.toggle(sessionId, messageId, scopedText, automatic, undefined, 'mp3')
-      })
+      }, automatic)
     }
   }
   if (settings.localSpeechMode === 'local-first' || (settings.localSpeechMode === 'auto' && apiKeySupported === false)) {
@@ -56,16 +56,18 @@ export function playCompletedReply(request: ReadAloudRequest, automatic: boolean
 }
 export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackView): void {
   const { sessionId, messageId, turn, settings, playback, live, local } = request; const mine = view.sessionId === sessionId && view.messageId === messageId
+  const unlockLive = (): void => { if (settings.localSpeechMode !== 'local-first' && engineSupportsRealtime(settings)) live.unlockAudio?.() }
   if (mine && (view.source === 'live' || view.source === 'system')) {
     const controller = view.source === 'system' ? local : live
     if (view.status === 'loading') {
       playback.cancelReplyPreparation(); if (controller.stop(sessionId) && turn !== undefined) { live.blockTurn(sessionId, turn); local.blockTurn(sessionId, turn) }
       playback.cancelPlayback(sessionId); return
     }
-    playback.cancelReplyPreparation(); if (view.status === 'playing') { void controller.pause(sessionId); return } if (view.status === 'paused') { void controller.resume(sessionId); return }
+    playback.cancelReplyPreparation(); if (view.status === 'playing') { void controller.pause(sessionId); return }
+    if (view.status === 'paused') { if (view.source === 'live') live.unlockAudio?.(); void controller.resume(sessionId); return }
   }
   if (mine && view.source === 'complete') {
-    if (view.status === 'error' && settings.readScope === 'concise') playCompletedReply(request, false)
+    if (view.status === 'error' && settings.readScope === 'concise') { unlockLive(); playCompletedReply(request, false) }
     else withScopedText(request, false, scopedText => { void playback.toggle(sessionId, messageId, scopedText, false) })
     return
   }
@@ -78,5 +80,5 @@ export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackVi
     }
     return
   }
-  playback.activateSession?.(sessionId); live.activateSession?.(sessionId); local.activateSession?.(sessionId); playCompletedReply(request, false)
+  playback.activateSession?.(sessionId); live.activateSession?.(sessionId); local.activateSession?.(sessionId); unlockLive(); playCompletedReply(request, false)
 }

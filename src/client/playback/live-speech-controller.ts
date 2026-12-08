@@ -17,6 +17,10 @@ import type { PlainChineseSpeechCache } from '../../text/plain-speech.js'
 import { SpeechController } from './speech-controller.js'
 import { Fifo } from '../../utils/fifo.js'
 import { splitSelectionSegments } from './playback-helpers.js'
+function isAutoplayBlockedError(error: unknown): boolean {
+  return (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'NotAllowedError')
+    || (error instanceof Error && (error.name === 'NotAllowedError' || error.message === 'autoplay-blocked'))
+}
 interface DuplexJob { text: string[]; finished: boolean; stream: DuplexPcmStream | null; batch: DuplexRecording; updateCaption?: () => void; audioComplete?: boolean }
 interface DuplexRecording { text: string[]; pcm: PcmRecording; sessionId: string | null; messageId: string | null; pending: number; finished: boolean; saveReady: boolean }
 interface CompletedStreamPlayback { sessionId: string; messageId: string; audioStarted: boolean; fallback?: (() => void) | undefined }
@@ -71,6 +75,7 @@ export class LiveSpeechController extends SpeechController {
   setStateChangeListener(listener: (sessionId: string, messageId: string, status: PlaybackStatus, error: string | null) => void): void { this.onStateChange = listener }
   setFallbackHandler(handler: ((cursor: LiveSpeechCursor, text: string) => void) | null): void { this.fallbackHandler = handler }
   setMaxPausedPcmBytes(value: number): void { this.audio.setMaxPausedPcmBytes(value) }
+  unlockAudio(): void { this.audio.unlock() }
   setVolume(value: number): void { this.audio.setVolume(value) }
   protected cancelInterrupted(sessionId: string): void { this.cancelSession(sessionId) }
   protected playbackGeneration(): number { return this.streamGeneration }
@@ -93,13 +98,16 @@ export class LiveSpeechController extends SpeechController {
     try {
       if (this.audioBusy) { this.musicFocus.acquire(); if (!stillValid()) return false } await this.audio.resume(); if (!stillValid()) return false; this.setStatus('playing')
       if (this.audioBusy) this.resumeCaptions(); this.maybeFinishPlayback(); return true
-    } catch {
-      if (!stillValid()) return false; const revision = this.playbackRevision; this.setStatus('error'); if (!this.ownsPlayback(revision, generation)) return false
+    } catch (error) {
+      if (!stillValid()) return false; const revision = this.playbackRevision; this.playbackError = isAutoplayBlockedError(error) ? 'autoplay-blocked' : 'play-failed'
+      this.setStatus('error'); if (!this.ownsPlayback(revision, generation)) return false
       const nextGeneration = this.replaceQueue(); if (nextGeneration !== null && this.ownsPlayback(revision, nextGeneration)) this.audio.stop(); return false
     }
   }
-  playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void): void {
-    if (this.sessionId !== sessionId || text.length === 0 || !this.preparePlayback(sessionId) || !this.resetState()) return
+  playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void, automatic = false): void {
+    if (this.sessionId !== sessionId || text.length === 0) return
+    if (!automatic) this.audio.unlock()
+    if (!this.preparePlayback(sessionId) || !this.resetState()) return
     const revision = this.playbackRevision, generation = this.streamGeneration
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
     this.completed = { sessionId, messageId, audioStarted: false, fallback }; this.audioStarted = false; this.messageId = messageId; this.setStatus('loading')
@@ -205,13 +213,13 @@ export class LiveSpeechController extends SpeechController {
     } catch (error) { if (this.isCurrentStream(generation, signal)) throw error }
   }
   private handleStreamError(error: unknown): void {
-    const autoplayBlocked = typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'NotAllowedError'
+    const autoplayBlocked = isAutoplayBlockedError(error)
     if (!autoplayBlocked && this.completed?.fallback && !this.completed.audioStarted) { const fallback = this.completed.fallback; if (this.resetState()) fallback(); return }
     if (!autoplayBlocked && this.active !== null && !this.audioStarted && this.fallbackHandler !== null) {
       const fallback = this.fallbackHandler, cursor = this.active, text = this.observed; if (this.resetState()) fallback(cursor, text); return
     }
     if (this.active !== null) this.blockedTurn = `${this.active.sessionId}:${this.active.turn}`
-    this.playbackError = error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : error instanceof Error ? error.message : 'request-failed'
+    this.playbackError = autoplayBlocked ? 'autoplay-blocked' : error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : error instanceof Error ? error.message : 'request-failed'
     const revision = this.playbackRevision, generation = this.streamGeneration; this.setStatus('error'); if (!this.ownsPlayback(revision, generation)) return
     const nextGeneration = this.replaceQueue(); if (nextGeneration !== null && this.ownsPlayback(revision, nextGeneration)) this.audio.stop()
   }

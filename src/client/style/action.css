@@ -25,15 +25,15 @@
 .xmimo-tts-wave-color-3 { stop-color: light-dark(#2568c8, #79b4ff); }
 .xmimo-tts-wave-color-4 { stop-color: light-dark(#8846c6, #c49aff); }
 @media (prefers-reduced-motion: no-preference) {
-  .xmimo-tts-audio-line { transform-box: view-box; transform-origin: center; animation: xmimo-tts-audio-wave 880ms ease-in-out infinite backwards; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line { animation-name: xmimo-tts-audio-gentle-wave; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line:nth-child(1) { animation-duration: 820ms; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line:nth-child(2) { animation-duration: 980ms; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line:nth-child(3) { animation-duration: 740ms; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line:nth-child(4) { animation-duration: 1080ms; }
-  [data-wave-style="stagger"] .xmimo-tts-audio-line:nth-child(5) { animation-duration: 900ms; }
-  .xmimo-tts-audio-dot { transform-box: fill-box; transform-origin: center; animation: xmimo-tts-audio-dots 1450ms ease-in-out infinite; }
-  .xmimo-tts-audio-flow { animation: xmimo-tts-audio-flow 1400ms linear infinite; }
+  [data-wave-style]:not([data-wave-paused="true"]) .xmimo-tts-audio-line { transform-box: view-box; transform-origin: center; animation: xmimo-tts-audio-wave 880ms ease-in-out infinite backwards; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line { animation-name: xmimo-tts-audio-gentle-wave; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line:nth-child(1) { animation-duration: 820ms; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line:nth-child(2) { animation-duration: 980ms; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line:nth-child(3) { animation-duration: 740ms; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line:nth-child(4) { animation-duration: 1080ms; }
+  [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line:nth-child(5) { animation-duration: 900ms; }
+  [data-wave-style]:not([data-wave-paused="true"]) .xmimo-tts-audio-dot { transform-box: fill-box; transform-origin: center; animation: xmimo-tts-audio-dots 1450ms ease-in-out infinite; }
+  [data-wave-style]:not([data-wave-paused="true"]) .xmimo-tts-audio-flow { will-change: transform; animation: xmimo-tts-audio-flow 1200ms linear infinite; }
 }
 @keyframes xmimo-tts-audio-wave {
   0%, 100% { transform: scaleY(0.44); }
@@ -48,10 +48,8 @@
   50% { opacity: 1; transform: translateY(-1px) scale(1); }
 }
 @keyframes xmimo-tts-audio-flow {
-  0%, 100% { d: path('M 2 12 C 4 12 4 8 6 8 C 8 8 8 16 10 16 C 12 16 12 8 14 8 C 16 8 16 16 18 16 C 20 16 20 12 22 12'); }
-  25% { d: path('M 2 12 C 4 12 4 12 6 12 C 8 12 8 8 10 8 C 12 8 12 16 14 16 C 16 16 16 8 18 8 C 20 8 20 12 22 12'); }
-  50% { d: path('M 2 12 C 4 12 4 16 6 16 C 8 16 8 8 10 8 C 12 8 12 16 14 16 C 16 16 16 8 18 8 C 20 8 20 12 22 12'); }
-  75% { d: path('M 2 12 C 4 12 4 12 6 12 C 8 12 8 16 10 16 C 12 16 12 8 14 8 C 16 8 16 16 18 16 C 20 16 20 12 22 12'); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-8px, 0, 0); }
 }
 @keyframes xmimo-pulse {
   0%, 100% { opacity: 1; }

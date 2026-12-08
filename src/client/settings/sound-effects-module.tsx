@@ -8,7 +8,6 @@ import type { AudioResponseStyle, ReadAloudWaveStyle } from '../../types/setting
 import type { LocaleKey, Translate } from '../localization.js'
 import type { TtsProvider } from '../../types/providers.js'
 import { CaptionVisualPicker } from '../conversation/caption-visual.js'
-import { AnimatedAudioLines } from '../conversation/animated-audio-lines.js'
 import { AvatarStyleCards } from './controls/avatar-style-cards.js'
 import { ReadAloudWaveCards } from './controls/read-aloud-wave-cards.js'
 import { LensSlider } from './controls/lens-slider.js'
@@ -93,7 +92,7 @@ export function SoundEffectsPanel({
             for (const field of visibleSwitchFields) if (fieldOverridden(field)) onResetField?.(field)
           }} />
           {switchRows.map(row => row.show ? <div key={row.key} className="xmimo-tts-announcement-source" hidden={hide(row.key)}>
-            <div><span>{t(row.title)}{row.key === 'settings.readAloudWaveRainbow' && row.checked ? <AnimatedAudioLines className="xmimo-tts-rainbow-inline" size={16} variant={customizeReadAloudWave ? readAloudWaveStyle : 'default'} rainbow /> : null}</span><small>{t(row.hint)}</small></div>
+            <div><span>{t(row.title)}</span><small>{t(row.hint)}</small></div>
             <Switch checked={row.checked} disabled={!writable} label={t(row.title)} onChange={next => row.onChange?.(next)} />
           </div> : null)}
         </div>

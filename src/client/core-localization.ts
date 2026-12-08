@@ -46,6 +46,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["action.cancel", "取消", "Cancel"], ["action.stop", "停止", "Stop"], ["action.localFallback", "本地语音", "Local speech"],
   ["action.retry", "重试", "Retry"], ["error.noText", "没有可朗读的正文。", "This response has no readable body text."], ["error.request", "语音生成失败。", "Speech generation failed."],
   ["error.play", "自动播放失败。", "The browser blocked autoplay. Click Read aloud to play it."],
+  ["error.playFailed", "播放失败。", "Playback failed. Click Read aloud to try again."],
   ["error.localNotAllowed", "本地语音被拒绝了，请重试。", "The browser blocked local speech. Click Read aloud to try again."],
   ["error.localVoiceUnavailable", "当前浏览器音色不可用，请重新选择音色。", "The selected browser voice is unavailable. Choose another voice."],
   ["error.localMossUnreachable", "无法连接 MOSS 本地服务，请检查地址与服务状态。", "Cannot reach the local MOSS service. Check its URL and status."],

@@ -31,7 +31,7 @@ const PLAYBACK_ERROR_KEYS: Record<string, Parameters<Translate>[0]> = {
   'moss-unreachable': 'error.localMossUnreachable', 'moss-voice-required': 'error.localMossVoiceMissing', 'moss-invalid-url': 'error.localMossInvalidUrl',
   'moss-timeout': 'error.localMossTimeout', 'moss-api-error': 'error.localMossFailed', 'moss-audio-failed': 'error.localMossFailed', 'moss-request-failed': 'error.localMossFailed',
   'moss-invalid-response': 'error.localMossFailed', 'moss-response-too-large': 'error.localMossFailed', 'moss-audio-too-large': 'error.localMossFailed', 'autoplay-blocked': 'error.play',
-  'play-failed': 'error.play',
+  'play-failed': 'error.playFailed',
 }
 interface ReadAloudActionProps {
   sessionId: string; messageId: string; useSession: <T>(selector: (snapshot: SessionSnapshot) => T) => T; useSessionRetainInfo?: SessionRetainInfoSelector
