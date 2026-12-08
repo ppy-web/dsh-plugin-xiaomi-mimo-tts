@@ -39,6 +39,7 @@ export const { zh: passportZh, en: passportEn } = bilingual([
   ["passport.presetChanged", "预设已更改，请点击“刷新预设并新建会话”应用。", "The preset changed. Apply it with a new conversation to continue."],
   ["passport.presetUnavailable", "所选预设不可用，请从列表重新选择。", "This preset is unavailable. Choose another from the list."],
   ["passport.sessionFailed", "会话未能恢复，请检查宿主日志，或选择预设后新建会话。", "Could not resume the conversation. Check the Host logs or start a new conversation with a selected preset."],
+  ["passport.sessionCorrupt", "会话身份文件损坏，请检查宿主日志并恢复该文件。", "The conversation identity file is damaged. Check the Host logs and restore the file."],
   ["passport.sessionRenewed", "新会话已请求，等待设备自动连接；旧聊天记录保留。", "New conversation requested. Waiting for the device to reconnect; previous history is retained."],
   ["passport.sessionRevision", "会话刷新标识", "Conversation refresh identifier"], ["passport.computerIp", "电脑 IP", "Computer IP"],
   ["passport.networkHint", "支持同一局域网 Wi-Fi 或电脑的 2.4 GHz 热点。", "Use Wi-Fi on the same LAN or the computer’s 2.4 GHz hotspot."], ["passport.codeLabel", "4 位配对码", "4-digit pairing code"],

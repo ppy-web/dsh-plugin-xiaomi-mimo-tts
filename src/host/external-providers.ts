@@ -19,11 +19,13 @@ function snapshot(provider: ExternalSpeechProvider): ExternalSpeechProviderSnaps
   const value = provider.getSnapshot()
   if (!value || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120 || typeof value.ready !== 'boolean' || !Array.isArray(value.formats) || !value.formats.includes('wav') || value.formats.some(format => format !== 'wav' && format !== 'mp3')
     || !Number.isSafeInteger(value.maxTextLength) || value.maxTextLength < 1) throw new TtsProviderError('external-provider-invalid', undefined, 400)
+  const catalog = externalCatalog(value)
   return {
     name: value.name.trim(), ready: value.ready, formats: [...new Set(value.formats)], maxTextLength: value.maxTextLength,
     ...(code(value.unavailableReason) ? { unavailableReason: code(value.unavailableReason)! } : {}),
     ...(typeof value.modelName === 'string' ? { modelName: value.modelName.slice(0, 120) } : {}), ...(typeof value.voiceName === 'string' ? { voiceName: value.voiceName.slice(0, 120) } : {}),
-    ...externalCatalog(value), configurable: typeof provider.configure === 'function',
+    ...catalog, configurable: typeof provider.configure === 'function',
+    configurationSwitchable: typeof provider.selectConfiguration === 'function' && !!catalog.configurations?.length,
   }
 }
 
@@ -52,7 +54,13 @@ export class ExternalProviders {
     if (this.configuring) throw new TtsProviderError('external-configuration-busy', undefined, 409)
     if ((change.configurationId === undefined) === (change.selection === undefined)) throw new TtsProviderError('external-selection-invalid', undefined, 400)
     let update: (signal: AbortSignal) => Promise<void>
-    if (change.configurationId !== undefined) { throw new TtsProviderError('external-option-unsupported', undefined, 400) } else {
+    const configurationId = change.configurationId
+    if (configurationId !== undefined) {
+      const select = entry.provider.selectConfiguration
+      if (!entry.state.configurationSwitchable || !select) throw new TtsProviderError('external-option-unsupported', undefined, 400)
+      if (!entry.state.configurations?.some(item => item.id === configurationId)) throw new TtsProviderError('external-selection-invalid', undefined, 400)
+      update = signal => select.call(entry.provider, configurationId, { signal })
+    } else {
       if (!entry.provider.configure) throw new TtsProviderError('external-option-unsupported', undefined, 400); validateExternalSelection(change.selection, entry.state.models)
       update = signal => entry.provider.configure!({ ...change.selection }, { signal })
     }
@@ -61,7 +69,11 @@ export class ExternalProviders {
     const off = this.subscribe(() => { if (!this.enabled || this.active !== entry) controller.abort(new TtsProviderError('speech-engine-changed', undefined, 409)) }); this.configuring = true
     try {
       combined.throwIfAborted(); await abortable(update(combined), combined); combined.throwIfAborted()
-      if (this.active !== entry) throw new TtsProviderError('speech-engine-changed', undefined, 409); entry.state = snapshot(entry.provider); this.changed(); return this.state(settings)!
+      if (this.active !== entry) throw new TtsProviderError('speech-engine-changed', undefined, 409)
+      entry.state = snapshot(entry.provider)
+      this.changed()
+      if (configurationId !== undefined && entry.state.configurationId !== configurationId) throw new TtsProviderError('external-configuration-failed', undefined, 502)
+      return this.state(settings)!
     } catch (error) {
       if (combined.aborted && !(combined.reason instanceof TtsProviderError)) throw new TtsProviderError('tts-canceled', undefined, 499)
       throw externalError(combined.aborted ? combined.reason : error)

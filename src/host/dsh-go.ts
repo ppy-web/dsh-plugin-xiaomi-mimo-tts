@@ -152,19 +152,23 @@ export function registerDshGo({ dshGo, speech, current }: DshGoRegistration): ()
   })
   const disposeMedia = dshGo.media(READING_MEDIA_ID, async (scope, event) => {
     const reading = readings.get(event.key, scope.sessionId); if (reading === undefined) throw new Error('reading-not-found'); const settings = current()
-    const formats = speech.capabilities().formats
-    if (!formats.includes('wav')) {
-      const audio = await speech.synthesize({ text: reading.text, format: 'mp3', signal: event.signal }); if (audio.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
+    const capabilities = speech.capabilities(); const engine = capabilities.engine
+    const format = capabilities.formats.includes('wav') ? 'wav' : 'mp3'
+    event.signal.throwIfAborted()
+    const prepared = speech.prepareSynthesis({ provider: capabilities.provider, ...(engine && { engineRevision: engine.revision }), format })
+    const request = { provider: prepared.provider, engineRevision: prepared.engineRevision, expectedConfigFingerprint: prepared.configFingerprint, format: prepared.format, signal: event.signal }
+    if (format === 'mp3') {
+      const audio = await speech.synthesize({ ...request, text: reading.text }); if (audio.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
       if (audio.durationMs !== undefined) reading.durationMs = audio.durationMs; reading.startedAt = Date.now(); return { body: audio.data, contentType: 'audio/mpeg' }
     }
-    const parts: Buffer[] = []; const deadline = Date.now() + MEDIA_BUDGET_MS; let bytes = 0; const capabilities = speech.capabilities()
+    const parts: Buffer[] = []; const deadline = Date.now() + MEDIA_BUDGET_MS; let bytes = 0
     const active = capabilities.engine ?? capabilities.providers.find(provider => provider.id === capabilities.provider)
-    const limit = Math.min(settings.maxTextLength, active?.maxTextLength ?? settings.maxTextLength); const engine = capabilities.engine
+    const limit = Math.min(settings.maxTextLength, active?.maxTextLength ?? settings.maxTextLength)
     const tags = engine?.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
     for (const chunk of synthesisChunks(reading.text, capabilities.provider, limit, tags)) {
       if (event.signal.aborted) throw event.signal.reason ?? new Error('tts-canceled')
       if (parts.length > 0 && (Date.now() >= deadline || bytes >= MAX_MEDIA_BYTES)) throw new Error('audio-too-large-or-timeout')
-      const audio = await speech.synthesize({ text: chunk, format: 'wav', signal: event.signal }); parts.push(audio.data); bytes += audio.data.length
+      const audio = await speech.synthesize({ ...request, text: chunk }); parts.push(audio.data); bytes += audio.data.length
     }
     const combined = combineWav(parts); if (combined.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large'); reading.durationMs = combined.durationMs
     reading.startedAt = Date.now(); return { body: combined.data, contentType: 'audio/wav' }

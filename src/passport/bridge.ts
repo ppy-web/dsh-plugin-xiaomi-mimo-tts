@@ -174,7 +174,7 @@ class PassportConnection {
       if (this.hello) throw new Error('passport-duplicate-hello'); this.hello = true
       void this.bridge.track(this.negotiate(event)).catch(error => {
         if (!this.disposed) {
-          const code = error instanceof Error && (PASSPORT_ASR_ERROR_CODES.has(error.message) || ['passport-protocol-mismatch', 'passport-preset-unavailable', 'passport-preset-changed'].includes(error.message)) ? error.message : 'passport-session-unavailable'
+          const code = error instanceof Error && (PASSPORT_ASR_ERROR_CODES.has(error.message) || ['passport-protocol-mismatch', 'passport-preset-unavailable', 'passport-preset-changed', 'passport-invalid-session-state'].includes(error.message)) ? error.message : 'passport-session-unavailable'
           this.fail(code); this.close(1013, 'service-unavailable')
         }
       })

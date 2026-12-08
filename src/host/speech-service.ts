@@ -178,9 +178,13 @@ export class HostSpeechService implements SpeechSynthesisService {
     const settings = this.current(); return settings.provider === 'breeze' || supportsXiaomiAudioTags(settings)
   }
   synthesize(request: SpeechRequest): Promise<SpeechAudio> { return this.track(this.synthesizeAudio(request)) }
-  private checkDurationLimit(request: SpeechRequest, durationMs: number | undefined): void {
+  private validateDurationLimit(request: SpeechRequest, format: PreparedSpeechSynthesis['format']): void {
     if (request.maxDurationMs === undefined) return
     if (!Number.isFinite(request.maxDurationMs) || request.maxDurationMs <= 0) { throw new TtsProviderError('invalid-duration-limit', 'Invalid speech duration limit.', 400) }
+    if (format === 'mp3') { throw new TtsProviderError('duration-unavailable', 'Use WAV or SILK when limiting speech duration.', 400) }
+  }
+  private checkDurationLimit(request: SpeechRequest, durationMs: number | undefined): void {
+    if (request.maxDurationMs === undefined) return
     if (durationMs === undefined) { throw new TtsProviderError('duration-unavailable', 'Use WAV or SILK when limiting speech duration.', 400) }
     if (durationMs > request.maxDurationMs) { throw new TtsProviderError('speech-too-long', 'Speech exceeds the duration limit. Select a shorter passage.', 413) }
   }
@@ -194,6 +198,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       const prepared = this.external.prepare(selectedRequest, current)
       const snapshot = describeExternalSynthesis(prepared, request.format)
       checkSynthesisFingerprint(request, snapshot)
+      this.validateDurationLimit(request, snapshot.format)
       return this.runExternal(request, current, async (provider, text, signal, { options }) => {
         const { format, configFingerprint } = snapshot
         const upstreamFormat = format === 'silk' ? 'wav' : format
@@ -236,6 +241,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       const text = prepareSpeechText(settings, request.text)
       validateSynthesisSettings(settings)
       const { format, configFingerprint } = prepared.snapshot
+      this.validateDurationLimit(request, format)
       const cacheKey = request.bypassCache ? null : buildAudioCacheKey({ configFingerprint, text })
       if (cacheKey !== null) {
         const cached = this.audioCache.get(cacheKey); if (cached !== undefined) { controller.signal.throwIfAborted(); this.checkDurationLimit(request, cached.durationMs); return cached }

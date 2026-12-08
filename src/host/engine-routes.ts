@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { ExternalSpeechConfigurationChange } from '../host-api.js'
 import { TTS_API_KEY_STATUS_EVENT, TTS_ENGINE_EVENTS_ROUTE, TTS_ENGINE_STATE_ROUTE, TTS_ENGINE_SELECTION_ROUTE } from '../constants.js'
 import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
 import { TtsProviderError } from './provider-error.js'
@@ -18,14 +19,22 @@ export function registerEngineRoutes(ctx: Context, credentials?: { read: () => R
       if (!isJsonContentType(req)) { json(res, 415, { error: 'invalid-content-type' }); return } const controller = new AbortController()
       const close = () => { if (!res.writableEnded) controller.abort() }; res.once('close', close)
       try {
-        const body = await readJsonBody(req, 16384) as Record<string, unknown>; const selection = body?.selection as Record<string, unknown>
+        const body = await readJsonBody(req, 16384) as Record<string, unknown>
         if (!body || typeof body.provider !== 'string' || !body.provider.startsWith('external:') || !Number.isSafeInteger(body.engineRevision)
-          || Object.keys(body).some(key => !['provider', 'engineRevision', 'selection'].includes(key))
-          || (!selection || typeof selection.model !== 'string' || typeof selection.voice !== 'string'
-              || (selection.speechInstruction !== undefined && typeof selection.speechInstruction !== 'string')
-              || Object.keys(selection).some(key => !['model', 'voice', 'speechInstruction'].includes(key)))) { json(res, 400, { error: 'external-selection-invalid' }); return }
+          || Object.keys(body).some(key => !['provider', 'engineRevision', 'selection', 'configurationId'].includes(key))) throw new TtsProviderError('external-selection-invalid', undefined, 400)
+        let change: ExternalSpeechConfigurationChange
+        if (body.configurationId !== undefined) {
+          if (typeof body.configurationId !== 'string' || body.selection !== undefined) throw new TtsProviderError('external-selection-invalid', undefined, 400)
+          change = { configurationId: body.configurationId }
+        } else {
+          const selection = body.selection as Record<string, unknown> | undefined
+          if (!selection || typeof selection.model !== 'string' || typeof selection.voice !== 'string'
+            || (selection.speechInstruction !== undefined && typeof selection.speechInstruction !== 'string')
+            || Object.keys(selection).some(key => !['model', 'voice', 'speechInstruction'].includes(key))) throw new TtsProviderError('external-selection-invalid', undefined, 400)
+          change = { selection: { model: selection.model, voice: selection.voice, ...(selection.speechInstruction === undefined ? {} : { speechInstruction: selection.speechInstruction }) } }
+        }
         const state = await ctx.speechSynthesis.configureProvider({ provider: body.provider as `external:${string}`, engineRevision: body.engineRevision as number,
-          selection: { model: selection.model as string, voice: selection.voice as string, ...(selection.speechInstruction === undefined ? {} : { speechInstruction: selection.speechInstruction as string }) }, signal: controller.signal })
+          ...change, signal: controller.signal })
         json(res, 200, state)
       } catch (error) { json(res, error instanceof TtsProviderError ? error.status : 400, { error: error instanceof TtsProviderError ? error.code : 'external-selection-invalid' }) }
       finally { res.off('close', close) }

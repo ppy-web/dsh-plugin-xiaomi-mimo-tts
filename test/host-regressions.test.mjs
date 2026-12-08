@@ -1,0 +1,194 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { registerHooks, stripTypeScriptTypes } from 'node:module'
+import { once } from 'node:events'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { drainPcmResponse } from '../lib/pcm-stream.js'
+
+const sourceRoot = new URL('../src/', import.meta.url).href
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.startsWith(sourceRoot) && specifier.startsWith('.') && specifier.endsWith('.js')) {
+      return next(specifier.slice(0, -3) + '.ts', context)
+    }
+    return next(specifier, context)
+  },
+  load(url, context, next) {
+    if (!url.startsWith(sourceRoot) || !url.endsWith('.ts')) return next(url, context)
+    const { source } = next(url, { ...context, format: 'module' })
+    return { format: 'module', source: stripTypeScriptTypes(String(source), { mode: 'transform', sourceUrl: url }) }
+  },
+})
+
+const { StudioDiskStore } = await import('../src/host/studio-store.ts')
+const { PassportSession, PassportSessionStore } = await import('../src/passport/session.ts')
+const { registerDshGo } = await import('../src/host/dsh-go.ts')
+const { registerEngineRoutes } = await import('../src/host/engine-routes.ts')
+const { registerSynthesisRoutes } = await import('../src/host/synthesis-routes.ts')
+const { HostSpeechService } = await import('../src/host/speech-service.ts')
+const { resolveTtsSettings } = await import('../src/shared.ts')
+const { TTS_DESKTOP_WRITE_HEADER, TTS_ENGINE_SELECTION_ROUTE, TTS_STREAM_ROUTE } = await import('../src/constants.ts')
+
+test('concurrent Studio line writes enforce the shared disk budget and allow retry', async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-studio-test-'))
+  const store = new StudioDiskStore(dir.path, 100)
+  await store.load()
+  const [first, second] = await Promise.allSettled([
+    store.writeLineCache('task', 0, 'voice', Buffer.alloc(60)),
+    store.writeLineCache('task', 1, 'voice', Buffer.alloc(60)),
+  ])
+  assert.equal(first.status, 'fulfilled')
+  assert.equal(second.status, 'rejected')
+  assert.equal(second.reason.code, 'studio-storage-limit-exceeded')
+  assert.equal(await store.measureStorageBytes(true), 60)
+  await store.clearLineCache('task', 0)
+  await store.writeLineCache('task', 1, 'voice', Buffer.alloc(100))
+  assert.equal(await store.measureStorageBytes(), 100)
+})
+
+test('Passport preserves invalid session state and only rotates a valid previous identity', async t => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-passport-test-'))
+  const store = new PassportSessionStore('test-profile', dir.path)
+  const create = t.mock.fn(async ({ sessionId }) => ({
+    agent: { id: sessionId, whenIdle: async () => {}, cancel() {} },
+    async dispose() {},
+  }))
+  const ctx = {
+    agentPresets: { resolve: async id => ({ id }), acquireScope: async () => ({ async [Symbol.asyncDispose]() {} }) },
+    agentDefaultModel: {},
+    agents: { create },
+  }
+  const session = new PassportSession(ctx, 'preset', dir.path, store, 'already-rotated')
+  for (const invalid of ['{', '{"sessionId":"bad-id","preset":"preset"}']) {
+    await writeFile(store.path, invalid)
+    await assert.rejects(session.acquire(), { message: 'passport-invalid-session-state' })
+    assert.equal(await readFile(store.path, 'utf8'), invalid)
+    assert.equal(create.mock.callCount(), 0)
+  }
+  await store.save({ sessionId: 'passport-00000000-0000-0000-0000-000000000001', preset: 'preset', revision: 'previous' })
+  const handle = await session.acquire()
+  assert.equal(create.mock.callCount(), 1)
+  assert.deepEqual(await store.load(), { sessionId: handle.agent.id, preset: 'preset', revision: 'already-rotated' })
+  await session.dispose()
+})
+
+async function serveRoutes(t, speech, register) {
+  const routes = new Map()
+  const disposers = []
+  register({
+    speechSynthesis: speech,
+    get: name => name === 'speechSynthesis' ? speech : undefined,
+    effect: setup => disposers.push(setup()),
+    webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } },
+  })
+  const server = createServer((req, res) => { void routes.get(req.url).handler(req, res) })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(async () => {
+    for (const dispose of disposers.reverse()) dispose()
+    await new Promise(resolve => { server.close(resolve); server.closeAllConnections() })
+  })
+  return `http://127.0.0.1:${server.address().port}`
+}
+
+const jsonHeaders = { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' }
+
+test('an error after a PCM chunk aborts the binary response without appending SSE', { timeout: 5000 }, async t => {
+  const chunk = Buffer.alloc(2400, 3)
+  const failure = Promise.withResolvers()
+  const provider = 'external:stream-test'
+  const speech = {
+    resolveProvider: () => provider, currentProvider: () => provider,
+    engineState: () => ({ provider }), subscribeEngine: () => () => {},
+    async streamPcm(_request, consume) {
+      await consume(chunk)
+      await failure.promise
+      throw new Error('mock provider stopped mid-stream')
+    },
+  }
+  const origin = await serveRoutes(t, speech, ctx => registerSynthesisRoutes(ctx, () => resolveTtsSettings({})))
+  const response = await fetch(origin + TTS_STREAM_ROUTE, {
+    method: 'POST', headers: { ...jsonHeaders, accept: 'application/octet-stream' }, body: JSON.stringify({ text: 'Hello.' }),
+  })
+  assert.equal(response.headers.get('content-type'), 'application/octet-stream')
+  const received = []
+  await assert.rejects(drainPcmResponse(response, new AbortController().signal, pcm => {
+    received.push(Buffer.from(pcm, 'base64'))
+    failure.resolve()
+  }), TypeError)
+  assert.deepEqual(Buffer.concat(received), chunk)
+})
+
+test('DSH Go rejects stale synthesis between chunks instead of mixing providers', async t => {
+  const handlers = new Map()
+  const register = (id, callback) => { handlers.set(id, callback); return () => handlers.delete(id) }
+  let revision = 1
+  const provider = 'external:go-test'
+  const synthesize = t.mock.fn(async request => {
+    if (request.engineRevision !== revision) throw new Error('speech-engine-changed')
+    revision = 2
+    return { data: Buffer.alloc(8) }
+  })
+  const speech = {
+    capabilities: () => ({
+      provider, formats: ['wav'], providers: [],
+      engine: { provider, revision, ready: true, maxTextLength: 8 },
+    }),
+    prepareSynthesis: options => ({ ...options, configFingerprint: 'go-test' }),
+    synthesize,
+  }
+  const off = registerDshGo({
+    dshGo: { on: register, media: register, micro: register, onCapability: () => () => {} },
+    speech, current: () => resolveTtsSettings({ maxTextLength: 8 }),
+  })
+  t.after(off)
+  const scope = { sessionId: 'test', message: 'The first sentence. The second sentence.' }
+  const [{ key }] = handlers.get('read')(scope, {})
+  await assert.rejects(handlers.get('speech')(scope, { key, signal: new AbortController().signal }), { message: 'speech-engine-changed' })
+  assert.equal(synthesize.mock.callCount(), 2)
+  for (const { arguments: [request] } of synthesize.mock.calls) {
+    assert.equal(request.provider, provider)
+    assert.equal(request.engineRevision, 1)
+    assert.equal(request.expectedConfigFingerprint, 'go-test')
+  }
+})
+
+test('the engine-selection route applies catalogued external configurations and rejects stale revisions', { timeout: 5000 }, async t => {
+  const speech = new HostSpeechService(() => resolveTtsSettings({ useExternalProvider: true }))
+  t.after(() => speech.dispose())
+  const provider = 'external:config-test'
+  let configurationId = 'first'
+  const selectConfiguration = t.mock.fn(async (id, { signal }) => { signal.throwIfAborted(); configurationId = id })
+  speech.registerProvider({
+    apiVersion: 1, id: provider, selectConfiguration, subscribe: () => () => {},
+    getSnapshot: () => ({
+      name: 'Config test', ready: true, formats: ['wav'], maxTextLength: 100, configurationId,
+      configurations: [{ id: 'first', name: 'First' }, { id: 'second', name: 'Second' }],
+    }),
+    async synthesize() { throw new Error('unexpected synthesis') },
+  })
+  const before = speech.engineState()
+  assert.equal(before.configurationSwitchable, true)
+  const origin = await serveRoutes(t, speech, registerEngineRoutes)
+  const post = payload => fetch(origin + TTS_ENGINE_SELECTION_ROUTE, {
+    method: 'POST', headers: jsonHeaders, body: JSON.stringify({ provider, engineRevision: before.revision, ...payload }),
+  })
+  for (const invalid of [{ configurationId: 'unknown' }, { configurationId: 'second', selection: { model: 'a', voice: 'b' } }]) {
+    const response = await post(invalid)
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: 'external-selection-invalid' })
+  }
+  assert.equal(selectConfiguration.mock.callCount(), 0)
+  const response = await post({ configurationId: 'second' })
+  assert.equal(response.status, 200)
+  const state = await response.json()
+  assert.equal(state.configurationId, 'second')
+  assert.ok(state.revision > before.revision)
+  const stale = await post({ configurationId: 'first' })
+  assert.equal(stale.status, 409)
+  assert.deepEqual(await stale.json(), { error: 'speech-engine-changed' })
+  assert.equal(selectConfiguration.mock.callCount(), 1)
+})

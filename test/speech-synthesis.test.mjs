@@ -112,3 +112,40 @@ test('external voice metadata is optional and configuration changes invalidate t
   await assert.rejects(speech.synthesize(request), { code: 'speech-engine-changed', status: 409 })
   assert.equal(upstreamCalls, 1)
 })
+
+test('invalid duration constraints never call the synthesis provider', async t => {
+  const { speech } = createService(t, { apiKey: 'sk-duration-test' })
+  const synthesize = t.mock.fn(async () => { throw new Error('unexpected provider request') })
+  const provider = 'external:duration-test'
+  speech.registerProvider({
+    apiVersion: 1, id: provider, synthesize, subscribe: () => () => {},
+    getSnapshot: () => ({ name: 'Duration test', ready: true, formats: ['mp3', 'wav'], maxTextLength: 100 }),
+  })
+  for (const id of [provider, 'xiaomi']) {
+    const request = { provider: id, text: 'Hello.' }
+    await assert.rejects(speech.synthesize({ ...request, format: 'mp3', maxDurationMs: 100 }), { code: 'duration-unavailable', status: 400 })
+    await assert.rejects(speech.synthesize({ ...request, format: 'wav', maxDurationMs: 0 }), { code: 'invalid-duration-limit', status: 400 })
+  }
+  assert.equal(synthesize.mock.callCount(), 0)
+})
+
+test('audio cache isolates metadata and samples from callers on both miss and hit', async t => {
+  const { speech } = createService(t)
+  const sample = Buffer.from('ID3cache-test')
+  const synthesize = t.mock.fn(async () => ({ data: sample, format: 'mp3' }))
+  const provider = 'external:cache-test'
+  speech.registerProvider({
+    apiVersion: 1, id: provider, synthesize, subscribe: () => () => {},
+    getSnapshot: () => ({ name: 'Cache test', ready: true, formats: ['mp3', 'wav'], maxTextLength: 100 }),
+  })
+  const request = { provider, text: 'Hello.', format: 'mp3' }
+  for (let i = 0; i < 2; i++) {
+    const audio = await speech.synthesize(request)
+    assert.deepEqual(audio.data, sample)
+    assert.equal(audio.text, request.text)
+    audio.data.fill(0)
+    audio.text = 'Changed by caller'
+  }
+  assert.deepEqual((await speech.synthesize(request)).data, sample)
+  assert.equal(synthesize.mock.callCount(), 1)
+})

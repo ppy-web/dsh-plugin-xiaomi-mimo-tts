@@ -19,7 +19,8 @@ export class AudioCache {
   get bytes(): number { return this.totalBytes }
   get(key: string): SpeechAudio | undefined {
     const entry = this.entries.get(key); if (!entry) return undefined; if (Date.now() > entry.expiresAt) { this.entries.delete(key); this.totalBytes -= entry.bytes; return undefined }
-    this.entries.delete(key); this.entries.set(key, entry); return entry.audio
+    this.entries.delete(key); this.entries.set(key, entry)
+    return { ...entry.audio, data: Buffer.from(entry.audio.data) }
   }
   set(key: string, audio: SpeechAudio): void {
     const bytes = audio.data.byteLength; if (bytes <= 0 || bytes > this.maxEntryBytes || bytes > this.maxBytes) return; const existing = this.entries.get(key)
@@ -28,7 +29,7 @@ export class AudioCache {
       const oldestKey = this.entries.keys().next().value; if (oldestKey === undefined) break; const oldest = this.entries.get(oldestKey)!; this.entries.delete(oldestKey)
       this.totalBytes -= oldest.bytes
     }
-    this.entries.set(key, { audio, bytes, expiresAt: Date.now() + this.ttlMs }); this.totalBytes += bytes
+    this.entries.set(key, { audio: { ...audio, data: Buffer.from(audio.data) }, bytes, expiresAt: Date.now() + this.ttlMs }); this.totalBytes += bytes
   }
   clear(): void { this.entries.clear(); this.totalBytes = 0 }
 }

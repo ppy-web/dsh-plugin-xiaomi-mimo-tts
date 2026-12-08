@@ -337,6 +337,7 @@ ctx.effect(() => ctx.speechSynthesis.registerProvider(adapter, { activate: false
 | `subscribe(listener)` | 配置、就绪状态或能力变化时通知监听者，返回注销函数；每次通知使主插件推进状态版本并取消旧任务。 |
 | `synthesize({ text, format, signal })` | 返回 `Promise<{ data: Uint8Array, format: 'wav' \| 'mp3' }>`。每次请求固定本次配置；响应必须符合请求格式。 |
 | `streamPcm?({ text, signal })` | 可选 `AsyncIterable<Uint8Array>`，仅输出 24 kHz 单声道有符号小端 PCM16，不带 WAV 头。不实现时使用完整音频分段播放。 |
+| `selectConfiguration?(configurationId, { signal })` | 可选。按已声明的配置 ID 切换，并使 `getSnapshot()` 在方法完成时返回新的 `configurationId`。 |
 
 `formats` 必须包含 `wav`，可额外包含 `mp3`。WAV 必须是有效的未压缩 PCM，允许有效采样率及 8/16/24/32 位采样。SILK 由本插件基于 WAV 转换，外部插件无需实现。默认合成有 MP3 则使用 MP3，否则使用 WAV；显式请求不支持的格式返回 `audio-format-unsupported`。
 
@@ -413,6 +414,6 @@ async function configure(selection: ExternalSpeechSelection, { signal }: { signa
 
 宿主配置 `acceptExternalProviders` 默认 `true`，对应「导播台 → 语音服务商 → 外部供应商」。保存为 `false` 后，已注册的外部适配器仍保留注册和配置，但不参与默认合成、显式外部请求、能力查询或浏览器引擎状态；正在运行的外部任务取消，恢复内置供应商。重新开启后直接使用现有注册，无需适配器重载。
 
-多供应商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项；具体配置由适配器页面切换。`engineState().external` 和 `capabilities().providers` 在选择内置供应商时仍暴露已接入的外部引擎和目录。录音棚角色可提供 `configurationId`，防止切换外部配置后误发到其他供应商。外部模型、音色、指令可通过音色工坊设置保存；不支持通过引擎选择接口切换适配器配置。
+多供应商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项。`engineState().external` 和 `capabilities().providers` 在选择内置供应商时仍暴露已接入的外部引擎和目录。录音棚角色可提供 `configurationId`，防止切换外部配置后误发到其他供应商。外部模型、音色、指令可通过音色工坊设置保存。
 
-切换复用 `configureProvider({ provider, engineRevision, configurationId, signal? })` 与同源 `POST /plugins/xiaomi-mimo-tts/engine-selection`；JSON 为 `{ provider, engineRevision, configurationId }`，不能同时提供 `selection`。原有同源校验、过期版本拒绝、超时和取消规则保持生效。
+实现 `selectConfiguration` 且提供配置目录的适配器会显示 `configurationSwitchable: true`。宿主插件可调用 `configureProvider({ provider, engineRevision, configurationId, signal? })`，浏览器可通过同源 `POST /plugins/xiaomi-mimo-tts/engine-selection` 发送 `{ provider, engineRevision, configurationId }`。每次请求只能提供 `configurationId` 或 `selection` 其中一项。切换后响应包含新的引擎状态，旧版本请求返回 `speech-engine-changed`，未知配置 ID 返回 `external-selection-invalid`。适配器完成切换但快照与请求不符时返回 `external-configuration-failed`。

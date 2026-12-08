@@ -19,6 +19,7 @@ import type { SynthesisRuntime } from './complete-synthesis.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
 function responseError(res: ServerResponse, error: unknown, settings: ResolvedTtsSettings, provider: SpeechProviderId = settings.provider): void {
   if (res.destroyed || res.writableEnded) return
+  if (res.headersSent && res.getHeader('content-type') === 'application/octet-stream') { res.destroy(); return }
   const detail = error instanceof CompleteAudioResponseError ? { error: error.code, message: error.code } : safeProviderError(error, [settings.apiKey, settings.doubaoApiKey, settings.fishApiKey, settings.breezeApiKey])
   if (res.headersSent) { res.end(`data: ${JSON.stringify({ error: detail.message })}\n\n`) } else json(res, error instanceof TtsProviderError ? error.status : 502, { ...detail, provider })
 }
@@ -101,7 +102,15 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               if (!wantsBinaryPcm) forward('data: [DONE]\n\n')
             } else {
               const upstream = await streamXiaomi(settings, text, controller.signal); begin(); const reader = upstream.body!.getReader(); let completed = false
-              try { while (!controller.signal.aborted) { const chunk = await reader.read(); if (chunk.done) { completed = true; break } forward(chunk.value) } } finally { if (!completed) cancelResponseBody(reader); reader.releaseLock() }
+              try {
+                for (;;) {
+                  controller.signal.throwIfAborted()
+                  const chunk = await reader.read()
+                  controller.signal.throwIfAborted()
+                  if (chunk.done) { completed = true; break }
+                  forward(chunk.value)
+                }
+              } finally { if (!completed) cancelResponseBody(reader); reader.releaseLock() }
             }
           }
           if (!res.destroyed) res.end()

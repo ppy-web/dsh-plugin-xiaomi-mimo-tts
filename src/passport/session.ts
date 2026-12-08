@@ -18,7 +18,10 @@ export class PassportSessionStore {
   }
   async load(): Promise<SessionIdentity | undefined> {
     let text: string; try { text = await readFile(this.path, 'utf8') } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error }
-    const value = JSON.parse(text) as Partial<SessionIdentity> | null
+    let value: Partial<SessionIdentity> | null
+    try { value = JSON.parse(text) as Partial<SessionIdentity> | null } catch (error) {
+      throw new Error('passport-invalid-session-state', { cause: error })
+    }
     if (!value || typeof value.sessionId !== 'string' || !/^passport-[a-f0-9-]{36}$/u.test(value.sessionId) || typeof value.preset !== 'string' || !value.preset
       || (value.revision !== undefined && (typeof value.revision !== 'string' || value.revision.length > 128))) throw new Error('passport-invalid-session-state')
     return { sessionId: value.sessionId, preset: value.preset, ...(value.revision === undefined ? {} : { revision: value.revision }) }
@@ -33,10 +36,7 @@ export class PassportSession {
   get agent() { return this.handle?.agent }
   acquire(): Promise<AgentHandle> { this.lifetime.signal.throwIfAborted(); return this.pending ??= this.open().catch(error => { this.pending = undefined; throw error }) }
   private async open(): Promise<AgentHandle> {
-    let saved: SessionIdentity | undefined
-    try { saved = await this.store.load() } catch (error) {
-      if (this.revision && error instanceof Error && (error instanceof SyntaxError || error.message === 'passport-invalid-session-state')) { saved = undefined } else { throw error }
-    }
+    const saved = await this.store.load()
     const identity = (saved?.revision ?? '') === this.revision ? saved : undefined; let preset: { id: string; broken?: string }
     try { preset = await this.ctx.agentPresets.resolve(identity?.preset || this.preset || undefined) } catch { throw new Error('passport-preset-unavailable') }
     if (preset.broken) throw new Error('passport-preset-unavailable'); if (identity && this.preset && this.preset !== preset.id) throw new Error('passport-preset-changed')

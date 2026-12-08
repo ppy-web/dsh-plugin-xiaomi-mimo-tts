@@ -66,6 +66,7 @@ export function studioLineCacheKey(line: Pick<StudioTaskLine, 'provider' | 'conf
 }
 export class StudioDiskStore {
   private directory: string; private trackedBytes: number | null = null
+  private audioChanges = Promise.resolve()
   constructor(
     private readonly preferredRoot = STUDIO_DATA_ROOT,
     readonly maxStorageBytes = STUDIO_MAX_STORAGE_BYTES,
@@ -134,7 +135,15 @@ export class StudioDiskStore {
     }
     await writeAtomicJson(this.root, this.manifestPath, payload)
   }
-  async measureStorageBytes(refresh = false): Promise<number> {
+  measureStorageBytes(refresh = false): Promise<number> {
+    return this.serializeAudio(() => this.readStorageBytes(refresh))
+  }
+  private serializeAudio<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.audioChanges.then(operation)
+    this.audioChanges = result.then(() => {}, () => { this.trackedBytes = null })
+    return result
+  }
+  private async readStorageBytes(refresh = false): Promise<number> {
     if (!refresh && this.trackedBytes !== null) return this.trackedBytes
     const [cacheBytes, outputBytes] = await Promise.all([ directoryBytes(this.cacheRoot), directoryBytes(this.outputsRoot)]); this.trackedBytes = cacheBytes + outputBytes
     return this.trackedBytes
@@ -147,39 +156,41 @@ export class StudioDiskStore {
   async readLineCache(taskId: string, index: number, key: string): Promise<Buffer | null> {
     try { return await readFile(this.lineCachePath(taskId, index, key)) } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error }
   }
-  async writeLineCache(taskId: string, index: number, key: string, wav: Buffer): Promise<void> {
-    const current = await this.measureStorageBytes(); const file = this.lineCachePath(taskId, index, key); const existingSelf = await fileSize(file)
-    if (current - existingSelf + wav.byteLength > this.maxStorageBytes) { throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507) }
-    const dir = join(this.cacheRoot, taskId); await writeAtomicFile(dir, file, wav); this.adjustTrackedBytes(wav.byteLength - existingSelf)
-    const prefix = `${String(index).padStart(4, '0')}-`; const existing = await readdir(dir); const filename = `${prefix}${key}.wav`
-    const stale = existing.filter(name => name !== filename && name.startsWith(prefix))
-    if (stale.length > 0) {
-      const removed = await Promise.all(stale.map(async name => { const target = join(dir, name); const size = await fileSize(target); await rm(target, { force: true }); return size }))
-      this.adjustTrackedBytes(-removed.reduce((sum, size) => sum + size, 0))
-    }
+  writeLineCache(taskId: string, index: number, key: string, wav: Buffer): Promise<void> {
+    return this.serializeAudio(async () => {
+      const current = await this.readStorageBytes(); const file = this.lineCachePath(taskId, index, key); const existingSelf = await fileSize(file)
+      if (current - existingSelf + wav.byteLength > this.maxStorageBytes) { throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507) }
+      const dir = join(this.cacheRoot, taskId); await writeAtomicFile(dir, file, wav); this.adjustTrackedBytes(wav.byteLength - existingSelf)
+      const prefix = `${String(index).padStart(4, '0')}-`; const existing = await readdir(dir); const filename = `${prefix}${key}.wav`
+      for (const name of existing.filter(name => name !== filename && name.startsWith(prefix))) await this.removeAudioFile(join(dir, name))
+    })
   }
-  async clearLineCache(taskId: string, index?: number): Promise<void> {
-    assertSafeId(taskId); const dir = join(this.cacheRoot, taskId)
-    if (index === undefined) {
-      const removed = this.trackedBytes !== null ? await directoryBytes(dir) : 0; await rm(dir, { recursive: true, force: true }); this.adjustTrackedBytes(-removed); return
-    }
-    const prefix = `${String(index).padStart(4, '0')}-`; const existing = await readdir(dir).catch(error => { if (notFound(error)) return []; throw error })
-    const matches = existing.filter(name => name.startsWith(prefix)); if (matches.length === 0) return
-    const removed = await Promise.all(matches.map(async name => {
-      const target = join(dir, name); const size = this.trackedBytes !== null ? await fileSize(target) : 0; await rm(target, { force: true }); return size
-    }))
-    this.adjustTrackedBytes(-removed.reduce((sum, size) => sum + size, 0))
+  clearLineCache(taskId: string, index?: number): Promise<void> {
+    return this.serializeAudio(async () => {
+      assertSafeId(taskId); const dir = join(this.cacheRoot, taskId)
+      if (index === undefined) {
+        const removed = this.trackedBytes !== null ? await directoryBytes(dir) : 0; await rm(dir, { recursive: true, force: true }); this.adjustTrackedBytes(-removed); return
+      }
+      const prefix = `${String(index).padStart(4, '0')}-`; const existing = await readdir(dir).catch(error => { if (notFound(error)) return []; throw error })
+      for (const name of existing.filter(name => name.startsWith(prefix))) await this.removeAudioFile(join(dir, name))
+    })
   }
-  async writeTaskOutput(taskId: string, wav: Buffer): Promise<string> {
-    assertSafeId(taskId); const cacheDir = join(this.cacheRoot, taskId); const outPath = this.outputPath(taskId)
-    const [totalBytes, taskCacheBytes, existingOutput] = await Promise.all([ this.measureStorageBytes(), directoryBytes(cacheDir), fileSize(outPath)])
-    if (Math.max(0, totalBytes - taskCacheBytes - existingOutput) + wav.byteLength > this.maxStorageBytes) {
-      throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507)
-    }
-    await writeAtomicFile(this.outputsRoot, outPath, wav); this.adjustTrackedBytes(wav.byteLength - existingOutput); return outPath
+  writeTaskOutput(taskId: string, wav: Buffer): Promise<string> {
+    return this.serializeAudio(async () => {
+      assertSafeId(taskId); const cacheDir = join(this.cacheRoot, taskId); const outPath = this.outputPath(taskId)
+      const totalBytes = await this.readStorageBytes()
+      const [taskCacheBytes, existingOutput] = await Promise.all([directoryBytes(cacheDir), fileSize(outPath)])
+      if (Math.max(0, totalBytes - taskCacheBytes - existingOutput) + wav.byteLength > this.maxStorageBytes) {
+        throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507)
+      }
+      await writeAtomicFile(this.outputsRoot, outPath, wav); this.adjustTrackedBytes(wav.byteLength - existingOutput); return outPath
+    })
   }
-  async removeTaskOutput(taskId: string): Promise<void> {
-    const outPath = this.outputPath(taskId); const size = this.trackedBytes !== null ? await fileSize(outPath) : 0; await rm(outPath, { force: true }); this.adjustTrackedBytes(-size)
+  removeTaskOutput(taskId: string): Promise<void> {
+    return this.serializeAudio(() => this.removeAudioFile(this.outputPath(taskId)))
+  }
+  private async removeAudioFile(path: string): Promise<void> {
+    const size = this.trackedBytes !== null ? await fileSize(path) : 0; await rm(path, { force: true }); this.adjustTrackedBytes(-size)
   }
   async deleteTaskFiles(taskId: string): Promise<void> { assertSafeId(taskId); await Promise.all([ this.clearLineCache(taskId), this.removeTaskOutput(taskId)]) }
 }
