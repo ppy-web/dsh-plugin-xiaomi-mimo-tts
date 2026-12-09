@@ -40,6 +40,43 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   for (const dispose of disposers) dispose()
 })
 
+test('director mode delivers the current Studio constraints in its runtime instructions', async () => {
+  const { Config, apply } = await loadLib('index.js')
+  const { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT } = await loadLib('shared.js')
+  const sections = new Map()
+  const disposers = []
+  const ctx = {
+    on: () => () => {},
+    inject: (services, setup) => {
+      if (services.includes('commands')) setup(ctx)
+    },
+    effect: fn => disposers.push(fn()),
+    get: () => undefined,
+    tools: { include: () => () => {} },
+    commands: { register: () => () => {} },
+    systemPrompt: { section: section => sections.set(section.name, section.text) },
+    webServer: { register: () => () => {} },
+  }
+  const session = {
+    snapshotEvents: () => [
+      { type: 'command/run', data: { name: 'director', commandId: 'test' } },
+      { type: 'command/done', data: { kind: 'success', commandId: 'test' } },
+    ],
+  }
+  try {
+    apply(ctx, Config({}))
+    const policy = sections.get('studio-director:policy')
+    assert.equal(policy({ session: { snapshotEvents: () => [] } }), '')
+    const prompt = policy({ session })
+    assert.ok(prompt.includes(STUDIO_DEFAULT_PAUSE_MS + 'ms'))
+    assert.ok(prompt.includes(STUDIO_MAX_LINE_CHARACTERS + ' 字'))
+    assert.ok(prompt.includes(STUDIO_MAX_LINES_PER_SCRIPT + ' 句'))
+    assert.doesNotMatch(prompt, /\{\{\w+\}\}/u)
+  } finally {
+    for (const dispose of disposers) if (typeof dispose === 'function') dispose()
+  }
+})
+
 test('applyTtsReadScope concise mode strips fenced code and tables while keeping prose', async () => {
   const { applyTtsReadScope } = await loadLib('shared.js')
   const md = [

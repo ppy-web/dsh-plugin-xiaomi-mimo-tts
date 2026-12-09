@@ -10,6 +10,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { STUDIO_DIRECTOR_COMMAND_NAME, STUDIO_DIRECTOR_SLASH_COMMAND } from '../constants.js'
 import { STUDIO_TOOL_NAMES, registerStudioTools } from '../studio-agent.js'
+import { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT } from '../types/studio.js'
 import { TtsProviderError } from './provider-error.js'
 import type { HostSpeechStudioService } from './studio-service.js'
 interface DirectorSessionState { active: boolean; entered: boolean }
@@ -40,8 +41,15 @@ function packageRoot(): string {
   try { return dirname(fileURLToPath(import.meta.resolve('dsh-xiaomi-tts/package.json'))) } catch { return resolve(dirname(fileURLToPath(import.meta.url)), '..', '..') }
 }
 export function loadStudioDirectorPrompt(root = packageRoot()): string {
-  if (root === packageRoot() && cachedDirectorPrompt !== null) return cachedDirectorPrompt; const raw = readFileSync(resolve(root, 'skills', 'studio-director', 'SKILL.md'), 'utf8')
-  const prompt = raw.replace(/^---[\s\S]*?---\s*/u, '').trim(); if (root === packageRoot()) cachedDirectorPrompt = prompt; return prompt
+  const cacheable = root === packageRoot()
+  if (cacheable && cachedDirectorPrompt !== null) return cachedDirectorPrompt
+  const raw = readFileSync(resolve(root, 'skills', 'studio-director', 'SKILL.md'), 'utf8')
+  const prompt = raw.replace(/^---[\s\S]*?---\s*/u, '').trim()
+    .replaceAll('{{defaultPauseMs}}', String(STUDIO_DEFAULT_PAUSE_MS))
+    .replaceAll('{{maxLineCharacters}}', String(STUDIO_MAX_LINE_CHARACTERS))
+    .replaceAll('{{maxLinesPerScript}}', String(STUDIO_MAX_LINES_PER_SCRIPT))
+  if (cacheable) cachedDirectorPrompt = prompt
+  return prompt
 }
 function sessionFromPromptContext(context: PromptAssembleContext | undefined): Session | undefined { return context?.agent?.session ?? context?.session }
 function replayDirectorState(session: Session): DirectorSessionState {

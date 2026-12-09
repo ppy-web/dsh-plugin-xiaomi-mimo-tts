@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { StudioLineInput, StudioRoleInput, StudioRoleProvider } from './host-api.js'
-import { STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT } from './shared.js'
+import { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT, STUDIO_MAX_PAUSE_MS } from './types/studio.js'
 import { findMatchingStudioRole } from './text/studio-script-parser.js'
 import { TtsProviderError } from './host/provider-error.js'
 import type { HostSpeechStudioService } from './host/studio-service.js'
@@ -82,7 +82,7 @@ export function registerStudioTools(
               id: { type: 'string' }, roleId: { type: 'string', description: 'Existing Studio role ID.' },
               text: { type: 'string', description: `Spoken dialogue (1..${STUDIO_MAX_LINE_CHARACTERS} chars).` },
               speechInstruction: { type: 'string', description: 'Optional per-line delivery override.' },
-              pauseAfterMs: { type: 'integer', minimum: 0, maximum: 5000, description: 'Silence after this line in ms (default 400).' },
+              pauseAfterMs: { type: 'integer', minimum: 0, maximum: STUDIO_MAX_PAUSE_MS, description: `Silence after this line in ms (default ${STUDIO_DEFAULT_PAUSE_MS}).` },
             },
             required: ['roleId', 'text'], additionalProperties: false,
           },
