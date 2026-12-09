@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { RUN_CODE_NAME, type ToolStep } from '@deepseek-ai/dsh-tools'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
-import type { SpeechDeliveryResult, SpeechRequest } from '../host-api.js'
+import type { SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest } from '../host-api.js'
 import { observeSpeech, qqSpeechPolicy, registerSpeak, speechOwner } from '../speech-agent.js'
 import { abortable } from './abortable.js'
 import type { QqIdentityReader } from './qqbot-identity.js'
@@ -15,6 +15,8 @@ import { QqVoices, type QqVoiceInput } from './qqbot-voices.js'
 import type { QqLastTurnStatus, QqToolStatus } from '../types/qqbot-status.js'
 interface QqbotSpeech {
   admitted(agent: Agent, turn?: number): boolean; visible(agent: Agent): boolean; voicePrompt(agent: Agent, toolStep?: ToolStep): string; lastTurn(): QqLastTurnStatus | null
+  isQqTurn(agent: Agent): boolean
+  qqTurnValidator(agent: Agent): SpeechDeliveryContext['validateRoute']
   say(agent: Agent, request: SpeechRequest): Promise<SpeechDeliveryResult>
 }
 declare module '@deepseek-ai/cordis' {
@@ -72,9 +74,22 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     },
   })
   ctx.tools.include(voiceRegistry)
-  const visible = (agent: Agent): boolean => {
+  const verifiedInput = (agent: Agent) => {
     const claimed = input.get(agent)
-    return !!claimed?.candidate && !!claimed.verifiedKey && agent.session.header.origin !== 'subagent' && ctx.agents.get(agent.id) === agent && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
+    if (claimed?.candidate && claimed.verifiedKey && agent.session.header.origin !== 'subagent' && ctx.agents.get(agent.id) === agent) return claimed
+  }
+  const visible = (agent: Agent): boolean => !!verifiedInput(agent) && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
+  const qqTurnValidator = (agent: Agent): SpeechDeliveryContext['validateRoute'] => {
+    const claimed = verifiedInput(agent)
+    if (!claimed) return undefined
+    const key = claimed.verifiedKey
+    return async signal => {
+      const route = await identity.inspect(agent.id, signal)
+      signal.throwIfAborted()
+      if (verifiedInput(agent) !== claimed || claimed.verifiedKey !== key || route.kind !== 'qqbot' || route.identity.key !== key) {
+        throw new TtsProviderError('qqbot-identity-unavailable', 'The QQ conversation or turn has changed.', 409)
+      }
+    }
   }
   const syncSpeak = (agent: Agent): void => { speakRegistry?.set(agent, visible(agent) ? ['speak'] : []); voiceRegistry.set(agent, visible(agent) ? ['qqbot_voice'] : []) }
   const voicePrompt = (agent: Agent, toolStep?: ToolStep): string => {
@@ -86,7 +101,10 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     return '当前 QQ 会话可选音色（仅包含已启用且可用的声音）：' + JSON.stringify(voices.catalog())
       + '\n用户明确指定声音时，在 speak 或最终回复之前调用 qqbot_voice 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。'
   }
-  ctx.provide('qqbotSpeech', { admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, lastTurn: () => lastTurn, say })
+  ctx.provide('qqbotSpeech', {
+    admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, lastTurn: () => lastTurn,
+    isQqTurn: agent => !!verifiedInput(agent), qqTurnValidator, say,
+  })
   ctx.on('agent/inbox/claimed', ({ agent, turn, message }) => {
     const candidate = recordInput(agent, turn, message); syncSpeak(agent); if (candidate && !session.admitted(agent)) { void admit(agent, lifecycle.signal) }
   }, { global: true })

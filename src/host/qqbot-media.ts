@@ -14,7 +14,7 @@ import { DEFAULT_WHALE_SETTINGS, type WhalePersona } from '../types/whale.js'
 import { buildWhalePersona, whalePackageRoot, type WhaleMeme } from './whale-persona.js'
 import { QQBOT_FILE_TOOL, trackQqbotDelivery } from './qqbot-delivery-signal.js'
 import { resolveQqbotHome } from './qqbot-identity.js'
-export const QQBOT_MEDIA_ROOT = join(resolveQqbotHome(), 'media')
+export function resolveQqbotMediaRoot(): string { return join(resolveQqbotHome(), 'media') }
 export { loadWhaleMemes } from './whale-persona.js'
 export function qqbotSendTool(ctx: Context, agent: Agent) { return ctx.tools.get(QQBOT_FILE_TOOL, agent) ?? ctx.tools.get(RUN_CODE_NAME, agent) }
 declare module '@deepseek-ai/cordis' {
@@ -50,13 +50,13 @@ export async function sendQqbotFile(ctx: Context, path: string, context: SpeechD
   }
   ctx.logger.debug(`dsh-xiaomi-tts: QQ file delivery sent agent=${agent.id} target=${delivery.target ?? 'unknown'}`); return delivery
 }
-export async function sendWhaleMeme(ctx: Context, meme: WhaleMeme, context: SpeechDeliveryContext, directory = QQBOT_MEDIA_ROOT): Promise<SpeechDeliveryResult> {
+export async function sendWhaleMeme(ctx: Context, meme: WhaleMeme, context: SpeechDeliveryContext, directory = resolveQqbotMediaRoot()): Promise<SpeechDeliveryResult> {
   context.signal.throwIfAborted(); if (!qqbotSendTool(ctx, context.agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending memes.', 409)
   const data = await readFile(meme.path); context.signal.throwIfAborted(); await mkdir(directory, { recursive: true }); const path = join(directory, `dsh-meme-${randomUUID()}.webp`)
   await writeFile(path, data, { flag: 'wx', mode: 0o600 })
   try { context.signal.throwIfAborted(); return await sendQqbotFile(ctx, path, context) } finally { await rm(path, { force: true }).catch(() => { ctx.logger.warn('QQ meme artifact cleanup failed.') }) }
 }
-export async function cleanupQqbotMemes(directory = QQBOT_MEDIA_ROOT, now = Date.now()): Promise<void> {
+export async function cleanupQqbotMemes(directory = resolveQqbotMediaRoot(), now = Date.now()): Promise<void> {
   const entries = await readdir(directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error })
   await Promise.all(entries.filter(entry => entry.isFile() && /^dsh-meme-[a-f0-9-]+\.webp$/u.test(entry.name)).map(async entry => {
     const path = join(directory, entry.name)

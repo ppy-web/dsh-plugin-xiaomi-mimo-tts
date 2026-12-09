@@ -192,3 +192,96 @@ test('the engine-selection route applies catalogued external configurations and 
   assert.deepEqual(await stale.json(), { error: 'speech-engine-changed' })
   assert.equal(selectConfiguration.mock.callCount(), 1)
 })
+
+
+test('QQBot data directory uses the same absolute-path rules as QQBot 0.5.6', async () => {
+  const { resolveQqbotHome } = await import('../src/host/qqbot-identity.ts')
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-qq-dir-test-'))
+  const custom = join(dir.path, 'qqbot-data ')
+  assert.equal(resolveQqbotHome('', dir.path), join(dir.path, '.dsh-qqbot'))
+  assert.equal(resolveQqbotHome('  ', dir.path), join(dir.path, '.dsh-qqbot'))
+  assert.equal(resolveQqbotHome(custom, dir.path), custom)
+  assert.throws(() => resolveQqbotHome('relative-path', dir.path), /QQBOT_DATA_DIR must be an absolute path/)
+})
+
+test('QQ memes are offered only to verified QQ turns and reject stale send routes', async t => {
+  const { QqIdentityReader } = await import('../src/host/qqbot-identity.ts')
+  const { registerQqbotSpeech } = await import('../src/host/qqbot-speech.ts')
+  const { registerQqbotMemeTool } = await import('../src/qqbot-agent.ts')
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-qq-meme-test-'))
+  const identity = new QqIdentityReader(join(dir.path, 'model-prefs.json'))
+  const agent = { id: 'private-session', session: { id: 'private-session', header: {} } }
+  const setPeer = key => writeFile(identity.path, JSON.stringify({ sessionIds: { [key]: agent.id } }))
+  const peer = 'qqbot:test:c2c:peer'
+  await setPeer(peer)
+
+  const toolName = 'qqbot_send_meme'
+  let enabled = true
+  const listeners = new Map()
+  const services = new Map()
+  const registries = []
+  const disposers = []
+  t.after(async () => { for (const dispose of disposers.reverse()) await dispose() })
+  const ctx = {
+    agents: new Map([[agent.id, agent]]),
+    logger: { debug() {}, warn() {} },
+    speechSynthesis: { hasDelivery: () => false },
+    qqbotSettings: { current: () => ({ memes: { enabled } }) },
+    qqbotMemes: [{ id: '1', label: '测试表情', path: join(dir.path, 'unused.webp') }],
+    tools: {
+      get: (name, scope) => registries.map(registry => registry.get(name, scope)).find(Boolean),
+      include: registry => registries.push(registry),
+    },
+    get: name => services.get(name),
+    provide: (name, service) => services.set(name, service),
+    effect: callback => disposers.push(callback()),
+    inject() {},
+    on(name, callback) { listeners.set(name, [...(listeners.get(name) ?? []), callback]) },
+  }
+  registerQqbotSpeech(ctx, identity)
+  registerQqbotMemeTool(ctx)
+  const bridge = services.get('qqbotSpeech')
+  const memeRegistry = registries.at(-1)
+  const tool = memeRegistry.get(toolName)
+  const signal = new AbortController().signal
+  let seq = 0
+  const emit = (name, ...args) => { for (const listener of listeners.get(name) ?? []) listener(...args) }
+  const event = (type, turn) => emit('session/event', agent.session, { type, seq: ++seq, data: { turn, reason: { kind: 'completed' } } })
+  const claim = (turn, source) => emit('agent/inbox/claimed', { agent, turn, message: { source } })
+  const assertHidden = () => {
+    assert.equal(memeRegistry.get(toolName, agent), undefined)
+    assert.deepEqual(memeRegistry.getAll(agent), [])
+    return assert.rejects(tool.execute({ meme: '1' }, { agent, signal }), { code: 'qqbot-agent-required' })
+  }
+
+  event('turn/start', 1)
+  claim(1, { kind: 'user', rpcId: 'desktop' })
+  await assertHidden()
+  claim(1, { kind: 'user' })
+  assert.equal(memeRegistry.get(toolName, agent), tool)
+  assert.deepEqual(memeRegistry.getAll(agent), [tool])
+  assert.equal(memeRegistry.get(toolName, {}), undefined)
+  const validate = bridge.qqTurnValidator(agent)
+  await validate(signal)
+
+  enabled = false
+  assert.equal(memeRegistry.get(toolName, agent), undefined)
+  await assert.rejects(tool.execute({ meme: '1' }, { agent, signal }), { code: 'qqbot-memes-disabled' })
+  enabled = true
+  await setPeer('qqbot:test:group:different-peer')
+  await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })
+  await setPeer(peer)
+  claim(1, { kind: 'user', rpcId: 'desktop-interjection' })
+  await assertHidden()
+  await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })
+
+  claim(1, { kind: 'user' })
+  assert.equal(memeRegistry.get(toolName, agent), tool)
+  event('turn/end', 1)
+  await assertHidden()
+  event('turn/start', 2)
+  claim(2, { kind: 'schedule' })
+  await assertHidden()
+  claim(2, { kind: 'user' })
+  await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })
+})

@@ -14,7 +14,7 @@ import type { WhaleSettings } from './types/whale.js'
 import type { SpeechDeliveryAdapter } from './host-api.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './host/speech-files.js'
 import { TtsProviderError } from './host/provider-error.js'
-import { cleanupQqbotMemes, loadWhaleMemes, QQBOT_MEDIA_ROOT, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
+import { cleanupQqbotMemes, loadWhaleMemes, resolveQqbotMediaRoot, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
 import { QQ_PRESET_ID, registerQqbotSpeech } from './host/qqbot-speech.js'
 export { QqCompanion } from './host/qqbot-companion.js'
 export { QqMemoryStore, parseQqIdentity } from './host/qqbot-memory.js'
@@ -30,7 +30,7 @@ export type Config = WhaleConfig
 declare module '@deepseek-ai/cordis' {
   interface Context { qqbotSettings: { current(): WhaleSettings } }
 }
-export function createQqbotSpeechDelivery(ctx: Context, directory = QQBOT_MEDIA_ROOT): SpeechDeliveryAdapter {
+export function createQqbotSpeechDelivery(ctx: Context, directory = resolveQqbotMediaRoot()): SpeechDeliveryAdapter {
   return {
     id: 'qqbot', format: 'silk',
     conversation: {
@@ -49,6 +49,7 @@ export function createQqbotSpeechDelivery(ctx: Context, directory = QQBOT_MEDIA_
   }
 }
 export function apply(ctx: Context, config: Config): void {
+  const mediaRoot = resolveQqbotMediaRoot()
   ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'speech-delivery-qqbot: custom settings page') })
   const current = () => readWhaleConfig(config); ctx.provide('qqbotSettings', { current }); const companion = createQqCompanion(ctx, current); ctx.provide('qqbotCompanion', companion)
   ctx.effect(() => () => companion.dispose()); const admin = new QqMemoryAdmin(companion.store, companion.identity); ctx.provide('qqbotMemoryAdmin', admin)
@@ -70,7 +71,7 @@ export function apply(ctx: Context, config: Config): void {
       },
     }), 'dsh-xiaomi-tts: QQ memory route')
   })
-  ctx.provide('qqbotMemes', loadWhaleMemes()); ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx)))
+  ctx.provide('qqbotMemes', loadWhaleMemes()); ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx, mediaRoot)))
   ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
   ctx.plugin(AgentPreset, {
     id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘', description: '独立配置的 QQ 鲸鱼娘，支持自动语音、本地表情与隔离记忆。', order: 42,
@@ -80,7 +81,7 @@ export function apply(ctx: Context, config: Config): void {
     ],
   })
   ctx.effect(() => {
-    const clean = () => Promise.all([cleanupSpeechArtifacts(QQBOT_MEDIA_ROOT), cleanupQqbotMemes()]) .catch(() => { ctx.logger.warn('QQ media cleanup failed.') }); void clean()
+    const clean = () => Promise.all([cleanupSpeechArtifacts(mediaRoot), cleanupQqbotMemes(mediaRoot)]) .catch(() => { ctx.logger.warn('QQ media cleanup failed.') }); void clean()
     const timer = setInterval(() => { void clean() }, 60 * 60 * 1000); timer.unref(); return () => clearInterval(timer)
   })
 }

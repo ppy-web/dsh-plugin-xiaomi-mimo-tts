@@ -8,7 +8,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { parseQqIdentity, type QqIdentity } from './qqbot-memory.js'
 import { TtsProviderError } from './provider-error.js'
 export function resolveQqbotHome(dataDir = process.env.QQBOT_DATA_DIR, userHome = homedir()): string {
-  const trimmed = dataDir?.trim(); if (trimmed && isAbsolute(trimmed)) return resolve(trimmed); return join(userHome, '.dsh-qqbot')
+  if (dataDir === undefined || dataDir.trim() === '') return resolve(userHome, '.dsh-qqbot')
+  if (!isAbsolute(dataDir)) throw new Error('QQBOT_DATA_DIR must be an absolute path')
+  return resolve(dataDir)
 }
 export function qqCompanionNamespace(ctx: Context, owner?: string): string {
   const loader = ctx.get('loader'); return `${loader?.config.baseUrl ?? resolve(process.cwd())}\n${owner ?? loader?.locate(ctx.fiber) ?? 'speech-delivery-qqbot'}`

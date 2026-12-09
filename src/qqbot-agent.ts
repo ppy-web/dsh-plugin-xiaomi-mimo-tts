@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { scopeOf } from '@deepseek-ai/dsh-scope'
-import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
+import { scopeOf, type ScopeKey } from '@deepseek-ai/dsh-scope'
+import { AgentToolRegistry, NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import { isQqbotDelivery } from './host/qqbot-delivery-signal.js'
 import { sendWhaleMeme } from './host/qqbot-media.js'
@@ -21,9 +21,15 @@ export function apply(ctx: Context): void {
 }
 function registerQqbotFeatures(ctx: Context): void {
   const persona = cachedWhalePersona(() => ctx.qqbotSettings.current())
+  const personaWithoutMemes = cachedWhalePersona(() => ({ ...ctx.qqbotSettings.current(), memes: { enabled: false } }))
   ctx.systemPrompt.section({
     name: 'deployment:persona-prefix', order: ctx.systemPrompt.getSectionOrder?.('DEPLOYMENT_PERSONA_PREFIX') ?? 0, complete: true, interpolate: false,
-    text: ({ agent, toolStep }) => { const voices = agent ? ctx.get('qqbotSpeech')?.voicePrompt(agent, toolStep) : ''; return voices ? `${persona()}\n\n${voices}` : persona() },
+    text: ({ agent, toolStep }) => {
+      const bridge = ctx.get('qqbotSpeech')
+      const text = agent && !bridge?.isQqTurn(agent) ? personaWithoutMemes() : persona()
+      const voices = agent ? bridge?.voicePrompt(agent, toolStep) : ''
+      return voices ? `${text}\n\n${voices}` : text
+    },
   })
   ctx.systemPrompt.context({ name: 'xiaomi:qqbot-voice-catalog', order: 311, required: true, interpolate: false, text: '' })
   ctx.systemPrompt.context({ name: 'xiaomi:qqbot-memory', order: 300, required: true, interpolate: false, text: ({ agent }) => agent ? ctx.qqbotCompanion.context(agent) : '' })
@@ -85,28 +91,28 @@ export function registerQqbotCompanionTools(ctx: Context): void {
 }
 export function registerQqbotMemeTool(ctx: Context, options: { directory?: string } = {}): void {
   const memes = ctx.qqbotMemes; if (!memes.length) return; const enabled = () => ctx.qqbotSettings.current().memes?.enabled !== false; const lifetime = new AbortController()
-  const pending = new Set<Promise<unknown>>(); ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) }); const registry = new AgentToolRegistry()
+  const pending = new Set<Promise<unknown>>(); ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) }); const registry = new NativeToolRegistry()
   registry.register({
-    name: 'qqbot_send_meme', description: 'Send one bundled Whale Girl reaction image to the current QQ conversation using its catalog ID.',
+    name: 'qqbot_send_meme', description: 'Send one bundled Whale Girl reaction image in a turn prompted from QQ using its catalog ID.',
     parameters: { type: 'object', properties: { meme: { type: 'string', enum: memes.map(meme => meme.id) } }, required: ['meme'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { adapter: { type: 'string' }, meme: { type: 'string' }, messageId: { type: 'string' }, target: { type: 'string' } }, required: ['adapter', 'meme'], additionalProperties: false },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      if (!exec.agent || exec.agent.session?.header?.origin === 'subagent') { throw new TtsProviderError('qqbot-agent-required', 'Send memes from a QQ agent conversation.', 400) }
+      const agent = exec.agent
+      const validateRoute = agent && ctx.get('qqbotSpeech')?.qqTurnValidator(agent)
+      if (!agent || !validateRoute) throw new TtsProviderError('qqbot-agent-required', 'Send memes in a turn prompted from QQ.', 400)
       if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ Whale Girl memes are disabled in settings.', 409)
-      if (exec.agent.session && ctx.qqbotCompanion?.identity) {
-        const route = await ctx.qqbotCompanion.identity.inspect(exec.agent.id, exec.signal)
-        if (route.kind !== 'qqbot') throw new TtsProviderError('qqbot-agent-required', 'Send memes from a QQ agent conversation.', 400)
-      }
       const meme = memes.find(entry => entry.id === (args as { meme?: unknown } | null)?.meme)
       if (!meme) throw new TtsProviderError('qqbot-meme-unavailable', 'Choose an available meme from the catalog.', 400); const signal = AbortSignal.any([exec.signal, lifetime.signal])
-      const task = sendWhaleMeme(ctx, meme, { agent: exec.agent, signal }, options.directory) .then(result => ({ ...result, meme: meme.id })); pending.add(task)
+      const task = sendWhaleMeme(ctx, meme, { agent, signal, validateRoute }, options.directory).then(result => ({ ...result, meme: meme.id })); pending.add(task)
       const done = () => { pending.delete(task) }; void task.then(done, done); return task
     },
   })
-  ctx.tools.include(registry); const sync = (agent: Agent): void => { registry.set(agent, enabled() ? ['qqbot_send_meme'] : []) }; const scoped = scopeOf(ctx) as Agent | undefined
-  if (scoped) sync(scoped); for (const agent of ctx.get('agents')?.list?.() ?? []) sync(agent); ctx.on('agent/created', ({ agent }) => { sync(agent) })
-  ctx.on('agent/inbox/claimed', ({ agent }) => { sync(agent) }); ctx.on('agent/pre-step', async ({ agent }, next) => { sync(agent); return next() })
+  const visible = (scope?: ScopeKey): boolean => scope === undefined || (enabled() && ctx.get('qqbotSpeech')?.isQqTurn(scope as Agent) === true)
+  ctx.tools.include({
+    get: (name, scope) => visible(scope) ? registry.get(name, scope) : undefined,
+    getAll: scope => visible(scope) ? registry.getAll(scope) : [],
+  })
 }
