@@ -22,9 +22,6 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
 }
-.xmimo-tts-experimental-tag.xmimo-tts-experimental-tag { height: 18px; padding: 0 7px; font-size: 10px; line-height: 1; }
-#xmimo-tts-local-voice-engine-moss::after, [data-plugin-detail="dsh-xiaomi-tts"] :is([data-plugin-row="speech-delivery-qqbot"], [data-plugin-row="speech-delivery-passport"]) button[aria-label] > span:first-child::after, [data-xmimo-experimental-title]::after { content: var(--xmimo-experimental-label); display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; corner-shape: round; color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, transparent); font-size: 10px; font-weight: 500; line-height: 1; white-space: nowrap; vertical-align: middle; }
-[data-plugin-detail="dsh-xiaomi-tts"] :is([data-plugin-row="speech-delivery-qqbot"], [data-plugin-row="speech-delivery-passport"]) button[aria-label] > span:first-child::after, [data-xmimo-experimental-title]::after { margin-inline-start: 6px; }
 .xmimo-tts-detail-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; color: var(--xmimo-ui-text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 @media (pointer: coarse) {
   .xmimo-tts-detail-status button { min-height: 44px; }

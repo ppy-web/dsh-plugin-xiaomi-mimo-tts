@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_MOSS_BASE_URL, mossVoiceChoices } from '../shared.js'
@@ -81,7 +81,7 @@ export function LocalVoiceModule({
       onReset={() => { resetField(activeReset); if (activeReset === 'mossVoice') resetField('mossVoiceName') }}
       suffix={<small className="xmimo-tts-hint xmimo-tts-local-voice-engine-note" style={{ fontSize: '11px' }}>{engine === 'moss' ? 'MOSS' : 'Microsoft Edge – Better'}</small>}
     /> : null}
-    {mossEnabled ? <div className="xmimo-tts-settings-segmented-wrap xmimo-tts-local-voice-tabs" hidden={hide('localEngine')} data-xmimo-select-option="true" style={{ '--xmimo-experimental-label': JSON.stringify(t('settings.experimental')) } as CSSProperties}>
+    {mossEnabled ? <div className="xmimo-tts-settings-segmented-wrap xmimo-tts-local-voice-tabs" hidden={hide('localEngine')} data-xmimo-select-option="true">
       <SegmentedControl
         id="xmimo-tts-local-voice-engine"
         value={engine}

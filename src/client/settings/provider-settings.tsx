@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiPlugLine } from '../icons.js'
 import { TTS_MOSS_LOGO_ASSET_ROUTE, TTS_PROVIDER_LOGO_ASSET_ROUTES } from '../shared.js'
 import type { OptionalTtsProvider } from '../../types/providers.js'
@@ -45,7 +45,6 @@ export function ProviderSettings({
       <span className="xmimo-tts-provider-settings-brand xmimo-tts-provider-settings-local">
         <img src={hostRoute(TTS_MOSS_LOGO_ASSET_ROUTE)} alt="" />
         <span>{t('settings.mossProvider')}</span>
-        <Tag tone="info" className="xmimo-tts-experimental-tag">{t('settings.experimental')}</Tag>
       </span>
       <Switch checked={mossEnabled} disabled={!writable} label={t('settings.mossProvider')} onChange={onMossEnabledChange} />
     </div>

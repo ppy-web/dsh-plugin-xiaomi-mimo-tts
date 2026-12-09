@@ -12,7 +12,6 @@
 .xmimo-read-scope-option > input:focus-visible + .xmimo-read-scope-card { outline: 2px solid var(--xmimo-scope-accent); outline-offset: 3px; }
 .xmimo-read-scope-option > input:disabled + .xmimo-read-scope-card { opacity: 0.55; cursor: default; }
 .xmimo-read-scope-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-.xmimo-read-scope-heading .xmimo-tts-experimental-tag { white-space: nowrap; }
 .xmimo-read-scope-radio { box-sizing: border-box; flex: none; width: 14px; height: 14px; margin-inline-start: auto; border: 1px solid var(--dsw-alias-label-secondary, #5f6875); border-radius: 50%; background: var(--xmimo-skeuo-well-bg, transparent); box-shadow: var(--xmimo-skeuo-well-shadow, none); transition: border-width 150ms cubic-bezier(.22, 1, .36, 1), border-color 150ms ease, box-shadow 150ms ease; }
 .xmimo-read-scope-option > input:checked + .xmimo-read-scope-card .xmimo-read-scope-radio { border: 4px solid var(--xmimo-scope-accent); background: var(--dsw-alias-bg-layer-1, #fff); box-shadow: 0 1px 3px color-mix(in srgb, var(--xmimo-scope-accent) 32%, transparent); }
 .xmimo-read-scope-sample { display: grid; gap: 9px; margin-block-start: auto; padding-block: 2px; }
@@ -24,9 +23,6 @@
 .xmimo-read-scope-paragraph[data-spoken="true"] > .xmimo-read-scope-skeleton-line { background: color-mix(in srgb, var(--xmimo-scope-accent) 60%, transparent); }
 .xmimo-read-scope-hint { margin: 6px 0 0; padding-inline: 2px; color: var(--dsw-alias-label-secondary, #5f6875); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
 .xmimo-voice-reading-row.xmimo-voice-reading-scope-row { flex-direction: column; align-items: stretch; gap: 6px; }
-@container (max-width: 560px) {
-  .xmimo-read-scope-heading .xmimo-tts-experimental-tag { display: none; }
-}
 @container (max-width: 420px) {
   .xmimo-read-scope-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
   .xmimo-read-scope-radio { grid-column: 2; grid-row: 1; }

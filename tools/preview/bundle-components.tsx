@@ -3,7 +3,6 @@ import pluginIcon from '../../assets/plugin-icons/avatar.webp'
 import qqbotIcon from '../../assets/plugin-icons/qqbot.webp'
 import passportIcon from '../../assets/plugin-icons/passport.webp'
 import { PersonaSettingsPreview } from './persona-settings-preview.js'
-import { ExperimentalComponentListBadge } from '../../src/client/settings/plugin-detail.js'
 import { zh, en } from '../../src/client/localization.js'
 import type { PreviewSettingsScope } from './mock-settings.js'
 
@@ -46,7 +45,6 @@ export function BundleComponents({ locale, ttsScope, readOnly = false }: { local
   ]
 
   return <section className="preview-bundle" aria-label={copy.heading} data-plugin-detail="dsh-xiaomi-tts">
-    <ExperimentalComponentListBadge label={(locale === 'zh' ? zh : en)['settings.experimental']} />
     <header className="preview-bundle-heading">
       <h2>{copy.heading}</h2>
       <span>{copy.count(components.length, components.filter((item) => item.enabled).length)}</span>
@@ -55,7 +53,7 @@ export function BundleComponents({ locale, ttsScope, readOnly = false }: { local
       {components.map((component) => <li className="preview-bundle-item" key={component.id}>
         <img src={component.icon} alt="" aria-hidden="true" />
         <div className="preview-bundle-copy">
-          <strong data-xmimo-experimental-title={['speech-delivery-qqbot', 'speech-delivery-passport'].includes(component.id) ? '' : undefined}>{component.title}</strong>
+          <strong>{component.title}</strong>
           <p>{component.description}</p>
           <code>{component.id}</code>
           <code>{component.module}</code>

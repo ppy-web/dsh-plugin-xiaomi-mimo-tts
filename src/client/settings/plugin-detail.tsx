@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AiFillGithub, LuBookOpen, LuAudioLines } from '../core-icons.js'
 import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -43,14 +43,8 @@ const STATUS_KEYS: Record<ApiKeyStatus, LocaleKey> = {
   loading: 'detail.keyLoading', missing: 'detail.keyMissing', recognized: 'detail.keyRecognized', unrecognized: 'detail.keyUnrecognized', unavailable: 'detail.keyUnavailable',
 }
 export function PluginDetailBadge(props: DetailBadgeProps): ReactElement | null {
-  if (props.subject.kind === 'row' && props.subject.pkg.name === 'dsh-xiaomi-tts' && ['dsh-xiaomi-tts/qqbot', 'dsh-xiaomi-tts/passport'].includes(props.subject.row.moduleName)) {
-    return <Tag tone="info" className="xmimo-tts-experimental-tag">{props.t('settings.experimental')}</Tag>
-  }
   if (!isTtsBundle(props)) return null
-  return <> <KeyBadge scope={props.scope} t={props.t} changes={props.changes} /> <ExperimentalComponentListBadge label={props.t('settings.experimental')} /> </>
-}
-export function ExperimentalComponentListBadge({ label }: { label: string }): ReactElement {
-  return <style>{`[data-plugin-detail="dsh-xiaomi-tts"] { --xmimo-experimental-label: ${JSON.stringify(label)}; }`}</style>
+  return <KeyBadge scope={props.scope} t={props.t} changes={props.changes} />
 }
 function KeyBadge({ scope, t, changes = IDLE_PLUGIN_CHANGES }: Omit<DetailBadgeProps, 'subject'>): ReactElement {
   const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)

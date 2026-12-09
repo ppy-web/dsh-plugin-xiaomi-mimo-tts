@@ -21,7 +21,7 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: '优点 · 情感语气自定义强', detail: '自然语言指令可以描述情绪、意图与节奏，正文还能加入轻笑、叹气等声音标签。支持使用音色库或已有的个人 Voice ID，适合对话陪伴、角色演绎和有表现力的旁白。' },
           { label: '优点 · 免费积分可体验', detail: '注册可获免费积分开始体验，每日也可在官网领取免费积分。官方 Free 方案目前标注每日可手动领取 400 积分；网页与 API 共用余额。注册赠送、领取条件和数量以账户页面为准。' },
-          { label: '限制 · 外网、积分与排队', detail: '需要外网环境，尤其是 DSH 服务端到 api.breeze.blue 的连接。合成消耗账户积分，免费方案有标准队列与并发限制；网络、排队和文本分段都会影响实际首音延迟。插件中 Breeze 仍标为实验性。' },
+          { label: '限制 · 外网、积分与排队', detail: '需要外网环境，尤其是 DSH 服务端到 api.breeze.blue 的连接。合成消耗账户积分，免费方案有标准队列与并发限制；网络、排队和文本分段都会影响实际首音延迟。' },
           { label: '限制 · 官网能力不等于插件全部支持', detail: '本插件固定使用 breeze-tts-2，不提供模型切换、音色训练或克隆上传。官网多语言模型的 51 种语言能力不代表当前插件全部可用；创建音色需在官网完成，再将 Voice ID 填回插件。' },
         ],
         links: [{ label: '去注册Breeze', href: REGISTER }, { label: 'Breeze 免费积分与方案', href: PRICING }, { label: '官方语音指令说明', href: INSTRUCTIONS }],
@@ -92,7 +92,7 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: 'Strength · Expressive control', detail: 'Natural-language instructions direct emotion, intent, and pacing. In-text audio tags add actions such as laughter or sighs. Use public voices or an existing personal Voice ID.' },
           { label: 'Strength · Free credits to start', detail: 'Register to start with free credits and claim more each day. The Free plan currently lists 400 credits to claim manually daily. Website and API share your balance; signup offers and eligibility follow your account page.' },
-          { label: 'Limit · Network, credits, and queues', detail: 'The DSH process needs access to api.breeze.blue. Generation uses credits; free accounts have a standard queue and concurrency limits. Network and segmentation affect latency. Breeze is experimental in this plugin.' },
+          { label: 'Limit · Network, credits, and queues', detail: 'The DSH process needs access to api.breeze.blue. Generation uses credits; free accounts have a standard queue and concurrency limits. Network and segmentation affect latency.' },
           { label: 'Limit · A fixed plugin model', detail: 'This plugin uses breeze-tts-2 without model switching or sample uploads. The multilingual model’s 51-language support does not apply in full here. Create voices on the website, then copy their IDs into DSH.' },
         ], links: [{ label: 'Register for Breeze', href: REGISTER }, { label: 'Free credits and plans', href: PRICING }, { label: 'Official instruction guide', href: INSTRUCTIONS }],
       },

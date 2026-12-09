@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useId } from 'react'
-import { Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_READ_SCOPES } from '../../shared.js'
 import type { TtsReadScope } from '../../shared.js'
 import type { Translate } from '../../localization.js'
@@ -25,7 +25,6 @@ export function ReadScopeCards({ value, disabled, t, hintDisplay = 'inline', onC
             <span className="xmimo-read-scope-card">
               <span className="xmimo-read-scope-heading">
                 <span id={`${id}-${scope}-title`}>{t(readScopeLabelKey(scope))}</span>
-                {scope === 'concise' ? <Tag tone="info" className="xmimo-tts-experimental-tag">{t('settings.experimental')}</Tag> : null}
                 <span className="xmimo-read-scope-radio" aria-hidden="true" />
               </span>
               <span className="xmimo-read-scope-sample" aria-hidden="true">
