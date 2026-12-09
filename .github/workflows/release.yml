@@ -50,7 +50,6 @@ jobs:
 
       - name: Run release checks
         run: |
-          pnpm run typecheck
           pnpm run release:check
           pnpm run dev:build
 

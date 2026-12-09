@@ -242,6 +242,28 @@ function matchesPackageFiles(files, target) {
   return included
 }
 
+function checkReleaseDraft(root, pkg) {
+  if (!semver.valid(pkg.version)) return []
+  const rel = 'output/release-' + pkg.version + '.md'
+  const draft = path.join(root, rel)
+  if (!existsSync(draft)) return []
+
+  const current = 'v' + pkg.version
+  const error = [rel + ': include a compare link from a previous release tag to ' + current]
+  const repository = URL.parse(String(pkg.repository?.url ?? '').replace(/^git\+/u, ''))
+  if (!repository) return error
+  const prefix = repository.pathname.replace(/(?:\.git)?\/?$/u, '') + '/compare/'
+  for (const match of readFileSync(draft, 'utf8').matchAll(/https?:\/\/[^\s<>()\]]+/gu)) {
+    const url = URL.parse(match[0])
+    if (!url || url.origin !== repository.origin || !url.pathname.startsWith(prefix)) continue
+    const refs = url.pathname.slice(prefix.length).replaceAll(/%2b/giu, '+').split('...')
+    if (refs.length !== 2) continue
+    const [previous, next] = refs
+    if (next === current && previous.startsWith('v') && semver.valid(previous) && semver.lt(previous, current)) return []
+  }
+  return error
+}
+
 export function checkPackageContracts(root) {
   const errors = []
   const pkgPath = path.join(root, 'package.json')
@@ -324,7 +346,7 @@ export function checkPackageContracts(root) {
     }
   }
 
-  return errors
+  return [...errors, ...checkReleaseDraft(root, pkg)]
 }
 
 export function checkNoCommittedSecrets(root) {

@@ -20,9 +20,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run lint
-      - run: pnpm run typecheck
-      - run: pnpm test
+      - run: pnpm run release:check
       - run: pnpm dev:build
       - run: pnpm pack --dry-run
       - name: Pack release artifact

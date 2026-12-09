@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import fs from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -207,6 +209,10 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     assert.ok(typeof dicts.zh[key] === 'string' && dicts.zh[key] !== key, `expected zh core translation for ${key}`)
     assert.ok(typeof dicts.en[key] === 'string' && dicts.en[key] !== key, `expected en core translation for ${key}`)
   }
+  for (const dict of [dicts.zh, dicts.en]) {
+    assert.match(dict['onboarding.diary'], /\S\r?\n\r?\n\S/u)
+    assert.doesNotMatch(dict['onboarding.diary'], /\\n/u)
+  }
   const bundleSettings = registeredSlots.find(entry => entry.name === 'plugins.bundle.config' && entry.key === 'dsh-xiaomi-tts')?.inject()
   assert.ok(bundleSettings, 'expected the bundle settings view to register')
   assert.equal(bundleSettings.componentSettings.qqbotScope, scopes.get('speech-delivery-qqbot'))
@@ -221,5 +227,25 @@ test('built host entrypoints import cleanly without missing symbols', async () =
   for (const entry of ['index.js', 'shared.js', 'host-api.js', 'pcm-stream.js', 'speech-host.js', 'speech-agent.js', 'studio-agent.js', 'qqbot.js', 'passport.js', 'qqbot-agent.js']) {
     const mod = await loadLib(entry)
     assert.ok(mod && typeof mod === 'object', `expected ${entry} to export an object`)
+  }
+})
+
+test('release staging uses the built version, strips dev scripts, and carries runtime prompt assets', async () => {
+  const temp = fs.mkdtempSync(path.join(tmpdir(), 'dsh-tts-pack-test-'))
+  try {
+    const staged = path.join(temp, 'package')
+    execFileSync(process.execPath, [path.join(ROOT, 'tools/scripts/pack-package.mjs'), '--out', staged])
+    const manifest = JSON.parse(fs.readFileSync(path.join(staged, 'package.json'), 'utf8'))
+    const { TTS_VERSION } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
+    assert.equal(manifest.version, TTS_VERSION)
+    assert.equal(manifest.scripts, undefined)
+    assert.equal(manifest.files.some(file => file.startsWith('.agents/')), false)
+    assert.deepEqual(fs.readFileSync(path.join(staged, 'README.md')), fs.readFileSync(path.join(ROOT, 'intro.md')))
+    assert.ok(fs.statSync(path.join(staged, 'skills/studio-director/SKILL.md')).size > 0)
+    const { buildQqbotPersona, loadWhaleMemes } = await loadLib('qqbot-agent.js')
+    assert.ok(buildQqbotPersona(staged).trim())
+    assert.ok(loadWhaleMemes(staged).length > 0)
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true })
   }
 })

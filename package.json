@@ -393,7 +393,7 @@
     "lint": "node tools/scripts/lint-repo.mjs",
     "test": "pnpm run build && node --test test/*.test.mjs",
     "profile:check": "node tools/scripts/dsh-profile-verify.mjs",
-    "release:check": "pnpm run lint && pnpm run test",
+    "release:check": "pnpm run lint && pnpm run typecheck && pnpm test",
     "prepare": "node tools/scripts/prepare-package.mjs",
     "prepack": "pnpm run build && node tools/scripts/pack-package.mjs",
     "pack:check": "node tools/scripts/pack-check.mjs"
