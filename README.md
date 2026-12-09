@@ -66,6 +66,9 @@
 3. 想体验多角色有声剧？打开「录音棚」挑一部内置示例即可试听/开录，或在对话里输入 `/director` 让 AI 当导演帮你编排剧本；
 4. 稳定使用 Breeze 需要科学上网，推荐 [✈️𝘾𝙤𝙠𝙚𝘾𝙡𝙤𝙪𝙙](https://vip.ih004.com/#/register?code=UHKslrCy)。
 
+> [!NOTE]
+> 项目中的部分外链含有邀请码。使用带邀请码的链接注册服务，作者可能会获得积分等收益；你也可以自行访问官网或去除邀请参数后注册，请按需自主选择使用。
+
 ## 📖 用户手册
 
 配置要点、录音棚、语音识别与各组件详细使用说明见[用户手册](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#manual)（仓库内源码见 [handbook.md](handbook.md)）。
