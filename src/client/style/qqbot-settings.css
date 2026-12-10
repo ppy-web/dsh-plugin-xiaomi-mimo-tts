@@ -1,6 +1,16 @@
 .xmimo-qq-settings { container-type: inline-size; display: flex; flex-direction: column; gap: 24px; max-width: 760px; color: var(--xmimo-ui-text); font-size: 13px; line-height: 1.5; }
+.xmimo-qq-settings-form { display: flex; flex-direction: column; gap: inherit; }
+.xmimo-qq-more-settings > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--xmimo-ui-border-soft); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-control-surface); list-style: none; cursor: pointer; }
+.xmimo-qq-more-settings > summary::-webkit-details-marker { display: none; }
+.xmimo-qq-more-settings > summary:hover { background: var(--xmimo-ui-hover); }
+.xmimo-qq-more-settings > summary:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
+.xmimo-qq-more-settings > summary strong, .xmimo-qq-more-settings > summary small { display: block; }
+.xmimo-qq-more-settings > summary small { color: var(--xmimo-ui-text-muted); font-size: 12px; }
+.xmimo-qq-more-settings > summary svg { flex: none; }
+.xmimo-qq-more-settings[open] > summary svg { transform: rotate(180deg); }
+.xmimo-qq-more-body { display: grid; gap: 20px; margin-block-start: 16px; }
 .xmimo-qq-settings section, .xmimo-qq-field { min-width: 0; }
-.xmimo-qq-settings section + section { padding-top: 20px; border-top: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-settings section + section, .xmimo-qq-settings-form + section { padding-top: 20px; border-top: 1px solid var(--xmimo-ui-border-soft); }
 .xmimo-qq-settings h4 { margin: 0; font-size: 15px; font-weight: 650; }
 .xmimo-qq-hint { margin: 8px 0 14px; color: var(--xmimo-ui-text-muted); }
 .xmimo-qq-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }

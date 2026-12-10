@@ -1,45 +1,25 @@
-import { useEffect, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { DEFAULT_WHALE_SETTINGS, WHALE_PERSONA_LIMITS } from '../../types/whale.js'
+import type { ReactElement, ReactNode } from 'react'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { WHALE_PERSONA_LIMITS } from '../../types/whale.js'
 import type { WhaleSettings, WhalePersona } from '../../types/whale.js'
-import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
-import { useSettingsSnapshot } from './scope.js'
-import { saveWhaleDraft, validateWhaleDraft } from './whale-draft.js'
-export interface WhaleSettingsProps extends PluginConfigViewProps { scope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined }
-interface Draft { value: WhaleSettings; base: WhaleSettings; revision: number }
+
+interface WhalePersonaFieldsProps {
+  value: WhaleSettings
+  t: Translate
+  disabled: boolean
+  edit: (change: (value: WhaleSettings) => WhaleSettings) => void
+}
 const PERSONA_FIELDS: ReadonlyArray<{ field: keyof WhalePersona; label: LocaleKey; multiline?: boolean }> = [
   { field: 'name', label: 'whale.name' }, { field: 'selfReference', label: 'whale.selfReference' }, { field: 'userAddress', label: 'whale.userAddress' },
   { field: 'relationship', label: 'whale.relationship' }, { field: 'personality', label: 'whale.personality', multiline: true },
   { field: 'replyStyle', label: 'whale.replyStyle', multiline: true }, { field: 'likes', label: 'whale.likes', multiline: true },
   { field: 'boundaries', label: 'whale.boundaries', multiline: true },
 ]
-const ERROR_KEYS: Record<NonNullable<ReturnType<typeof validateWhaleDraft>>, LocaleKey> = { persona: 'whale.errorPersona' }
 function Field({ label, children }: { label: string; children: ReactNode }): ReactElement { return <label className="xmimo-qq-field"><span>{label}</span>{children}</label> }
-export function WhalePersonaSettings(props: WhaleSettingsProps): ReactElement {
-  if (props.view === 'summary') return <>{props.t('qq.description')}</>; return <WhaleSettingsPage scope={props.scope} t={props.t} changes={props.changes} onDirtyChange={props.onDirtyChange} />
-}
-function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: Omit<WhaleSettingsProps, 'view'>): ReactElement {
-  const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
-  const [draft, setDraft] = useState<Draft | null>(null); const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
-  const value = draft?.value ?? snapshot.value ?? DEFAULT_WHALE_SETTINGS; const ready = snapshot.status === 'ready'
-  const disabled = !ready || !snapshot.writable || changing || state === 'saving'; const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(draft.value)
-  useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
-  const conflict = draft !== null && draft.revision !== snapshot.revision; const invalid = dirty ? validateWhaleDraft(value) : null
-  const edit = (change: (value: WhaleSettings) => WhaleSettings): void => {
-    if (disabled || snapshot.revision === undefined || !snapshot.value) return; const revision = snapshot.revision, accepted = snapshot.value
-    setDraft(previous => previous ? { ...previous, value: change(previous.value) } : { base: accepted, value: change(accepted), revision }); setState('idle')
-  }
-  const save = async (): Promise<void> => {
-    if (!draft || disabled || !dirty || invalid || conflict) return; setState('saving')
-    try { await saveWhaleDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') } catch { setState('failed') }
-  }
-  if (!ready) return <p role="status">{t(snapshot.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
-  return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.persona')} onSubmit={event => { event.preventDefault(); void save() }}>
-    {changing ? <p role="status">{t('plugin.changing')}</p> : null}
-    <section aria-label={t('whale.persona')}>
+export function WhalePersonaFields({ value, t, disabled, edit }: WhalePersonaFieldsProps): ReactElement {
+  return <>
+    <section aria-label={t('qq.persona')}>
       <h4>{t('qq.persona')}</h4>
       <p className="xmimo-qq-hint">{t('qq.personaHint')}</p>
       <div className="xmimo-qq-grid">
@@ -63,15 +43,5 @@ function WhaleSettingsPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyCha
       </div>
       <p className="xmimo-qq-hint">{t('qq.personaMemesHint')}</p>
     </section>
-    <div className="xmimo-tts-card-footer xmimo-qq-footer">
-      <div className="xmimo-tts-card-actions">
-        <span role="status">{!snapshot.writable ? t('settings.readOnly') : conflict ? t('whale.conflict') : invalid ? t(ERROR_KEYS[invalid])
-          : state === 'failed' ? t('settings.failed') : state === 'saved' && !dirty ? t('settings.saved') : ''}</span>
-        <div className="xmimo-tts-card-action-buttons">
-          <Button type="button" variant="outline" size="sm" disabled={!draft || state === 'saving'} onClick={() => { setDraft(null); setState('idle') }}>{t('settings.discard')}</Button>
-          <Button type="submit" variant="primary" size="sm" className="xmimo-tts-save" disabled={disabled || !dirty || conflict || invalid !== null}>{t(state === 'saving' ? 'settings.saving' : 'settings.save')}</Button>
-        </div>
-      </div>
-    </div>
-  </form>
+  </>
 }

@@ -1,35 +1,67 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { QQBOT_SPEECH_LIMITS, resolveTtsSettings, type TtsSettings } from '../shared.js'
 import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { Translate } from '../localization.js'
 import { useWarningToast } from '../use-warning-toast.js'
+import { RiArrowDownSLine } from '../icons.js'
 import { useSettingsSnapshot } from './scope.js'
 import { saveQqSpeechDraft, validQqSpeechDraft, type QqSpeechDraft } from './qqbot-speech-draft.js'
 import { loadQqMemory, updateQqMemory, type QqMemoryPeer } from './qqbot-memory.js'
 import type { WhaleSettings } from '../../types/whale.js'
-import { WhalePersonaSettings } from './whale-settings.js'
+import { saveWhaleDraft, validateWhaleDraft } from './whale-draft.js'
+import { WhalePersonaFields } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined
 }
-export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
-  const [personaDirty, setPersonaDirty] = useState(false); const [speechDirty, setSpeechDirty] = useState(false)
-  useEffect(() => { props.onDirtyChange?.(personaDirty || speechDirty) }, [personaDirty, speechDirty, props.onDirtyChange])
-  if (props.view === 'summary') return <>{props.t('qq.description')}</>
-  return <div> <WhalePersonaSettings view={props.view} scope={props.personaScope} t={props.t} changes={props.changes} onDirtyChange={setPersonaDirty} /> <QqbotSpeechPage {...props} onDirtyChange={setSpeechDirty} /> </div>
+
+interface Draft<T> { base: T; value: T; revision: number }
+function editDraft<T>(previous: Draft<T> | null, accepted: T, revision: number, change: (value: T) => T): Draft<T> | null {
+  const base = previous?.base ?? accepted
+  const value = change(previous?.value ?? accepted)
+  return JSON.stringify(base) === JSON.stringify(value) ? null : { base, value, revision: previous?.revision ?? revision }
 }
-function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
-  const snapshot = useSettingsSnapshot(scope); const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
-  const [draft, setDraft] = useState<{ base: QqSpeechDraft; value: QqSpeechDraft; revision: number } | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+function canWrite(snapshot: ConfigFormSnapshot<unknown>): boolean {
+  return snapshot.status === 'ready' && snapshot.writable && snapshot.revision !== undefined
+}
+function canSaveDraft(draft: Draft<unknown> | null, snapshot: ConfigFormSnapshot<unknown>): boolean {
+  return draft === null || (canWrite(snapshot) && draft.revision === snapshot.revision)
+}
+
+export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactElement {
+  if (props.view === 'summary') return <>{props.t('qq.description')}</>
+  return <QqbotSpeechPage {...props} />
+}
+function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
+  const formId = useId()
+  const snapshot = useSettingsSnapshot(scope)
+  const persona = useSettingsSnapshot(personaScope)
+  const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
+  const [speechDraft, setSpeechDraft] = useState<Draft<QqSpeechDraft> | null>(null)
+  const [personaDraft, setPersonaDraft] = useState<Draft<WhaleSettings> | null>(null)
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'partial'>('idle')
+  const saveInFlight = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [memory, setMemory] = useState<{ status: 'loading' | 'ready' | 'unavailable'; peers: QqMemoryPeer[] }>({ status: 'loading', peers: [] })
   const [memoryDrafts, setMemoryDrafts] = useState<Record<string, string>>({}); const [memoryState, setMemoryState] = useState<string>('')
   const [memoryBusy, setMemoryBusy] = useState(false); const [showDeleteError, deleteErrorToast] = useWarningToast()
   const reportDeleteError = (): void => showDeleteError(t('qq.memoryError'))
+  const discardMemoryEdits = (ids: readonly string[]): void => {
+    setMemoryDrafts(current => {
+      if (!ids.some(id => Object.hasOwn(current, id))) return current
+      const next = { ...current }
+      for (const id of ids) delete next[id]
+      return next
+    })
+  }
   const refreshMemory = (): void => { void loadQqMemory().then(peers => setMemory({ status: 'ready', peers })).catch(() => setMemory({ status: 'unavailable', peers: [] })) }
   const runMemoryAction = async (action: () => Promise<unknown>, onError = () => setMemoryState('qq.memoryError')): Promise<void> => {
     if (memoryBusy) return; setMemoryBusy(true); setMemoryState('')
@@ -37,69 +69,146 @@ function QqbotSpeechPage({ scope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChang
   }
   useEffect(() => { refreshMemory() }, []); const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
   const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
-  const value = draft?.value ?? accepted; const disabled = snapshot.status !== 'ready' || !snapshot.writable || changing || state === 'saving'
-  const dirty = draft !== null && JSON.stringify(draft.base) !== JSON.stringify(value); const conflict = draft !== null && draft.revision !== snapshot.revision
+  const value = speechDraft?.value ?? accepted
+  const personaValue = personaDraft?.value ?? persona.value
+  const speechDisabled = !canWrite(snapshot) || changing || state === 'saving'
+  const personaDisabled = !canWrite(persona) || changing || state === 'saving'
+  const dirty = speechDraft !== null || personaDraft !== null
   const pendingMemoryEdits = Object.keys(memoryDrafts).length > 0
   useEffect(() => { onDirtyChange?.(dirty || pendingMemoryEdits) }, [dirty, pendingMemoryEdits, onDirtyChange])
-  const valid = validQqSpeechDraft(value)
+  const speechBlocked = !canSaveDraft(speechDraft, snapshot)
+  const personaBlocked = !canSaveDraft(personaDraft, persona)
+  const saveable = (speechDraft !== null && !speechBlocked) || (personaDraft !== null && !personaBlocked)
+  const validationKey = speechDraft && !speechBlocked && !validQqSpeechDraft(speechDraft.value) ? 'qq.error'
+    : personaDraft && !personaBlocked && validateWhaleDraft(personaDraft.value) ? 'whale.errorPersona' : null
+  const conflict = (speechDraft && speechDraft.revision !== snapshot.revision) || (personaDraft && personaDraft.revision !== persona.revision)
+  const readOnly = speechBlocked || personaBlocked || (!canWrite(snapshot) && !canWrite(persona)
+    && (snapshot.status === 'ready' || persona.status === 'ready'))
+  const status = validationKey ? t(validationKey) : conflict ? t('whale.conflict') : readOnly ? t('settings.readOnly')
+    : state === 'saved' ? t('settings.saved') : state === 'failed' || state === 'partial' ? t('settings.failed') : ''
   const edit = <K extends keyof QqSpeechDraft>(field: K, next: QqSpeechDraft[K]): void => {
-    if (disabled || snapshot.revision === undefined) return; const revision = snapshot.revision
-    setDraft(previous => ({ base: previous?.base ?? accepted, revision: previous?.revision ?? revision, value: { ...(previous?.value ?? accepted), [field]: next } })); setState('idle')
+    if (speechDisabled || snapshot.revision === undefined) return
+    const revision = snapshot.revision
+    setSpeechDraft(previous => editDraft(previous, accepted, revision, current => ({ ...current, [field]: next })))
+    if (state !== 'partial') setState('idle')
+  }
+  const editPersona = (change: (current: WhaleSettings) => WhaleSettings): void => {
+    const { value: accepted, revision } = persona
+    if (personaDisabled || accepted === undefined || revision === undefined) return
+    setPersonaDraft(previous => editDraft(previous, accepted, revision, change))
+    if (state !== 'partial') setState('idle')
+  }
+  const discard = (): void => {
+    setSpeechDraft(null); setPersonaDraft(null); setState('idle')
   }
   const save = async (): Promise<void> => {
-    if (!draft || disabled || !dirty || conflict || !valid) return; setState('saving')
-    try { await saveQqSpeechDraft(scope, draft.base, draft.value, draft.revision); setDraft(null); setState('saved') } catch { setState('failed') }
+    if (validationKey || changes.getSnapshot() || saveInFlight.current) return
+    const speechToSave = canSaveDraft(speechDraft, scope.getSnapshot()) ? speechDraft : null
+    const personaToSave = canSaveDraft(personaDraft, personaScope.getSnapshot()) ? personaDraft : null
+    if (!speechToSave && !personaToSave) return
+    saveInFlight.current = true; setState('saving')
+    let speechSaved = false
+    try {
+      // DSH commits one namespace per write. Clear each draft only after its own write succeeds.
+      if (speechToSave) {
+        await saveQqSpeechDraft(scope, speechToSave.base, speechToSave.value, speechToSave.revision)
+        if (!mounted.current) return
+        speechSaved = true
+        setSpeechDraft(null)
+      }
+      if (personaToSave) {
+        await saveWhaleDraft(personaScope, personaToSave.base, personaToSave.value, personaToSave.revision)
+        if (!mounted.current) return
+        setPersonaDraft(null)
+      }
+      setState(speechToSave === speechDraft && personaToSave === personaDraft ? 'saved' : 'partial')
+    } catch {
+      if (mounted.current) setState(speechSaved || state === 'partial' ? 'partial' : 'failed')
+    } finally {
+      saveInFlight.current = false
+    }
   }
-  if (snapshot.status !== 'ready') return <div className="xmimo-ui-scope xmimo-qq-settings"> <QqbotStatusPanel t={t} /> <p role="status">{t('qq.unavailable')}</p> </div>
-  return <form className="xmimo-ui-scope xmimo-qq-settings" aria-label={t('qq.voice')} onSubmit={event => { event.preventDefault(); void save() }}>
+  return <div className="xmimo-ui-scope xmimo-qq-settings">
+    {changing ? <p role="status">{t('plugin.changing')}</p> : null}
     <section>
       <div className="xmimo-qq-heading"><h4>{t('qq.voice')}</h4>
-        <Switch label={t('qq.automatic')} checked={value.qqbotEnabled} disabled={disabled} onChange={enabled => edit('qqbotEnabled', enabled)} />
+        {snapshot.status === 'ready' ? <Switch label={t('qq.automatic')} checked={value.qqbotEnabled} disabled={speechDisabled} onChange={enabled => edit('qqbotEnabled', enabled)} /> : null}
       </div>
       <p className="xmimo-qq-hint">{t('qq.voiceHint')}</p>
       <QqbotStatusPanel t={t} />
-      <div className="xmimo-qq-grid">
-        {(['qqbotMaxAutoCharacters', 'qqbotMaxDurationSeconds'] as const).map(field => <label className="xmimo-qq-field" key={field}>
-          <span>{t(field === 'qqbotMaxAutoCharacters' ? 'qq.characters' : 'qq.duration')}</span>
-          <input type="number" min={0} max={QQBOT_SPEECH_LIMITS[field]} step={1} disabled={disabled}
-            value={Number.isNaN(value[field]) ? '' : value[field]} onChange={event => edit(field, event.currentTarget.value === '' ? Number.NaN : Number(event.currentTarget.value))} />
-        </label>)}
-      </div>
-      <p className="xmimo-qq-hint">{t('qq.limitsHint')}</p>
-      <p className="xmimo-qq-hint">{t('qq.ruleHint')}</p>
+      {snapshot.status !== 'ready' ? <p role="status">{t(snapshot.status === 'loading' ? 'panel.loading' : 'qq.unavailable')}</p> : null}
     </section>
-    <QqbotVoicePicker value={value.qqbotVoices ?? []} settings={resolved} disabled={disabled} t={t} onChange={voices => edit('qqbotVoices', voices)} />
-    <section aria-label={t('qq.memory')}>
-      <div className="xmimo-qq-heading"><h4>{t('qq.memory')}</h4></div>
-      <p className="xmimo-qq-hint">{t('qq.memoryHint')}</p>
-      {memory.status === 'loading' ? <p role="status">{t('qq.memoryLoading')}</p> : null}
-      {memory.status === 'unavailable' ? <p role="status">{t('qq.memoryUnavailable')}</p> : null}
-      {memory.status === 'ready' && memory.peers.length === 0 ? <p role="status">{t('qq.memoryEmpty')}</p> : null}
-      <div className="xmimo-qq-memory-list">
-        {memory.peers.map(peer => <div className="xmimo-qq-memory-peer" key={peer.key}>
-          <div className="xmimo-qq-heading"><strong>{peer.scope === 'group' ? `${t('qq.group')} ${peer.peerId}` : `${t('qq.private')} ${peer.peerId}`}</strong>
-            <div className="xmimo-qq-memory-actions"><Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>{peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}</Button>
-            <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: 'clear' }), reportDeleteError) }}>{t('qq.clearMemory')}</Button></div>
+    {snapshot.status === 'ready' ? <QqbotVoicePicker value={value.qqbotVoices ?? []} settings={resolved} disabled={speechDisabled} t={t} onChange={voices => edit('qqbotVoices', voices)} /> : null}
+    <details className="xmimo-qq-more-settings">
+      <summary>
+        <span><strong>{t('qq.moreSettings')}</strong><small>{t('qq.moreSettingsHint')}</small></span>
+        <RiArrowDownSLine size={18} aria-hidden="true" focusable="false" />
+      </summary>
+      <div className="xmimo-qq-more-body">
+        <form id={formId} className="xmimo-qq-settings-form" aria-label={t('qq.settings')} noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+          {snapshot.status === 'ready' ? <section aria-label={t('qq.limits')}>
+            <h4>{t('qq.limits')}</h4>
+            <p className="xmimo-qq-hint">{t('qq.limitsHint')}</p>
+            <div className="xmimo-qq-grid">
+              {(['qqbotMaxAutoCharacters', 'qqbotMaxDurationSeconds'] as const).map(field => <label className="xmimo-qq-field" key={field}>
+                <span>{t(field === 'qqbotMaxAutoCharacters' ? 'qq.characters' : 'qq.duration')}</span>
+                <input type="number" min={0} max={QQBOT_SPEECH_LIMITS[field]} step={1} disabled={speechDisabled}
+                  value={Number.isNaN(value[field]) ? '' : value[field]} onChange={event => edit(field, event.currentTarget.valueAsNumber)} />
+              </label>)}
+            </div>
+            <p className="xmimo-qq-hint">{t('qq.ruleHint')}</p>
+          </section> : null}
+          {persona.status === 'ready' && personaValue
+            ? <WhalePersonaFields value={personaValue} t={t} disabled={personaDisabled} edit={editPersona} />
+            : <section aria-label={t('qq.persona')}><h4>{t('qq.persona')}</h4>
+              <p role="status">{t(persona.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
+            </section>}
+        </form>
+        <section aria-label={t('qq.memory')}>
+          <div className="xmimo-qq-heading"><h4>{t('qq.memory')}</h4></div>
+          <p className="xmimo-qq-hint">{t('qq.memoryHint')}</p>
+          {memory.status === 'loading' ? <p role="status">{t('qq.memoryLoading')}</p> : null}
+          {memory.status === 'unavailable' ? <p role="status">{t('qq.memoryUnavailable')}</p> : null}
+          {memory.status === 'ready' && memory.peers.length === 0 ? <p role="status">{t('qq.memoryEmpty')}</p> : null}
+          <div className="xmimo-qq-memory-list">
+            {memory.peers.map(peer => <div className="xmimo-qq-memory-peer" key={peer.key}>
+              <div className="xmimo-qq-heading"><strong>{peer.scope === 'group' ? `${t('qq.group')} ${peer.peerId}` : `${t('qq.private')} ${peer.peerId}`}</strong>
+                <div className="xmimo-qq-memory-actions"><Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>{peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}</Button>
+                <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                  await updateQqMemory({ key: peer.key, action: 'clear' })
+                  discardMemoryEdits([...peer.entries, ...peer.topics].map(item => item.id))
+                }, reportDeleteError) }}>{t('qq.clearMemory')}</Button></div>
+              </div>
+              {[...peer.entries.map(item => ({ id: item.id, kind: item.kind, text: item.text })), ...peer.topics.map(item => ({ id: item.id, kind: 'topic' as const, text: item.title }))].map(item => <div className="xmimo-qq-memory-row" key={item.id}>
+                <span className="xmimo-qq-memory-kind">{t(`qq.memoryKind.${item.kind}` as never)}</span>
+                <input disabled={memoryBusy} value={memoryDrafts[item.id] ?? item.text} maxLength={item.kind === 'topic' ? 80 : 300} onChange={event => {
+                  const next = event.currentTarget.value
+                  if (next === item.text) discardMemoryEdits([item.id])
+                  else setMemoryDrafts(current => ({ ...current, [item.id]: next }))
+                }} />
+                <Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                  await updateQqMemory({ key: peer.key, action: 'save', id: item.id, kind: item.kind, text: memoryDrafts[item.id] ?? item.text })
+                  discardMemoryEdits([item.id])
+                }) }}>{t('qq.editMemory')}</Button>
+                <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                  await updateQqMemory({ key: peer.key, action: 'delete', id: item.id })
+                  discardMemoryEdits([item.id])
+                }, reportDeleteError) }}>{t('qq.deleteMemory')}</Button>
+              </div>)}
+            </div>)}
           </div>
-          {[...peer.entries.map(item => ({ id: item.id, kind: item.kind, text: item.text })), ...peer.topics.map(item => ({ id: item.id, kind: 'topic' as const, text: item.title }))].map(item => <div className="xmimo-qq-memory-row" key={item.id}>
-            <span className="xmimo-qq-memory-kind">{t(`qq.memoryKind.${item.kind}` as never)}</span>
-            <input disabled={memoryBusy} value={memoryDrafts[item.id] ?? item.text} maxLength={item.kind === 'topic' ? 80 : 300} onChange={event => setMemoryDrafts(current => ({ ...current, [item.id]: event.currentTarget.value }))} />
-            <Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => { await updateQqMemory({ key: peer.key, action: 'save', id: item.id, kind: item.kind, text: memoryDrafts[item.id] ?? item.text }); setMemoryDrafts(current => { const next = { ...current }; delete next[item.id]; return next }) }) }}>{t('qq.editMemory')}</Button>
-            <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-              await updateQqMemory({ key: peer.key, action: 'delete', id: item.id }); setMemoryDrafts(current => { const next = { ...current }; delete next[item.id]; return next })
-            }, reportDeleteError) }}>{t('qq.deleteMemory')}</Button>
-          </div>)}
-        </div>)}
+          {memoryState ? <span role="status">{t(memoryState as never)}</span> : null}
+          {deleteErrorToast}
+        </section>
       </div>
-      {memoryState ? <span role="status">{t(memoryState as never)}</span> : null}
-      {deleteErrorToast}
-    </section>
+    </details>
     <div className="xmimo-tts-card-footer xmimo-qq-footer"><div className="xmimo-tts-card-actions">
-      <span role="status">{!snapshot.writable ? t('settings.readOnly') : conflict ? t('whale.conflict') : !valid ? t('qq.error') : state === 'failed' ? t('settings.failed') : state === 'saved' && !dirty ? t('settings.saved') : ''}</span>
+      <span role="status">{state === 'partial' && dirty ? [t('qq.savePartial'), status].filter(Boolean).join(' ')
+        : saveable && (speechBlocked || personaBlocked) && !validationKey ? t('qq.saveAvailable') : status}</span>
       <div className="xmimo-tts-card-action-buttons">
-        <Button type="button" variant="outline" size="sm" disabled={!draft || state === 'saving'} onClick={() => { setDraft(null); setState('idle') }}>{t('settings.discard')}</Button>
-        <Button type="submit" variant="primary" size="sm" className="xmimo-tts-save" disabled={disabled || !dirty || conflict || !valid}>{t(state === 'saving' ? 'settings.saving' : 'settings.save')}</Button>
+        <Button type="button" variant="outline" size="sm" disabled={!dirty || state === 'saving'} onClick={discard}>{t('settings.discard')}</Button>
+        <Button type="submit" form={formId} variant="primary" size="sm" className="xmimo-tts-save" disabled={changing || state === 'saving' || !saveable || validationKey !== null}>{t(state === 'saving' ? 'settings.saving' : 'settings.save')}</Button>
       </div>
     </div></div>
-  </form>
+  </div>
 }

@@ -44,11 +44,11 @@ import { useClientStyle } from '../style/inject.js'
 import { studioWorkspaceStore, useStudioOpenTab } from '../studio/studio-workspace-store.js'
 import { useStudioState } from '../studio/studio-client-store.js'
 import type { ComponentSettingsAccess, ComponentSettingsId } from './component-settings-types.js'
-import type { ComponentSettingsPageProps } from './component-settings-page.js'
+import type { ComponentSettingsContentProps } from './component-settings-content.js'
 const AudioHistoryPage = lazyPanel(() => import('../history/audio-history-page.js').then(m => m.AudioHistoryPage))
 const StudioPage = lazyPanel(() => import('../studio/studio-page.js').then(m => m.StudioPage))
 const ActivationGuide = lazyPanel<ActivationGuideProps>(() => import('./activation-guide.js').then(m => m.ActivationGuide), { silentLoading: true })
-const ComponentSettingsPage = lazyPanel<ComponentSettingsPageProps>(() => import('./component-settings-page.js').then(m => m.ComponentSettingsPage))
+const ComponentSettingsContent = lazyPanel<ComponentSettingsContentProps>(() => import('./component-settings-content.js').then(m => m.ComponentSettingsContent))
 export function shouldOpenFeatureGuide(field: EditableSettingField, previous: boolean, next: unknown): boolean { return field === 'showFeatureGuide' && previous === false && next === true }
 export interface SettingsCardProps {
   view: 'summary' | 'page'; renderHeader?: (search?: { query: string; onQueryChange: (query: string) => void }) => ReactElement; onSidebarChange?: ((mounted: boolean) => void) | undefined
@@ -119,35 +119,62 @@ const API_KEY_VIEW_KEYS: Record<string, LocaleKey> = {
   loading: 'settings.apiKeyLoading', missing: 'settings.apiKeyMissing', unrecognized: 'settings.apiKeyUnsupportedSaved', unavailable: 'settings.apiKeyUnavailable', 'pending-save': 'settings.apiKeyPendingSave',
 }
 export function SettingsCard(props: SettingsCardProps): ReactElement | null { return props.view === 'summary' ? <>{props.t('settings.description')}</> : <SettingsPageContainer {...props} /> }
+type ComponentSettingsExit = 'close' | 'manage' | 'host-asr'
+
 function SettingsPageContainer(props: SettingsCardProps): ReactElement {
-  const [component, setComponent] = useState<ComponentSettingsId | null>(null); const returnFocus = useRef<HTMLElement | null>(null)
+  const t = useSettingsTranslation(props.t, props.localeRevision)
+  const [component, setComponent] = useState<ComponentSettingsId | null>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
   const discardWorkbench = useRef<(() => void) | null>(null)
   const [workbenchDirty, setWorkbenchDirty] = useState(false); const [componentDirty, setComponentDirty] = useState(false)
-  const [pendingLeave, setPendingLeave] = useState<'back' | 'manage' | 'host-asr' | null>(null)
+  const [pendingLeave, setPendingLeave] = useState<ComponentSettingsExit | null>(null)
   const openComponent = useCallback((next: ComponentSettingsId): void => {
-    returnFocus.current = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const trigger = document.activeElement
+    returnFocus.current = trigger instanceof HTMLElement ? trigger : null
     setComponent(next)
   }, [])
-  const leave = (target: 'back' | 'manage' | 'host-asr'): void => {
-    if (target !== 'back' && workbenchDirty) discardWorkbench.current?.()
+  useLayoutEffect(() => {
+    if (component !== null) return
+    // Confirming a discard unmounts both dialogs, so restore focus after both cleanups.
+    returnFocus.current?.focus({ preventScroll: true })
+    returnFocus.current = null
+  }, [component])
+  const leave = (target: ComponentSettingsExit): void => {
+    if (target !== 'close') {
+      returnFocus.current = null
+      if (workbenchDirty) discardWorkbench.current?.()
+    }
     setPendingLeave(null); setComponent(null); setComponentDirty(false)
     if (target === 'manage') props.componentSettings?.openPluginSettings()
     else if (target === 'host-asr') props.componentSettings?.openHostAsrSettings()
-    else requestAnimationFrame(() => returnFocus.current?.focus())
   }
-  const requestLeave = (target: 'back' | 'manage' | 'host-asr'): void => {
-    if (componentDirty || (target !== 'back' && workbenchDirty)) setPendingLeave(target)
+  const requestLeave = (target: ComponentSettingsExit): void => {
+    if (componentDirty || (target !== 'close' && workbenchDirty)) setPendingLeave(target)
     else leave(target)
   }
   return <>
-    <div className="xmimo-tts-component-workbench" hidden={component !== null}><SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined} /></div>
-    {component && props.componentSettings ? <ComponentSettingsPage component={component} access={props.componentSettings} scope={props.scope} t={props.t}
-      changes={props.changes} localeRevision={props.localeRevision} workbenchDirty={workbenchDirty} onDirtyChange={setComponentDirty}
-      onBack={() => requestLeave('back')} onManageComponents={() => requestLeave('manage')} onOpenHostAsrSettings={() => requestLeave('host-asr')} /> : null}
-    {pendingLeave ? <Modal open tone="warning" title={props.t('settings.leaveUnsavedTitle')} description={props.t('settings.leaveUnsavedHint')}
-      closeLabel={props.t('settings.keepEditing')} onClose={() => setPendingLeave(null)} footer={<>
-        <Button type="button" variant="outline" data-modal-autofocus onClick={() => setPendingLeave(null)}>{props.t('settings.keepEditing')}</Button>
-        <Button type="button" variant="outline" onClick={() => leave(pendingLeave)}>{props.t('settings.leaveUnsavedConfirm')}</Button>
+    <SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined} />
+    {component && props.componentSettings ? <Modal
+      open
+      title={t(component === 'qqbot' ? 'settings.qqbotComponent' : 'settings.passportComponent')}
+      closeLabel={t('settings.closeComponentSettings')}
+      onClose={() => requestLeave('close')}
+      className="xmimo-ui-scope xmimo-tts-component-modal"
+      contentClassName="xmimo-tts-component-modal-content"
+      footer={<Button type="button" variant="outline" size="sm" onClick={() => requestLeave('manage')}>{t('settings.manageComponents')}</Button>}
+    >
+      <div className="xmimo-tts-component-form">
+        {workbenchDirty ? <p className="xmimo-tts-component-note">{t('settings.componentSavedValues')}</p> : null}
+        <ComponentSettingsContent component={component} access={props.componentSettings} scope={props.scope} t={t}
+          changes={props.changes} localeRevision={props.localeRevision} onDirtyChange={setComponentDirty}
+          onOpenHostAsrSettings={() => requestLeave('host-asr')} />
+      </div>
+    </Modal> : null}
+    {pendingLeave ? <Modal open tone="warning" backdropBlur={false} title={t('settings.leaveUnsavedTitle')}
+      description={t(pendingLeave === 'close' ? 'settings.closeComponentUnsavedHint' : 'settings.leaveUnsavedHint')}
+      closeLabel={t('settings.keepEditing')} onClose={() => setPendingLeave(null)} footer={<>
+        <Button type="button" variant="outline" data-modal-autofocus onClick={() => setPendingLeave(null)}>{t('settings.keepEditing')}</Button>
+        <Button type="button" variant="outline" onClick={() => leave(pendingLeave)}>{t(pendingLeave === 'close' ? 'settings.closeComponentUnsavedConfirm' : 'settings.leaveUnsavedConfirm')}</Button>
       </>} /> : null}
   </>
 }

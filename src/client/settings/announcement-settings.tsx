@@ -74,7 +74,7 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
           <div>
             <div className="xmimo-tts-announcement-heading">
               <a href="https://github.com/tencent-connect/dsh-qqbot" target="_blank" rel="noopener noreferrer">{t('settings.qqbotIntegration')} ↗</a>
-              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openQqbotComponent')} aria-label={t('settings.openQqbotComponent')} onClick={() => onOpenComponentSettings('qqbot')}>
+              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openQqbotComponent')} aria-label={t('settings.openQqbotComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('qqbot')}>
                 <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.qqbotComponent')}</span>
               </button> : null}
             </div>
@@ -92,7 +92,7 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
           <div>
             <div className="xmimo-tts-announcement-heading">
               <a href="https://github.com/ppy-web/whaletalk-passport#readme" target="_blank" rel="noopener noreferrer">{t('settings.passportIntegration')} ↗</a>
-              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openPassportComponent')} aria-label={t('settings.openPassportComponent')} onClick={() => onOpenComponentSettings('passport')}>
+              {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openPassportComponent')} aria-label={t('settings.openPassportComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('passport')}>
                 <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.passportComponent')}</span>
               </button> : null}
             </div>
