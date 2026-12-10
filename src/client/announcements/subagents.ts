@@ -34,8 +34,8 @@ export function observeSubagents(sessions: AnnouncementSubagentSessions, t: Tran
     for (const [parent, path] of paths) {
       const catalog = new Map((facts(parent)?.subagentCatalog ?? []).map(entry => [entry.id, entry]))
       for (const child of childrenByParent.get(parent) ?? []) {
-        if (paths.has(child.id)) continue; const entry = catalog.get(child.id); const name = briefText(entry?.name); const label = briefText(entry?.label)
-        const title = name && label && name !== label ? `${name} · ${label}` : name || label || t('announcements.subagent'); paths.set(child.id, [...path, title])
+        if (paths.has(child.id)) continue; const entry = catalog.get(child.id); const name = briefText(entry?.name)
+        paths.set(child.id, [...path, name || t('announcements.subagent')])
       }
     }
     for (const id of observed.keys()) if (!paths.has(id)) observed.delete(id)
@@ -46,7 +46,7 @@ export function observeSubagents(sessions: AnnouncementSubagentSessions, t: Tran
       if (live) { if (!state.armed) { state.before = token; state.run++ } state.armed = true; state.sawActive ||= timing?.active !== undefined; continue }
       if (!state.armed || closed === undefined || (!state.sawActive && token === state.before)) continue; state.armed = false; state.sawActive = false; state.before = token
       emit({ source: 'subagent-results', id: JSON.stringify([root, id, state.run, token]),
-        text: `${briefText(path.join(' / '))}: ${t(closed ? 'announcements.subagentCompleted' : 'announcements.subagentStopped')}`, signal: AbortSignal.any([signal, lifetime.signal]) })
+        text: `${path[path.length - 1]}: ${t(closed ? 'announcements.subagentCompleted' : 'announcements.subagentStopped')}`, signal: AbortSignal.any([signal, lifetime.signal]) })
     }
   }
   const off = sessions.list.subscribe(scan); scan(); return () => { off(); lifetime.abort(); observed.clear() }
