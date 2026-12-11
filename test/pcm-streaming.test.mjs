@@ -41,10 +41,7 @@ test('drainPcmResponse coalesces tiny odd-sized binary PCM chunks without losing
 
   assert.equal(ok, true)
   assert.ok(received.length < 20, `expected tiny chunks to be coalesced, got ${received.length} chunks`)
-  assert.ok(received[0].length >= 2400 && received[0].length % 2 === 0)
-  for (let i = 1; i < received.length - 1; i += 1) {
-    assert.ok(received[i].length >= 4800 && received[i].length % 2 === 0)
-  }
+  assert.ok(received.every(chunk => chunk.length % 2 === 0))
   assert.deepEqual(Buffer.concat(received), expectedAligned)
 })
 
@@ -61,4 +58,24 @@ test('drainPcmResponse flushes short binary PCM streams on completion', async ()
   assert.equal(ok, true)
   assert.equal(received.length, 1)
   assert.deepEqual(received[0], Buffer.from(chunk))
+})
+
+test('drainPcmResponse cancels its pending read when playback stops', { timeout: 1000 }, async () => {
+  const { drainPcmResponse } = await loadLib('pcm-stream.js')
+  const controller = new AbortController()
+  let canceled = false
+  const body = new ReadableStream({
+    start(stream) { stream.enqueue(Uint8Array.of(1, 2, 3)) },
+    cancel() { canceled = true },
+  })
+  const response = new Response(body, { headers: { 'content-type': 'application/octet-stream' } })
+  const received = []
+  const ok = await drainPcmResponse(response, controller.signal, pcm => {
+    received.push(Buffer.from(pcm, 'base64'))
+    controller.abort()
+  })
+  assert.equal(ok, true)
+  assert.equal(canceled, true)
+  assert.equal(body.locked, false)
+  assert.deepEqual(received, [Buffer.from([1, 2])])
 })

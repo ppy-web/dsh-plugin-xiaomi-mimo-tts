@@ -144,6 +144,52 @@ async function serveRoutes(t, speech, register) {
 
 const jsonHeaders = { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' }
 
+for (const provider of ['breeze', 'fish']) {
+  test(`${provider} streams complete PCM samples while the next upstream chunk is pending`, { timeout: 5000 }, async t => {
+    const settings = resolveTtsSettings({
+      provider, breezeEnabled: true, breezeApiKey: 'brz_test', fishApiKey: 'fish-test',
+    })
+    const origin = await serveRoutes(t, undefined, ctx => registerSynthesisRoutes(ctx, () => settings))
+    const fetchLocal = globalThis.fetch
+    const first = Buffer.alloc(2401, 0x12)
+    const second = Buffer.alloc(2400, 0x34)
+    let upstream
+    t.mock.method(globalThis, 'fetch', (url, request) => {
+      if (new URL(url).origin === origin) return fetchLocal(url, request)
+      if (provider === 'breeze') {
+        assert.equal(url, `https://api.breeze.blue/v1/text-to-speech/${settings.breezeVoice}/stream?output_format=pcm`)
+      } else {
+        assert.equal(url, 'https://api.fish.audio/v1/tts')
+        const { format, sample_rate } = JSON.parse(request.body)
+        assert.equal(format, 'pcm')
+        assert.equal(sample_rate, 24000)
+      }
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          upstream = controller
+          request.signal.addEventListener('abort', () => controller.error(request.signal.reason), { once: true })
+          controller.enqueue(first)
+        },
+      }), { headers: { 'content-type': provider === 'breeze' ? 'audio/pcm' : 'application/octet-stream' } }))
+    })
+
+    const signal = AbortSignal.timeout(3000)
+    const response = await fetch(origin + TTS_STREAM_ROUTE, {
+      method: 'POST', headers: { ...jsonHeaders, accept: 'application/octet-stream' },
+      body: JSON.stringify({ text: 'Hello.' }), signal,
+    })
+    assert.equal(response.status, 200)
+    const received = []
+    const ok = await drainPcmResponse(response, signal, pcm => {
+      received.push(Buffer.from(pcm, 'base64'))
+      if (received.length === 1) upstream.enqueue(second)
+      if (received.length === 2) upstream.close()
+    })
+    assert.equal(ok, true)
+    assert.deepEqual(received, [first.subarray(0, 2400), Buffer.concat([first.subarray(2400), second.subarray(0, 2399)])])
+  })
+}
+
 test('an error after a PCM chunk aborts the binary response without appending SSE', { timeout: 5000 }, async t => {
   const chunk = Buffer.alloc(2400, 3)
   const failure = Promise.withResolvers()

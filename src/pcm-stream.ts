@@ -6,8 +6,8 @@ import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
 export type PcmChunkConsumer = (pcmBase64: string) => void | Promise<void>
 const MAX_SSE_BUFFER_CHARS = 8 * 1024 * 1024
-const FIRST_BINARY_PCM_BYTES = 2400
-const STREAM_BINARY_PCM_BYTES = 4800
+const PCM_BATCH_TARGET_BYTES = 4800
+const PCM_READ_PENDING = Symbol('pcm-read-pending')
 function concatBytes(parts: Uint8Array[], total: number): Uint8Array {
   if (parts.length === 1) return parts[0]!
   const merged = new Uint8Array(total); let offset = 0
@@ -30,19 +30,35 @@ export async function drainPcmResponse(
   if (response.body === null) throw new Error('stream-response-empty'); const reader = response.body.getReader()
   const isBinary = response.headers?.get?.('content-type')?.toLowerCase().startsWith('application/octet-stream') === true; let receivedPcm = false; let completed = false
   if (isBinary) {
-    let parts: Uint8Array[] = []; let buffered = 0; let first = true
-    const flush = async (force: boolean): Promise<void> => {
-      if (buffered < 2 || (!force && buffered < (first ? FIRST_BINARY_PCM_BYTES : STREAM_BINARY_PCM_BYTES))) return
-      const merged = concatBytes(parts, buffered); const aligned = merged.byteLength - (merged.byteLength & 1)
-      parts = aligned < merged.byteLength ? [merged.slice(aligned)] : []; buffered = parts.length ? 1 : 0; first = false
-      if (aligned > 0) { await consume(bytesToBase64(merged.subarray(0, aligned))); receivedPcm = true }
+    let parts: Uint8Array[] = []
+    let buffered = 0
+    const flush = async (): Promise<void> => {
+      if (buffered < 2) return
+      const merged = concatBytes(parts, buffered)
+      const aligned = merged.byteLength - (merged.byteLength & 1)
+      parts = aligned < merged.byteLength ? [merged.slice(aligned)] : []
+      buffered = parts.length
+      await consume(bytesToBase64(merged.subarray(0, aligned)))
+      receivedPcm = true
     }
     try {
+      let next: ReturnType<typeof reader.read> | undefined
       while (shouldContinue()) {
-        const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue() || !result.value?.byteLength) continue
-        parts.push(result.value); buffered += result.value.byteLength; await flush(false)
+        const { done, value } = await (next ?? reader.read())
+        next = undefined
+        if (done) { completed = true; break }
+        if (!shouldContinue()) break
+        if (value?.byteLength) { parts.push(value); buffered += value.byteLength }
+        if (buffered < 2) continue
+        if (buffered < PCM_BATCH_TARGET_BYTES) {
+          // Batch reads already in the stream's queue. Flush before waiting for network data.
+          next = reader.read()
+          const ready = await Promise.race([next, PCM_READ_PENDING]).catch(() => PCM_READ_PENDING)
+          if (ready !== PCM_READ_PENDING) continue
+        }
+        if (shouldContinue()) await flush()
       }
-      if (shouldContinue()) await flush(true)
+      if (shouldContinue()) await flush()
     } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
     return receivedPcm
   }
