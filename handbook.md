@@ -8,7 +8,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 ## 开始使用
 
-宿主兼容声明为 `^0.2.3-alpha.4`（要求 Node.js `^24.22.3 || >=26.13.1`），客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.1-alpha.1` 安装本预发布版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
+宿主兼容声明为 `^0.2.3-alpha.4`（要求 Node.js `^24.22.3 || >=26.13.1`），客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.1` 安装本版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
 
 ### 开放与数据维护
 
