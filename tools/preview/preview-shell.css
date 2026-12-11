@@ -39,17 +39,17 @@ button, input, select, textarea { font: inherit; }
 }
 .preview-app[data-collapsed="true"] { --preview-sidebar-width: 64px; }
 /* Preview-owned links only; embedded plugin components keep their production styles. */
-:is(.preview-manual-article a, a.preview-source-link):any-link {
+:is(.preview-manual-article a, .preview-demo a, a.preview-source-link):any-link {
   color: var(--preview-link);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
-:is(.preview-manual-article a, a.preview-source-link):any-link:hover {
+:is(.preview-manual-article a, .preview-demo a, a.preview-source-link):any-link:hover {
   text-decoration-thickness: 2px;
 }
-:is(.preview-manual-article a, a.preview-source-link):any-link::before {
+:is(.preview-manual-article a, .preview-demo a, a.preview-source-link):any-link::before {
   content: '';
   display: inline-block;
   flex: none;
@@ -147,6 +147,9 @@ a.preview-source-link::before { margin-inline-end: 0; }
 .preview-surface-version { margin-inline-start: auto; border: 1px solid var(--preview-rule); border-radius: 5px; padding: 3px 6px; color: var(--preview-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .preview-page-body > :is(.preview-bundle, .preview-conversation) { margin-top: 0; }
 .preview-detail { max-width: none; border: 1px solid var(--preview-rule); border-radius: 10px; }
+.preview-demo { width: min(960px, 100%); margin: 0; }
+.preview-demo iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: var(--preview-frame); }
+.preview-demo figcaption { margin-top: 12px; font-size: 14px; }
 .preview-filter-heading h2 { font-size: 18px; }
 .preview-voice-surface { max-width: 900px; }
 .preview-app[data-collapsed="true"] .preview-sidebar { --dsw-alias-label-primary: var(--preview-foreground); }

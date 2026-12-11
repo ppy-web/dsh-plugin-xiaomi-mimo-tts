@@ -69,6 +69,8 @@ const history = new AudioHistory()
 const localeOptions = [
   { id: 'zh', label: '中文' }, { id: 'en', label: 'English' },
 ] as const
+const DEMO_BVID = 'BV1iWCHzEEr5'
+const DEMO_PLAYER_URL = `https://player.bilibili.com/player.html?isOutside=true&aid=117762802387249&bvid=${DEMO_BVID}&cid=44343626295&p=1&autoplay=0`
 
 if (import.meta.hot) import.meta.hot.dispose(() => { for (const remove of removePreviewStyles) remove(); externalTakeover.dispose(); unbindApiKeyStatus(); restorePreviewFetch(); restorePreviewHostIcons(); void soundEffects.dispose(); void history.dispose() })
 
@@ -202,6 +204,10 @@ function PreviewApp() {
               : activeView === 'conversation' ? <ConversationPreview scope={scope} soundEffects={soundEffects} />
               : activeView === 'detail' ? <PluginDetailPreview scope={scope} t={t} settingsProps={settingsPageProps} onOpenWorkbench={openWorkbench}
                 externalTakeover={externalTakeover} externalTakeoverLabel={copy.externalTakeover} />
+              : activeView === 'demo' ? <figure className="preview-demo">
+                <iframe src={DEMO_PLAYER_URL} title={page.description} allowFullScreen />
+                <figcaption><a href={`https://www.bilibili.com/video/${DEMO_BVID}/`} target="_blank" rel="noopener noreferrer">{copy.watchOnBilibili}</a></figcaption>
+              </figure>
               : activeView === 'components' ? <BundleComponents locale={locale} ttsScope={scope} />
               : activeView === 'filter' ? <FilterLab locale={locale} />
               : activeView === 'qqbot' ? <DocumentPage key="qqbot" copy={QQBOT_GUIDE[locale]} />

@@ -1,7 +1,7 @@
 export type PreviewLocale = 'zh' | 'en'
 export const PREVIEW_PALETTES = ['vintage-paper', 'notebook', 'kodama-grove', 'ocean-breeze', 'amethyst-haze', 'original'] as const
 export type PreviewPalette = typeof PREVIEW_PALETTES[number]
-export type PreviewView = 'settings' | 'workbench' | 'live2d' | 'voice' | 'conversation' | 'detail' | 'components' | 'filter' | 'manual' | 'qqbot' | 'xiaomi' | 'doubao' | 'breeze' | 'passport'
+export type PreviewView = 'settings' | 'workbench' | 'live2d' | 'voice' | 'conversation' | 'detail' | 'demo' | 'components' | 'filter' | 'manual' | 'qqbot' | 'xiaomi' | 'doubao' | 'breeze' | 'passport'
 
 export interface PreviewCopy {
   workspace: string
@@ -13,6 +13,7 @@ export interface PreviewCopy {
   plugin: string
   help: string
   source: string
+  watchOnBilibili: string
   language: string
   palette: string
   palettes: Record<PreviewPalette, string>
@@ -30,7 +31,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
     skipContent: '跳至内容',
     workspace: '交互预览', navigation: '功能导航', closeNavigation: '关闭导航', toggleNavigation: '切换侧栏',
     speech: '语音体验', plugin: '插件管理', help: '工具与帮助',
-    source: '查看源码', language: '语言',
+    source: '查看源码', watchOnBilibili: '在 B 站观看', language: '语言',
     palette: '配色', palettes: {
       'vintage-paper': '复古纸张', notebook: '素描笔记', 'kodama-grove': '苔绿林间',
       'ocean-breeze': '海风薄荷', 'amethyst-haze': '紫晶薄雾', original: '原始配色',
@@ -44,6 +45,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       voice: { title: '语音朗读', description: '宿主设置中的快捷入口，调整音色、语速和自动朗读。' },
       conversation: { title: '对话效果', description: '在一段示例对话中体验消息朗读与播放控制。' },
       detail: { title: '插件详情', description: '检查详情扩展在不同服务商和密钥状态下的显示。' },
+      demo: { title: '演示视频', description: '《开麦彩排》 · 六位嘉宾，一个话筒' },
       components: { title: '包含的组件', description: '查看语音插件、QQ Bot 传声筒与 AI Passport 的组件列表。' },
       filter: { title: '文本过滤', description: '比较原始文本与朗读内容，试用自定义输入或测试样例。' },
       manual: { title: '用户手册', description: '了解各项配置与操作。手册提供中文和英文版本。' },
@@ -58,7 +60,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
     skipContent: 'Skip to content',
     workspace: 'Interactive preview', navigation: 'Navigation', closeNavigation: 'Close navigation', toggleNavigation: 'Toggle sidebar',
     speech: 'Speech', plugin: 'Plugin', help: 'Tools & help',
-    source: 'View source', language: 'Language',
+    source: 'View source', watchOnBilibili: 'Watch on Bilibili', language: 'Language',
     lightTheme: 'Switch to light theme', darkTheme: 'Switch to dark theme', dayMode: 'Light theme', activation: 'What’s new',
     palette: 'Color palette', palettes: {
       'vintage-paper': 'Vintage Paper', notebook: 'Notebook', 'kodama-grove': 'Kodama Grove',
@@ -72,6 +74,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       voice: { title: 'Voice reading', description: 'Quick voice, speed, and automatic reading controls from host settings.' },
       conversation: { title: 'Conversation', description: 'Try message reading and playback controls in a sample conversation.' },
       detail: { title: 'Plugin details', description: 'Inspect contributions across providers and key states.' },
+      demo: { title: 'Demo video', description: 'Mic Check · Six guests, one mic' },
       components: { title: 'Included components', description: 'Explore the speech plugin, QQ Bot Megaphone, and AI Passport components.' },
       filter: { title: 'Text filtering', description: 'Compare source text with spoken text using your input or test samples.' },
       manual: { title: 'User manual', description: 'A guide to settings and controls, available in Chinese and English.' },

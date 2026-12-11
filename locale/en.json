@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Voice Studio (dsh-xiaomi-tts)",
-    "description": "Give DSH a voice that listens, talks, and even puts on a show! Pick from 10+ cloud & local engines with streaming TTS, live captions, audio orb, fun SFX, and multi-role Recording Studio — ready to jam with desktop pet, audiobooks, QQ Bot & AI Passport.",
+    "description": "Give DSH a versatile voice with 10+ cloud and local engines, streaming TTS, multi-role Recording Studio, and multi-platform integrations.",
     "detail": "intro.md"
   }
 }

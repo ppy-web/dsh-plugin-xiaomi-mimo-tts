@@ -20,6 +20,8 @@
   <a href="https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts"><img src="assets/preview-button-zh.svg" alt="在线预览插件效果" width="300" height="64"></a>
 </p>
 
+ [观看演示视频→](https://www.bilibili.com/video/BV1iWCHzEEr5/)
+
 > QQ 群 交流·建议：
 >
 > ```text
