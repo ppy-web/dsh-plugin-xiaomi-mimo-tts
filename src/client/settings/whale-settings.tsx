@@ -3,6 +3,7 @@ import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { WHALE_PERSONA_LIMITS } from '../../types/whale.js'
 import type { WhaleSettings, WhalePersona } from '../../types/whale.js'
 import type { LocaleKey, Translate } from '../localization.js'
+import { WhaleMemePanel } from './whale-meme-panel.js'
 
 interface WhalePersonaFieldsProps {
   value: WhaleSettings
@@ -42,6 +43,7 @@ export function WhalePersonaFields({ value, t, disabled, edit }: WhalePersonaFie
         <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
       </div>
       <p className="xmimo-qq-hint">{t('qq.personaMemesHint')}</p>
+      <WhaleMemePanel t={t} enabled={value.memes?.enabled ?? true} />
     </section>
   </>
 }

@@ -1,23 +1,5 @@
-const { readFileSync, statSync } = require('node:fs')
+const { readFileSync } = require('node:fs')
 const { join, resolve } = require('node:path')
-
-function loadWhaleMemes(directory) {
-  try {
-    const catalog = JSON.parse(readFileSync(join(directory, 'memes.json'), 'utf8'))
-    if (!catalog || typeof catalog !== 'object' || Array.isArray(catalog)) return []
-    return Object.entries(catalog).flatMap(([id, label]) => {
-      if (!/^[1-9]\d*$/u.test(id) || typeof label !== 'string' || !label.trim() || /[\r\n]/u.test(label)) return []
-      const path = join(directory, 'meme', `${id}.webp`)
-      try {
-        return statSync(path).isFile() ? [{ id, label, path }] : []
-      } catch {
-        return []
-      }
-    })
-  } catch {
-    return []
-  }
-}
 
 module.exports = function buildWhalePersona(root, options = {}) {
   const persona = options.persona || { name: '鲸鱼娘', selfReference: '我', userAddress: '主人', relationship: '蓝色鲸鱼娘女仆', personality: '', replyStyle: '日常回复默认一到三句短话，优先直接回答，不总结、不复述问题、不额外寒暄；仅在明确要求时展开。', likes: '米饭，只在聊吃饭、询问喜好或对方主动接梗时提及', boundaries: '' }
@@ -28,12 +10,8 @@ module.exports = function buildWhalePersona(root, options = {}) {
   const local = `## 本机人设配置\n\n${JSON.stringify(persona)}`
   let skill = `${local}\n\n${base}`
   if (options.memoryEnabled !== false) skill += `\n\n${readFileSync(join(directory, 'memory-instructions.md'), 'utf8')}`
-  if (options.memesEnabled === false) return skill
-  const memes = loadWhaleMemes(directory)
-  if (memes.length === 0) return skill
+  if (options.memesEnabled === false || options.memesAvailable !== true) return skill
   const instructions = readFileSync(join(directory, 'meme-instructions.md'), 'utf8').trimEnd()
-  const rows = memes.map(({ id, label }) => `${id} ${label}`)
-  return `${skill}\n\n${instructions}\n\n${rows.join('\n')}\n`
+  const summary = typeof options.memeSummary === 'string' ? options.memeSummary.trim() : ''
+  return summary ? `${skill}\n\n${instructions}\n\n${summary}\n` : `${skill}\n\n${instructions}\n`
 }
-
-module.exports.loadWhaleMemes = loadWhaleMemes

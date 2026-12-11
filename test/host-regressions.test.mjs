@@ -265,6 +265,8 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
 
   const toolName = 'qqbot_send_meme'
   let enabled = true
+  let memesAvailable = true
+  const memePath = join(dir.path, 'unused.webp')
   const listeners = new Map()
   const services = new Map()
   const registries = []
@@ -275,7 +277,14 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
     logger: { debug() {}, warn() {} },
     speechSynthesis: { hasDelivery: () => false },
     qqbotSettings: { current: () => ({ memes: { enabled } }) },
-    qqbotMemes: [{ id: '1', label: '测试表情', path: join(dir.path, 'unused.webp') }],
+    qqbotMemes: {
+      available: () => memesAvailable,
+      isManagedByExternal: () => false,
+      promptSignature: () => (memesAvailable ? 'local:1' : 'local:0'),
+      promptSummary: () => (memesAvailable ? '- happy（开心，1 张，如：测试表情）' : ''),
+      pick: ({ tag }) => (memesAvailable ? { path: memePath, tag: tag || 'happy', caption: '测试表情', packId: 'test-pack', source: 'local' } : null),
+      subscribe: () => () => {},
+    },
     tools: {
       get: (name, scope) => registries.map(registry => registry.get(name, scope)).find(Boolean),
       include: registry => registries.push(registry),
@@ -299,7 +308,7 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   const assertHidden = () => {
     assert.equal(memeRegistry.get(toolName, agent), undefined)
     assert.deepEqual(memeRegistry.getAll(agent), [])
-    return assert.rejects(tool.execute({ meme: '1' }, { agent, signal }), { code: 'qqbot-agent-required' })
+    return assert.rejects(tool.execute({ tag: 'happy' }, { agent, signal }), { code: 'qqbot-agent-required' })
   }
 
   event('turn/start', 1)
@@ -312,9 +321,15 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   const validate = bridge.qqTurnValidator(agent)
   await validate(signal)
 
+  memesAvailable = false
+  assert.equal(memeRegistry.get(toolName, agent), undefined)
+  await assert.rejects(tool.execute({ tag: 'happy' }, { agent, signal }), { code: 'qqbot-meme-unavailable' })
+  memesAvailable = true
+  assert.equal(memeRegistry.get(toolName, agent), tool)
+
   enabled = false
   assert.equal(memeRegistry.get(toolName, agent), undefined)
-  await assert.rejects(tool.execute({ meme: '1' }, { agent, signal }), { code: 'qqbot-memes-disabled' })
+  await assert.rejects(tool.execute({ tag: 'happy' }, { agent, signal }), { code: 'qqbot-memes-disabled' })
   enabled = true
   await setPeer('qqbot:test:group:different-peer')
   await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })

@@ -12,7 +12,14 @@ import type { TtsSettings } from '../../src/shared.js'
 import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
-import { TTS_DUPLEX_ROUTE, TTS_ENGINE_SELECTION_ROUTE, TTS_QQ_STATUS_ROUTE, TTS_STUDIO_PREVIEW_ROUTE } from '../../src/constants.js'
+import {
+  TTS_DUPLEX_ROUTE,
+  TTS_ENGINE_SELECTION_ROUTE,
+  TTS_QQ_MEME_PACKS_ROUTE,
+  TTS_QQ_STATUS_ROUTE,
+  TTS_STUDIO_PREVIEW_ROUTE,
+} from '../../src/constants.js'
+import { DEFAULT_RECOMMENDED_MEME_PACK_ID, type MemePackCatalogEntry, type MemePacksSnapshot } from '../../src/types/meme-packs.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
 import type { ApiKeyStatus } from '../../src/client/settings/api-key-state.js'
@@ -148,14 +155,154 @@ function previewAudioResponse(stream: boolean): Response {
 }
 
 /** Keep the preview shell local: host mutations and MiMo requests are simulated. */
+const PREVIEW_MEME_CATALOG: readonly MemePackCatalogEntry[] = [
+  {
+    id: DEFAULT_RECOMMENDED_MEME_PACK_ID,
+    name: '鲸鱼娘表情包',
+    version: '1.0.1',
+    description: '91 张鲸鱼娘日常与情绪表情包',
+    count: 91,
+    maintainer: 'Luocheng114',
+    license: 'noncommercial-fan',
+    archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/whale-girl-emoji-v1.0.1/whale-girl-emoji-v1.0.1.zip',
+    sha256: '0'.repeat(64),
+    keywords: ['鲸鱼娘', 'DeepSeek'],
+  },
+  {
+    id: 'deepseek-maojing',
+    name: '猫鲸表情包',
+    version: '1.0.1',
+    description: '64 张猫鲸风格梗图，CC0 协议',
+    count: 64,
+    maintainer: '1cyberlangke1',
+    license: 'CC0-1.0',
+    archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/deepseek-maojing-v1.0.1/deepseek-maojing-v1.0.1.zip',
+    sha256: '1'.repeat(64),
+    keywords: ['猫鲸', 'CC0'],
+  },
+  {
+    id: 'dafeiyu-001',
+    name: '大肥鱼',
+    version: '1.3.1',
+    description: '24 张 DeepSeek 鲸鱼娘 Q 版日常表情',
+    count: 24,
+    maintainer: 'yyh-001',
+    license: 'personal',
+    archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/dafeiyu-001-v1.3.1/dafeiyu-001-v1.3.1.zip',
+    sha256: '2'.repeat(64),
+    keywords: ['大肥鱼', 'chibi'],
+  },
+]
+
+function createPreviewMemeState(): { handle: (method: string, bodyText?: string) => Response; dispose: () => void } {
+  const mode = new URL(window.location.href).searchParams.get('memes')
+  let timer: ReturnType<typeof setInterval> | undefined
+  const recommended = PREVIEW_MEME_CATALOG[0]!
+  let state: MemePacksSnapshot = {
+    managedByExternal: mode === 'external',
+    externalPackCount: mode === 'external' ? 3 : 0,
+    recommendedId: DEFAULT_RECOMMENDED_MEME_PACK_ID,
+    installed: mode === 'installed' || mode === 'update' ? {
+      id: recommended.id,
+      name: recommended.name,
+      version: mode === 'update' ? '1.0.0' : recommended.version,
+      description: recommended.description,
+      count: mode === 'update' ? 85 : recommended.count,
+      maintainer: recommended.maintainer,
+      license: recommended.license,
+      installedAt: Date.now() - 60_000,
+      source: 'local',
+    } : null,
+    sharedPacks: [],
+    availableUpdate: mode === 'update' ? {
+      packId: recommended.id,
+      version: recommended.version,
+      count: recommended.count,
+      currentVersion: '1.0.0',
+    } : null,
+    catalog: mode === 'update' ? PREVIEW_MEME_CATALOG : null,
+    catalogCheckedAt: mode === 'update' ? Date.now() : null,
+    catalogCached: false,
+    catalogError: mode === 'error' ? 'pack-offline' : null,
+    job: mode === 'error' ? { status: 'failed', packId: recommended.id, error: 'pack-offline' } : { status: 'idle' },
+  }
+  const clearTimer = (): void => {
+    if (timer !== undefined) { clearInterval(timer); timer = undefined }
+  }
+  return {
+    dispose: clearTimer,
+    handle(method, bodyText) {
+      if (method === 'GET') return jsonResponse(state)
+      const body = JSON.parse(bodyText || '{}') as { action?: string; packId?: string }
+      if (body.action === 'check') {
+        state = {
+          ...state,
+          catalog: PREVIEW_MEME_CATALOG,
+          catalogCheckedAt: Date.now(),
+          catalogError: null,
+          availableUpdate: state.installed
+            ? (() => {
+              const latest = PREVIEW_MEME_CATALOG.find(item => item.id === state.installed!.id)
+              return latest && latest.version !== state.installed!.version
+                ? { packId: latest.id, version: latest.version, count: latest.count, currentVersion: state.installed!.version }
+                : null
+            })()
+            : null,
+        }
+        return jsonResponse(state)
+      }
+      if (body.action === 'cancel') {
+        clearTimer()
+        state = { ...state, job: { status: 'idle' } }
+        return jsonResponse(state)
+      }
+      if (body.action === 'remove') {
+        clearTimer()
+        state = { ...state, installed: null, availableUpdate: null, job: { status: 'idle' } }
+        return jsonResponse(state)
+      }
+      if (body.action === 'install') {
+        clearTimer()
+        const target = PREVIEW_MEME_CATALOG.find(item => item.id === body.packId) ?? recommended
+        const total = 1800 * 1024
+        let received = 220 * 1024
+        state = { ...state, catalog: PREVIEW_MEME_CATALOG, catalogError: null, job: { status: 'installing', packId: target.id, received, total } }
+        timer = setInterval(() => {
+          received += 450 * 1024
+          if (received >= total) {
+            clearTimer()
+            state = {
+              ...state,
+              installed: {
+                id: target.id, name: target.name, version: target.version, description: target.description,
+                count: target.count, maintainer: target.maintainer, license: target.license, installedAt: Date.now(), source: 'local',
+              },
+              availableUpdate: null,
+              job: { status: 'idle' },
+            }
+          } else {
+            state = { ...state, job: { status: 'installing', packId: target.id, received, total } }
+          }
+        }, 300)
+        return jsonResponse(state, 202)
+      }
+      return jsonResponse({ error: 'invalid-pack-action' }, 400)
+    },
+  }
+}
+
 export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
   const originalFetch = globalThis.fetch.bind(globalThis)
   const restoreSockets = installPreviewSockets()
+  const previewMemes = createPreviewMemeState()
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const rawUrl = input instanceof Request ? input.url : String(input)
     const url = new URL(rawUrl, window.location.href)
     const pathname = url.pathname
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+    if (pathname === TTS_QQ_MEME_PACKS_ROUTE) {
+      return previewMemes.handle(method, typeof init?.body === 'string' ? init.body : undefined)
+    }
     if (pathname === TTS_QQ_STATUS_ROUTE && method === 'GET') {
       const state = new URL(window.location.href).searchParams.get('qqstatus')
       return jsonResponse({ toolsReady: true, relayReady: true, sender: state === 'ready' ? 'available' : state === 'unknown' ? 'unknown' : 'missing',
@@ -208,7 +355,7 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
     }
     return originalFetch(input, init)
   }
-  return () => { globalThis.fetch = originalFetch; restoreSockets() }
+  return () => { previewMemes.dispose(); globalThis.fetch = originalFetch; restoreSockets() }
 }
 
 /** Standalone previews exercise the real duplex consumer using a local synthetic tone. */

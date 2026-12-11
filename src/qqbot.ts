@@ -14,7 +14,9 @@ import type { WhaleSettings } from './types/whale.js'
 import type { SpeechDeliveryAdapter } from './host-api.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './host/speech-files.js'
 import { TtsProviderError } from './host/provider-error.js'
-import { cleanupQqbotMemes, loadWhaleMemes, resolveQqbotMediaRoot, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
+import { cleanupQqbotMemes, resolveQqbotMediaRoot, sendQqbotFile, qqbotSendTool } from './host/qqbot-media.js'
+import { registerQqbotMemeRoutes } from './host/qqbot-meme-routes.js'
+import { QqbotMemeStore, readDshMemeService } from './host/qqbot-meme-store.js'
 import { QQ_PRESET_ID, registerQqbotSpeech } from './host/qqbot-speech.js'
 export { QqCompanion } from './host/qqbot-companion.js'
 export { QqMemoryStore, parseQqIdentity } from './host/qqbot-memory.js'
@@ -22,6 +24,7 @@ export { QqIdentityReader, resolveQqbotHome } from './host/qqbot-identity.js'
 export { QqMemoryAdmin } from './host/qqbot-memory-admin.js'
 export { QqVoiceStore } from './host/qqbot-voice-store.js'
 export { QqVoices } from './host/qqbot-voices.js'
+export { QqbotMemeStore } from './host/qqbot-meme-store.js'
 export { DEFAULT_WHALE_PERSONA } from './types/whale.js'
 export const name = 'speech-delivery-qqbot'
 export const inject = ['speechSynthesis', 'tools', 'agentPresets']
@@ -53,6 +56,9 @@ export function apply(ctx: Context, config: Config): void {
   ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'speech-delivery-qqbot: custom settings page') })
   const current = () => readWhaleConfig(config); ctx.provide('qqbotSettings', { current }); const companion = createQqCompanion(ctx, current); ctx.provide('qqbotCompanion', companion)
   ctx.effect(() => () => companion.dispose()); const admin = new QqMemoryAdmin(companion.store, companion.identity); ctx.provide('qqbotMemoryAdmin', admin)
+  const memeStore = new QqbotMemeStore({ externalService: () => readDshMemeService(ctx), logger: ctx.logger })
+  ctx.provide('qqbotMemes', memeStore)
+  ctx.effect(() => () => memeStore.dispose())
   ctx.inject(['webServer'], child => {
     child.effect(() => child.webServer.register({
       kind: 'exact', path: TTS_QQ_MEMORY_ROUTE,
@@ -70,18 +76,19 @@ export function apply(ctx: Context, config: Config): void {
         }
       },
     }), 'dsh-xiaomi-tts: QQ memory route')
+    registerQqbotMemeRoutes(child, memeStore)
   })
-  ctx.provide('qqbotMemes', loadWhaleMemes()); ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx, mediaRoot)))
+  ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx, mediaRoot)))
   ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
   ctx.plugin(AgentPreset, {
-    id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘', description: '独立配置的 QQ 鲸鱼娘，支持自动语音、本地表情与隔离记忆。', order: 42,
+    id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘', description: '独立配置的 QQ 鲸鱼娘，支持自动语音、可选表情包与隔离记忆。', order: 42,
     plugins: [
       { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' }, { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
       { id: 'speech-agent', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'qqbot' } },
     ],
   })
   ctx.effect(() => {
-    const clean = () => Promise.all([cleanupSpeechArtifacts(mediaRoot), cleanupQqbotMemes(mediaRoot)]) .catch(() => { ctx.logger.warn('QQ media cleanup failed.') }); void clean()
+    const clean = () => Promise.all([cleanupSpeechArtifacts(mediaRoot), cleanupQqbotMemes(mediaRoot)]).catch(() => { ctx.logger.warn('QQ media cleanup failed.') }); void clean()
     const timer = setInterval(() => { void clean() }, 60 * 60 * 1000); timer.unref(); return () => clearInterval(timer)
   })
 }

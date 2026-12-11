@@ -20,8 +20,8 @@
       "enabled": "Allow QQ Whale Girl to read and save isolated memories for each private chat or group."
     },
     "memes": {
-      "$description": "QQ local memes",
-      "enabled": "Allow QQ Whale Girl to send bundled memes in conversations."
+      "$description": "QQ memes",
+      "enabled": "Allow QQ Whale Girl to send optional community memes in conversations (delegates to dsh-meme when installed)."
     }
   }
 }

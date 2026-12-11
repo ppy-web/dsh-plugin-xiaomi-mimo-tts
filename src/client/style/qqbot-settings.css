@@ -83,4 +83,26 @@ label.xmimo-qq-transfer-row { cursor: pointer; }
   .xmimo-qq-grid { grid-template-columns: minmax(0, 1fr); }
   .xmimo-qq-memory-row { grid-template-columns: auto minmax(0, 1fr); }
   .xmimo-qq-memory-row button { width: 100%; }
+  .xmimo-qq-meme-row, .xmimo-qq-meme-item { flex-direction: column; align-items: stretch; }
 }
+.xmimo-qq-meme-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-control-surface); }
+.xmimo-qq-meme-panel p { margin: 0; }
+.xmimo-qq-meme-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.xmimo-qq-meme-info { display: flex; flex: 1 1 220px; min-width: 0; flex-direction: column; gap: 4px; }
+.xmimo-qq-meme-info small, .xmimo-qq-meme-meta, .xmimo-qq-meme-attribution { color: var(--xmimo-ui-text-muted); font-weight: 400; font-size: 12px; }
+.xmimo-qq-meme-update { color: var(--xmimo-ui-brand); font-size: 12px; font-weight: 600; }
+.xmimo-qq-meme-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.xmimo-qq-meme-progress { width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--xmimo-ui-border-soft); }
+.xmimo-qq-meme-progress-fill { height: 100%; border-radius: 999px; background: var(--xmimo-ui-brand); transition: width 180ms ease; }
+.xmimo-qq-meme-progress-fill[data-indeterminate="true"] { width: 42%; animation: xmimo-meme-indeterminate 1.2s ease-in-out infinite; }
+@keyframes xmimo-meme-indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+.xmimo-qq-meme-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warning-primary, #b45309) 45%, transparent); border-radius: var(--xmimo-ui-control-radius); color: var(--dsw-alias-state-warning-primary, #9a640c); font-size: 12px; }
+.xmimo-qq-meme-picker { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-qq-meme-picker-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.xmimo-qq-meme-picker-bar > input { flex: 1 1 180px; min-width: 0; min-height: 32px; padding: 5px 9px; border: 1px solid var(--xmimo-ui-border); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-surface)); color: var(--xmimo-ui-text); font: inherit; }
+.xmimo-qq-meme-picker-bar > input:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
+.xmimo-qq-meme-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.xmimo-qq-meme-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--xmimo-ui-border-soft); border-radius: var(--xmimo-ui-control-radius); background: var(--xmimo-ui-surface); }
+.xmimo-qq-meme-item-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.xmimo-qq-meme-item-body small { color: var(--xmimo-ui-text-muted); font-size: 12px; }
+.xmimo-qq-meme-item-body p { color: var(--xmimo-ui-text-muted); font-size: 12px; }

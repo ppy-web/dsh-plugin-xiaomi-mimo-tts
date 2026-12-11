@@ -242,9 +242,12 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     assert.equal(manifest.files.some(file => file.startsWith('.agents/')), false)
     assert.deepEqual(fs.readFileSync(path.join(staged, 'README.md')), fs.readFileSync(path.join(ROOT, 'intro.md')))
     assert.ok(fs.statSync(path.join(staged, 'skills/studio-director/SKILL.md')).size > 0)
-    const { buildQqbotPersona, loadWhaleMemes } = await loadLib('qqbot-agent.js')
+    const { buildQqbotPersona } = await loadLib('qqbot-agent.js')
     assert.ok(buildQqbotPersona(staged).trim())
-    assert.ok(loadWhaleMemes(staged).length > 0)
+    assert.equal(fs.existsSync(path.join(staged, 'skills/qqbot-whale-girl/memes.json')), false)
+    assert.equal(fs.existsSync(path.join(staged, 'skills/qqbot-whale-girl/meme')), false)
+    assert.equal(manifest.files.some(file => file.startsWith('skills/qqbot-whale-girl/meme/')), false)
+    assert.ok(buildQqbotPersona(staged, undefined, { available: true, summary: '- happy（开心，2 张）' }).includes('qqbot_send_meme'))
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }

@@ -6,23 +6,36 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
 import type { SpeechDeliveryContext, SpeechDeliveryResult } from '../host-api.js'
+import type { DshMemeService, MemePickResult } from '../types/meme-packs.js'
+import { DEFAULT_WHALE_SETTINGS, type WhalePersona } from '../types/whale.js'
 import { TtsProviderError } from './provider-error.js'
 import { SPEECH_FILE_TTL_MS } from './speech-files.js'
-import { DEFAULT_WHALE_SETTINGS, type WhalePersona } from '../types/whale.js'
-import { buildWhalePersona, whalePackageRoot, type WhaleMeme } from './whale-persona.js'
+import { buildWhalePersona, whalePackageRoot, type WhaleMemePromptState } from './whale-persona.js'
 import { QQBOT_FILE_TOOL, trackQqbotDelivery } from './qqbot-delivery-signal.js'
 import { resolveQqbotHome } from './qqbot-identity.js'
+import { ALLOWED_MEME_EXTENSIONS } from './qqbot-meme-moods.js'
+import type { QqbotMemeProvider } from './qqbot-meme-store.js'
+
 export function resolveQqbotMediaRoot(): string { return join(resolveQqbotHome(), 'media') }
-export { loadWhaleMemes } from './whale-persona.js'
 export function qqbotSendTool(ctx: Context, agent: Agent) { return ctx.tools.get(QQBOT_FILE_TOOL, agent) ?? ctx.tools.get(RUN_CODE_NAME, agent) }
+
 declare module '@deepseek-ai/cordis' {
-  interface Context { qqbotMemes: readonly WhaleMeme[] }
+  interface Context {
+    qqbotMemes: QqbotMemeProvider
+    dshMeme?: DshMemeService
+  }
 }
-export function buildQqbotPersona(root = whalePackageRoot(), persona: WhalePersona = DEFAULT_WHALE_SETTINGS.persona): string {
-  return buildWhalePersona({ persona, memory: { enabled: true } }, root)
+
+export function buildQqbotPersona(
+  root = whalePackageRoot(),
+  persona: WhalePersona = DEFAULT_WHALE_SETTINGS.persona,
+  memes?: Pick<WhaleMemePromptState, 'available' | 'summary'>,
+): string {
+  return buildWhalePersona({ persona, memory: { enabled: true } }, root, memes)
 }
+
 export async function sendQqbotFile(ctx: Context, path: string, context: SpeechDeliveryContext): Promise<SpeechDeliveryResult> {
   const { agent, signal } = context; signal.throwIfAborted()
   if (!path || path.includes('\0') || agent.session?.header?.origin === 'subagent') { throw new TtsProviderError('qqbot-agent-required', 'Send files from a QQ agent conversation.', 400) }
@@ -50,15 +63,32 @@ export async function sendQqbotFile(ctx: Context, path: string, context: SpeechD
   }
   ctx.logger.debug(`dsh-xiaomi-tts: QQ file delivery sent agent=${agent.id} target=${delivery.target ?? 'unknown'}`); return delivery
 }
-export async function sendWhaleMeme(ctx: Context, meme: WhaleMeme, context: SpeechDeliveryContext, directory = resolveQqbotMediaRoot()): Promise<SpeechDeliveryResult> {
-  context.signal.throwIfAborted(); if (!qqbotSendTool(ctx, context.agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending memes.', 409)
-  const data = await readFile(meme.path); context.signal.throwIfAborted(); await mkdir(directory, { recursive: true }); const path = join(directory, `dsh-meme-${randomUUID()}.webp`)
+
+export async function sendWhaleMeme(
+  ctx: Context,
+  meme: Pick<MemePickResult, 'path'>,
+  context: SpeechDeliveryContext,
+  directory = resolveQqbotMediaRoot(),
+): Promise<SpeechDeliveryResult> {
+  context.signal.throwIfAborted()
+  if (!qqbotSendTool(ctx, context.agent)) throw new TtsProviderError('qqbot-send-tool-unavailable', 'Enable QQBot before sending memes.', 409)
+  const ext = extname(meme.path).toLowerCase()
+  if (!ALLOWED_MEME_EXTENSIONS.has(ext)) throw new TtsProviderError('qqbot-meme-unavailable', 'Unsupported meme image format.', 400)
+  const data = await readFile(meme.path); context.signal.throwIfAborted()
+  await mkdir(directory, { recursive: true })
+  const path = join(directory, `dsh-meme-${randomUUID()}${ext}`)
   await writeFile(path, data, { flag: 'wx', mode: 0o600 })
-  try { context.signal.throwIfAborted(); return await sendQqbotFile(ctx, path, context) } finally { await rm(path, { force: true }).catch(() => { ctx.logger.warn('QQ meme artifact cleanup failed.') }) }
+  try {
+    context.signal.throwIfAborted()
+    return await sendQqbotFile(ctx, path, context)
+  } finally {
+    await rm(path, { force: true }).catch(() => { ctx.logger.warn('QQ meme artifact cleanup failed.') })
+  }
 }
+
 export async function cleanupQqbotMemes(directory = resolveQqbotMediaRoot(), now = Date.now()): Promise<void> {
   const entries = await readdir(directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return []; throw error })
-  await Promise.all(entries.filter(entry => entry.isFile() && /^dsh-meme-[a-f0-9-]+\.webp$/u.test(entry.name)).map(async entry => {
+  await Promise.all(entries.filter(entry => entry.isFile() && /^dsh-meme-[a-f0-9-]+\.(?:webp|jpg|jpeg|png|gif)$/u.test(entry.name)).map(async entry => {
     const path = join(directory, entry.name)
     try { if (now - (await stat(path)).mtimeMs > SPEECH_FILE_TTL_MS) await rm(path, { force: true }) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
   }))

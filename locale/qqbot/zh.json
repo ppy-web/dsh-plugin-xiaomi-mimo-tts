@@ -20,8 +20,8 @@
       "enabled": "允许 QQ 鲸鱼娘读取和保存各私聊或群的独立记忆。"
     },
     "memes": {
-      "$description": "QQ 本地表情包",
-      "enabled": "允许 QQ 鲸鱼娘在对话中发送内置表情包。"
+      "$description": "QQ 表情包",
+      "enabled": "允许 QQ 鲸鱼娘在对话中发送可选的社区表情包（装有 dsh-meme 时交由其管理）。"
     }
   }
 }
