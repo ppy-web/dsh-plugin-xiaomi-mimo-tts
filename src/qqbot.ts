@@ -85,6 +85,8 @@ export function apply(ctx: Context, config: Config): void {
     plugins: [
       { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' }, { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
       { id: 'speech-agent', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'qqbot' } },
+      { id: 'tool-web', name: '@deepseek-ai/dsh-tool-web', config: { fetch: true, searchTimeoutMs: 60000 } },
+      { id: 'tool-ask-user', name: '@deepseek-ai/dsh-tool-ask-user' },
     ],
   })
   ctx.effect(() => {

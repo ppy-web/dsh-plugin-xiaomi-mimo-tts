@@ -13,11 +13,19 @@ import type {} from './qqbot.js'
 export { buildQqbotPersona, cleanupQqbotMemes } from './host/qqbot-media.js'
 export const name = 'qqbot-whale-memes'
 export const inject = ['tools']
+/** 桌面/终端/计划类工具：QQ 里既用不上又有风险，直接从工具列表移除。 */
+const UNSUPPORTED_TOOLS = [
+  'enter_worktree', 'exit_worktree',
+  'terminal_open', 'terminal_close', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_list',
+  'user_terminal_list', 'user_terminal_read',
+  'timeline_tree', 'timeline_tasks', 'timeline_pull', 'timeline_read', 'timeline_reply',
+]
 export function apply(ctx: Context): void {
-  const allowed = new Set(['speak', 'synthesize_speech', 'qqbot_memory', 'qqbot_voice', 'qqbot_send_meme', 'qqbot_send_file'])
+  const allowed = new Set(['speak', 'synthesize_speech', 'web_search', 'web_fetch', 'ask_user_question'])
+  try { ctx.tools.restrict({ deny: UNSUPPORTED_TOOLS }) } catch { /* 非作用域上下文时忽略；下方 guard 仍会拦截 */ }
   ctx.tools.guard(exec => !exec.agent || exec.agent.session.header.origin === 'subagent'
     ? 'A QQ conversation is required.'
-    : allowed.has(exec.name) || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.')
+    : allowed.has(exec.name) || exec.name.startsWith('qqbot_') || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.')
   ctx.inject(['systemPrompt', 'qqbotMemes', 'qqbotCompanion', 'qqbotSettings'], registerQqbotFeatures)
 }
 function registerQqbotFeatures(ctx: Context): void {
