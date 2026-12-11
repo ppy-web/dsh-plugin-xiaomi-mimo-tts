@@ -1,4 +1,5 @@
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
+import { TTS_VERSION } from '../constants.js'
 import type { LocaleKey, Translate } from './localization.js'
 import { bilingual } from './bilingual.js'
 export const NS = 'xiaomi-mimo-tts'
@@ -17,9 +18,9 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["plugin.changing", "插件正在变更，语音播放暂时停止。", "Plugin changes are in progress. Speech is temporarily paused."], ["panel.loading", "正在加载…", "Loading…"],
   ["panel.loadFailed", "页面加载失败，请刷新 DSH 后重试。", "Could not load this page. Refresh DSH and try again."], ["panel.retry", "重试", "Retry"],
   ["onboarding.title", "鲸鱼娘的悄悄话", "Whale Maid’s Whispers"],
-  ["onboarding.summary", "5.8.1 悄悄话：资料馆、音色头像和 QQ 表情包都有新变化啦。", "5.8.1 whispers: discover the audio library, voice avatars, and community memes."],
+  ["onboarding.summary", `${TTS_VERSION} 已适配新版 DSH，并修复子代理结果漏播。`, `${TTS_VERSION} supports the new DSH release and fixes missed subagent announcements.`],
   ["onboarding.details", "日记内容", "Diary note"],
-  ["onboarding.diary", "🎉 资料馆可以查看音频统计，展开卡片就能重听最近的声音。\n\n🎉 调音台和语音朗读页有了音色头像，还能在装扮间挑选头像风格和朗读波形。\n\n🎉 QQ 鲸鱼娘可以接入社区表情包；QQ Bot 和 AI Passport 的设置也能从音色工坊直接打开啦。", "🎉 The audio library shows your recording statistics and lets you replay recent clips from its card.\n\n🎉 Voice avatars appear in the mixer and voice-reading page, with avatar styles and reading waves to choose from in the Wardrobe.\n\n🎉 QQ Whale Girl can use community meme packs, and QQ Bot and AI Passport settings now open directly from Voice Studio."],
+  ["onboarding.diary", "支持在 DSH 0.2.3-alpha.4 及更新版本上安装，开发基线更新为 DSH 0.3.0-alpha.1。\n\n开启「子代理结果」播报后，已观察到的子代理即使在宿主的一次更新中启动并结束，也能播报结果。", "Install on DSH 0.2.3-alpha.4 or later. The development baseline is now DSH 0.3.0-alpha.1.\n\nWhen subagent announcements are enabled, an observed subagent can announce its result even if it starts and finishes within a single host update."],
   ["onboarding.starNote", "悄悄说：用得顺心的话，帮主人点颗 Star 吧。主人一开心，本鲸的白米饭说不定也能多盛一勺 ☆", "Psst: enjoying the update? Leave Master a Star. A happy Master might mean an extra scoop of rice for this whale ☆"],
   ["onboarding.externalSpeechTitle", "接入外部语音供应商", "Connect external speech providers"], ["onboarding.externalVoicesTitle", "在音色工坊挑选声音", "Find your voice in Voice Workbench"],
   ["onboarding.externalSwitchTitle", "轻松切换供应商", "Switch providers with ease"], ["onboarding.configure", "打开工坊", "Open Studio"], ["onboarding.acknowledge", "我知道了", "Got it"],

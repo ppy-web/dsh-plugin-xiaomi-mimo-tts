@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiaomi-tts",
-  "version": "5.8.1",
+  "version": "5.8.2",
   "description": "给 DSH 换副百变好嗓子，支持 10+ 云端与本地语音引擎、流式朗读、多角色录音棚与多端联动。",
   "icon": "./assets/plugin-icons/avatar.webp",
   "license": "MIT",
