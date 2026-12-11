@@ -1,12 +1,12 @@
 import type { LocaleKey, Translate } from '../localization.js'
 import type { TtsProvider } from '../../types/providers.js'
-export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'footer'
+export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'history' | 'footer'
 const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   switches: [], credentials: [], mixer: ['settings.detailedVoiceConfig'], playback: ['settings.detailedVoiceConfig'], local: ['settings.detailedVoiceConfig'],
   preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.integrationTitle', 'settings.hostIntegration'],
   sources: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsPlugins'],
   maintenance: ['settings.previewTitle', 'maintenance.title'], studio: ['studio.title'],
-  sound: ['settings.soundEffectsTitle'], portraits: ['settings.personalizationTitle'], footer: [],
+  sound: ['settings.soundEffectsTitle'], portraits: ['settings.personalizationTitle'], history: ['archive.title'], footer: [],
 }
 interface SearchEntry { group: SearchGroup; terms: readonly LocaleKey[]; aliases?: string }
 const ENTRIES = {
@@ -61,6 +61,7 @@ const ENTRIES = {
   sidebar: { group: 'footer', terms: ['settings.mountSidebar', 'settings.unmountSidebar', 'settings.sidebarPlacementHint'] },
   maintenance: { group: 'maintenance', terms: ['maintenance.title', 'maintenance.settingsTitle', 'maintenance.dataTitle', 'maintenance.compact', 'maintenance.reset', 'maintenance.clearData'], aliases: 'yaml yml 清理 重置 恢复默认 缓存 清除设置 一键清除 reset cleanup' },
   minimalMode: { group: 'footer', terms: ['settings.minimalMode', 'settings.defaultModeShort'] },
+  history: { group: 'history', terms: ['archive.title', 'archive.subtitle', 'archive.enter'], aliases: '历史记录 音频历史 仓库 回放 下载 history archive library replay' },
 } satisfies Record<string, SearchEntry>
 export type SearchSetting = keyof typeof ENTRIES
 type SearchContext = {

@@ -1,12 +1,22 @@
 import type { ReactElement } from 'react'
-import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuPanelLeftClose, LuPanelLeftOpen } from '../icons.js'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { RiPushpinFill, RiPushpinLine } from '../icons.js'
 import type { Translate } from '../localization.js'
-export interface SidebarSettingsProps { t: Translate; value: boolean; disabled: boolean; onToggle: () => void }
-export function SidebarSettings({ t, value, disabled, onToggle }: SidebarSettingsProps): ReactElement {
-  const Icon = value ? LuPanelLeftClose : LuPanelLeftOpen
-  return <Tooltip label={t('settings.sidebarPlacementHint')} portal><Button type="button" variant="toolbar" size="sm" className="xmimo-tts-sidebar-toggle" disabled={disabled} aria-pressed={value} onClick={onToggle}>
-    <Icon size={14} aria-hidden="true" focusable="false" />
-    <span className="xmimo-tts-action-label">{t(value ? 'settings.unmountSidebar' : 'settings.mountSidebar')}</span>
-  </Button></Tooltip>
+export interface SidebarSettingsProps { t: Translate; value: boolean; disabled: boolean; matched?: boolean; onToggle: () => void }
+export function SidebarSettings({ t, value, disabled, matched = false, onToggle }: SidebarSettingsProps): ReactElement {
+  const Icon = value ? RiPushpinFill : RiPushpinLine
+  const label = t(value ? 'settings.unmountSidebar' : 'settings.mountSidebar')
+  return <Tooltip label={`${label} · ${t('settings.sidebarPlacementHint')}`} side="bottom" align="end" portal>
+    <button
+      type="button"
+      className="xmimo-voice-reading-action xmimo-tts-sidebar-toggle"
+      disabled={disabled}
+      aria-label={label}
+      aria-pressed={value}
+      data-search-match={matched ? 'true' : undefined}
+      onClick={onToggle}
+    >
+      <Icon size={16} aria-hidden="true" focusable="false" />
+    </button>
+  </Tooltip>
 }

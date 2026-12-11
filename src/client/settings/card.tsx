@@ -2,8 +2,8 @@ import { availableTtsProviders, TTS_PROVIDERS, TTS_PROVIDER_SWITCH, type Selecta
 import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
 import { memo, useCallback, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { GoHistory, RiSwitchFill } from '../icons.js'
+import { Button, Modal, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { RiSwitchFill } from '../icons.js'
 import { DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
 import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type ApiKeyField, type DraftSettings } from './draft.js'
@@ -25,6 +25,7 @@ import { BROADCAST_FIELDS, PreviewModule, type PreviewVoiceSummary } from './pre
 import { speechInstructionLabel } from './controls/speech-instruction-picker.js'
 import { formatVoiceRate } from './voice-reading-options.js'
 import { StudioModule } from './studio-module.js'
+import { HistoryModule } from './history-module.js'
 import { PERSONALIZATION_FIELDS, SoundEffectsPanel } from './sound-effects-module.js'
 import { SidebarSettings } from './sidebar-settings.js'
 import { withSidebarLoading } from './sidebar-loading.js'
@@ -50,8 +51,12 @@ const StudioPage = lazyPanel(() => import('../studio/studio-page.js').then(m => 
 const ActivationGuide = lazyPanel<ActivationGuideProps>(() => import('./activation-guide.js').then(m => m.ActivationGuide), { silentLoading: true })
 const ComponentSettingsContent = lazyPanel<ComponentSettingsContentProps>(() => import('./component-settings-content.js').then(m => m.ComponentSettingsContent))
 export function shouldOpenFeatureGuide(field: EditableSettingField, previous: boolean, next: unknown): boolean { return field === 'showFeatureGuide' && previous === false && next === true }
+export interface SettingsHeaderSlot {
+  search?: { query: string; onQueryChange: (query: string) => void } | undefined
+  controls?: ReactElement | undefined
+}
 export interface SettingsCardProps {
-  view: 'summary' | 'page'; renderHeader?: (search?: { query: string; onQueryChange: (query: string) => void }) => ReactElement; onSidebarChange?: ((mounted: boolean) => void) | undefined
+  view: 'summary' | 'page'; renderHeader?: (slot?: SettingsHeaderSlot) => ReactElement | null; onSidebarChange?: ((mounted: boolean) => void) | undefined
   onOpenProviderSettings?: ((bundle: string) => void) | undefined; onWriteWithDsh?: (() => Promise<boolean> | boolean | void) | undefined; scope: ConfigForm<TtsSettings>; t: Translate; localeRevision?: SnapshotSource<number> | undefined; controller: SoundEffectsController; beforePreview?: (() => void) | undefined; beforeHistoryPlayback?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined; history?: AudioHistory | undefined; audioFocus?: AudioFocus | undefined; speechActivity?: SpeechActivity | undefined
   componentSettings?: ComponentSettingsAccess | undefined
   maintenance?: boolean
@@ -80,19 +85,13 @@ const SettingsApiKey = memo(ApiKeyModule)
 const SettingsDetails = memo(DetailsModule, compareModuleProps)
 const SettingsBroadcast = memo(PreviewModule, compareModuleProps)
 const SettingsStudio = memo(StudioModule)
+const SettingsHistory = memo(HistoryModule)
 const SettingsSounds = memo(SoundEffectsPanel, (
   { overrides: prevOv = [], ...prevRest }: Parameters<typeof SoundEffectsPanel>[0],
   { overrides: nextOv = [], ...nextRest }: Parameters<typeof SoundEffectsPanel>[0],
 ) => settingsValueEqual(prevOv, nextOv) && settingsSliceEqual(prevRest, nextRest))
-function HistoryLink({ history, t, onOpen, onPreload, buttonRef }: { history: AudioHistory; t: Translate; onOpen: () => void; onPreload: () => void; buttonRef: RefObject<HTMLButtonElement | null> }): ReactElement {
-  const view = useSyncExternalStore(history.subscribe, history.getSnapshot, history.getSnapshot); useEffect(() => { void history.ensureLoaded() }, [history])
-  return <Button ref={buttonRef} type="button" className="xmimo-tts-history-link" variant="toolbar" size="sm" onPointerEnter={onPreload} onFocus={onPreload} onClick={onOpen}>
-    <GoHistory size={14} aria-hidden="true" focusable="false" />
-    <span className="xmimo-tts-action-label">{t('history.shortTitle')} · {view.entries.length}</span>
-  </Button>
-}
 export function isStudioProgressVisible(state: {
-  changing: boolean; studioTab: 'scripts' | 'roles' | 'tasks' | null; historyOpen: boolean; openPanel: 'mixer' | 'sound' | 'broadcast' | 'studio' | null; minimalMode: boolean; searchActive: boolean; searchShowsStudio: boolean
+  changing: boolean; studioTab: 'scripts' | 'roles' | 'tasks' | null; historyOpen: boolean; openPanel: 'mixer' | 'sound' | 'broadcast' | 'studio' | 'history' | null; minimalMode: boolean; searchActive: boolean; searchShowsStudio: boolean
 }): boolean {
   if (state.changing) return false; if (state.studioTab !== null) return state.studioTab === 'tasks'; if (state.historyOpen) return false
   return (!state.minimalMode || state.searchShowsStudio) && (state.searchActive ? state.searchShowsStudio : state.openPanel === 'studio')
@@ -195,8 +194,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const setupKeyProvider = TTS_PROVIDERS.find(item => item === studioSetupProvider); const keyProvider = setupKeyProvider ?? provider
   const apiKey = apiKeys[keyProvider], apiKeyField = API_KEY_BY_PROVIDER[keyProvider]; const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [saveError, setSaveError] = useState<'api-key-rejected' | 'host-rejected' | 'unknown' | null>(null); const saveInFlight = useRef(false)
-  const [openPanel, setOpenPanel] = useState<'mixer' | 'sound' | 'broadcast' | 'studio' | null>(null)
-  const togglePanel = (panel: 'mixer' | 'sound' | 'broadcast' | 'studio'): void => setOpenPanel(current => current === panel ? null : panel); const [query, setQuery] = useState('')
+  const [openPanel, setOpenPanel] = useState<'mixer' | 'sound' | 'broadcast' | 'studio' | 'history' | null>(null)
+  const togglePanel = (panel: 'mixer' | 'sound' | 'broadcast' | 'studio' | 'history'): void => setOpenPanel(current => current === panel ? null : panel); const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query); const externalName = external?.name, doubaoClone = draft.doubaoModel === 'seed-icl-2.0'
   const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const search = useMemo(() => renderHeader ? searchSettings(deferredQuery, t, {
@@ -244,6 +243,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   }, [controller, scope])
   useEffect(() => { previewPlayer.setVolume(voiceVolume) }, [previewPlayer, voiceVolume])
   useEffect(() => { if (!historyOpen && historyWasOpen.current) historyLinkRef.current?.focus({ preventScroll: true }); historyWasOpen.current = historyOpen }, [historyOpen])
+  useEffect(() => {
+    if (state !== 'saved' || dirty) return
+    const timer = setTimeout(() => { setState(current => current === 'saved' ? 'idle' : current) }, 2400)
+    return () => { clearTimeout(timer) }
+  }, [state, dirty])
   useEffect(() => {
     if (studioTab !== null || studioSetupProvider === null) return; const returnButton = studioSetupReturnRef.current
     const mossSwitch = studioSetupProvider === 'moss' ? returnButton?.parentElement?.querySelector<HTMLButtonElement>('[data-studio-moss-setting] [role="switch"]') : null ;(setupKeyProvider && !external ? studioKeyRef.current : mossSwitch ?? returnButton)?.focus()
@@ -323,8 +327,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeMossVoice(voiceId: string, voiceName: string) { edit({ mossVoice: voiceId, mossVoiceName: voiceName }) },
     changeMossEnabled(next: boolean) { previewPlayer.stop(); edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next }) },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) { previewPlayer.stop(); edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) }) },
-    toggleMixer() { togglePanel('mixer') }, toggleSound() { togglePanel('sound') }, toggleBroadcast() { togglePanel('broadcast') }, toggleStudio() { togglePanel('studio') },
+    toggleMixer() { togglePanel('mixer') }, toggleSound() { togglePanel('sound') }, toggleBroadcast() { togglePanel('broadcast') }, toggleStudio() { togglePanel('studio') }, toggleHistory() { togglePanel('history') },
     claimPlayback,
+    openHistory() { previewPlayer.stop(); setHistoryOpen(true) },
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') },
     openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
     togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
@@ -404,8 +409,52 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     {changing ? <p className="xmimo-ui-scope xmimo-tts-plugin-status" role="status">{t('plugin.changing')}</p>
       : <AudioHistoryPage history={history} t={t} volume={voiceVolume} voiceRate={voiceRate} minimalMode={minimalMode} speechActivity={speechActivity} beforePlayback={claimPlayback} onBack={() => setHistoryOpen(false)} />}
   </>
+  const modeTip = t(minimalMode ? 'settings.minimalModeSwitchClassic' : 'settings.minimalModeSwitchMinimal')
+  const modeAriaLabel = `${t('settings.minimalMode')}: ${t(minimalMode ? 'settings.minimalModeOn' : 'settings.minimalModeOff')}`
+  const sidebarDisabled = !writable || state === 'saving' || validationError !== null
+  const headerControls = renderHeader ? <>
+    <SidebarSettings
+      t={t} value={snapshot.showInSidebar} disabled={sidebarDisabled}
+      matched={Boolean(search?.visible.has('sidebar'))}
+      onToggle={() => { void save(!snapshot.showInSidebar) }}
+    />
+    <Tooltip label={modeTip} side="bottom" align="end" portal>
+      <button
+        type="button"
+        className="xmimo-voice-reading-action xmimo-tts-mode-toggle"
+        aria-pressed={minimalMode}
+        aria-label={modeAriaLabel}
+        data-search-match={search?.visible.has('minimalMode') ? 'true' : undefined}
+        onClick={actions.toggleMinimalMode}
+      >
+        <RiSwitchFill size={16} aria-hidden="true" focusable="false" />
+      </button>
+    </Tooltip>
+  </> : undefined
+  const showSaveActions = dirty || state === 'saving' || state === 'failed' || validationError !== null
+  const showSaveDock = showSaveActions || (state === 'saved' && !dirty) || !snapshot.writable
+  const saveDockTone = validationError !== null || state === 'failed'
+    ? 'danger'
+    : state === 'saving'
+      ? 'pending'
+      : state === 'saved' && !dirty
+        ? 'success'
+        : dirty
+          ? 'warning'
+          : 'neutral'
+  const saveDockMessage = !snapshot.writable
+    ? t('settings.readOnly')
+    : validationError !== null
+      ? t('settings.doubaoVoiceRequired')
+      : state === 'failed'
+        ? t(saveError === 'api-key-rejected' ? 'settings.apiKeyUnsupported' : saveError === 'host-rejected' ? 'settings.saveRejected' : 'settings.failed')
+        : state === 'saving'
+          ? t('settings.saving')
+          : state === 'saved' && !dirty
+            ? t('settings.saved')
+            : t('settings.unsavedHint')
   return <AvatarStyleContext.Provider value={effectiveAvatarStyle}>
-    <StudioProcessingSound controller={controller} enabled={soundEnabled && taskSounds} visible={studioProgressVisible} audioFocus={audioFocus} />{renderHeader?.({ query, onQueryChange: setQuery })}
+    <StudioProcessingSound controller={controller} enabled={soundEnabled && taskSounds} visible={studioProgressVisible} audioFocus={audioFocus} />{renderHeader?.({ search: { query, onQueryChange: setQuery }, controls: headerControls })}
     <SettingsSearchContext.Provider value={search}>
       <div data-settings-search={search !== null ? '' : undefined} className={minimalMode ? 'xmimo-tts-card xmimo-tts-card-open xmimo-ui-scope xmimo-tts-card-minimal' : 'xmimo-tts-card xmimo-tts-card-open xmimo-ui-scope'}>
         {changing ? <p className="xmimo-tts-plugin-status" role="status">{t('plugin.changing')}</p> : null}
@@ -469,34 +518,31 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onCustomizeReadAloudWaveChange={actions.changeCustomizeReadAloudWave} onReadAloudWaveStyleChange={actions.changeReadAloudWaveStyle}
             onReadAloudWaveRainbowChange={actions.changeReadAloudWaveRainbow}
           /> : null}
-          <div className="xmimo-tts-card-footer">
-            <div className="xmimo-tts-card-actions">
-              <div className="xmimo-tts-card-action-links">
-                {search === null || search.visible.has('sidebar') ? <SidebarSettings t={t} value={snapshot.showInSidebar} disabled={!writable || state === 'saving' || validationError !== null} onToggle={() => { void save(!snapshot.showInSidebar) }} /> : null}
-                {history && search === null ? <HistoryLink history={history} t={t} buttonRef={historyLinkRef} onPreload={AudioHistoryPage.preload} onOpen={() => { previewPlayer.stop(); setHistoryOpen(true) }} /> : null}
-                <Button
-                  type="button" variant="toolbar" size="sm" className="xmimo-tts-mode-toggle"
-                  hidden={search !== null && !search.visible.has('minimalMode')} aria-pressed={minimalMode}
-                  aria-label={`${t('settings.minimalMode')}: ${t(minimalMode ? 'settings.minimalModeOn' : 'settings.minimalModeOff')}`}
-                  onClick={actions.toggleMinimalMode}
-                >
-                  <RiSwitchFill size={14} aria-hidden="true" focusable="false" />
-                  <span className="xmimo-tts-action-label">{t(minimalMode ? 'settings.defaultModeShort' : 'settings.minimalModeShort')}</span>
-                </Button>
-              </div>
-              {!snapshot.writable ? <span>{t('settings.readOnly')}</span> : null}
-              {validationError !== null ? <span role="alert" className="xmimo-tts-failed">{t('settings.doubaoVoiceRequired')}</span> : null}
-              {state === 'failed' ? <span className="xmimo-tts-failed" role="status">{t(saveError === 'api-key-rejected' ? 'settings.apiKeyUnsupported' : saveError === 'host-rejected' ? 'settings.saveRejected' : 'settings.failed')}</span> : null}
-              <div className="xmimo-tts-card-action-buttons">
-                {state === 'saved' && !dirty ? <span role="status">{t('settings.saved')}</span> : null}
+          {history ? <SettingsHistory
+            history={history} t={t} open={openPanel === 'history'} minimal={minimalMode}
+            volume={voiceVolume} voiceRate={voiceRate} speechActivity={speechActivity}
+            enterButtonRef={historyLinkRef} onToggleOpen={actions.toggleHistory}
+            onOpenHistory={actions.openHistory} onPreloadHistory={AudioHistoryPage.preload}
+            beforePlayback={actions.claimPlayback}
+          /> : null}
+          {showSaveDock ? <div className={`xmimo-tts-card-footer xmimo-tts-save-dock${showSaveActions ? '' : ' xmimo-tts-save-dock-compact'}`} data-tone={saveDockTone}>
+            <div className="xmimo-tts-card-actions xmimo-tts-save-dock-inner">
+              <span
+                className={`xmimo-tts-save-dock-status${validationError !== null || state === 'failed' ? ' xmimo-tts-failed' : ''}`}
+                role={validationError !== null ? 'alert' : 'status'}
+              >
+                <span className="xmimo-tts-status-dot" aria-hidden="true" />
+                <span>{saveDockMessage}</span>
+              </span>
+              {showSaveActions ? <div className="xmimo-tts-card-action-buttons">
                 {dirty ? <Button type="button" variant="outline" size="sm" className="xmimo-tts-discard" disabled={!writable || state === 'saving'} onClick={discard}>{t('settings.discard')}</Button> : null}
                 <Button type="button" variant="primary" size="sm" className="xmimo-tts-save" disabled={!writable || !dirty || state === 'saving' || validationError !== null} onClick={() => { void save() }}>
                   {writable && dirty && state !== 'saving' && validationError === null ? <span className="xmimo-tts-shimmer-ring" aria-hidden="true" /> : null}
                   {state === 'saving' ? t('settings.saving') : t('settings.save')}
                 </Button>
-              </div>
+              </div> : null}
             </div>
-          </div>
+          </div> : null}
         </div>
       </div>
     </SettingsSearchContext.Provider>

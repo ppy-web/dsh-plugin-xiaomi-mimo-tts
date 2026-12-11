@@ -1,6 +1,6 @@
 import { bilingual } from '../bilingual.js'
 export const { zh: historyZh, en: historyEn } = bilingual([
-  ["history.title", "音频历史", "Audio history"], ["history.shortTitle", "仓库", "Library"], ["history.backToSettings", "返回设置页", "Back to settings"],
+  ["history.title", "资料馆", "Audio Archive"], ["history.shortTitle", "资料馆", "Archive"], ["history.backToSettings", "返回设置页", "Back to settings"],
   ["history.search", "搜索音频摘要", "Search audio summaries"], ["history.source", "来源", "Source"], ["history.all", "全部", "All"], ["history.untitled", "未命名音频", "Untitled audio"],
   ["history.characters", "字符", "characters"], ["history.expand", "展开或收起摘要", "Expand or collapse summary"], ["history.noResults", "没有匹配的音频。", "No matching audio."],
   ["history.resetFilters", "重置查找条件", "Reset filters"], ["history.savedHere", "已保存", "Saved"], ["history.temporary", "仅本次打开有效", "Available for this visit only"],

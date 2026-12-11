@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { AiFillGithub, LuBookOpen, LuAudioLines } from '../core-icons.js'
+import { LuAudioLines } from '../core-icons.js'
 import type { PluginDetailProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { resolveTtsSettings } from '../shared.js'
@@ -12,32 +12,23 @@ import { externalEngine } from '../engine-state.js'
 import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { ApiKeyStatus } from './api-key-state.js'
 import { apiKeyStatusStore } from './api-key-status-store.js'
-import { MANUAL_URL, SOURCE_URL } from './plugin-links.js'
 import { providerLabelKey } from './provider-label.js'
 import { useSettingsSnapshot } from './scope.js'
 interface DetailProps extends PluginDetailProps { t: Translate; scope?: ConfigForm<TtsSettings> | undefined; onOpenWorkbench?: (() => void) | undefined }
 interface DetailBadgeProps extends DetailProps { scope: ConfigForm<TtsSettings>; changes?: SnapshotSource<boolean> | undefined }
 function isTtsBundle({ subject }: PluginDetailProps): boolean { return subject.kind === 'bundle' && subject.pkg.name === 'dsh-xiaomi-tts' }
 export function PluginDetailActions(props: DetailProps): ReactElement | null {
-  if (!isTtsBundle(props)) return null; const sourceLabel = props.t('detail.star'); const manualLabel = props.t('detail.manual')
-  return <div className="xmimo-ui-scope xmimo-tts-detail-actions">
-    <Button variant="outline" size="sm" className="xmimo-tts-star" aria-label={sourceLabel} title={sourceLabel} onClick={() => window.open(SOURCE_URL, '_blank', 'noopener,noreferrer')}>
-      <AiFillGithub size={14} aria-hidden="true" focusable="false" />
-      <span className="xmimo-tts-detail-action-label">{sourceLabel}</span>
-    </Button>
-    <Button variant="outline" size="sm" aria-label={manualLabel} title={manualLabel} onClick={() => window.open(MANUAL_URL, '_blank', 'noopener,noreferrer')}>
-      <LuBookOpen size={14} aria-hidden="true" focusable="false" />
-      <span className="xmimo-tts-detail-action-label">{manualLabel}</span>
-    </Button>
-    {props.scope ? <WorkbenchAction scope={props.scope} t={props.t} onOpen={props.onOpenWorkbench} /> : null}
-  </div>
+  if (!isTtsBundle(props) || !props.scope) return null
+  return <WorkbenchAction scope={props.scope} t={props.t} onOpen={props.onOpenWorkbench} />
 }
 function WorkbenchAction({ scope, t, onOpen }: { scope: ConfigForm<TtsSettings>; t: Translate; onOpen: (() => void) | undefined }): ReactElement | null {
   const snapshot = useSettingsSnapshot(scope); if (snapshot.status !== 'ready' || !resolveTtsSettings(snapshot.value).showInSidebar || !onOpen) return null
-  return <Button type="button" variant="outline" size="sm" aria-label={t('detail.workshop')} title={t('detail.workshop')} onClick={onOpen}>
-    <LuAudioLines size={14} aria-hidden="true" focusable="false" />
-    <span className="xmimo-tts-detail-action-label">{t('detail.workshop')}</span>
-  </Button>
+  return <div className="xmimo-ui-scope xmimo-tts-detail-actions">
+    <Button type="button" variant="outline" size="sm" aria-label={t('detail.workshop')} title={t('detail.workshop')} onClick={onOpen}>
+      <LuAudioLines size={14} aria-hidden="true" focusable="false" />
+      <span className="xmimo-tts-detail-action-label">{t('detail.workshop')}</span>
+    </Button>
+  </div>
 }
 const STATUS_KEYS: Record<ApiKeyStatus, LocaleKey> = {
   loading: 'detail.keyLoading', missing: 'detail.keyMissing', recognized: 'detail.keyRecognized', unrecognized: 'detail.keyUnrecognized', unavailable: 'detail.keyUnavailable',
