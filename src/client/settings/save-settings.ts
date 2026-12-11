@@ -4,7 +4,7 @@ import { DEFAULT_TTS_SETTINGS, isSupportedTtsApiKey } from '../../types/settings
 import type { TtsSettings } from '../../types/settings.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
 import type { DraftChanges, SettingsValues, EditableSettingField } from './types.js'
-import { settingsValueEqual } from './scope.js'
+import { inheritDefault, settingsValueEqual } from './scope.js'
 export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['readAloudWaveRainbow', 'customizeReadAloudWave', 'readAloudWaveStyle', 'showInSidebar', 'showInHostSettings', 'showFeatureGuide', 'acceptExternalProviders', 'useExternalProvider', 'avoidHostReadAloud', 'directorModeEnabled', 'voiceSynthesisService', 'voiceRecognitionService', 'qqbotEnabled', 'announcementSources', 'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'doubaoEnabled', 'fishEnabled', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeVoice', 'breezeInstruction', 'instruction', 'enabled', 'autoPlay', 'showReadingCaptions', 'showAudioResponse', 'showHoloCards', 'showAvatarStyle', 'audioResponseStyle', 'importantAnnouncementsFirst', 'voiceVolume', 'voiceRate', 'readScope', 'avatarStyle', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'soundEnabled', 'soundVolume', 'soundPack', 'taskSounds', 'clickSounds']
 const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], ['fish', 'fishApiKey'], ['breeze', 'breezeApiKey']] as const
 export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected'
@@ -32,13 +32,13 @@ export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: S
   const write = (field: EditableSettingField, value: SettingsValues[EditableSettingField]): void => {
     const change = changes[field]; if (!change) return; const accepted = snapshot.value?.[field] ?? acceptedValues[field]
     if (change.kind === 'set' && settingsValueEqual(accepted, value)) return; if (change.kind === 'clear' && !overridden(field)) return
-    ops.push(change.kind === 'clear' ? { op: 'unset', path: [field] } : { op: 'set', path: [field], value })
+    ops.push(change.kind === 'clear' ? { op: 'unset', path: [field] } : inheritDefault(base, { op: 'set', path: [field], value }))
   }
   for (const field of EDITABLE_SETTING_FIELDS) { if (field !== 'provider') write(field, draft[field]) }
   if (switchesChanged || changes.provider) {
     for (const field of switchFields) {
       const raw = snapshot.value?.[field] ?? DEFAULT_TTS_SETTINGS[field]
-      if (!changes[field] && raw !== acceptedValues[field]) ops.push({ op: 'set', path: [field], value: acceptedValues[field] })
+      if (!changes[field] && raw !== acceptedValues[field]) ops.push(inheritDefault(base, { op: 'set', path: [field], value: acceptedValues[field] }))
     }
   }
   for (const [provider, field] of PROVIDER_KEY_FIELDS) {
@@ -46,6 +46,6 @@ export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: S
   }
   if (changes.openApiToken?.kind === 'set' && openApiToken.trim()) { ops.push({ op: 'set', path: ['openApiToken'], value: openApiToken.trim() }) } else if (changes.openApiToken?.kind === 'clear') { ops.push({ op: 'set', path: ['openApiToken'], value: '' }) }
   write('provider', draft.provider)
-  if (switchesChanged && !changes.provider && selected !== 'xiaomi' && !available.includes(TTS_PROVIDER_SWITCH[selected])) { ops.push({ op: 'set', path: ['provider'], value: 'xiaomi' }) }
+  if (switchesChanged && !changes.provider && selected !== 'xiaomi' && !available.includes(TTS_PROVIDER_SWITCH[selected])) { ops.push(inheritDefault(base, { op: 'set', path: ['provider'], value: 'xiaomi' })) }
   if (ops.length && !await scope.mutate(ops, snapshot.revision)) throw new SaveSettingsError('host-rejected')
 }

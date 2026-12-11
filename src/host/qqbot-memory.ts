@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { renameWithRetry } from './atomic-json.js'
-import { SPEECH_DATA_ROOT } from './speech-files.js'
+import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
 import { TtsProviderError } from './provider-error.js'
 import { acquireFileLock, releaseOwnedFileLock } from './file-lock.js'
 export interface QqIdentity { key: string; appId: string; scope: 'c2c' | 'group'; peerId: string }
@@ -37,6 +37,7 @@ export class QqMemoryStore {
   constructor(namespace: string, directory = join(SPEECH_DATA_ROOT, 'qq-companion')) { this.directory = join(directory, hash(namespace)) }
   path(key: string): string { if (!parseQqIdentity(key)) throw new TtsProviderError('qqbot-identity-invalid'); return join(this.directory, `${hash(key)}.json`) }
   async load(key: string): Promise<QqPeerState> {
+    await prepareSpeechData(this.directory)
     try {
       const data = await readFile(this.path(key), 'utf8'); if (Buffer.byteLength(data) > 64 * 1024) throw new TtsProviderError('qqbot-memory-corrupt')
       return validateQqState(JSON.parse(data), key)
@@ -48,6 +49,7 @@ export class QqMemoryStore {
   update(key: string, mutate: (state: QqPeerState) => void, signal?: AbortSignal): Promise<QqPeerState> {
     const previous = this.queues.get(key) ?? Promise.resolve()
     const task = previous.catch(() => {}).then(async () => {
+      await prepareSpeechData(this.directory)
       signal?.throwIfAborted(); await mkdir(this.directory, { recursive: true }); const path = this.path(key), lock = `${path}.lock`, token = `${process.pid}:${randomUUID()}`
       if (!await acquireFileLock(lock, token, signal, true)) throw new TtsProviderError('qqbot-memory-busy', 'QQ memory is being updated by another process.', 409)
       const temporary = `${path}.${randomUUID()}.tmp`

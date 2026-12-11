@@ -1,6 +1,7 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { DEFAULT_PASSPORT_SETTINGS, PASSPORT_NUMBER_FIELDS, isPassportAccessToken } from '../../types/passport.js'
 import type { PassportSettings, PassportNumberField, PassportPreset } from '../../types/passport.js'
+import { inheritDefault } from './scope.js'
 export function generatePassportPairingCode(): string {
   const sample = new Uint16Array(1); do { crypto.getRandomValues(sample) } while (sample[0]! >= 60_000); return String(sample[0]! % 10_000).padStart(4, '0')
 }
@@ -19,7 +20,8 @@ export async function savePassportDraft(scope: ConfigForm<PassportSettings>, bas
   if (snapshot.status !== 'ready' || !snapshot.writable || snapshot.revision !== revision) throw new Error('passport-settings-conflict')
   const ops: Parameters<typeof scope.mutate>[0][number][] = []
   for (const field of Object.keys(DEFAULT_PASSPORT_SETTINGS) as Array<keyof PassportSettings>) {
-    if (field === 'accessToken' && value.accessToken === '' && tokenConfigured) continue; if (value[field] !== base[field]) ops.push({ op: 'set', path: [field], value: value[field] })
+    if (field === 'accessToken' && value.accessToken === '' && tokenConfigured) continue
+    if (value[field] !== base[field]) ops.push(inheritDefault(snapshot.base, { op: 'set', path: [field], value: value[field] }))
   }
   if (ops.length && !await scope.mutate(ops, revision)) throw new Error('passport-settings-save-failed')
 }

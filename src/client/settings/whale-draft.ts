@@ -1,6 +1,7 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { WHALE_PERSONA_LIMITS } from '../../types/whale.js'
 import type { WhaleSettings } from '../../types/whale.js'
+import { inheritDefault } from './scope.js'
 export type WhaleDraftError = 'persona'
 export function validateWhaleDraft(draft: WhaleSettings): WhaleDraftError | null {
   for (const field of Object.keys(WHALE_PERSONA_LIMITS) as Array<keyof typeof WHALE_PERSONA_LIMITS>) {
@@ -16,7 +17,7 @@ export async function saveWhaleDraft(scope: ConfigForm<WhaleSettings>, base: Wha
     if (!draft[group]) continue
     for (const field of Object.keys(draft[group])) {
       const next = (draft[group] as unknown as Record<string, unknown>)[field]; const before = (base[group] as unknown as Record<string, unknown> | undefined)?.[field]
-      if (JSON.stringify(next) !== JSON.stringify(before)) ops.push({ op: 'set', path: [group, field], value: JSON.parse(JSON.stringify(next)) })
+      if (JSON.stringify(next) !== JSON.stringify(before)) ops.push(inheritDefault(snapshot.base, { op: 'set', path: [group, field], value: JSON.parse(JSON.stringify(next)) }))
     }
   }
   if (ops.length && !await scope.mutate(ops, revision)) throw new Error('whale-settings-save-failed')

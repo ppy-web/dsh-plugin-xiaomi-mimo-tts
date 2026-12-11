@@ -16,6 +16,12 @@ export function useSettingsTranslation(translate: Translate, locale: SnapshotSou
 export function settingsValueEqual(left: unknown, right: unknown): boolean {
   return Object.is(left, right) || (Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((value, index) => Object.is(value, right[index])))
 }
+type SettingsPathOp = Parameters<ConfigForm<unknown>['mutate']>[0][number]
+export function inheritDefault(base: unknown, change: Extract<SettingsPathOp, { op: 'set' }>): SettingsPathOp {
+  let inherited = base
+  for (const key of change.path) inherited = isRecord(inherited) && Object.hasOwn(inherited, key) ? inherited[key] : undefined
+  return settingsValueEqual(inherited, change.value) ? { op: 'unset', path: change.path } : change
+}
 export function settingsSliceEqual(left: unknown, right: unknown): boolean {
   return settingsValueEqual(left, right) || (isRecord(left) && isRecord(right) && Object.keys(left).length === Object.keys(right).length
     && Object.keys(left).every(key => Object.hasOwn(right, key) && settingsValueEqual(left[key], right[key])))

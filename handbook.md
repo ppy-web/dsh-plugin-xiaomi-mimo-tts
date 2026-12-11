@@ -8,6 +8,13 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 宿主兼容声明为 `^0.2.3-alpha.4`（要求 Node.js `^24.22.3 || >=26.13.1`），客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.0-alpha.3` 安装本预发布版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
 
+### 开放与数据维护
+
+在音色工坊展开「导播台」，在「适配与联动」下方打开「开放与数据维护」。上方是开放接口（Open API）和 AI Passport 直出接口，下方是插件配置和本地数据维护。挂载侧栏时，从侧栏进入音色工坊。未挂载时，从 DSH 插件详情进入设置。
+
+- **精简配置**清除当前 DSH 配置档中音色工坊、QQ Bot 传声筒和 AI Passport 连接器多余的默认值。当前生效的设置和自定义值都会保留。以后在插件页面把一项改回继承值，保存时会优先移除该项覆盖。
+- **恢复插件默认设置**清除这三个插件条目在当前配置档 YAML 中的配置覆盖，包括服务商 API Key、开放接口令牌、设备配对码和自定义偏好。确认后恢复宿主配置层提供的值，再使用插件内置默认值。其他插件的配置和组件启用状态由宿主保留。
+- **清除本地数据**在确认后安排永久删除宿主的 `~/.dsh-xiaomi-tts`。请完全退出所有 DSH 实例，再启动一个使用本插件的实例。目录包含同一系统用户各配置档的录音棚角色、剧本、成品、QQ 记忆、会话朗读偏好、临时音频以及 Passport 默认工作区内的文件。继续使用插件时，插件会重新创建所需的目录。浏览器历史音频可在音色工坊的「历史记录」中单独清除。
 首次安装或更新版本后，浏览器加载插件并完成配置同步时，会显示居中的版本新功能弹窗，无需先打开插件管理页。关闭后，当前浏览器在同一宿主地址下不会因刷新或重启重复提醒同一版本；在宿主插件列表重新显式启用插件时仍可显示引导。按 Esc、点击遮罩或右上角关闭按钮可关闭弹窗；点击「不再提醒」会关闭后续版本的新功能引导。自动播报和 UI 音效默认关闭。
 
 插件设置顶部的语音开关、自动朗读、音效和服务商按钮，在「装扮间」开启「全息闪卡」（默认关闭）并保存后，鼠标悬停会显示随指针移动的全息反光与轻微倾斜，移出后归位；悬停或键盘聚焦时还会显示「语音播报开关」「自动播报开关」「音效开关」「供应商切换」的名称提示。反光位于人物图片后方，仅作用于卡片背景与边缘，人物、文字与状态标记保持清晰，关闭态的反光较弱；极简模式、只读配置和触屏不启用指针跟随效果。系统开启「减少动态效果」时，鼠标悬停和键盘聚焦仅显示静态高光。
@@ -348,7 +355,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 ### 插件开发接口
 
-完整接入契约见[开放能力接口文档](open-api.md)，包括宿主能力查询、音频导出和限时下载 URL。外部程序可在音色工坊「播报台 → 更多 → 开放接口（Open API）」中一键生成并保存独立的 `openApiToken`（保存即热生效，也可在宿主 profile 的 `cordis.patch.yml` 中配置），随后调用 `GET /plugins/xiaomi-mimo-tts/capabilities`、`POST /plugins/xiaomi-mimo-tts/open-synthesize`（直接返回 `200` 音频二进制，适合需要单次直出音频的外部程序或自定义 HTTP 客户端）、`POST /plugins/xiaomi-mimo-tts/export-audio` 与 `GET/POST /plugins/xiaomi-mimo-tts/open-studio`；令牌默认为空，新增 HTTP 管理接口默认关闭。下载 URL 最长有效 24 小时，插件重载或宿主重启会提前失效；需要长期保留的音频请及时下载。
+完整接入契约见[开放能力接口文档](open-api.md)，包括宿主能力查询、音频导出和限时下载 URL。外部程序可在音色工坊「导播台 → 开放与数据维护 → 开放接口（Open API）」中一键生成并保存独立的 `openApiToken`（保存即热生效，也可在宿主 profile 的 `cordis.patch.yml` 中配置），随后调用 `GET /plugins/xiaomi-mimo-tts/capabilities`、`POST /plugins/xiaomi-mimo-tts/open-synthesize`（直接返回 `200` 音频二进制，适合需要单次直出音频的外部程序或自定义 HTTP 客户端）、`POST /plugins/xiaomi-mimo-tts/export-audio` 与 `GET/POST /plugins/xiaomi-mimo-tts/open-studio`；令牌默认为空，新增 HTTP 管理接口默认关闭。下载 URL 最长有效 24 小时，插件重载或宿主重启会提前失效；需要长期保留的音频请及时下载。
 
 公开类型从 `dsh-xiaomi-tts/host-api` 导入。在插件中声明 `inject = ['speechSynthesis']`，通过 `ctx.speechSynthesis` 调用：
 
@@ -396,7 +403,7 @@ export async function apply(ctx: Context) {
 - **Agent 预设与专用会话**：支持选择预设，设备会话独立于网页和 QQ 会话，重启后可恢复；工具操作仍遵循宿主权限和审批规则。旧版本若曾绑定已移除的 `whale-girl` 预设，升级后请在连接器设置中重新选择预设（或留空跟随默认）并点击 **新建会话**，以解除旧会话的预设绑定。
 - **快捷配对与取消**：一键生成 4 位配对码并显示电脑局域网地址；使用配套固件时，按 DOWN 可取消当前识别、对话或播报，掉线重连后不会补播旧回复。
 - **关闭网页后继续使用**：只要电脑上的 DSH 进程保持运行且设备能访问它，就能继续对话。
-- **独立 HTTP 音频直出接口（`POST /api/synthesize`）**：只要配置好 `accessToken` 并启动监听，该独立端口同时提供 `POST /api/synthesize`（携带 `Authorization: Bearer <accessToken>`，请求体 `{"text":"{text}","format":"wav"}`），直接返回 `HTTP 200` 音频二进制且不经过 DSH 主端口网页门禁。音色工坊「播报台 → 更多 → 开放接口」下方可直接查看监听状态并复制完整 HTTP 配置。
+- **独立 HTTP 音频直出接口（`POST /api/synthesize`）**：只要配置好 `accessToken` 并启动监听，该独立端口同时提供 `POST /api/synthesize`（携带 `Authorization: Bearer <accessToken>`，请求体 `{"text":"{text}","format":"wav"}`），直接返回 `HTTP 200` 音频二进制且不经过 DSH 主端口网页门禁。在音色工坊「导播台 → 开放与数据维护 → AI Passport 直出接口」可查看监听状态并复制完整 HTTP 配置。
 
 完整分步教程见独立的 [AI Passport 接入页](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)。[组件配置预览](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#components-passport)提供与真实组件相同的分组表单，但保存只修改演示数据，不启动监听、不扫描网络，也不会连接设备。
 

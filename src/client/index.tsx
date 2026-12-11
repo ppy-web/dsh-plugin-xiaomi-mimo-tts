@@ -196,7 +196,7 @@ export function apply(ctx: Context): void {
   registerSlotContribution(ctx, 'plugins.detail.badge', () => ctx.slots.register({
     name: 'plugins.detail.badge', id: 'xiaomi-mimo-tts.key-status', locale: NS, inject: () => ({ t, scope, changes }),
   }, PluginDetailBadge))
-  const settingsPageProps = { scope, t, localeRevision, controller: soundEffects, history, audioFocus, speechActivity, changes, beforePreview: stopAllPlayback, beforeHistoryPlayback: stopAllPlayback,
+  const settingsPageProps = { scope, t, localeRevision, controller: soundEffects, history, audioFocus, speechActivity, changes, maintenance: true, beforePreview: stopAllPlayback, beforeHistoryPlayback: stopAllPlayback,
     onOpenProviderSettings: (bundle: string) => ctx.pluginNavigation.openBundle(bundle),
     componentSettings: {
       qqbotScope: ctx.configForms.get<WhaleSettings>('speech-delivery-qqbot'), passportScope: ctx.configForms.get<PassportSettings>('speech-delivery-passport'),

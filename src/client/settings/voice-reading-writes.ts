@@ -1,6 +1,6 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../../types/settings.js'
-import { resolvedSettingsSnapshot, settingsSliceEqual } from './scope.js'
+import { inheritDefault, resolvedSettingsSnapshot, settingsSliceEqual } from './scope.js'
 import type { VoiceReadingWriteOp } from './voice-reading-options.js'
 export function createVoiceReadingWrites(scope: ConfigForm<TtsSettings>, canWrite: () => boolean) {
   const listeners = new Set<() => void>(); const queued = new Map<string, VoiceReadingWriteOp>(); let inFlight: VoiceReadingWriteOp[] | undefined
@@ -10,9 +10,10 @@ export function createVoiceReadingWrites(scope: ConfigForm<TtsSettings>, canWrit
     if (failed === snapshot.failed && settingsSliceEqual(patch, snapshot.patch)) return; snapshot = { patch, failed }; for (const listener of listeners) listener()
   }
   const flush = async (): Promise<void> => {
-    clearTimeout(timer); timer = undefined; if (inFlight || queued.size === 0) return; if (!canWrite()) return; const settings = resolvedSettingsSnapshot(scope.getSnapshot())
+    clearTimeout(timer); timer = undefined; if (inFlight || queued.size === 0) return; if (!canWrite()) return
+    const snapshot = scope.getSnapshot(), settings = resolvedSettingsSnapshot(snapshot)
     const ops = [...queued.values()].filter(op => !Object.is(settings[op.path[0]], op.value)); queued.clear(); if (ops.length === 0) { failed = false; publish(); return } inFlight = ops
-    try { if (await scope.mutate(ops)) failed = false; else failed = true } catch { failed = true } finally { inFlight = undefined; publish(); if (timer === undefined) void flush() }
+    try { failed = !await scope.mutate(ops.map(op => inheritDefault(snapshot.base, op))) } catch { failed = true } finally { inFlight = undefined; publish(); if (timer === undefined) void flush() }
   }
   return {
     getSnapshot: () => snapshot, subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } }, flush,

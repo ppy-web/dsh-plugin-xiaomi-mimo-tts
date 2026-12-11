@@ -5,7 +5,6 @@ import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/set
 import type { Translate } from '../localization.js'
 import { SettingFieldHeading } from './field-heading.js'
 import { FieldInfo } from './controls/field-info.js'
-import { OpenApiSettings, type OpenApiSettingsProps } from './open-api-settings.js'
 import { useNestedDisclosure } from './use-nested-disclosure.js'
 import { useSettingsSearch } from './settings-search-context.js'
 import type { ComponentSettingsId } from './component-settings-types.js'
@@ -14,7 +13,7 @@ export interface AnnouncementToggle { value: boolean; overridden: boolean; onCha
 export interface AnnouncementSettingsProps {
   children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; qqbotEnabled: boolean; onQqbotChange: (enabled: boolean) => void; toggles: Record<AnnouncementToggleField, AnnouncementToggle>
-  openApi?: OpenApiSettingsProps | undefined; onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
+  onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
 }
 const HOST_SOURCE_OPTIONS = [
   { id: 'question-titles', label: 'settings.announcementsQuestions', hint: 'settings.announcementsQuestionsHint', href: null },
@@ -37,13 +36,13 @@ const HOST_TOGGLE_ROWS = [
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
 ] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
-export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, openApi, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
+export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const showMore = search !== null && (search.groups.has('host') || search.groups.has('sources') || search.groups.has('integrations'))
   const moreSettings = useNestedDisclosure(parentOpen, showMore); const hostOptions = HOST_TOGGLE_ROWS.map(row => ({ ...row, ...toggles[row.field] }))
   return <details {...moreSettings} className="xmimo-tts-more-settings" hidden={search !== null && !showMore}>
     <summary className="xmimo-tts-more-settings-trigger" hidden={showMore}>
       <RiSettings3Line className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />
-      <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.more')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.announcementsMoreHint')}</span> </span>
+      <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.integrationTitle')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.announcementsMoreHint')}</span> </span>
       <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" focusable="false" />
     </summary>
     <div className="xmimo-tts-more-settings-body">
@@ -112,7 +111,6 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
           </div>
         </div></> : null}
       </section>)}
-      {openApi ? <OpenApiSettings {...openApi} /> : null}
     </div>
   </details>
 }

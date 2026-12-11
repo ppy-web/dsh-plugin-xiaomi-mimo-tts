@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { SPEECH_DATA_ROOT } from '../host/speech-files.js'
+import { prepareSpeechData, SPEECH_DATA_ROOT } from '../host/speech-data.js'
 import { writeAtomicJson } from '../host/atomic-json.js'
 import { DEFAULT_PASSPORT_SETTINGS as defaults } from '../types/passport.js'
 interface SessionIdentity { sessionId: string; preset: string; revision?: string }
@@ -17,6 +17,7 @@ export class PassportSessionStore {
     this.path = join(directory, `${createHash('sha256').update(namespace).digest('hex')}.json`)
   }
   async load(): Promise<SessionIdentity | undefined> {
+    await prepareSpeechData(this.directory)
     let text: string; try { text = await readFile(this.path, 'utf8') } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error }
     let value: Partial<SessionIdentity> | null
     try { value = JSON.parse(text) as Partial<SessionIdentity> | null } catch (error) {
@@ -26,7 +27,10 @@ export class PassportSessionStore {
       || (value.revision !== undefined && (typeof value.revision !== 'string' || value.revision.length > 128))) throw new Error('passport-invalid-session-state')
     return { sessionId: value.sessionId, preset: value.preset, ...(value.revision === undefined ? {} : { revision: value.revision }) }
   }
-  async save(value: SessionIdentity): Promise<void> { await writeAtomicJson(this.directory, this.path, value) }
+  async save(value: SessionIdentity): Promise<void> {
+    await prepareSpeechData(this.directory)
+    await writeAtomicJson(this.directory, this.path, value)
+  }
 }
 export class PassportSession {
   private handle: AgentHandle | undefined; private pending: Promise<AgentHandle> | undefined; private readonly lifetime = new AbortController()
@@ -45,6 +49,7 @@ export class PassportSession {
     let workspace: string | undefined
     if (!identity) {
       const path = /^~[/\\]/u.test(this.cwd) ? join(homedir(), this.cwd.slice(2)) : this.cwd || process.cwd(); workspace = resolve(path); this.lifetime.signal.throwIfAborted()
+      await prepareSpeechData(workspace)
       await mkdir(workspace, { recursive: true }); this.lifetime.signal.throwIfAborted(); workspace = await realpath(workspace).catch(() => workspace); this.lifetime.signal.throwIfAborted()
     }
     const handle = identity

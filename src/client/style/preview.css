@@ -86,7 +86,8 @@
   .xmimo-tts-preview-editor > textarea { min-height: 96px; }
   .xmimo-tts-preview-tools { gap: 12px; }
 }
-.xmimo-tts-open-api { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--xmimo-ui-border-soft); }
+.xmimo-tts-open-api { display: flex; flex-direction: column; gap: 8px; }
+.xmimo-tts-open-api:not([hidden]) + .xmimo-tts-maintenance-controls { padding-block-start: var(--xmimo-ui-space-4); border-block-start: 1px solid var(--xmimo-ui-border-soft); }
 .xmimo-tts-open-api-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 18px; }
 .xmimo-tts-open-api-badge-enabled { color: var(--dsw-alias-status-success, #16a34a); background: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 12%, transparent); }
 .xmimo-tts-open-api-badge-pending { color: var(--xmimo-ui-brand); background: color-mix(in srgb, var(--xmimo-ui-brand) 12%, transparent); }

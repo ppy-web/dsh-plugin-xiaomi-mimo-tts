@@ -1,10 +1,11 @@
 import type { LocaleKey, Translate } from '../localization.js'
 import type { TtsProvider } from '../../types/providers.js'
-export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'host' | 'sources' | 'integrations' | 'studio' | 'sound' | 'portraits' | 'footer'
+export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'footer'
 const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   switches: [], credentials: [], mixer: ['settings.detailedVoiceConfig'], playback: ['settings.detailedVoiceConfig'], local: ['settings.detailedVoiceConfig'],
-  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.hostIntegration'],
-  sources: ['settings.previewTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.announcementsPlugins'], studio: ['studio.title'],
+  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.integrationTitle', 'settings.hostIntegration'],
+  sources: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsPlugins'],
+  maintenance: ['settings.previewTitle', 'maintenance.title'], studio: ['studio.title'],
   sound: ['settings.soundEffectsTitle'], portraits: ['settings.personalizationTitle'], footer: [],
 }
 interface SearchEntry { group: SearchGroup; terms: readonly LocaleKey[]; aliases?: string }
@@ -51,18 +52,19 @@ const ENTRIES = {
   passport: { group: 'integrations', terms: ['settings.passportIntegration', 'settings.passportIntegrationHint', 'settings.passportComponent'] },
   novel: { group: 'integrations', terms: ['settings.novelIntegration', 'settings.novelIntegrationHint'], aliases: 'dsh-novel 听书 audiobook' },
   'audio-reactive': { group: 'integrations', terms: ['settings.audioReactiveIntegration', 'settings.audioReactiveIntegrationHint'], aliases: 'dsh-audio-reactive 音频响应 频谱' },
-  openApi: { group: 'integrations', terms: ['settings.openApiTitle', 'settings.openApiHint', 'settings.passportApiTitle', 'settings.passportApiHint'], aliases: 'openApiToken open-api openapi 开放接口 令牌 外部程序 http api /open-studio passport 3101 3010 /api/synthesize 直出 独立端口' },
+  openApi: { group: 'maintenance', terms: ['settings.openApiTitle', 'settings.openApiHint', 'settings.passportApiTitle', 'settings.passportApiHint'], aliases: 'openApiToken open-api openapi 开放接口 令牌 外部程序 http api /open-studio passport 3101 3010 /api/synthesize 直出 独立端口' },
   studio: { group: 'studio', terms: ['studio.title', 'studio.subtitle', 'studio.enter'], aliases: '录音棚 剧情模式 广播剧 剧本 角色 导演 studio drama script cast' },
   soundScope: { group: 'sound', terms: ['settings.soundEffectsScope', 'settings.soundEffectsClickOnly', 'settings.soundEffectsTaskOnly'] },
   soundVolume: { group: 'sound', terms: ['settings.soundEffectsVolume'] }, soundPack: { group: 'sound', terms: ['settings.soundEffectsPack'] },
   soundPreview: { group: 'sound', terms: ['settings.soundEffectsPreviewLabel'] },
   holoCards: { group: 'portraits', terms: ['settings.holoCardsTitle', 'settings.holoCardsHint', 'settings.personalizationTitle'], aliases: '全息 闪卡 3D 反光 倾斜 holo foil tilt' },
   sidebar: { group: 'footer', terms: ['settings.mountSidebar', 'settings.unmountSidebar', 'settings.sidebarPlacementHint'] },
+  maintenance: { group: 'maintenance', terms: ['maintenance.title', 'maintenance.settingsTitle', 'maintenance.dataTitle', 'maintenance.compact', 'maintenance.reset', 'maintenance.clearData'], aliases: 'yaml yml 清理 重置 恢复默认 缓存 清除设置 一键清除 reset cleanup' },
   minimalMode: { group: 'footer', terms: ['settings.minimalMode', 'settings.defaultModeShort'] },
 } satisfies Record<string, SearchEntry>
 export type SearchSetting = keyof typeof ENTRIES
 type SearchContext = {
-  provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; minimal?: boolean
+  provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; maintenance: boolean; minimal?: boolean
 }
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
 const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', fish: 'settings.providerFish', breeze: 'settings.providerBreeze' } as const
@@ -79,6 +81,7 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
   const unavailable: { id: SearchSetting; label: string; message: LocaleKey }[] = []; const show = (id: SearchSetting): void => { visible.add(id); groups.add(ENTRIES[id].group) }
   const { provider, externalName, voiceDesign, doubaoClone, soundEnabled, mossEnabled, mossSelected } = context; const providerName = externalName ?? t(PROVIDER_LABELS[provider])
   for (const [id, entry] of ROWS) {
+    if (id === 'maintenance' && !context.maintenance) continue
     if (id === 'holoCards' && context.minimal) continue; if (id === 'model' && !externalName && provider === 'breeze') continue
     if (id === 'voice' && (externalName || (provider === 'xiaomi' && voiceDesign) || (provider === 'doubao' && doubaoClone))) continue; if (id === 'externalVoice' && !externalName) continue
     if (id === 'clonedVoice' && (externalName || provider !== 'doubao')) continue; if (id === 'voiceDesign' && (externalName || provider !== 'xiaomi')) continue

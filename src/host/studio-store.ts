@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { SPEECH_DATA_ROOT } from './speech-files.js'
+import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
 import { writeAtomicFile, writeAtomicJson } from './atomic-json.js'
 import { releaseFileLock, releaseOwnedFileLock, staleFileLockOwner } from './file-lock.js'
 import { TtsProviderError } from './provider-error.js'
@@ -81,6 +81,7 @@ export class StudioDiskStore {
     return new StudioDiskStore(join(base, 'profiles', profile), STUDIO_MAX_STORAGE_BYTES, { root: base, profile })
   }
   async open(): Promise<() => Promise<void>> {
+    await prepareSpeechData(this.preferredRoot)
     this.directory = this.preferredRoot; const legacy = this.legacy
     if (!legacy || !await fileExists(join(legacy.root, 'manifest.json')) || await fileExists(join(this.preferredRoot, 'manifest.json'))) { return lockStudioRoot(this.root) }
     const marker = join(legacy.root, 'profile.json')

@@ -54,6 +54,7 @@ export interface SettingsCardProps {
   view: 'summary' | 'page'; renderHeader?: (search?: { query: string; onQueryChange: (query: string) => void }) => ReactElement; onSidebarChange?: ((mounted: boolean) => void) | undefined
   onOpenProviderSettings?: ((bundle: string) => void) | undefined; onWriteWithDsh?: (() => Promise<boolean> | boolean | void) | undefined; scope: ConfigForm<TtsSettings>; t: Translate; localeRevision?: SnapshotSource<number> | undefined; controller: SoundEffectsController; beforePreview?: (() => void) | undefined; beforeHistoryPlayback?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined; history?: AudioHistory | undefined; audioFocus?: AudioFocus | undefined; speechActivity?: SpeechActivity | undefined
   componentSettings?: ComponentSettingsAccess | undefined
+  maintenance?: boolean
 }
 const layerSettings = (value: unknown): TtsSettings | undefined => isRecord(value) ? value as TtsSettings : undefined
 const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction'])
@@ -178,7 +179,7 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
       </>} /> : null}
   </>
 }
-const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onDirtyChange, discardRef, onWriteWithDsh, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
+const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onDirtyChange, discardRef, onWriteWithDsh, maintenance, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
   const t = useSettingsTranslation(translate, localeRevision); useClientStyle('workbench', WORKBENCH_CLIENT_STYLES); useEngineState(); const registeredExternal = registeredExternalEngine()
   const externalDraft = useExternalSelection(registeredExternal); const snapshot = useSettingsSlice(scope, selectCardSettings)
   const changing = useSyncExternalStore(pluginChanges.subscribe, pluginChanges.getSnapshot, pluginChanges.getSnapshot); const writable = snapshot.writable && !changing
@@ -199,8 +200,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const deferredQuery = useDeferredValue(query); const externalName = external?.name, doubaoClone = draft.doubaoModel === 'seed-icl-2.0'
   const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const search = useMemo(() => renderHeader ? searchSettings(deferredQuery, t, {
-    provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode,
-  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, soundEnabled, mossEnabled, localVoiceEngine, minimalMode])
+    provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode, maintenance: maintenance === true,
+  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, soundEnabled, mossEnabled, localVoiceEngine, minimalMode, maintenance])
   const [previewText, setPreviewText] = useState(() => t('settings.previewDefaultText'))
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
@@ -338,10 +339,12 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeAcceptExternalProviders(v: boolean) { edit(v ? { acceptExternalProviders: true } : { acceptExternalProviders: false, useExternalProvider: false }) },
     changeQqbotEnabled(v: boolean) { change('qqbotEnabled', v) }, changeAnnouncementSources(v: DraftSettings['announcementSources']) { change('announcementSources', v) },
     resetAnnouncementSources() { resetField('announcementSources') },
+    resetMaintenanceDraft() { discard(); setLastSavedOpenApiToken(''); invalidateApiKeyStatus() },
   })
   const openApiSettings = useMemo<OpenApiSettingsProps>(() => ({
     t, writable, status: openApiStatus, value: openApiToken, pendingClear: openApiPendingClear, lastSavedToken: lastSavedOpenApiToken, onChange: actions.changeOpenApiToken, onClear: actions.clearOpenApiToken,
   }), [t, writable, openApiStatus, openApiToken, openApiPendingClear, lastSavedOpenApiToken, actions])
+  const maintenanceControls = useMemo(() => maintenance ? { disabled: !writable || state === 'saving', onReset: actions.resetMaintenanceDraft } : undefined, [maintenance, writable, state, actions])
   const previewVoiceSummary = useMemo<PreviewVoiceSummary>(() => {
     const rateLabel = formatVoiceRate(voiceRate)
     if (external) {
@@ -445,7 +448,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onSourcesChange={actions.changeAnnouncementSources} onSourcesReset={actions.resetAnnouncementSources}
             onQqbotChange={actions.changeQqbotEnabled} onAcceptExternalProvidersChange={actions.changeAcceptExternalProviders}
             onMossEnabledChange={actions.changeMossEnabled} onProviderEnabledChange={actions.changeProviderEnabled}
-            openApi={openApiSettings} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined}
+            openApi={openApiSettings} maintenance={maintenanceControls} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined}
           />
           {!minimalMode || search?.visible.has('studio') ? <SettingsStudio
             t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}

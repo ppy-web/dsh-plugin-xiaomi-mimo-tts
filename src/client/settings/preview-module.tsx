@@ -7,6 +7,7 @@ import { useSettingsSearch } from './settings-search-context.js'
 import { AnnouncementSettings, ANNOUNCEMENT_SOURCE_OPTIONS, ANNOUNCEMENT_TOGGLE_FIELDS } from './announcement-settings.js'
 import type { AnnouncementToggle, AnnouncementToggleField } from './announcement-settings.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
+import { MaintenanceSettings, type MaintenanceControlsProps } from './maintenance-settings.js'
 import type { ComponentSettingsId } from './component-settings-types.js'
 import { PlaybackIcon } from '../playback/playback-icon.js'
 import { AudioTagPicker } from './controls/audio-tag-picker.js'
@@ -33,13 +34,14 @@ export interface PreviewModuleProps {
   onTextChange: (value: string) => void; open: boolean; onToggleOpen: () => void; audioTagProvider?: 'xiaomi' | 'breeze' | undefined; externalSelection?: ExternalSpeechSelection | undefined
   onSettingChange: (field: AnnouncementToggleField, value: boolean) => void; resetField: (field: AnnouncementToggleField) => void; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; onQqbotChange: (enabled: boolean) => void; onAcceptExternalProvidersChange: (enabled: boolean) => void; onMossEnabledChange: (enabled: boolean) => void
-  onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi?: OpenApiSettingsProps | undefined; voiceSummary?: PreviewVoiceSummary | undefined
+  onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi: OpenApiSettingsProps; voiceSummary?: PreviewVoiceSummary | undefined
+  maintenance?: MaintenanceControlsProps | undefined
   onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
 }
 export function PreviewModule({
   t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
-  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, voiceSummary, onOpenComponentSettings,
+  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, maintenance, voiceSummary, onOpenComponentSettings,
 }: PreviewModuleProps): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
   const textRef = useRef<HTMLTextAreaElement>(null); const [downloads] = useState(() => new HistoryDownloads()); const [downloadFailed, setDownloadFailed] = useState(false)
@@ -83,7 +85,7 @@ export function PreviewModule({
   return <CollapsibleModule className="xmimo-tts-settings-module xmimo-tts-broadcast"
     title={<span className="xmimo-ui-module-title"><RiRadio2Line size={14} aria-hidden="true" focusable="false" /><span>{t('settings.previewTitle')}</span><span className="xmimo-ui-module-subtitle">{t('settings.broadcastSubtitle')}</span></span>}
     ariaLabel={t('settings.previewTitle')}
-    searchGroups={['preview', 'providers', 'host', 'sources', 'integrations']}
+    searchGroups={['preview', 'providers', 'host', 'sources', 'integrations', 'maintenance']}
     open={open} onToggle={onToggleOpen} interactiveSummary
     summary={<><span className="xmimo-ui-summary">
       <TactileButton
@@ -161,7 +163,8 @@ export function PreviewModule({
       <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings}
         sources={draft.announcementSources} sourcesOverridden={overrides.includes('announcementSources')}
         onSourcesChange={onSourcesChange} onSourcesReset={onSourcesReset}
-        qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange} openApi={openApi} />
+        qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange} />
+      <MaintenanceSettings t={t} parentOpen={open} openApi={openApi} controls={maintenance} />
     </div>
   </CollapsibleModule>
 }

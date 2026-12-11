@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mkdtempDisposable, readFile, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtempDisposable, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { registerHooks, stripTypeScriptTypes } from 'node:module'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { drainPcmResponse } from '../lib/pcm-stream.js'
 
 const sourceRoot = new URL('../src/', import.meta.url).href
@@ -31,6 +33,52 @@ const { registerSynthesisRoutes } = await import('../src/host/synthesis-routes.t
 const { HostSpeechService } = await import('../src/host/speech-service.ts')
 const { resolveTtsSettings } = await import('../src/shared.ts')
 const { TTS_DESKTOP_WRITE_HEADER, TTS_ENGINE_SELECTION_ROUTE, TTS_STREAM_ROUTE } = await import('../src/constants.ts')
+
+test('scheduled cleanup waits for the live host and deletes only the plugin data tree on cold start', async () => {
+  await using home = await mkdtempDisposable(join(tmpdir(), 'tts-cleanup-test-'))
+  const data = join(home.path, '.dsh-xiaomi-tts')
+  const maintenance = join(home.path, '.dsh-xiaomi-tts-maintenance')
+  const neighbor = join(home.path, 'neighbor')
+  const lease = join(maintenance, `host-${process.pid}`)
+  await Promise.all([data, maintenance, neighbor].map(path => mkdir(path)))
+  await writeFile(join(data, 'studio.json'), 'fixture')
+  await writeFile(join(neighbor, 'keep.txt'), 'keep')
+  await writeFile(lease, '')
+  await symlink(neighbor, join(data, 'workspace-link'), process.platform === 'win32' ? 'junction' : 'dir')
+  const run = promisify(execFile)
+  const script = `
+    import os from 'node:os'
+    import { registerHooks, syncBuiltinESMExports } from 'node:module'
+    os.homedir = () => process.argv[1]
+    syncBuiltinESMExports()
+    const sourceRoot = process.argv[2]
+    registerHooks({ resolve(specifier, context, next) {
+      if (context.parentURL?.startsWith(sourceRoot) && specifier.startsWith('.') && specifier.endsWith('.js')) {
+        return next(specifier.slice(0, -3) + '.ts', context)
+      }
+      return next(specifier, context)
+    } })
+    const { prepareSpeechData, scheduleSpeechDataCleanup, speechDataCleanupStatus, SPEECH_DATA_ROOT } =
+      await import(new URL('host/speech-data.ts', sourceRoot))
+    await prepareSpeechData(SPEECH_DATA_ROOT)
+    if (process.argv[3] === 'schedule') await scheduleSpeechDataCleanup()
+    console.log(JSON.stringify(await speechDataCleanupStatus()))
+  `
+  async function launch(action) {
+    const { stdout } = await run(process.execPath, ['--input-type=module', '-e', script, home.path, sourceRoot, action], { timeout: 10_000 })
+    return JSON.parse(stdout)
+  }
+  assert.deepEqual(await launch('schedule'), { pending: true, failed: false })
+  assert.deepEqual(await launch('check'), { pending: true, failed: false })
+  assert.equal(await readFile(join(data, 'studio.json'), 'utf8'), 'fixture')
+  await rm(lease)
+  assert.deepEqual(await launch('check'), { pending: false, failed: false })
+  await assert.rejects(readFile(join(data, 'studio.json')), { code: 'ENOENT' })
+  assert.equal(await readFile(join(neighbor, 'keep.txt'), 'utf8'), 'keep')
+  await symlink(neighbor, data, process.platform === 'win32' ? 'junction' : 'dir')
+  await assert.rejects(launch('schedule'), /speech-data-directory-invalid/u)
+  assert.equal(await readFile(join(neighbor, 'keep.txt'), 'utf8'), 'keep')
+})
 
 test('concurrent Studio line writes enforce the shared disk budget and allow retry', async () => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-studio-test-'))

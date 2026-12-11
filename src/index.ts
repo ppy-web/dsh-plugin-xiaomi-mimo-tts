@@ -42,6 +42,7 @@ import { registerOpenApiRoutes } from './host/open-api-routes.js'
 import { registerEngineRoutes } from './host/engine-routes.js'
 import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerQqbotStatusRoute } from './host/qqbot-status.js'
+import { registerMaintenanceRoute } from './host/maintenance.js'
 import { manageStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
@@ -191,7 +192,7 @@ export function apply(ctx: Context, config: Config): void {
       const provider = (query ?? settings.provider) as typeof TTS_PROVIDERS[number]; json(res, 200, { provider, ...apiKeyStatus(settings, provider) })
     },
   }), 'xiaomi-mimo-tts: API key status route')
-  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current)
+  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current); registerMaintenanceRoute(ctx)
 }
 function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number]) {
   const key = ttsApiKey({ ...settings, provider }); return { configured: key.length > 0, supported: key.length > 0 && isSupportedTtsApiKey(key, provider) }

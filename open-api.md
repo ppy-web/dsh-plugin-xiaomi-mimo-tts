@@ -107,7 +107,7 @@ Agent 集成还会发出 `speech/delivered` 和 `speech/failed` 事件，载荷�
 
 以下新增接口使用同一组前缀：`/plugins/xiaomi-mimo-tts`。若 DSH 部署在 `/dsh/` 等子路径，需在前面加部署前缀。
 
-在音色工坊的「导播台 → 更多 → 开放接口（Open API）」中可直接输入或点击「生成令牌」，点击底部「保存」后立即热生效，无需重启；卡片内也提供接口地址、令牌复制和 `curl` 示例命令。若无网页访问，仍可在宿主 profile 的 `cordis.patch.yml` 中找到默认 Web 插件条目并设置 `openApiToken`，重载或保存配置后生效：
+在音色工坊的「导播台 → 开放与数据维护 → 开放接口（Open API）」中可直接输入或点击「生成令牌」，点击底部「保存」后立即热生效，无需重启；卡片内也提供接口地址、令牌复制和 `curl` 示例命令。若无网页访问，仍可在宿主 profile 的 `cordis.patch.yml` 中找到默认 Web 插件条目并设置 `openApiToken`，重载或保存配置后生效：
 
 ```yaml
 openApiToken: '替换为自行生成的长随机访问令牌'
