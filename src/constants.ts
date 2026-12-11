@@ -1,5 +1,5 @@
 export const TTS_SETTINGS_NAMESPACE = 'xiaomi-mimo-tts'
-export const TTS_VERSION = '5.8.0-alpha.3'
+export const TTS_VERSION = '5.8.0'
 export const BREEZE_MAX_TEXT_LENGTH = 1000
 export const TTS_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize'
 export const TTS_STREAM_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize-stream'
