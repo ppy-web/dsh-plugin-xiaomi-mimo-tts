@@ -294,8 +294,10 @@ export function checkPackageContracts(root) {
     }
   }
   for (const [name, range] of Object.entries(pkg.peerDependencies ?? {})) {
-    if (name.startsWith('@deepseek-ai/dsh-') && range !== dshEngine) {
-      errors.push(`package.json: peerDependency ${name} (${range}) must match engines.dsh (${dshEngine})`)
+    if (name.startsWith('@deepseek-ai/dsh-')) {
+      if (range !== dshEngine) {
+        errors.push(`package.json: peerDependency ${name} (${range}) must match engines.dsh (${dshEngine})`)
+      }
     } else if (name.startsWith('@deepseek-ai/')) {
       const pinnedPeer = pkg.devDependencies?.[name]
       if (typeof pinnedPeer === 'string' && EXACT_SEMVER_RE.test(pinnedPeer) && !semver.satisfies(pinnedPeer, range)) {

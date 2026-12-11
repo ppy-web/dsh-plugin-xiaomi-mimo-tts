@@ -33,6 +33,43 @@ const { registerSynthesisRoutes } = await import('../src/host/synthesis-routes.t
 const { HostSpeechService } = await import('../src/host/speech-service.ts')
 const { resolveTtsSettings } = await import('../src/shared.ts')
 const { TTS_DESKTOP_WRITE_HEADER, TTS_ENGINE_SELECTION_ROUTE, TTS_STREAM_ROUTE } = await import('../src/constants.ts')
+const { observeSubagents } = await import('../src/client/announcements/subagents.ts')
+
+test('subagent announcements detect a batched completion without replaying historical results', () => {
+  const root = { id: 'parent', running: false, retainedBy: { mainView: 1 } }
+  const child = { id: 'child', parentId: root.id, origin: 'subagent', running: false, retainedBy: {} }
+  const fresh = { ...child, id: 'fresh', projectionValues: { subagentTiming: { settledMs: 0 } } }
+  const rewind = { ...fresh, id: 'rewind', origin: 'rewind' }
+  const list = { phase: 'ready', byId: { parent: root, child, fresh, rewind }, projectionsBySession: {} }
+  const announcements = []
+  let notify
+  const stop = observeSubagents({ list: { getSnapshot: () => list, subscribe(listener) { notify = listener; return () => {} } } },
+    key => key, { signal: new AbortController().signal, emit: event => announcements.push(event) })
+  const setTiming = subagentTiming => { child.projectionValues = { subagentTiming }; notify() }
+
+  try {
+    setTiming({ settledMs: 0, lastTurnCompleted: true, lastTurnEndedAt: 100 })
+    assert.equal(announcements.length, 0, 'late initial projection is only a baseline')
+
+    setTiming({ settledMs: 0, lastTurnCompleted: true, lastTurnEndedAt: 200 })
+    notify()
+    assert.equal(announcements.length, 1, 'a new final frame is announced once, even without an active frame')
+    assert.match(announcements[0].text, /subagentCompleted$/u)
+
+    fresh.projectionValues = rewind.projectionValues = { subagentTiming: { settledMs: 0, lastTurnCompleted: true, lastTurnEndedAt: 250 } }
+    notify()
+    assert.equal(announcements.length, 2, 'an observed first run is announced, including when a rewind also completes')
+
+    setTiming({ settledMs: 0, active: { since: 300, through: 300 } })
+    setTiming({ settledMs: 50, lastTurnCompleted: false })
+    notify()
+    assert.equal(announcements.length, 3)
+    assert.match(announcements[2].text, /subagentStopped$/u)
+    root.retainedBy = {}
+    notify()
+    assert.ok(announcements.every(event => event.signal.aborted))
+  } finally { stop() }
+})
 
 test('scheduled cleanup waits for the live host and deletes only the plugin data tree on cold start', async () => {
   await using home = await mkdtempDisposable(join(tmpdir(), 'tts-cleanup-test-'))

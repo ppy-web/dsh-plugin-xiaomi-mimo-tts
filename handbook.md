@@ -8,7 +8,7 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 ## 开始使用
 
-宿主兼容声明为 `^0.2.3-alpha.4`（要求 Node.js `^24.22.3 || >=26.13.1`），客户端与宿主共用 React。建议先执行 `npm install -g @deepseek-ai/dsh@0.2.3-alpha.4` 更新到当前开发基线，再执行 `dsh plugin --profile web add dsh-xiaomi-tts@5.8.1` 安装本版；已有运行中的宿主需重启以加载更新。源码开发基线与验证方式见下方「仓库依赖维护」。
+当前源码的宿主安装范围为 `>=0.2.3-alpha.4`，包含该版本和之后的预发行版（要求 Node.js `^24.22.3 || >=26.13.1`）。客户端与宿主共用 React。开发验证使用 DSH `0.3.0-alpha.1`。要运行当前源码，执行 `pnpm install --frozen-lockfile` 构建插件，然后通过 DSH 插件管理载入本地目录。安装已发布的插件时，请按对应版本的宿主要求选择 DSH 版本。源码开发基线与验证方式见下方「仓库依赖维护」。
 
 ### 开放与数据维护
 
@@ -615,11 +615,11 @@ New-NetFirewallRule -DisplayName 'DSH AI Passport hotspot' -Direction Inbound -A
 
 ## 仓库依赖维护
 
-开发依赖与源码基线统一为 DSH `0.2.3-alpha.4`：所有 DSH npm 开发依赖精确锁定该版本，源码对照官方发布标签 `dsh-v0.2.3-alpha.4`，工具链采用 Node.js 24.22.3+（或 26.13.1+）、pnpm 11.28.5、TypeScript 6 和 React 19。语音标签浮层沿用宿主的 CSS 锚点定位。
+开发依赖与源码基线统一为 DSH `0.3.0-alpha.1`（发布标签 `dsh-v0.3.0-alpha.1`，提交 `741a7ae1a5`）。DSH npm 开发依赖精确锁定该版本，Cordis、Loader、Include 和 Schemastery 按该标签中的版本精确锁定。工具链采用 Node.js 24.22.3+（或 26.13.1+）、pnpm 11.28.5、TypeScript 6 和 React 19。语音标签浮层沿用宿主的 CSS 锚点定位。
 
-运行 `pnpm install --frozen-lockfile` 安装同版本的 npm 开发依赖，`pnpm typecheck` 和 `pnpm test` 对照这些发布包验证。安装宿主或升级开发依赖时显式指定 `0.2.3-alpha.4`。
+运行 `pnpm install --frozen-lockfile` 安装同版本的 npm 开发依赖，`pnpm typecheck` 和 `pnpm test` 对照这些发布包验证。安装宿主或升级 DSH 开发依赖时显式指定 `0.3.0-alpha.1`。
 
-需要额外核对源码接口时，在同级目录准备检出 `dsh-v0.2.3-alpha.4` 标签的 `deepseek-harness`，从插件仓库执行 `pnpm --dir ../deepseek-harness install --frozen-lockfile`、`pnpm --dir ../deepseek-harness build:artifacts` 构建宿主，再运行 `pnpm typecheck:host`；其他路径可传给此命令，或通过 `DSH_SOURCE` 指定。此检查不改写依赖锁文件，也不会将本机路径写入发布包。
+需要额外核对源码接口时，在同级目录准备检出 `dsh-v0.3.0-alpha.1` 标签的 `deepseek-harness`，从插件仓库执行 `pnpm --dir ../deepseek-harness install --frozen-lockfile`、`pnpm --dir ../deepseek-harness build:artifacts` 构建宿主，再运行 `pnpm typecheck:host`；其他路径可传给此命令，或通过 `DSH_SOURCE` 指定。此检查不改写依赖锁文件，也不会将本机路径写入发布包。
 
 仓库通过 [Dependency report 工作流](.github/workflows/dependency-report.yml)在每月 1 日北京时间 03:00 检查 npm 直接依赖（运行、开发及可选依赖）和 GitHub Actions，候选版本需发布满 14 天。npm 稳定版不切换到预发布版；已有预发布依赖跟踪同名渠道及稳定版。Actions 的浮动主版本、次版本标签仅提示超出其范围的更新；当前检查器支持版本标签，新增分支或提交 SHA 引用时需要扩展检查器。
 
