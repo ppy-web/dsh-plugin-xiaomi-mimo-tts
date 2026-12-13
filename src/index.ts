@@ -125,10 +125,18 @@ for (const [key, schema] of Object.entries(Config.dict ?? {})) {
 }
 const CONFIG_FIELDS = Object.keys(Config.dict!) as (keyof Config)[]
 export function readConfig(config: Config): ResolvedTtsSettings {
-  const values = {} as Record<string, unknown>; for (let i = 0; i < CONFIG_FIELDS.length; i += 1) { const key = CONFIG_FIELDS[i]!; values[key] = config[key].get() }
-  const typed = values as unknown as ConfigValues; typed.avatarStyle = typed.avatarStyle === 'greyscale' ? 'default' : typed.avatarStyle
-  typed.readScope = typed.readScope === 'first-segment' ? 'concise' : typed.readScope; const sources = typed.announcementSources; typed.announcementSources = sources ? [...sources] : []
-  const qqVoices = typed.qqbotVoices; typed.qqbotVoices = qqVoices?.length ? qqVoices.map(voice => ({ ...voice })) : []; return typed as ResolvedTtsSettings
+  const values: Record<string, unknown> = {}
+  for (const key of CONFIG_FIELDS) values[key] = config[key].get()
+  const settings = values as ConfigValues
+  const { avatarStyle, readScope, readAloudWaveStyle, announcementSources, qqbotVoices } = settings
+  return {
+    ...settings,
+    avatarStyle: avatarStyle === 'greyscale' ? 'default' : avatarStyle,
+    readScope: readScope === 'first-segment' ? 'concise' : readScope,
+    readAloudWaveStyle: readAloudWaveStyle === 'center' || readAloudWaveStyle === 'breathe' ? 'default' : readAloudWaveStyle,
+    announcementSources: [...(announcementSources ?? [])],
+    qqbotVoices: qqbotVoices?.length ? qqbotVoices.map(voice => ({ ...voice })) : [],
+  }
 }
 export function activateExternalProvider(ctx: Context, config: Config): void {
   const settings = ctx.get('settings'); if (!settings?.writable || config.useExternalProvider.get() === true) return

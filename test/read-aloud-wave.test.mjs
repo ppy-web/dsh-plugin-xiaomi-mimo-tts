@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { effectiveReadAloudWaveStyle, READ_ALOUD_WAVE_STYLES, resolveTtsSettings } from '../lib/shared.js'
-import { Config } from '../lib/index.js'
+import { Config, readConfig } from '../lib/index.js'
 
 test('read-aloud waveform customization preserves the default and the selected style', () => {
   assert.deepEqual(READ_ALOUD_WAVE_STYLES, ['default', 'stagger', 'dots', 'wave'])
@@ -29,8 +29,9 @@ test('removed and invalid waveform settings fall back to the default animation',
 
 test('the host accepts previously saved removed styles and resolves them to default', () => {
   for (const style of ['center', 'breathe']) {
-    const saved = Config({ readAloudWaveStyle: style }).readAloudWaveStyle.get()
-    assert.equal(resolveTtsSettings({ readAloudWaveStyle: saved }).readAloudWaveStyle, 'default')
+    const config = Config({ readAloudWaveStyle: style })
+    assert.equal(config.readAloudWaveStyle.get(), style)
+    assert.equal(readConfig(config).readAloudWaveStyle, 'default')
   }
 })
 
