@@ -22,7 +22,7 @@ import { renameWithRetry, writeAtomicJson } from './atomic-json.js'
 import { TtsProviderError } from './provider-error.js'
 import { MemeCatalogClient, type FetchCatalogOptions } from './qqbot-meme-catalog.js'
 import { buildLocalMemeCatalog, readLocalMemeCatalog, readSharedDshMemePacks } from './qqbot-meme-index.js'
-import { buildMemePromptSummary, isAllowedMemeExtension, normalizeMemeMood, pickMemeFromList } from './qqbot-meme-moods.js'
+import { buildMemePromptSummary, isAllowedMemeExtension, normalizeMemeMood, pickMemeFromList, searchMemeList } from './qqbot-meme-moods.js'
 import { extractSafeMemeZipFile } from './qqbot-meme-zip.js'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
 
@@ -43,6 +43,7 @@ export interface QqbotMemeProvider {
   isManagedByExternal(): boolean
   promptSignature(): string
   promptSummary(): string
+  search(request: MemePickRequest): MemePickResult[]
   pick(request: MemePickRequest): MemePickResult | null
   subscribe(listener: () => void): () => void
 }
@@ -318,28 +319,38 @@ export class QqbotMemeStore implements QqbotMemeProvider {
     return null
   }
 
-  private pickFromExternal(ext: DshMemeService, request: MemePickRequest): MemePickResult | null {
+  search(request: MemePickRequest): MemePickResult[] {
+    if (!request.query?.trim() && !request.tag?.trim()) return []
+    const ext = this.activeExternal()
+    if (ext) return this.searchExternal(ext, request)
+    const local = this.localMemes.length > 0
+    return searchMemeList(local ? this.localMemes : this.sharedMemes, request, 12)
+      .filter(item => isUsableImageFile(item.path))
+      .map(({ path, tag, caption, packId }) => ({ path, tag, caption, packId, source: local ? 'local' : 'shared' }))
+  }
+
+  private searchExternal(ext: DshMemeService, request: MemePickRequest): MemePickResult[] {
     const excluded = new Set(request.excludePaths ?? [])
     const tag = String(request.tag ?? '').trim().toLowerCase()
     const query = String(request.query ?? '').trim()
     try {
       const found = ext.search({ ...(query ? { query } : {}), ...(tag ? { tag } : {}), limit: 12 })
-      const valid = (found.memes ?? []).filter(item => isUsableImageFile(item.path))
+      if (!found.ok) return []
+      const valid = (found.memes ?? []).slice(0, 12).filter(item => isUsableImageFile(item.path))
       const fresh = excluded.size > 0 ? valid.filter(item => !excluded.has(item.path)) : valid
       const pool = fresh.length > 0 ? fresh : valid
-      if (pool.length > 0) {
-        const top = pool.slice(0, Math.min(3, pool.length))
-        const chosen = top[Math.floor(Math.random() * top.length)] ?? top[0]!
-        return {
-          path: chosen.path,
-          tag: normalizeMemeMood(chosen.tag, chosen.caption),
-          caption: chosen.caption || tag || 'meme',
-          packId: chosen.pack || 'dsh-meme',
-          source: 'dsh-meme',
-        }
-      }
-    } catch { /* 搜索失败时退回 pick() */ }
+      return pool.map(item => ({
+        path: item.path, tag: normalizeMemeMood(item.tag, item.caption),
+        caption: item.caption || tag || 'meme', packId: item.pack || 'dsh-meme', source: 'dsh-meme',
+      }))
+    } catch { return [] }
+  }
 
+  private pickFromExternal(ext: DshMemeService, request: MemePickRequest): MemePickResult | null {
+    const top = this.searchExternal(ext, request).slice(0, 3)
+    if (top.length) return top[Math.floor(Math.random() * top.length)]!
+    const tag = String(request.tag ?? '').trim().toLowerCase()
+    const query = String(request.query ?? '').trim()
     try {
       const picked = ext.pick({ ...(query ? { query } : {}), ...(tag ? { tag } : {}) })
       if (picked.ok && typeof picked.path === 'string' && isUsableImageFile(picked.path)) {

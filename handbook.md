@@ -356,7 +356,9 @@ Breeze 需要可访问海外服务的外网环境，运行 DSH 的机器或容�
 
 主包默认不携带表情包图片。如果宿主同时安装了社区插件 [dsh-meme](https://github.com/yyh-001/dsh-meme)（校验只读服务 `contractVersion: 1`，若遇到未知不兼容大版本则自动温和降级并记录告警），QQ 鲸鱼娘会自动把表情包完全交由 `dsh-meme` 管理，直接从其已启用的图库中选图，设置页也会切换为委托提示。未安装 `dsh-meme` 时，可在「QQ Bot 传声筒 → 更多设置 → 表情包能力」一键下载社区图库 [dsh-meme-packs](https://github.com/yyh-001/dsh-meme-packs)（默认推荐「鲸鱼娘表情包」91 张，支持最大 200 MB 的静态与动态图库包），也可随时切换其他图库、检查更新或移除，并在卡片与底部查看各图库主页、来源和 [许可与署名说明](https://github.com/yyh-001/dsh-meme-packs/blob/main/LICENSES.md)。目录拉取内置 60 秒内存缓存并自动复用竞速胜出的镜像线路，下载采用流式落盘校验 SHA-256 与逐条安全解包存入 `~/.dsh-xiaomi-tts/packs/memes/`，安装或移除后下一轮对话即生效，无需重启。未安装独立包时，也会按 `DSH_MEME_HOME/.dsh/meme-packs/` → `$DSH_HOME/meme-packs/` → `~/.dsh/meme-packs/` 顺序以只读方式自动复用本机已有社区图库。
 
-`qqbot_send_meme` 接收情绪分类 `tag`（`happy` / `angry` / `sad` / `shy` / `confused` / `daily`）与可选的简短中文场景描述 `query`，按情绪与关键词匹配图片，并在同一会话内尽量避免连续重复发送同一张图。
+日常配图时，`qqbot_send_meme` 根据情绪分类 `tag`（`happy` / `angry` / `sad` / `shy` / `confused` / `daily`）和可选的场景描述 `query` 自动选图，尽量避免连续重复发送同一张图。
+
+想要特定画面时，可以直接说“发一张躺平摸鱼的表情包”。鲸鱼娘可先用 `qqbot_search_meme` 查找候选，再用 `qqbot_send_meme` 按 `candidateId` 发送选中的图片。搜索不会发图或返回文件路径，编号仅在当前回合最近一次搜索后有效。两项工具都可独立于 `dsh-meme` 使用。关闭表情包或没有可用图库时，两项工具都会隐藏，对话可继续使用文字。
 
 #### 在 QQ 中使用宿主已有预设
 

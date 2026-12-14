@@ -99,6 +99,22 @@ function scoreMeme(meme: WhaleMeme, targetMood: MemeMood | null, rawTag: string,
   return score
 }
 
+/** 精确选图时只列出命中关键词的候选，情绪用于排序。 */
+export function searchMemeList(memes: readonly WhaleMeme[], request: MemePickRequest, limit: number): WhaleMeme[] {
+  const query = request.query?.trim() ?? ''
+  const tag = request.tag?.trim().toLowerCase() ?? ''
+  const mood = matchMoodText(tag)
+  const terms = queryTerms(query)
+  const recent = new Set(request.excludePaths)
+  return memes.flatMap(meme => {
+    const relevance = scoreMeme(meme, null, '', query, terms)
+    const moodScore = scoreMeme(meme, mood, tag, '', [])
+    if (query ? !relevance : !moodScore) return []
+    return [{ meme, score: relevance + moodScore, recent: Number(recent.has(meme.path)) }]
+  }).sort((a, b) => b.score - a.score || a.recent - b.recent)
+    .slice(0, limit).map(item => item.meme)
+}
+
 /** 根据情绪桶和关键词从本地图库中挑一张最贴合的表情，并尽量避开最近发过的图 */
 export function pickMemeFromList(
   memes: readonly WhaleMeme[],

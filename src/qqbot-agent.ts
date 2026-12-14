@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { scopeOf, type ScopeKey } from '@deepseek-ai/dsh-scope'
 import { AgentToolRegistry, NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
-import { MEME_MOODS } from './types/meme-packs.js'
+import { MEME_MOODS, type MemePickResult } from './types/meme-packs.js'
 import { isQqbotDelivery } from './host/qqbot-delivery-signal.js'
 import { sendWhaleMeme } from './host/qqbot-media.js'
 import { TtsProviderError } from './host/provider-error.js'
@@ -13,8 +14,9 @@ import type {} from './qqbot.js'
 export { buildQqbotPersona, cleanupQqbotMemes } from './host/qqbot-media.js'
 export const name = 'qqbot-whale-memes'
 export const inject = ['tools']
-/** 桌面/终端/计划类工具：QQ 里既用不上又有风险，直接从工具列表移除。 */
+/** 隐藏 QQ 不支持的继承工具，避免模型选到会被执行守卫拒绝的工具。 */
 const UNSUPPORTED_TOOLS = [
+  'send_meme', 'learn_meme', 'meme_list', 'meme_update',
   'enter_worktree', 'exit_worktree',
   'terminal_open', 'terminal_close', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_list',
   'user_terminal_list', 'user_terminal_read',
@@ -112,18 +114,63 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
   const lifetime = new AbortController()
   const pending = new Set<Promise<unknown>>()
   const recentByAgent = new WeakMap<Agent, string[]>()
+  const searches = new WeakMap<Agent, {
+    signature: string
+    validateRoute: (signal: AbortSignal) => Promise<void>
+    candidates: Map<string, MemePickResult>
+  }>()
+  function requireTurn(agent?: Agent) {
+    const validateRoute = agent && ctx.get('qqbotSpeech')?.qqTurnValidator(agent)
+    if (!agent || !validateRoute) throw new TtsProviderError('qqbot-agent-required', 'Use memes in a turn prompted from QQ.', 400)
+    if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ Whale Girl memes are disabled in settings.', 409)
+    return { agent, validateRoute }
+  }
   ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) })
   const registry = new NativeToolRegistry()
+  const tagField = { type: 'string' as const, enum: [...MEME_MOODS], description: 'Emotion bucket.' }
+  const queryField = { type: 'string' as const, maxLength: 100, description: 'Short Chinese caption or keywords describing the scene.' }
+  registry.register({
+    name: 'qqbot_search_meme',
+    description: 'Find QQ reaction images without sending. Use query for a specific scene or tag for a mood. Pass one candidateId to qqbot_send_meme in this turn only.',
+    parameters: {
+      type: 'object', properties: { query: queryField, tag: tagField, limit: { type: 'integer', minimum: 1, maximum: 12 } },
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'object', properties: {
+        candidates: { type: 'array', items: { type: 'object', properties: {
+          candidateId: { type: 'string' }, tag: { type: 'string' }, caption: { type: 'string' },
+        }, required: ['candidateId', 'tag', 'caption'], additionalProperties: false } },
+      }, required: ['candidates'], additionalProperties: false },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+    },
+    async execute(args, exec) {
+      const { agent, validateRoute } = requireTurn(exec.agent)
+      await validateRoute(AbortSignal.any([exec.signal, lifetime.signal]))
+      searches.delete(agent)
+      if (!enabled() || !memes.available()) return { candidates: [] }
+      const { tag = '', query = '', limit = 6 } = args as { tag?: string; query?: string; limit?: number }
+      const matches = memes.search({ tag, query, excludePaths: recentByAgent.get(agent) ?? [] })
+      const candidates = new Map<string, MemePickResult>()
+      const prefix = randomUUID().slice(0, 8)
+      const results = matches.slice(0, Math.min(12, Math.max(1, limit))).map((item, index) => {
+        const candidateId = prefix + '-' + (index + 1)
+        candidates.set(candidateId, item)
+        return { candidateId, tag: item.tag, caption: item.caption }
+      })
+      searches.set(agent, { signature: memes.promptSignature(), validateRoute, candidates })
+      return { candidates: results }
+    },
+  })
   registry.register({
     name: 'qqbot_send_meme',
-    description: 'Send one Whale Girl reaction image in a turn prompted from QQ by mood tag and optional short scene description.',
+    description: 'Send one QQ reaction image. Supply a candidateId from the latest qqbot_search_meme, or a mood tag and optional query for automatic selection.',
     parameters: {
       type: 'object',
       properties: {
-        tag: { type: 'string', enum: [...MEME_MOODS], description: 'Emotion bucket: happy, angry, sad, shy, confused, or daily.' },
-        query: { type: 'string', maxLength: 100, description: 'Optional short Chinese caption or keyword describing the scene.' },
+        tag: tagField, query: queryField,
+        candidateId: { type: 'string', minLength: 1, maxLength: 32 },
       },
-      required: ['tag'],
       additionalProperties: false,
     },
     output: {
@@ -143,18 +190,25 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      const agent = exec.agent
-      const validateRoute = agent && ctx.get('qqbotSpeech')?.qqTurnValidator(agent)
-      if (!agent || !validateRoute) throw new TtsProviderError('qqbot-agent-required', 'Send memes in a turn prompted from QQ.', 400)
-      if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ Whale Girl memes are disabled in settings.', 409)
+      const { agent, validateRoute } = requireTurn(exec.agent)
       if (!memes.available()) throw new TtsProviderError('qqbot-meme-unavailable', 'No meme pack is currently installed.', 409)
-      const payload = (args && typeof args === 'object' ? args : {}) as { tag?: unknown; query?: unknown }
-      const tag = typeof payload.tag === 'string' ? payload.tag : ''
-      const query = typeof payload.query === 'string' ? payload.query : ''
+      const { tag, query = '', candidateId } = args as { tag?: string; query?: string; candidateId?: string }
       const recent = recentByAgent.get(agent) ?? []
-      const picked = memes.pick({ tag, query, excludePaths: recent })
-      if (!picked) throw new TtsProviderError('qqbot-meme-unavailable', 'No matching meme is available right now.', 404)
       const signal = AbortSignal.any([exec.signal, lifetime.signal])
+      let picked: MemePickResult | null | undefined
+      if (candidateId !== undefined) {
+        const search = searches.get(agent)
+        if (search) {
+          await search.validateRoute(signal)
+          if (enabled() && searches.get(agent) === search && search.signature === memes.promptSignature()) {
+            picked = search.candidates.get(candidateId)
+            if (picked) searches.delete(agent)
+          }
+        }
+      } else if (tag) {
+        picked = memes.pick({ tag, query, excludePaths: recent })
+      }
+      if (!picked) throw new TtsProviderError('qqbot-meme-unavailable', 'No matching QQ meme. Search again or reply with text.', 404)
       const task = sendWhaleMeme(ctx, picked, { agent, signal, validateRoute }, options.directory).then(result => {
         const nextRecent = [...recent.filter(item => item !== picked.path), picked.path].slice(-MAX_RECENT_MEMES)
         recentByAgent.set(agent, nextRecent)

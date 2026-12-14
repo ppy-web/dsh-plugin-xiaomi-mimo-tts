@@ -292,6 +292,9 @@ test('index conversion reads SQLite safely, skips unsafe paths, falls back to di
     const shared = readSharedDshMemePacks(sharedRoot)
     assert.equal(shared.packs.length, 1)
     assert.equal(shared.memes.length, 1)
+    const store = new QqbotMemeStore({ root: join(dir, 'empty'), sharedRoot })
+    assert.equal(store.search({ query: '好耶' })[0]?.source, 'shared')
+    store.dispose()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -428,6 +431,8 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
       () => ({ signature: store.promptSignature(), available: store.available(), summary: store.promptSummary() }),
     )
     assert.equal(persona().includes('qqbot_send_meme'), false)
+    assert.equal(persona().includes('qqbot_search_meme'), false)
+    assert.deepEqual(store.search({ query: '贴贴' }), [])
 
     // 安装 v1（首镜像损坏应自动切换到下一个镜像并校验通过）
     const afterInstall = await store.install('whale-girl-emoji')
@@ -440,6 +445,7 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     assert.equal(afterInstall.installed?.source, 'local')
     assert.equal(store.available(), true)
     assert.equal(persona().includes('qqbot_send_meme'), true)
+    assert.equal(persona().includes('qqbot_search_meme'), true)
     assert.equal(persona().includes('鲸鱼娘表情包'), true)
 
     // 运行时不残留 index.db
@@ -451,6 +457,8 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     assert.ok(picked)
     assert.equal(picked.source, 'local')
     assert.match(picked.caption, /贴贴/)
+    assert.equal(store.search({ query: '贴贴' })[0]?.path, picked.path)
+    assert.deepEqual(store.search({ query: '不存在的测试关键词', tag: 'happy' }), [])
 
     // 服务端升级到 v1.0.1，检查更新并覆盖升级，旧目录应被清理
     serveV2 = true
@@ -487,6 +495,7 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     assert.equal(store.snapshot().managedByExternal, true)
     assert.equal(store.snapshot().externalPackCount, 1)
     assert.equal(store.pick({ tag: 'happy' })?.source, 'dsh-meme')
+    assert.equal(store.search({ query: '大肥鱼' })[0]?.path, extImage)
     assert.equal(persona().includes('由 dsh-meme 管理'), true)
     await assert.rejects(() => store.install('whale-girl-emoji'), { code: 'pack-external-managed' })
 
@@ -494,6 +503,7 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     externalService = undefined
     assert.equal(store.isManagedByExternal(), false)
     assert.equal(store.available(), true)
+    assert.equal(store.search({ query: '比心' })[0]?.source, 'local')
 
     await store.remove()
     assert.equal(store.available(), false)
@@ -577,6 +587,7 @@ test('readDshMemeService and QqbotMemeStore enforce contractVersion === 1 with d
     })
 
     const v1 = makeService(1)
+    assert.equal(readDshMemeService({ get: () => undefined, logger }), undefined)
     assert.equal(readDshMemeService({ get: name => name === 'dshMeme' ? v1 : undefined, logger }), v1)
     assert.equal(warnings.length, 0)
 

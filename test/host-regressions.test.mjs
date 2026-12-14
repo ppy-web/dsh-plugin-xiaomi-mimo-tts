@@ -313,7 +313,9 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   const toolName = 'qqbot_send_meme'
   let enabled = true
   let memesAvailable = true
-  const memePath = join(dir.path, 'unused.webp')
+  const memePath = join(dir.path, 'picked.webp')
+  await writeFile(memePath, 'selected image')
+  const sent = []
   const listeners = new Map()
   const services = new Map()
   const registries = []
@@ -329,10 +331,15 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
       isManagedByExternal: () => false,
       promptSignature: () => (memesAvailable ? 'local:1' : 'local:0'),
       promptSummary: () => (memesAvailable ? '- happy（开心，1 张，如：测试表情）' : ''),
+      search: ({ query }) => query === '躺平' ? [
+        { path: join(dir.path, 'other.webp'), tag: 'daily', caption: '摸鱼', packId: 'test-pack', source: 'local' },
+        { path: memePath, tag: 'daily', caption: '躺平', packId: 'test-pack', source: 'local' },
+      ] : [],
       pick: ({ tag }) => (memesAvailable ? { path: memePath, tag: tag || 'happy', caption: '测试表情', packId: 'test-pack', source: 'local' } : null),
       subscribe: () => () => {},
     },
     tools: {
+      checkGuards: () => undefined,
       get: (name, scope) => registries.map(registry => registry.get(name, scope)).find(Boolean),
       include: registry => registries.push(registry),
     },
@@ -340,13 +347,29 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
     provide: (name, service) => services.set(name, service),
     effect: callback => disposers.push(callback()),
     inject() {},
-    on(name, callback) { listeners.set(name, [...(listeners.get(name) ?? []), callback]) },
+    on(name, callback) {
+      listeners.set(name, [...(listeners.get(name) ?? []), callback])
+      return () => listeners.set(name, listeners.get(name).filter(item => item !== callback))
+    },
+    events: { dispatch: (_, [, name]) => listeners.get(name) ?? [] },
+    waterfall: (_, name, exec, ...rest) => (listeners.get(name) ?? []).reduceRight(
+      (next, handler) => () => handler(exec, next), rest.at(-1))(),
   }
+  const { NativeToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline')
+  const files = new NativeToolRegistry()
+  files.register({
+    name: 'qqbot_send_file', description: 'Mock QQ delivery',
+    parameters: { type: 'object', properties: { file_path: { type: 'string' } } },
+    output: { schema: { type: 'object' }, render: () => [{ type: 'text', text: 'ok' }] },
+    async execute({ file_path }) { sent.push(await readFile(file_path, 'utf8')); return { messageId: 'mock' } },
+  })
+  registries.push(files)
   registerQqbotSpeech(ctx, identity)
-  registerQqbotMemeTool(ctx)
+  registerQqbotMemeTool(ctx, { directory: dir.path })
   const bridge = services.get('qqbotSpeech')
   const memeRegistry = registries.at(-1)
   const tool = memeRegistry.get(toolName)
+  const search = memeRegistry.get('qqbot_search_meme')
   const signal = new AbortController().signal
   let seq = 0
   const emit = (name, ...args) => { for (const listener of listeners.get(name) ?? []) listener(...args) }
@@ -363,18 +386,30 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   await assertHidden()
   claim(1, { kind: 'user' })
   assert.equal(memeRegistry.get(toolName, agent), tool)
-  assert.deepEqual(memeRegistry.getAll(agent), [tool])
+  assert.deepEqual(new Set(memeRegistry.getAll(agent)), new Set([tool, search]))
   assert.equal(memeRegistry.get(toolName, {}), undefined)
   const validate = bridge.qqTurnValidator(agent)
   await validate(signal)
+  const find = () => search.execute({ query: '躺平' }, { agent, signal })
+  const { candidates } = await find()
+  assert.deepEqual(sent, [])
+  assert.deepEqual(Object.keys(candidates[1]).sort(), ['candidateId', 'caption', 'tag'])
+  const send = candidateId => tool.execute({ candidateId }, { agent, signal })
+  await assert.rejects(send(memePath), { code: 'qqbot-meme-unavailable' })
+  assert.equal((await send(candidates[1].candidateId)).caption, '躺平')
+  assert.deepEqual(sent, ['selected image'])
+  await assert.rejects(send(candidates[1].candidateId), { code: 'qqbot-meme-unavailable' })
 
   memesAvailable = false
+  assert.deepEqual(memeRegistry.getAll(agent), [])
+  assert.deepEqual(await find(), { candidates: [] })
   assert.equal(memeRegistry.get(toolName, agent), undefined)
   await assert.rejects(tool.execute({ tag: 'happy' }, { agent, signal }), { code: 'qqbot-meme-unavailable' })
   memesAvailable = true
   assert.equal(memeRegistry.get(toolName, agent), tool)
 
   enabled = false
+  assert.deepEqual(memeRegistry.getAll(agent), [])
   assert.equal(memeRegistry.get(toolName, agent), undefined)
   await assert.rejects(tool.execute({ tag: 'happy' }, { agent, signal }), { code: 'qqbot-memes-disabled' })
   enabled = true
@@ -387,12 +422,15 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
 
   claim(1, { kind: 'user' })
   assert.equal(memeRegistry.get(toolName, agent), tool)
+  const stale = (await find()).candidates[0].candidateId
   event('turn/end', 1)
   await assertHidden()
   event('turn/start', 2)
   claim(2, { kind: 'schedule' })
   await assertHidden()
   claim(2, { kind: 'user' })
+  await assert.rejects(send(stale), { code: 'qqbot-identity-unavailable' })
+  assert.deepEqual(sent, ['selected image'])
   await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })
 })
 
