@@ -35,6 +35,9 @@ export const TTS_PROVIDER_LOGO_ASSET_ROUTES = {
 } as const
 export const TTS_MOSS_LOGO_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/provider-moss-logo.svg'
 export const TTS_API_KEY_WHALE_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/api-key-whale.webp'
+export const CALL_WHALE_ROUTE = '/plugins/xiaomi-mimo-tts/call-whale.webp'
+export const CALL_ASR_ROUTE = '/plugins/xiaomi-mimo-tts/call-transcribe'
+export const CALL_MAX_SECONDS = 30
 export const TTS_HISTORY_EMPTY_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/history-empty-whale.webp'
 export const TTS_UPDATE_CELEBRATION_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/update-celebration-whale.webp'
 export const TTS_QQ_GROUP_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qq-group.webp'

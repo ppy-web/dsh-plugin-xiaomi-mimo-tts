@@ -75,12 +75,22 @@ export function installClickSounds(_ctx: Context, controller: SoundEffectsContro
     const settings = getSettings(); if (!settings.enabled || !settings.clickSounds) return; const cue = classifyClick(event.target); if (cue === null) return; const now = Date.now()
     if (now - lastClickAt < 40) return; lastClickAt = now; controller.play(cue)
   }
+  // Call controls also support keyboard activation. Use click only, never both pointerdown and click.
+  const onCallClick = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element)) return
+    const control = event.target.closest<HTMLElement>('[data-xmimo-call-cue]')
+    if (!control || control.matches(':disabled, [aria-disabled="true"]')) return
+    const { enabled, clickSounds } = getSettings()
+    const cue = control.dataset.xmimoCallCue
+    if (enabled && clickSounds && (cue === 'open' || cue === 'close' || cue === 'toggle-on' || cue === 'toggle-off' || cue === 'send' || cue === 'stop' || cue === 'delete')) controller.play(cue)
+  }
   const onPointerOver = (event: PointerEvent): void => {
     if (event.pointerType === 'touch') return; const settings = getSettings(); if (!settings.enabled || !settings.clickSounds) return; if (!(event.target instanceof Element)) return
     const current = event.target.closest('[data-xmimo-hover-sound]'); if (current === null) return
     const previous = event.relatedTarget instanceof Element ? event.relatedTarget.closest('[data-xmimo-hover-sound]') : null; if (current === previous) return; controller.play('hover')
   }
+  document.addEventListener('click', onCallClick, true)
   document.addEventListener('pointerdown', onPointerDown, true); document.addEventListener('pointerover', onPointerOver, true)
-  return () => { document.removeEventListener('pointerdown', onPointerDown, true); document.removeEventListener('pointerover', onPointerOver, true) }
+  return () => { document.removeEventListener('click', onCallClick, true); document.removeEventListener('pointerdown', onPointerDown, true); document.removeEventListener('pointerover', onPointerOver, true) }
 }
 export type { SoundEffectsController, SoundEffectsSettings, SoundCue } from './types.js'

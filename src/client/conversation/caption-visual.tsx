@@ -1,3 +1,4 @@
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import { AUDIO_RESPONSE_STYLES, type AudioResponseStyle } from '../../types/settings.js'
 import type { OrbState } from './voiceorbs/lib/orb-state.js'
@@ -55,9 +56,9 @@ export function CaptionVisual({ variant, captions, state = 'speaking', preview =
     onPointerEnter={hoverable ? event => { if (event.pointerType === 'mouse') setHovered(true) } : undefined}
     onPointerLeave={hoverable ? () => setHovered(false) : undefined}>
     <Suspense fallback={null}> {variant === 'aura-field' ? <AuraField {...props} /> : variant === 'siri-wave-line' ? <SiriWaveLine {...props} /> : <SiriSheet {...props} />} </Suspense>
-    {control ? <button type="button" className="xmimo-caption-voice-button" aria-label={control.label}
+    {control ? <Tooltip label={control.label} side="top" portal><button type="button" data-xmimo-call-cue="open" className="xmimo-caption-voice-button" aria-label={control.label}
       aria-disabled={control.disabled || undefined} onMouseDown={event => { event.preventDefault() }}
-      onClick={() => { if (!control.disabled) control.onClick() }} /> : null}
+      onClick={() => { if (!control.disabled) control.onClick() }} /></Tooltip> : null}
   </div>
 }
 export function CaptionVisualPicker({ label, hideLabel = false, value, disabled = false, onChange }: {

@@ -46,6 +46,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings); const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot())
   const waveSettings = useSettingsSlice(settings, selectReadAloudWaveSettings)
   const replyMode = automaticReplyMode(foldedReplies, resolvedSettings.readScope); const latestMessageId = useChat(chat => automaticAssistantMessageId(chat, replyMode))
+  const inCall = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCall, automaticReading.getCall) === sessionId
   const running = sessionSnapshot.running
   const message = useMemo(() => ({ text: messageText(legacy, messageId), time: messageTime(legacy, messageId), identity: messageLiveIdentity(legacy, messageId) }), [legacy, messageId])
   const text = message.text; const engineView = useEngineState()
@@ -55,21 +56,21 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const latestRequest = () => {
     const current = resolvedSettingsSnapshot(settings.getSnapshot())
     return { ...request, settings: current, canStart: () => {
-      const latest = resolvedSettingsSnapshot(settings.getSnapshot()); return latest.enabled && latest.readScope === current.readScope && audioFocus.canPlay()
+      const latest = resolvedSettingsSnapshot(settings.getSnapshot()); return (latest.enabled || automaticReading.getCall() === sessionId) && latest.readScope === current.readScope && audioFocus.canPlay()
     } }
   }
   useEffect(() => {
-    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || settingsSlice.enabled !== true || settingsSlice.autoPlay !== true || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
+    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, message.identity?.turn) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || (!inCall && (settingsSlice.enabled !== true || settingsSlice.autoPlay !== true)) || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
     let active = true
     const cancel = window.setTimeout(() => {
       const pending = latestRequest()
-      playCompletedReply({ ...pending, canStart: () => active && isMainSession && pending.canStart() && resolvedSettingsSnapshot(settings.getSnapshot()).autoPlay
+      playCompletedReply({ ...pending, canStart: () => active && isMainSession && pending.canStart() && (automaticReading.getCall() === sessionId || resolvedSettingsSnapshot(settings.getSnapshot()).autoPlay)
         && automaticAudioFocus.canPlay() && !live.hasHandled(sessionId, message.identity) && !local.hasHandled(sessionId, message.identity)
-        && automaticReading.allowed(sessionId) && observedTurns.getSnapshot().sessionId === sessionId
+        && automaticReading.allowed(sessionId) && automaticReading.allowsReply(sessionId, message.identity?.turn) && observedTurns.getSnapshot().sessionId === sessionId
         && observedTurns.getSnapshot().turn === message.identity?.turn && playback.claimAutomaticPlayback(sessionId, messageId) }, true, () => automaticReading.markAutomatic())
     }, 0)
     return () => { active = false; window.clearTimeout(cancel) }
-  }, [engineView, isMainSession, automaticReading, latestMessageId, audioFocus, automaticAudioFocus, ownsAudio, apiKeySupported, live, local, message.identity, message.time, messageId, observedTurn, observedTurns, playback, running, sessionId, settings, settingsSlice, text])
+  }, [engineView, inCall, isMainSession, automaticReading, latestMessageId, audioFocus, automaticAudioFocus, ownsAudio, apiKeySupported, live, local, message.identity, message.time, messageId, observedTurn, observedTurns, playback, running, sessionId, settings, settingsSlice, text])
   if (settingsSlice.enabled !== true || text.length === 0) return null; const mine = view.sessionId === sessionId && view.messageId === messageId; const status = mine ? view.status : 'idle'
   const source = mine ? view.source : null; const liveActive = (source === 'live' || source === 'system') && (status === 'loading' || status === 'playing')
   const label = status === 'loading'

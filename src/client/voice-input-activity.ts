@@ -5,17 +5,12 @@ const VOICE_INPUT = '[data-voice-activity]'
 const COMPOSER_VOICE_INPUT = '[data-composer-card] [data-slot="conversation.input.activity"]'
 const RECORDING_METER = `${COMPOSER_VOICE_INPUT} ${RECORDING_VOICE_INPUT} > svg[role="img"][viewBox="0 0 640 40"] > line:last-of-type`
 const MICROPHONE_BUTTON = 'button:has(svg[data-icon="dsw-icon-microphone-outline-regular"])'
-const STOP_RECORDING_BUTTON = 'button:has(svg[data-icon="dsw-icon-stop-fill-regular"])'
 export function isComposerRecordingControl(element: Element): boolean {
-  return element.matches('.xmimo-caption-voice-button') || (element.closest(COMPOSER_VOICE_INPUT) !== null
-    && (element.matches(MICROPHONE_BUTTON) || element.closest(RECORDING_VOICE_INPUT) !== null))
+  return element.closest(COMPOSER_VOICE_INPUT) !== null
+    && (element.matches(MICROPHONE_BUTTON) || element.closest(RECORDING_VOICE_INPUT) !== null)
 }
-export function readComposerVoiceInput(seat: Element | null) {
-  const slot = seat?.querySelector(COMPOSER_VOICE_INPUT); const row = slot?.querySelector(VOICE_INPUT); const phase = row?.getAttribute('data-voice-activity') ?? 'idle'
-  const controls = phase === 'idle' ? slot : phase === 'recording' || phase === 'feedback' ? row : null
-  const button = controls?.querySelector<HTMLButtonElement>(phase === 'recording' ? STOP_RECORDING_BUTTON : MICROPHONE_BUTTON) ?? null
-  const label = button?.getAttribute('aria-label') ?? null
-  const disabled = button === null || button.matches(':disabled, [aria-disabled="true"]') || button.closest('[hidden], [inert]') !== null; return { phase, button, label, disabled }
+export function readComposerVoicePhase(seat: Element | null): string {
+  return seat?.querySelector(COMPOSER_VOICE_INPUT)?.querySelector(VOICE_INPUT)?.getAttribute('data-voice-activity') ?? 'idle'
 }
 export function readComposerRecordingLevel(seat: Element | null): number | undefined {
   const line = seat?.querySelector(RECORDING_METER); const start = line?.getAttribute('y1')?.trim(); const end = line?.getAttribute('y2')?.trim(); if (!start || !end) return undefined

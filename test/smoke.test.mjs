@@ -38,6 +38,12 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
+  assert.equal(resolved.voiceCallEnabled, false)
+  assert.equal(resolved.voiceCallPause, 'normal')
+  assert.equal(resolved.voiceCallSensitivity, 'medium')
+  assert.equal(resolved.voiceCallSmartPause, true)
+  assert.equal(resolved.voiceCallBargeIn, true)
+  assert.ok(!registeredRoutes.some(route => /call-(?:transcribe|whale)/.test(route.path)))
   assert.ok(Array.isArray(resolved.announcementSources))
   for (const dispose of disposers) dispose()
 })
@@ -187,7 +193,11 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     pluginChanges: { bundle: () => ({ subscribe: () => () => {}, getSnapshot: () => false }) },
     slots: {
       inject: (name, register) => {
-        if (name === 'plugins.bundle.config') disposers.push(register())
+        if (['plugins.bundle.config', 'conversation.input.right', 'conversation.input.dock', 'plugins.row.config'].includes(name)) {
+          const result = register()
+          if (typeof result === 'function') disposers.push(result)
+          else disposers.push(...result)
+        }
         return () => {}
       },
       register: (entry) => { registeredSlots.push(entry); return () => {} },
@@ -217,6 +227,18 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
   assert.ok(bundleSettings, 'expected the bundle settings view to register')
   assert.equal(bundleSettings.componentSettings.qqbotScope, scopes.get('speech-delivery-qqbot'))
   assert.equal(bundleSettings.componentSettings.passportScope, scopes.get('speech-delivery-passport'))
+  assert.equal(scopes.has('speech-realtime-call'), false)
+  assert.ok(!registeredSlots.some(slot => slot.key === 'dsh-xiaomi-tts#speech-realtime-call'))
+  const dock = registeredSlots.find(slot => slot.id === 'xiaomi-mimo-tts-reading-captions').inject('blank')
+  const phone = registeredSlots.find(slot => slot.name === 'conversation.input.right').inject('blank')
+  assert.equal(dock.settings, scopes.get('xiaomi-mimo-tts'))
+  assert.equal(phone.entry, dock.entry)
+  let launches = 0
+  const remove = phone.entry.register('blank', () => launches++)
+  dock.entry.getSnapshot().open()
+  assert.equal(launches, 1)
+  remove()
+  assert.equal(phone.entry.getSnapshot(), null)
   bundleSettings.componentSettings.openPluginSettings()
   bundleSettings.componentSettings.openHostAsrSettings()
   assert.deepEqual(openedBundles, ['dsh-xiaomi-tts', '@deepseek-ai/dsh-experimental-voice-input-bundle'])
@@ -239,6 +261,11 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     const { TTS_VERSION } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
     assert.equal(manifest.version, TTS_VERSION)
     assert.ok(manifest.files.includes('lib/studio-worker.js'))
+    assert.ok(manifest.files.includes('assets/ui/call-whale.webp'))
+    assert.ok(!manifest.files.some(file => /^(lib\/voice-call\.(js|d\.ts)|assets\/plugin-icons\/voice-call\.svg|locale\/voice-call\/)/.test(file)))
+    assert.ok(!Object.keys(manifest.exports).some(key => key.startsWith('./voice-call')))
+    const patch = fs.readFileSync(path.join(staged, 'cordis.patch.yml'), 'utf8')
+    assert.doesNotMatch(patch, /speech-realtime-call|dsh-xiaomi-tts\/voice-call/)
     assert.equal(manifest.scripts, undefined)
     assert.equal(manifest.files.some(file => file.startsWith('.agents/')), false)
     assert.deepEqual(fs.readFileSync(path.join(staged, 'README.md')), fs.readFileSync(path.join(ROOT, 'intro.md')))

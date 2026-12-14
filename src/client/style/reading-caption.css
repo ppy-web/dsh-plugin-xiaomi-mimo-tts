@@ -1,3 +1,4 @@
+button.xmimo-call-launch { width: 30px; height: 30px; flex: none; padding: 0; color: var(--dsw-alias-label-secondary); }
 .xmimo-reading-caption-integrated { --xmimo-caption-row-size: 60px; box-sizing: border-box; display: flex; width: 100%; max-width: 520px; min-width: 0; height: 40px; flex: none; align-items: center; justify-content: center; gap: 4px; margin-inline: auto; padding-inline: 8px; pointer-events: none; }
 .xmimo-reading-caption-integrated:has(> .xmimo-caption-siri) { height: var(--xmimo-caption-row-size); }
 [data-conversation-scroll] > [data-composer-seat] [data-slot="conversation.input.dock"] > [data-slot-item] > .xmimo-reading-caption-integrated { display: none; }

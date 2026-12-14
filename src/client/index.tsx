@@ -15,6 +15,7 @@ import { AutomaticReading } from './conversation/automatic-reading.js'
 import { ObservedTurns } from './conversation/observed-turns.js'
 import { ReadAloudAction } from './conversation/read-aloud.js'
 import { SessionPlaybackObserver } from './conversation/session-playback-observer.js'
+import { CallEntry, VoiceCallButton } from './call/call-entry.js'
 import { ReadingCaptionBar } from './conversation/reading-caption-bar.js'
 import { NS, coreEn, coreZh } from './core-localization.js'
 import type { Translate } from './localization.js'
@@ -59,7 +60,7 @@ export const inject = [ 'slots', 'locale', 'remote', 'configForms', 'pluginNavig
 function formatStartupError(error: unknown): string { return error instanceof Error ? error.message : String(error) }
 function registerSlotContribution(
   ctx: Context,
-  name: 'conversation.input.dock' | 'conversation.chat.assistant-actions' | 'plugins.bundle.config' | 'plugins.row.config' | 'settings.section' | 'sidebar.panellist' | 'settings.section.icon' | 'plugins.bundle.activation' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'shell.overlay',
+  name: 'conversation.input.right' | 'conversation.input.dock' | 'conversation.chat.assistant-actions' | 'plugins.bundle.config' | 'plugins.row.config' | 'settings.section' | 'sidebar.panellist' | 'settings.section.icon' | 'plugins.bundle.activation' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'shell.overlay',
   register: () => (() => void) | Iterable<() => void>,
 ): void {
   ctx.effect(() => {
@@ -96,6 +97,7 @@ export function apply(ctx: Context): void {
     const offRuntime = lazySound.start(ctx, getSoundSettings); const offSettings = observeSettingsSlice(scope, selectSoundSettings, lazySound.onSettings)
     const offTabAudio = tabAudioFocus.subscribe(() => { if (!tabAudioFocus.canPlay()) void soundEffects.dispose() }); return () => { offRuntime(); offSettings(); offTabAudio() }
   }, 'xiaomi-mimo-tts: sound effects')
+  const entry = new CallEntry()
   const history = new AudioHistory(); ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history'); const captions = new ReadingCaptions()
   const playback = new PlaybackController(history, captions); const observedTurns = new ObservedTurns()
   ctx.effect(() => observedTurns.start(ctx), 'xiaomi-mimo-tts: automatic turn observation'); const live = new LiveSpeechController(history, captions)
@@ -182,8 +184,13 @@ export function apply(ctx: Context): void {
     name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-session-playback-observer', order: 998,
     inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading, observedTurns }),
   }, SessionPlaybackObserver))
+  registerSlotContribution(ctx, 'conversation.input.right', () => ctx.slots.register({
+    name: 'conversation.input.right', id: 'xiaomi-mimo-tts-voice-call', order: 990, locale: NS, inject: () => ({ entry, t }),
+  }, VoiceCallButton))
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
-    name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-reading-captions', order: 997, locale: NS, inject: (_sessionId: string) => ({ captions, playback, settings: scope, t }),
+    name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-reading-captions', order: 997, locale: NS, inject: (_sessionId: string) => ({
+      captions, playback, settings: scope, t, entry, observedTurns, sessions: (ctx as unknown as { sessions: ISessions }).sessions, audioFocus, automaticReading, stopAllPlayback,
+    }),
   }, ReadingCaptionBar))
   registerSlotContribution(ctx, 'conversation.chat.assistant-actions', () => ctx.slots.register({
     name: 'conversation.chat.assistant-actions', id: 'xiaomi-mimo-tts', order: 20, locale: NS,

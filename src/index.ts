@@ -2,6 +2,8 @@ import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
+import { CALL_PAUSES, CALL_SENSITIVITIES } from './types/voice-call.js'
+import { registerCallRoutes } from './host/call-recognition.js'
 import {
   TTS_SETTINGS_NAMESPACE,
   TTS_API_KEY_STATUS_ROUTE,
@@ -61,6 +63,11 @@ export const Config = z.object({
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
   useExternalProvider: z.boolean().default(DEFAULT_TTS_SETTINGS.useExternalProvider).volatile(), avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
+  voiceCallEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallEnabled).volatile(),
+  voiceCallPause: z.union(CALL_PAUSES).default(DEFAULT_TTS_SETTINGS.voiceCallPause).volatile(),
+  voiceCallSensitivity: z.union(CALL_SENSITIVITIES).default(DEFAULT_TTS_SETTINGS.voiceCallSensitivity).volatile(),
+  voiceCallSmartPause: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallSmartPause).volatile(),
+  voiceCallBargeIn: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallBargeIn).volatile(),
   voiceRecognitionService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceRecognitionService).volatile(),
   voiceSynthesisService: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceSynthesisService).volatile(), qqbotEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.qqbotEnabled).volatile(),
   qqbotMaxAutoCharacters: z.number().step(1).min(0).max(QQBOT_SPEECH_LIMITS.qqbotMaxAutoCharacters).default(0).volatile(),
@@ -145,6 +152,7 @@ export function activateExternalProvider(ctx: Context, config: Config): void {
 }
 export function apply(ctx: Context, config: Config): void {
   const current = () => readConfig(config); const subscribeEngineUpdates = (listener: () => void) => ctx.on('loader/volatile-update', listener)
+  registerCallRoutes(ctx, () => config.voiceCallEnabled.get(), subscribeEngineUpdates, new URL('../assets/ui/call-whale.webp', import.meta.url))
   ctx.inject(['webServer'], host => { host.plugin(SpeechHost, { current, updates: subscribeEngineUpdates, onExternalActivated: () => activateExternalProvider(ctx, config) }) })
   ctx.inject(['speechSynthesis'], host => {
     registerOpenApiRoutes(host, () => config.openApiToken.get())

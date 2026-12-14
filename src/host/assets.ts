@@ -6,7 +6,7 @@ interface StaticAssetBase { path: string; contentType: string; description: stri
 type StaticAssetOptions = StaticAssetBase & ({ data: Buffer; fileUrl?: undefined } | { fileUrl: URL; data?: undefined })
 interface LoadedAsset { data: Buffer; etag: string }
 function withEtag(data: Buffer): LoadedAsset { return { data, etag: `"${createHash('sha256').update(data).digest('hex').slice(0, 16)}"` } }
-function createStaticAssetHandler(options: StaticAssetOptions) {
+export function createStaticAssetHandler(options: StaticAssetOptions) {
   let loaded: LoadedAsset | null = options.data ? withEtag(options.data) : null; let pending: Promise<LoadedAsset> | null = null
   const resolveAsset = (): Promise<LoadedAsset> => {
     if (loaded !== null) return Promise.resolve(loaded)

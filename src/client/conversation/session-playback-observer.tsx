@@ -34,6 +34,8 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
   const apiKeySupported = externalEngine() ? engineView.engine?.ready ?? false : builtinKeySupported; const runningSnapshot = useSession(snapshot => snapshot.running)
   const openState = useSession(snapshot => snapshot.openState); const legacy = useChat(chat => chat.legacy)
   const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
+  const floor = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCallFloor, automaticReading.getCallFloor)
+  const inCall = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCall, automaticReading.getCall) === sessionId
   const replyMode = automaticReplyMode(foldedReplies, resolvedSettings.readScope); const concise = resolvedSettings.readScope === 'concise'
   useEffect(() => { if (concise) preloadConciseText() }, [concise]); const [speech] = useState(() => new RealtimeSpeechSession(live, local))
   const selectionKey = useMemo(() => JSON.stringify([settingsSlice.selection, engineView, concise]), [settingsSlice.selection, engineView, concise])
@@ -69,7 +71,11 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     if (!runningSnapshot && turn?.end && turn.end.data.reason.kind !== 'completed') {
       automaticReading.stopAutomatic(() => speech.cancel()); active.current = null; runArmed.current = false; return
     }
-    if (!ownsAudio || !automaticAudioFocus.canPlay() || !resolvedSettings.enabled || !resolvedSettings.autoPlay || (!concise && !realtimeSpeechEnabled)) {
+    if (inCall && !automaticReading.allowsReply(sessionId, partial?.turn ?? turn?.turn ?? observedTurn.turn)) {
+      active.current = null
+      return
+    }
+    if (!ownsAudio || !automaticAudioFocus.canPlay() || (!inCall && (!resolvedSettings.enabled || !resolvedSettings.autoPlay)) || (!concise && !realtimeSpeechEnabled)) {
       if (!audioFocus.canPlay() || !resolvedSettings.enabled || automaticReading.isAutomatic()) speech.cancel(); active.current = null; if (runningSnapshot) runArmed.current = false; return
     }
     if (replyMode === 'final') { if (active.current !== null) speech.cancel(); active.current = null; return } if (!runArmed.current) return
@@ -87,6 +93,6 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       if (final !== null) { speech.finish(sessionId, final); active.current = null } else if (!runningSnapshot) { speech.cancel(); active.current = null }
       // Keep the cursor across a gap between the partial and durable message snapshots.
     }
-  }, [automaticReading, isMainSession, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  }, [automaticReading, floor, inCall, isMainSession, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
   return null
 }

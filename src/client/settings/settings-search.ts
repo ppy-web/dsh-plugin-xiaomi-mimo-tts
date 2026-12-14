@@ -37,6 +37,7 @@ const ENTRIES = {
   'settings.readAloudWaveRainbow': { group: 'portraits', terms: ['settings.readAloudWaveRainbowLabel', 'settings.readAloudWaveRainbowHint'], aliases: '彩虹 波形 音柱 rainbow waveform' },
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
+  'call.title': { group: 'host', terms: ['call.title', 'call.hint', 'call.start', 'call.pause', 'call.sensitivity', 'call.smartPause', 'call.bargeIn', 'call.mic'], aliases: '实时双向语音对话 电话 voice call' },
   'settings.directorMode': { group: 'host', terms: ['settings.directorMode', 'settings.directorModeHint'], aliases: '导演 写剧本 director script' },
   'settings.avoidHostReadAloud': { group: 'host', terms: ['settings.avoidHostReadAloud', 'settings.avoidHostReadAloudHint'], aliases: '避让 宿主朗读 read aloud yield' },
   'settings.showInHostSettings': { group: 'host', terms: ['settings.showInHostSettings', 'settings.showInHostSettingsHint'] },

@@ -1,0 +1,422 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { setImmediate as tick } from 'node:timers/promises'
+import { serveRoutes, jsonHeaders } from './support/host-fixtures.mjs'
+
+const { VoiceGate } = await import('../src/client/call/voice-gate.ts')
+const { CallSession } = await import('../src/client/call/call-session.ts')
+const { AutomaticReading } = await import('../src/client/conversation/automatic-reading.ts')
+const { registerCallRoutes } = await import('../src/host/call-recognition.ts')
+const { CALL_ASR_ROUTE, CALL_WHALE_ROUTE } = await import('../src/constants.ts')
+const { CallTurns, matchesPlayback } = await import('../src/client/call/call-turns.ts')
+const { CALL_PAUSE_MS, DEFAULT_CALL_SETTINGS } = await import('../src/types/voice-call.ts')
+const whale = new URL('../assets/ui/call-whale.webp', import.meta.url)
+
+const frame = value => new Int16Array(320).fill(value)
+test('saving a director draft preserves newer in-call preferences and inherits the default when switched off', async () => {
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  const { editDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
+  const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
+  const base = resolveTtsSettings(undefined)
+  assert.equal(base.voiceCallEnabled, false)
+  const preferences = { voiceCallPause: 'longPause', voiceCallSensitivity: 'high', voiceCallSmartPause: false, voiceCallBargeIn: false }
+  for (const enabled of [true, false]) {
+    const value = { ...base, voiceCallEnabled: !enabled }
+    const draft = editDraft(EMPTY_DRAFT, { voiceCallEnabled: enabled }, 'set', {
+      accepted: field => value[field], overridden: field => field === 'voiceCallEnabled' && !enabled,
+    })
+    const user = enabled ? preferences : { ...preferences, voiceCallEnabled: true }
+    const writes = []
+    const scope = {
+      getSnapshot: () => ({ value: { ...value, ...preferences }, base, user, revision: 2 }),
+      mutate: async (ops, revision) => { writes.push({ ops, revision }); return true },
+    }
+    await saveSettingsDraft(scope, { ...value, ...draft.values }, draft.changes, draft.keys, false, draft.openApiToken)
+    const path = ['voiceCallEnabled']
+    assert.deepEqual(writes, [{ ops: [enabled ? { op: 'set', path, value: true } : { op: 'unset', path }], revision: 2 }])
+  }
+})
+
+test('the saved host toggle controls both routes without remounting on preference updates', () => {
+  const routes = new Map()
+  let enabled = false
+  let update, dispose
+  registerCallRoutes({
+    effect(install) { dispose = install() },
+    webServer: { register(route) {
+      assert.ok(!routes.has(route.path))
+      routes.set(route.path, route)
+      return () => routes.delete(route.path)
+    } },
+  }, () => enabled, fn => { update = fn; return () => { update = null } }, whale)
+  assert.equal(routes.size, 0)
+  enabled = true
+  update()
+  assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE]))
+  const asr = routes.get(CALL_ASR_ROUTE)
+  update()
+  assert.equal(routes.get(CALL_ASR_ROUTE), asr)
+  enabled = false
+  update()
+  assert.equal(routes.size, 0)
+  enabled = true
+  update()
+  assert.equal(routes.size, 2)
+  dispose()
+  assert.equal(routes.size, 0)
+  assert.equal(update, null)
+})
+
+test('disabling calls aborts an in-flight recognizer without affecting the host recognition service', async t => {
+  let enabled = true
+  let notify
+  const started = Promise.withResolvers()
+  const host = {
+    snapshot: () => ({ selection: { providerId: 'demo' }, providers: [{ id: 'demo', preparation: { phase: 'ready' } }] }),
+    resolve: input => input,
+    transcribe(_, signal) { started.resolve(signal); return new Promise(() => {}) },
+  }
+  const url = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => enabled,
+    update => { notify = update; return () => {} }, whale))
+  const response = await fetch(url + CALL_WHALE_ROUTE)
+  assert.equal(response.headers.get('content-type'), 'image/webp')
+  assert.ok((await response.arrayBuffer()).byteLength > 0)
+  const request = fetch(url + CALL_ASR_ROUTE, { method: 'POST', body: frame(1234), headers: { ...jsonHeaders, 'content-type': 'application/octet-stream' } })
+  const signal = await started.promise
+  enabled = false
+  notify()
+  assert.ok(signal.aborted)
+  assert.equal((await request).status, 504)
+  enabled = true
+  notify()
+  assert.equal((await fetch(url + CALL_ASR_ROUTE)).status, 200)
+})
+
+test('each pause preference ends a turn at its advertised delay', () => {
+  for (const delay of Object.values(CALL_PAUSE_MS)) {
+    const gate = new VoiceGate(delay)
+    for (let i = 0; i < 12; i++) gate.push(frame(3000), false)
+    for (let ms = 20; ms < delay; ms += 20) assert.equal(gate.push(frame(0), false), undefined)
+    assert.ok(gate.push(frame(0), false) instanceof ArrayBuffer)
+  }
+})
+
+test('voice onset rejects taps and weak playback leakage, keeps pre-roll and joins short pauses', () => {
+  const gate = new VoiceGate()
+  const events = []
+  const feed = (value, n, playing = false) => {
+    for (let i = 0; i < n; i++) {
+      const event = gate.push(frame(value), playing)
+      if (event) events.push(event)
+    }
+  }
+  feed(0, 80)
+  feed(8000, 3)
+  feed(0, 50)
+  feed(700, 80, true)
+  feed(3000, 8, true)
+  assert.deepEqual(events, [])
+  feed(3000, 1, true)
+  feed(0, 26)
+  feed(3000, 10)
+  feed(0, 39)
+  assert.deepEqual(events, ['start'])
+  feed(0, 1)
+  assert.equal(events.length, 2)
+  const pcm = new Int16Array(events[1])
+  assert.equal(pcm[0], 700)
+  assert.equal(pcm.filter(sample => sample === 3000).length, 19 * 320)
+  feed(3000, 1500)
+  assert.ok(events.at(-1).chunk instanceof ArrayBuffer)
+  assert.ok(events.at(-1).chunk.byteLength <= 960000)
+  feed(0, 40)
+  assert.ok(events.at(-1) instanceof ArrayBuffer)
+})
+
+test('call route enforces origin, readiness and PCM bounds before handing a WAV to the host', async t => {
+  let ready = false
+  const recordings = []
+  const host = {
+    snapshot: () => ({ selection: { providerId: 'demo' }, providers: ready ? [{ id: 'demo', preparation: { phase: 'ready' } }] : [] }),
+    resolve: input => input,
+    async transcribe({ audio }) { recordings.push(audio); return { text: '  听到了  ' } },
+  }
+  const url = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => true, () => () => {}, whale)) + CALL_ASR_ROUTE
+  const post = (body, headers) => fetch(url, { method: 'POST', body, headers: { ...jsonHeaders, 'content-type': 'application/octet-stream', ...headers } })
+  assert.equal((await fetch(url)).status, 503)
+  ready = true
+  assert.deepEqual(await (await fetch(url)).json(), { ready: true })
+  assert.equal((await post(frame(1), { origin: 'https://example.com' })).status, 403)
+  assert.equal((await post(frame(1), { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await post(new Uint8Array(13))).status, 400)
+  assert.equal((await post(new Uint8Array(960002))).status, 413)
+  assert.deepEqual(await (await post(frame(1234))).json(), { text: '听到了' })
+  assert.equal(recordings.length, 1)
+  assert.equal(recordings[0].readUInt32LE(24), 16000)
+  assert.equal(recordings[0].readInt16LE(44), 1234)
+})
+
+function mockCall(t) {
+  const track = { getSettings: () => ({ deviceId: 'default' }), enabled: true, stop() { this.stopped = true }, addEventListener() {} }
+  const port = { close() { this.closed = true } }
+  const requests = []
+  const prompts = []
+  const views = []
+  let interrupted = 0
+  let cancelled = 0
+  let caption = { sessionId: null }
+  let focused = true
+  let running = false
+  let onSwitch
+  const automaticReading = new AutomaticReading()
+  const globals = {
+    AudioWorkletNode: class { port = port; disconnect() {} },
+    AudioContext: class {
+      audioWorklet = { async addModule() {} }
+      async resume() {}
+      async close() {}
+      createMediaStreamSource() { return { connect() {} } }
+    },
+    window: new EventTarget(),
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getAudioTracks: () => [track], getTracks: () => [track] }) } },
+    fetch: async (_, options) => {
+      if (!options.body) return Response.json({ ready: true })
+      const response = Promise.withResolvers()
+      requests.push({ ...response, signal: options.signal })
+      return response.promise
+    },
+  }
+  for (const [name, value] of Object.entries(globals)) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => descriptor ? Object.defineProperty(globalThis, name, descriptor) : Reflect.deleteProperty(globalThis, name))
+  }
+  const binding = { session: {
+    getSnapshot: () => ({ openState: 'open', running }),
+    async cancel() { cancelled++; running = false; return { ok: true } },
+    async prompt(content, mode) { prompts.push({ content, mode }); running = true; return { ok: true } },
+  } }
+  const call = new CallSession({
+    sessions: { binding: () => binding, retainInfo: () => ({
+      subscribe(listener) { onSwitch = listener; return () => {} },
+      getSnapshot: () => ({ retainedBy: { mainView: focused ? 1 : 0 } }),
+    }) },
+    sessionId: 'a', observedTurns: { getSnapshot: () => ({ sessionId: 'a', turn: running ? 1 : null }) }, automaticReading, stopAllPlayback: () => interrupted++,
+    captions: { getSnapshot: () => caption },
+    playback: { getSnapshot: () => ({ status: running ? 'playing' : 'idle' }) },
+    audioFocus: { canPlay: () => true, subscribe: () => () => {}, claim() {} },
+  }, state => views.push(state))
+  const say = () => { for (let i = 0; i < 60; i++) port.onmessage({ data: frame(i < 20 ? 5000 : 0) }) }
+  t.after(() => call.close())
+  async function speak(text) {
+    const index = requests.length
+    say()
+    assert.equal(requests.length, index + 1)
+    requests[index].resolve(Response.json({ text }))
+    await tick()
+  }
+  return { call, say, speak, cancelled: () => cancelled, setCaption(text) { caption = { sessionId: 'a', text, paused: false } }, track, port, prompts, requests, views, automaticReading, interrupts: () => interrupted, switchAway() { focused = false; onSwitch() } }
+}
+
+test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
+  const { call, say, prompts, requests, views, automaticReading, interrupts } = mockCall(t)
+  await call.start()
+  assert.equal(automaticReading.getCall(), 'a')
+  say()
+  say()
+  assert.equal(requests.length, 1)
+  requests[0].resolve(Response.json({ text: '第一句' }))
+  await tick()
+  assert.equal(requests.length, 2)
+  requests[1].resolve(Response.json({ text: '第二句' }))
+  await tick()
+  say()
+  assert.equal(interrupts(), 4)
+  requests[2].resolve(Response.json({ text: ' ' }))
+  await tick()
+  assert.deepEqual(prompts, [
+    { content: [{ type: 'text', text: '第一句' }], mode: 'queue' },
+    { content: [{ type: 'text', text: '第二句' }], mode: 'steer' },
+  ])
+  assert.equal(views.at(-1).phase, 'idle')
+  call.close()
+  assert.equal(automaticReading.getCall(), null)
+})
+
+for (const action of ['mute', 'hang up', 'switch']) test(action + ' drops both delayed recognition and buffered speech', async t => {
+  const { call, say, track, port, prompts, requests, switchAway } = mockCall(t)
+  await call.start()
+  say()
+  say()
+  if (action === 'mute') call.mute(true)
+  else if (action === 'switch') switchAway()
+  else call.close()
+  assert.equal(requests[0].signal.aborted, true)
+  requests[0].resolve(Response.json({ text: 'late' }))
+  await tick()
+  assert.deepEqual(prompts, [])
+  assert.equal(requests.length, 1)
+  if (action === 'mute') {
+    assert.equal(track.enabled, false)
+    call.mute(false)
+    say()
+    assert.equal(requests.length, 2)
+    call.close()
+  }
+  assert.equal(track.stopped, true)
+  assert.equal(port.closed, true)
+})
+
+test('quiet speakers and noisy rooms can use different voice thresholds', () => {
+  for (const [sensitivity, expected] of [['low', 0], ['medium', 0], ['high', 1]]) {
+    const gate = new VoiceGate()
+    gate.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: sensitivity })
+    const onsets = Array.from({ length: 10 }, () => gate.push(frame(430), false)).filter(v => v === 'start')
+    assert.equal(onsets.length, expected)
+  }
+})
+
+test('dictation holds multiple utterances without submitting commands or sending on mute', async t => {
+  const { call, speak, prompts, views, automaticReading } = mockCall(t)
+  await call.start()
+  await speak('先听我说完。')
+  await speak('第一件事。')
+  await speak('第二件事。')
+  assert.equal(views.at(-1).holding, true)
+  assert.equal(views.at(-1).transcript, '第一件事。第二件事。')
+  assert.equal(automaticReading.allowsReply('a', 2), false)
+  assert.equal(prompts.length, 0)
+  await speak('我说完了！')
+  assert.deepEqual(prompts.map(p => p.content[0].text), ['第一件事。第二件事。'])
+  call.hold()
+  await speak('丢弃我')
+  call.mute(true)
+  call.mute(false)
+  call.send()
+  assert.equal(prompts.length, 1)
+  assert.equal(views.at(-1).holding, false)
+})
+
+test('incomplete speech stays pending, merges with its continuation and respects disabled smart pause', async t => {
+  const { call, speak, prompts, views } = mockCall(t)
+  await call.start()
+  await speak('我觉得可以，因为…')
+  assert.equal(prompts.length, 0)
+  assert.equal(views.at(-1).phase, 'waiting')
+  await speak('今天正好有空。')
+  assert.equal(prompts[0].content[0].text, '我觉得可以，因为…今天正好有空。')
+  await speak('那个，让我想想。')
+  assert.equal(views.at(-1).phase, 'waiting')
+  call.discard()
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSmartPause: false })
+  await speak('然后')
+  assert.deepEqual(prompts.map(p => p.content[0].text), ['我觉得可以，因为…今天正好有空。', '然后'])
+})
+
+test('an unfinished clause auto-submits once after the grace period and cannot fire after hang up', async t => {
+  const { call, speak, prompts } = mockCall(t)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await call.start()
+  await speak('还有')
+  t.mock.timers.tick(2499)
+  assert.equal(prompts.length, 0)
+  t.mock.timers.tick(1)
+  await tick()
+  assert.equal(prompts[0].content[0].text, '还有')
+  await speak('比如')
+  call.close()
+  t.mock.timers.tick(2600)
+  assert.equal(prompts.length, 1)
+})
+
+test('discarding dictation aborts pending recognition, late completion cannot send', async t => {
+  const { call, say, requests, views, prompts } = mockCall(t)
+  await call.start()
+  call.hold()
+  say()
+  call.discard()
+  assert.equal(requests[0].signal.aborted, true)
+  requests[0].resolve(Response.json({ text: '这句不要发' }))
+  await tick()
+  assert.equal(prompts.length, 0)
+  assert.equal(views.at(-1).transcript, '')
+})
+
+test('a long turn is recognized in pieces without sending a partial instruction', async t => {
+  const { call, port, requests, views, prompts } = mockCall(t)
+  await call.start()
+  for (let i = 0; i < 1600; i++) port.onmessage({ data: frame(5000) })
+  assert.equal(requests.length, 1)
+  requests[0].resolve(Response.json({ text: 'long first part' }))
+  await tick()
+  assert.equal(prompts.length, 0)
+  assert.equal(views.at(-1).phase, 'listening')
+  for (let i = 0; i < 40; i++) port.onmessage({ data: frame(0) })
+  requests[1].resolve(Response.json({ text: 'second part' }))
+  await tick()
+  assert.equal(prompts[0].content[0].text, 'long first part second part')
+})
+
+test('barge-in can be disabled, filters caption echoes and never silently cancels the running task', async t => {
+  const { call, speak, say, prompts, requests, automaticReading, cancelled, setCaption, views } = mockCall(t)
+  await call.start()
+  await speak('开始')
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallBargeIn: false })
+  say()
+  assert.equal(requests.length, 1)
+  call.configure(DEFAULT_CALL_SETTINGS)
+  setCaption('这是正在播报的文字。')
+  await speak('这是正在播报的文字')
+  assert.equal(views.at(-1).note, 'echo')
+  assert.equal(prompts.length, 1)
+  await speak('换个例子。')
+  assert.equal(prompts.at(-1).mode, 'steer')
+  assert.equal(automaticReading.allowsReply('a', 1), false)
+  assert.equal(automaticReading.allowsReply('a', 2), true)
+  assert.equal(automaticReading.allowsReply('b', 1), true)
+  assert.equal(cancelled(), 0)
+  await call.cancelTask()
+  assert.equal(cancelled(), 1)
+  call.close()
+  assert.equal(automaticReading.allowsReply('a', 1), true)
+})
+
+test('control words inside ordinary sentences and short repeats remain ordinary speech', () => {
+  const turns = new CallTurns()
+  assert.equal(turns.accept('请用先听我说完造句。', false, true), 'send')
+  assert.equal(turns.take(), '请用先听我说完造句。')
+  assert.equal(turns.accept('听我说完。', false, true), 'hold')
+  assert.equal(turns.holding, true)
+  assert.equal(matchesPlayback('好的', '好的，我知道了。'), false)
+  assert.equal(matchesPlayback('我知道了，请继续', '好的，我知道了。请继续。'), true)
+})
+
+test('switching mic is transactional, preserves mute, and stops late media after closing', async t => {
+  const { call, track, views } = mockCall(t)
+  await call.start()
+  const media = navigator.mediaDevices
+  media.getUserMedia = async () => { throw new Error('unavailable') }
+  await call.selectMicrophone('bad')
+  assert.equal(views.at(-1).note, 'deviceFailed')
+  assert.ok(!track.stopped)
+  call.mute(true)
+  const replacement = { ...track, getSettings: () => ({ deviceId: 'usb' }) }
+  const stream = input => ({ getAudioTracks: () => [input], getTracks: () => [input] })
+  media.getUserMedia = async constraints => {
+    assert.equal(constraints.audio.deviceId.exact, 'usb')
+    return stream(replacement)
+  }
+  await call.selectMicrophone('usb')
+  assert.equal(views.at(-1).deviceId, 'usb')
+  assert.equal(replacement.enabled, false)
+  assert.equal(track.stopped, true)
+  const late = { ...replacement }
+  const pending = Promise.withResolvers()
+  media.getUserMedia = () => pending.promise
+  const switching = call.selectMicrophone('late')
+  call.close()
+  pending.resolve(stream(late))
+  await switching
+  assert.equal(replacement.stopped, true)
+  assert.equal(late.stopped, true)
+})
