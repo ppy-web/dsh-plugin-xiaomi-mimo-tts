@@ -1,12 +1,13 @@
+import { open, type FileHandle } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { crc32, inflateRawSync } from 'node:zlib'
 import { TtsProviderError } from './provider-error.js'
 import { ALLOWED_MEME_EXTENSIONS } from './qqbot-meme-moods.js'
 
-export const DEFAULT_MAX_ZIP_BYTES = 50 * 1024 * 1024
+export const DEFAULT_MAX_ZIP_BYTES = 200 * 1024 * 1024
 export const DEFAULT_MAX_ZIP_ENTRIES = 2000
-export const DEFAULT_MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024
-export const DEFAULT_MAX_ZIP_TOTAL_BYTES = 120 * 1024 * 1024
+export const DEFAULT_MAX_ZIP_ENTRY_BYTES = 32 * 1024 * 1024
+export const DEFAULT_MAX_ZIP_TOTAL_BYTES = 400 * 1024 * 1024
 
 const MAX_EOCD_SCAN_BYTES = 65_557
 const SIG_LOCAL_HEADER = 0x04034b50
@@ -32,6 +33,32 @@ export interface SafeZipOptions {
   maxEntries?: number
   maxEntryBytes?: number
   maxTotalBytes?: number
+  signal?: AbortSignal
+}
+
+interface ResolvedZipLimits {
+  maxZipBytes: number
+  maxEntries: number
+  maxEntryBytes: number
+  maxTotalBytes: number
+}
+
+interface ParsedCentralDirectoryEntry {
+  path: string
+  method: number
+  expectedCrc: number
+  compressedSize: number
+  uncompressedSize: number
+  localHeaderOffset: number
+}
+
+function resolveLimits(options: SafeZipOptions): ResolvedZipLimits {
+  return {
+    maxZipBytes: options.maxZipBytes ?? DEFAULT_MAX_ZIP_BYTES,
+    maxEntries: options.maxEntries ?? DEFAULT_MAX_ZIP_ENTRIES,
+    maxEntryBytes: options.maxEntryBytes ?? DEFAULT_MAX_ZIP_ENTRY_BYTES,
+    maxTotalBytes: options.maxTotalBytes ?? DEFAULT_MAX_ZIP_TOTAL_BYTES,
+  }
 }
 
 function invalidZip(message: string): TtsProviderError {
@@ -79,25 +106,18 @@ function classifyPackEntry(normalizedPath: string): 'allow' | 'ignore' | 'reject
   return 'ignore'
 }
 
-/** 零依赖安全解包社区表情包 ZIP：防路径穿越、防软链、防脚本注入、防 ZIP 炸弹并校验 CRC32 */
-export function extractSafeMemeZip(buffer: Buffer, options: SafeZipOptions = {}): ExtractedZipEntry[] {
-  const maxZipBytes = options.maxZipBytes ?? DEFAULT_MAX_ZIP_BYTES
-  const maxEntries = options.maxEntries ?? DEFAULT_MAX_ZIP_ENTRIES
-  const maxEntryBytes = options.maxEntryBytes ?? DEFAULT_MAX_ZIP_ENTRY_BYTES
-  const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_ZIP_TOTAL_BYTES
-
-  if (buffer.byteLength > maxZipBytes) throw tooLargeZip('Meme pack archive exceeds size limit.')
-  if (buffer.byteLength < 22) throw invalidZip('Archive is too small to be a valid ZIP.')
-
-  const eocdOffset = findEocdOffset(buffer)
-  if (eocdOffset < 0) throw invalidZip('Missing ZIP end-of-central-directory record.')
-
-  const diskNumber = buffer.readUInt16LE(eocdOffset + 4)
-  const cdDisk = buffer.readUInt16LE(eocdOffset + 6)
-  const diskEntries = buffer.readUInt16LE(eocdOffset + 8)
-  const totalEntries = buffer.readUInt16LE(eocdOffset + 10)
-  const cdSize = buffer.readUInt32LE(eocdOffset + 12)
-  const cdOffset = buffer.readUInt32LE(eocdOffset + 16)
+function parseEocdRecord(
+  buffer: Buffer,
+  localEocdOffset: number,
+  absoluteEocdOffset: number,
+  maxEntries: number,
+): { totalEntries: number; cdSize: number; cdOffset: number } {
+  const diskNumber = buffer.readUInt16LE(localEocdOffset + 4)
+  const cdDisk = buffer.readUInt16LE(localEocdOffset + 6)
+  const diskEntries = buffer.readUInt16LE(localEocdOffset + 8)
+  const totalEntries = buffer.readUInt16LE(localEocdOffset + 10)
+  const cdSize = buffer.readUInt32LE(localEocdOffset + 12)
+  const cdOffset = buffer.readUInt32LE(localEocdOffset + 16)
 
   if (diskNumber !== 0 || cdDisk !== 0 || diskEntries !== totalEntries) {
     throw invalidZip('Multi-disk ZIP archives are not supported.')
@@ -106,38 +126,47 @@ export function extractSafeMemeZip(buffer: Buffer, options: SafeZipOptions = {})
     throw invalidZip('ZIP64 archives are not supported.')
   }
   if (totalEntries > maxEntries) throw tooLargeZip('Meme pack contains too many files.')
-  if (cdOffset + cdSize > eocdOffset) throw invalidZip('ZIP central directory exceeds archive bounds.')
+  if (cdOffset + cdSize > absoluteEocdOffset) throw invalidZip('ZIP central directory exceeds archive bounds.')
+  return { totalEntries, cdSize, cdOffset }
+}
 
-  const entries: ExtractedZipEntry[] = []
+/** 预先遍历整个 Central Directory 完成安全审查，确保任何非法条目都会在落盘前被整体拦截 */
+function parseCentralDirectoryEntries(
+  cdBuffer: Buffer,
+  totalEntries: number,
+  cdOffset: number,
+  limits: ResolvedZipLimits,
+): ParsedCentralDirectoryEntry[] {
+  const entries: ParsedCentralDirectoryEntry[] = []
   const seen = new Set<string>()
-  let cursor = cdOffset
-  let totalBytes = 0
+  let cursor = 0
+  let projectedTotalBytes = 0
 
   for (let i = 0; i < totalEntries; i += 1) {
-    if (cursor + 46 > cdOffset + cdSize) throw invalidZip('Truncated ZIP central directory header.')
-    if (buffer.readUInt32LE(cursor) !== SIG_CENTRAL_HEADER) throw invalidZip('Invalid ZIP central directory signature.')
+    if (cursor + 46 > cdBuffer.byteLength) throw invalidZip('Truncated ZIP central directory header.')
+    if (cdBuffer.readUInt32LE(cursor) !== SIG_CENTRAL_HEADER) throw invalidZip('Invalid ZIP central directory signature.')
 
-    const flags = buffer.readUInt16LE(cursor + 8)
-    const method = buffer.readUInt16LE(cursor + 10)
-    const expectedCrc = buffer.readUInt32LE(cursor + 16)
-    const compressedSize = buffer.readUInt32LE(cursor + 20)
-    const uncompressedSize = buffer.readUInt32LE(cursor + 24)
-    const nameLen = buffer.readUInt16LE(cursor + 28)
-    const extraLen = buffer.readUInt16LE(cursor + 30)
-    const commentLen = buffer.readUInt16LE(cursor + 32)
-    const externalAttrs = buffer.readUInt32LE(cursor + 38)
-    const localHeaderOffset = buffer.readUInt32LE(cursor + 42)
+    const flags = cdBuffer.readUInt16LE(cursor + 8)
+    const method = cdBuffer.readUInt16LE(cursor + 10)
+    const expectedCrc = cdBuffer.readUInt32LE(cursor + 16)
+    const compressedSize = cdBuffer.readUInt32LE(cursor + 20)
+    const uncompressedSize = cdBuffer.readUInt32LE(cursor + 24)
+    const nameLen = cdBuffer.readUInt16LE(cursor + 28)
+    const extraLen = cdBuffer.readUInt16LE(cursor + 30)
+    const commentLen = cdBuffer.readUInt16LE(cursor + 32)
+    const externalAttrs = cdBuffer.readUInt32LE(cursor + 38)
+    const localHeaderOffset = cdBuffer.readUInt32LE(cursor + 42)
 
     const nameStart = cursor + 46
     const nextCursor = nameStart + nameLen + extraLen + commentLen
-    if (nextCursor > cdOffset + cdSize) throw invalidZip('ZIP entry metadata exceeds central directory bounds.')
+    if (nextCursor > cdBuffer.byteLength) throw invalidZip('ZIP entry metadata exceeds central directory bounds.')
     cursor = nextCursor
 
     if ((flags & 0x0001) !== 0) throw invalidZip('Encrypted ZIP archives are not supported.')
     const unixMode = (externalAttrs >>> 16) & UNIX_FILE_TYPE_MASK
     if (unixMode === UNIX_SYMLINK_TYPE) throw invalidZip('Symbolic links are not allowed in meme packs.')
 
-    const rawName = buffer.subarray(nameStart, nameStart + nameLen).toString('utf8')
+    const rawName = cdBuffer.subarray(nameStart, nameStart + nameLen).toString('utf8')
     const isDirectory = rawName.endsWith('/') || rawName.endsWith('\\') || unixMode === UNIX_DIR_TYPE
     const normalizedPath = normalizeZipEntryPath(rawName)
     if (isDirectory) continue
@@ -149,42 +178,148 @@ export function extractSafeMemeZip(buffer: Buffer, options: SafeZipOptions = {})
     if (seen.has(normalizedPath)) throw invalidZip(`Duplicate file in meme pack: ${normalizedPath}`)
     seen.add(normalizedPath)
 
-    if (uncompressedSize > maxEntryBytes) throw tooLargeZip(`File exceeds size limit: ${normalizedPath}`)
-    if (totalBytes + uncompressedSize > maxTotalBytes) throw tooLargeZip('Extracted meme pack exceeds total size limit.')
+    if (uncompressedSize > limits.maxEntryBytes) throw tooLargeZip(`File exceeds size limit: ${normalizedPath}`)
+    if (projectedTotalBytes + uncompressedSize > limits.maxTotalBytes) throw tooLargeZip('Extracted meme pack exceeds total size limit.')
+    projectedTotalBytes += uncompressedSize
 
     if (localHeaderOffset + 30 > cdOffset) throw invalidZip('ZIP local file header exceeds bounds.')
-    if (buffer.readUInt32LE(localHeaderOffset) !== SIG_LOCAL_HEADER) throw invalidZip('Invalid ZIP local file header signature.')
+    if (method !== 0 && method !== 8) throw invalidZip(`Unsupported ZIP compression method: ${method}`)
+    if (method === 0 && compressedSize !== uncompressedSize) throw invalidZip('Mismatched stored ZIP entry size.')
 
-    const localNameLen = buffer.readUInt16LE(localHeaderOffset + 26)
-    const localExtraLen = buffer.readUInt16LE(localHeaderOffset + 28)
-    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen
-    const dataEnd = dataStart + compressedSize
-    if (dataEnd > cdOffset) throw invalidZip('ZIP entry data exceeds archive bounds.')
-
-    const compressed = buffer.subarray(dataStart, dataEnd)
-    let data: Buffer
-    if (method === 0) {
-      if (compressedSize !== uncompressedSize) throw invalidZip('Mismatched stored ZIP entry size.')
-      data = Buffer.from(compressed)
-    } else if (method === 8) {
-      try {
-        data = inflateRawSync(compressed, { maxOutputLength: maxEntryBytes })
-      } catch {
-        throw tooLargeZip(`Failed to decompress file within size limit: ${normalizedPath}`)
-      }
-      if (data.byteLength !== uncompressedSize) throw invalidZip('Decompressed size mismatch in ZIP entry.')
-    } else {
-      throw invalidZip(`Unsupported ZIP compression method: ${method}`)
-    }
-
-    if ((crc32(data) >>> 0) !== expectedCrc) throw invalidZip(`CRC mismatch in ZIP entry: ${normalizedPath}`)
-
-    totalBytes += data.byteLength
-    if (totalBytes > maxTotalBytes) throw tooLargeZip('Extracted meme pack exceeds total size limit.')
-    entries.push({ path: normalizedPath, data })
+    entries.push({
+      path: normalizedPath,
+      method,
+      expectedCrc,
+      compressedSize,
+      uncompressedSize,
+      localHeaderOffset,
+    })
   }
 
   return entries
+}
+
+function decompressAndVerifyEntry(
+  compressed: Buffer,
+  entry: ParsedCentralDirectoryEntry,
+  maxEntryBytes: number,
+): Buffer {
+  let data: Buffer
+  if (entry.method === 0) {
+    data = Buffer.from(compressed)
+  } else {
+    try {
+      data = inflateRawSync(compressed, { maxOutputLength: maxEntryBytes })
+    } catch {
+      throw tooLargeZip(`Failed to decompress file within size limit: ${entry.path}`)
+    }
+    if (data.byteLength !== entry.uncompressedSize) throw invalidZip('Decompressed size mismatch in ZIP entry.')
+  }
+  if ((crc32(data) >>> 0) !== entry.expectedCrc) throw invalidZip(`CRC mismatch in ZIP entry: ${entry.path}`)
+  return data
+}
+
+async function readExact(handle: FileHandle, length: number, position: number): Promise<Buffer> {
+  if (length === 0) return Buffer.alloc(0)
+  const buffer = Buffer.allocUnsafe(length)
+  let offset = 0
+  while (offset < length) {
+    const { bytesRead } = await handle.read(buffer, offset, length - offset, position + offset)
+    if (bytesRead <= 0) throw invalidZip('Unexpected end of ZIP archive.')
+    offset += bytesRead
+  }
+  return buffer
+}
+
+/** 零依赖安全解包社区表情包 ZIP（内存版）：防路径穿越、防软链、防脚本注入、防 ZIP 炸弹并校验 CRC32 */
+export function extractSafeMemeZip(buffer: Buffer, options: SafeZipOptions = {}): ExtractedZipEntry[] {
+  const limits = resolveLimits(options)
+
+  if (buffer.byteLength > limits.maxZipBytes) throw tooLargeZip('Meme pack archive exceeds size limit.')
+  if (buffer.byteLength < 22) throw invalidZip('Archive is too small to be a valid ZIP.')
+
+  const eocdOffset = findEocdOffset(buffer)
+  if (eocdOffset < 0) throw invalidZip('Missing ZIP end-of-central-directory record.')
+
+  const { totalEntries, cdSize, cdOffset } = parseEocdRecord(buffer, eocdOffset, eocdOffset, limits.maxEntries)
+  const cdBuffer = buffer.subarray(cdOffset, cdOffset + cdSize)
+  const planned = parseCentralDirectoryEntries(cdBuffer, totalEntries, cdOffset, limits)
+
+  const entries: ExtractedZipEntry[] = []
+  let totalBytes = 0
+
+  for (const item of planned) {
+    options.signal?.throwIfAborted()
+    if (buffer.readUInt32LE(item.localHeaderOffset) !== SIG_LOCAL_HEADER) {
+      throw invalidZip('Invalid ZIP local file header signature.')
+    }
+    const localNameLen = buffer.readUInt16LE(item.localHeaderOffset + 26)
+    const localExtraLen = buffer.readUInt16LE(item.localHeaderOffset + 28)
+    const dataStart = item.localHeaderOffset + 30 + localNameLen + localExtraLen
+    const dataEnd = dataStart + item.compressedSize
+    if (dataEnd > cdOffset) throw invalidZip('ZIP entry data exceeds archive bounds.')
+
+    const compressed = buffer.subarray(dataStart, dataEnd)
+    const data = decompressAndVerifyEntry(compressed, item, limits.maxEntryBytes)
+    totalBytes += data.byteLength
+    if (totalBytes > limits.maxTotalBytes) throw tooLargeZip('Extracted meme pack exceeds total size limit.')
+    entries.push({ path: item.path, data })
+  }
+
+  return entries
+}
+
+/** 零依赖流式安全解包磁盘 ZIP：按句柄逐条读取解压，将 200 MB 大包内存峰值压低至单文件级别 */
+export async function extractSafeMemeZipFile(
+  zipPath: string,
+  onEntry: (entry: ExtractedZipEntry) => Promise<void> | void,
+  options: SafeZipOptions = {},
+): Promise<number> {
+  const limits = resolveLimits(options)
+  const handle = await open(zipPath, 'r')
+  try {
+    const { size: fileSize } = await handle.stat()
+    if (fileSize > limits.maxZipBytes) throw tooLargeZip('Meme pack archive exceeds size limit.')
+    if (fileSize < 22) throw invalidZip('Archive is too small to be a valid ZIP.')
+
+    const tailLen = Math.min(fileSize, MAX_EOCD_SCAN_BYTES)
+    const tailOffset = fileSize - tailLen
+    const tailBuffer = await readExact(handle, tailLen, tailOffset)
+    const localEocdOffset = findEocdOffset(tailBuffer)
+    if (localEocdOffset < 0) throw invalidZip('Missing ZIP end-of-central-directory record.')
+
+    const absoluteEocdOffset = tailOffset + localEocdOffset
+    const { totalEntries, cdSize, cdOffset } = parseEocdRecord(tailBuffer, localEocdOffset, absoluteEocdOffset, limits.maxEntries)
+    const cdBuffer = await readExact(handle, cdSize, cdOffset)
+    const planned = parseCentralDirectoryEntries(cdBuffer, totalEntries, cdOffset, limits)
+
+    let totalBytes = 0
+    let extractedCount = 0
+
+    for (const item of planned) {
+      options.signal?.throwIfAborted()
+      const localHeader = await readExact(handle, 30, item.localHeaderOffset)
+      if (localHeader.readUInt32LE(0) !== SIG_LOCAL_HEADER) {
+        throw invalidZip('Invalid ZIP local file header signature.')
+      }
+      const localNameLen = localHeader.readUInt16LE(26)
+      const localExtraLen = localHeader.readUInt16LE(28)
+      const dataStart = item.localHeaderOffset + 30 + localNameLen + localExtraLen
+      const dataEnd = dataStart + item.compressedSize
+      if (dataEnd > cdOffset) throw invalidZip('ZIP entry data exceeds archive bounds.')
+
+      const compressed = await readExact(handle, item.compressedSize, dataStart)
+      const data = decompressAndVerifyEntry(compressed, item, limits.maxEntryBytes)
+      totalBytes += data.byteLength
+      if (totalBytes > limits.maxTotalBytes) throw tooLargeZip('Extracted meme pack exceeds total size limit.')
+      await onEntry({ path: item.path, data })
+      extractedCount += 1
+    }
+
+    return extractedCount
+  } finally {
+    await handle.close().catch(() => {})
+  }
 }
 
 /** 构造 STORE 模式 ZIP 缓冲区（主要用于单元测试和校验） */

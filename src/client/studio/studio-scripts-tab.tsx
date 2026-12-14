@@ -12,7 +12,7 @@ import { AudioTagPicker } from '../settings/controls/audio-tag-picker.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
 import type { VoiceReadingSelectOption } from '../settings/voice-reading-select.js'
 import { SplitBar } from './split-bar.js'
-import type { SplitSegment } from './split-bar.js'
+import { useScriptLines } from './use-script-lines.js'
 import { StudioCastReplacement } from './studio-cast-replacement.js'
 import { studioClient, studioErrorMessage } from './studio-client-store.js'
 import { StudioDeleteDialog } from './studio-delete-dialog.js'
@@ -99,15 +99,7 @@ export function StudioScriptsTab({
     () => roles.find(role => resolveStudioRoleAvailability(role, keyStatuses, mossEnabled).available)?.id ?? roles.find(role => role.enabled !== false)?.id ?? '',
     [roles, keyStatuses, mossEnabled],
   )
-  const indexedLines = useMemo(() => {
-    const query = lineQuery.normalize('NFKC').trim().toLowerCase(); const number = query.match(/^#?\s*(\d+)$/u)?.[1]
-    return lines.flatMap((line, index) => {
-      const matches = !query || (number !== undefined
-        ? index + 1 === Number(number)
-        : (roleMap.get(line.roleId)?.name.toLowerCase().includes(query) || line.text.toLowerCase().includes(query)))
-      return matches ? [{ line, index }] : []
-    })
-  }, [lineQuery, lines, roleMap])
+  const { indexedLines, castShareSegments } = useScriptLines(lines, roleMap, lineQuery, narratorName)
   const focusEditor = (): void => {
     const target = pendingFocus.current
     if (target === 'text') { draftTextRef.current?.focus(); pendingFocus.current = null } else if (target) {
@@ -118,13 +110,6 @@ export function StudioScriptsTab({
     }
   }
   useEffect(focusEditor, [activeKey, editorMode, indexedLines])
-  const castShareSegments = useMemo<SplitSegment[]>(() => {
-    const totals = new Map<string, number>()
-    for (const line of lines) { const chars = Array.from(line.text.trim()).length; if (chars <= 0) continue; totals.set(line.roleId, (totals.get(line.roleId) ?? 0) + chars) }
-    return [...totals.entries()].map(([roleId, value]) => {
-      const role = roleMap.get(roleId); return { id: roleId, label: role?.name ?? t('studio.roles.narratorDefault'), value, ...(role?.color ? { color: role.color } : {}) }
-    })
-  }, [lines, roleMap, t])
   const selectScript = (id: string): void => {
     setError(null); setLineQuery(''); if (lineListRef.current && id !== activeKey) lineListRef.current.scrollTop = 0; const found = scripts.find(item => item.id === id)
     if (found) {

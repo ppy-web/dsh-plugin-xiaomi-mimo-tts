@@ -149,3 +149,53 @@ test('audio cache isolates metadata and samples from callers on both miss and hi
   assert.deepEqual((await speech.synthesize(request)).data, sample)
   assert.equal(synthesize.mock.callCount(), 1)
 })
+
+test('concurrent synthesis shares work, isolates cancellation, retries, and follows lowered audio limits', async t => {
+  const { speech, update } = createService(t)
+  const sample = Buffer.from('ID3shared-audio')
+  const calls = []
+  let ready = Promise.withResolvers()
+  const provider = 'external:shared'
+  speech.registerProvider({
+    apiVersion: 1, id: provider, subscribe: () => () => {},
+    getSnapshot: () => ({ name: 'Shared', ready: true, formats: ['mp3', 'wav'], maxTextLength: 100 }),
+    async synthesize({ signal }) {
+      calls.push(signal)
+      await ready.promise
+      return { data: sample, format: 'mp3' }
+    },
+  })
+  const request = { provider, text: 'Hello', format: 'mp3' }
+  const start = () => {
+    const controller = new AbortController()
+    const result = speech.synthesize({ ...request, signal: controller.signal })
+    return { controller, result }
+  }
+  const jobs = Array.from({ length: 6 }, start)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.length, 1)
+  jobs[0].controller.abort()
+  await assert.rejects(jobs[0].result, { code: 'tts-canceled' })
+  assert.equal(calls[0].aborted, false)
+  ready.resolve()
+  const results = await Promise.all(jobs.slice(1).map(job => job.result))
+  results[0].data.fill(0)
+  assert.deepEqual(results[1].data, sample)
+  await Promise.all([1, 2].map(() => speech.synthesize({ ...request, bypassCache: true })))
+  assert.equal(calls.length, 3)
+
+  request.text = 'Retry'
+  ready = Promise.withResolvers()
+  const both = [start(), start()]
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.length, 4)
+  for (const job of both) job.controller.abort()
+  await Promise.all(both.map(job => assert.rejects(job.result, { code: 'tts-canceled' })))
+  assert.equal(calls[3].aborted, true)
+  ready.resolve()
+  assert.deepEqual((await speech.synthesize(request)).data, sample)
+  assert.equal(calls.length, 5)
+  update({ maxMp3AudioBytes: 5 })
+  for (let i = 0; i < 2; i++) await assert.rejects(speech.synthesize(request), { code: 'audio-too-large' })
+  assert.equal(calls.length, 7)
+})

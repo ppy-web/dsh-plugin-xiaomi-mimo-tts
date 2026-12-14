@@ -238,6 +238,7 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     const manifest = JSON.parse(fs.readFileSync(path.join(staged, 'package.json'), 'utf8'))
     const { TTS_VERSION } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
     assert.equal(manifest.version, TTS_VERSION)
+    assert.ok(manifest.files.includes('lib/studio-worker.js'))
     assert.equal(manifest.scripts, undefined)
     assert.equal(manifest.files.some(file => file.startsWith('.agents/')), false)
     assert.deepEqual(fs.readFileSync(path.join(staged, 'README.md')), fs.readFileSync(path.join(ROOT, 'intro.md')))
@@ -251,4 +252,23 @@ test('release staging uses the built version, strips dev scripts, and carries ru
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }
+})
+
+test('custom package staging cannot erase existing files or write through a linked directory', async () => {
+  const fsPromises = await import('node:fs/promises')
+  await using temp = await fsPromises.mkdtempDisposable(path.join(tmpdir(), 'mimo-pack-guard-'))
+  const run = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'tools/scripts/pack-package.mjs'), '--out', ...args], { stdio: 'pipe' })
+  const marker = path.join(temp.path, 'keep.txt')
+  fs.writeFileSync(marker, 'keep')
+  assert.throws(() => run(temp.path), /new or empty/)
+  assert.throws(() => run(marker), /new or empty/)
+  assert.throws(() => run(), /requires a destination/)
+  assert.equal(fs.readFileSync(marker, 'utf8'), 'keep')
+  const target = path.join(temp.path, 'target')
+  const link = path.join(temp.path, 'link')
+  fs.mkdirSync(target)
+  fs.symlinkSync(target, link, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.throws(() => run(link), /symbolic link/)
+  assert.throws(() => run(path.join(link, 'package')), /symbolic link/)
+  assert.deepEqual(fs.readdirSync(target), [])
 })

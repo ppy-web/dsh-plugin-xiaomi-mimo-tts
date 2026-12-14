@@ -35,6 +35,14 @@ export interface StudioTask {
   id: string; scriptId?: string; title: string; status: StudioTaskStatus; createdAt: number; updatedAt: number; completedAt?: number; totalLines: number; completedLines: number
   failedLines: number; durationMs?: number; audioSize?: number; errorCode?: string; lines: StudioTaskLine[]
 }
+export interface StudioProgress {
+  instanceId: string
+  revision: number
+  storageBytes: number
+  progress: (Omit<StudioTask, 'lines'> & {
+    lines: Pick<StudioTaskLine, 'status' | 'errorCode' | 'startMs' | 'endMs' | 'durationMs'>[]
+  }) | null
+}
 export interface StudioSnapshot {
   instanceId?: string; revision: number; roles: StudioRole[]; scripts: StudioScript[]; tasks: StudioTask[]; storageBytes: number; maxStorageBytes: number; storageRoot?: string
 }

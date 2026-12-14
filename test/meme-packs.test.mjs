@@ -26,12 +26,26 @@ registerHooks({
 })
 
 const { TTS_DESKTOP_WRITE_HEADER } = await import('../src/constants.ts')
-const { MemeCatalogClient, parseMemeCatalog } = await import('../src/host/qqbot-meme-catalog.ts')
+const {
+  DEFAULT_CATALOG_CACHE_TTL_MS,
+  DEFAULT_CATALOG_TIERS,
+  MemeCatalogClient,
+  defaultArchiveMirrorUrls,
+  extractReleaseMirrorPreference,
+  parseMemeCatalog,
+} = await import('../src/host/qqbot-meme-catalog.ts')
 const { buildLocalMemeCatalog, readLocalMemeCatalog, readSharedDshMemePacks } = await import('../src/host/qqbot-meme-index.ts')
 const { buildMemePromptSummary, normalizeMemeMood, pickMemeFromList } = await import('../src/host/qqbot-meme-moods.ts')
 const { handleMemePacksRequest } = await import('../src/host/qqbot-meme-routes.ts')
-const { QqbotMemeStore } = await import('../src/host/qqbot-meme-store.ts')
-const { buildStoreZip, extractSafeMemeZip } = await import('../src/host/qqbot-meme-zip.ts')
+const { QqbotMemeStore, defaultSharedDshMemeRoot, readDshMemeService } = await import('../src/host/qqbot-meme-store.ts')
+const {
+  DEFAULT_MAX_ZIP_BYTES,
+  DEFAULT_MAX_ZIP_ENTRY_BYTES,
+  DEFAULT_MAX_ZIP_TOTAL_BYTES,
+  buildStoreZip,
+  extractSafeMemeZip,
+  extractSafeMemeZipFile,
+} = await import('../src/host/qqbot-meme-zip.ts')
 const { cachedWhalePersona } = await import('../src/host/whale-persona.ts')
 const { DEFAULT_WHALE_SETTINGS } = await import('../src/types/whale.ts')
 
@@ -177,6 +191,53 @@ test('extractSafeMemeZip supports STORE & DEFLATE and blocks traversal, symlinks
   assert.throws(() => extractSafeMemeZip(hugeZip, { maxEntryBytes: 128 }), { code: 'pack-too-large' })
 })
 
+test('extractSafeMemeZipFile aligns 200 MB limits, streams entries safely, and blocks unsafe entries before emitting anything', async () => {
+  assert.equal(DEFAULT_MAX_ZIP_BYTES, 200 * 1024 * 1024)
+  assert.equal(DEFAULT_MAX_ZIP_ENTRY_BYTES, 32 * 1024 * 1024)
+  assert.equal(DEFAULT_MAX_ZIP_TOTAL_BYTES, 400 * 1024 * 1024)
+
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-meme-zip-file-'))
+  try {
+    const validPath = join(dir, 'valid.zip')
+    const validZip = buildDeflateZip([
+      { name: 'manifest.json', data: '{"id":"demo"}' },
+      { name: 'memes/happy/a.webp', data: Buffer.from('webp-data-'.repeat(30)) },
+      { name: 'memes/sad/b.gif', data: Buffer.from('gif-data-'.repeat(20)) },
+    ])
+    await writeFile(validPath, validZip)
+
+    const emitted = []
+    const count = await extractSafeMemeZipFile(validPath, entry => {
+      emitted.push({ path: entry.path, text: entry.data.toString() })
+    })
+    assert.equal(count, 3)
+    assert.deepEqual(emitted.map(item => item.path), ['manifest.json', 'memes/happy/a.webp', 'memes/sad/b.gif'])
+    assert.equal(emitted[1].text, 'webp-data-'.repeat(30))
+
+    // 中止信号应立即中断提取
+    const aborted = new AbortController()
+    aborted.abort()
+    await assert.rejects(() => extractSafeMemeZipFile(validPath, () => {}, { signal: aborted.signal }))
+
+    // 尾部夹带恶意脚本时，前置 Central Directory 检查应阻止任何有效条目被回调落盘
+    const poisonedPath = join(dir, 'poisoned.zip')
+    const poisonedZip = buildStoreZip([
+      { name: 'manifest.json', data: '{"id":"demo"}' },
+      { name: 'memes/happy/ok.webp', data: Buffer.from('ok') },
+      { name: 'memes/happy/evil.js', data: Buffer.from('console.log(1)') },
+    ])
+    await writeFile(poisonedPath, poisonedZip)
+    let called = 0
+    await assert.rejects(
+      () => extractSafeMemeZipFile(poisonedPath, () => { called += 1 }),
+      { code: 'pack-invalid' },
+    )
+    assert.equal(called, 0)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('index conversion reads SQLite safely, skips unsafe paths, falls back to directory scan, and builds compact summary', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-meme-index-'))
   try {
@@ -236,17 +297,44 @@ test('index conversion reads SQLite safely, skips unsafe paths, falls back to di
   }
 })
 
-test('parseMemeCatalog keeps only verified ZIP entries and skips manifest-only packs', () => {
+test('parseMemeCatalog keeps only verified ZIP entries, parses bytes/homepage/source, and rejects unsafe URLs', () => {
   const validSha = 'a'.repeat(64)
   const parsed = parseMemeCatalog({
     schemaVersion: 1,
     packs: [
-      { id: 'whale-girl-emoji', name: '鲸鱼娘表情包', version: '1.0.1', count: 91, archiveUrl: 'https://example.com/a.zip', sha256: validSha },
+      {
+        id: 'whale-girl-emoji',
+        name: '鲸鱼娘表情包',
+        version: '1.0.1',
+        count: 91,
+        bytes: 3582345,
+        archiveUrl: 'https://example.com/a.zip',
+        sha256: validSha,
+        homepage: 'https://fisharchive.pages.dev/',
+        source: 'https://github.com/yyh-001/dsh-meme-packs/issues/8',
+      },
+      {
+        id: 'unsafe-links',
+        name: '过滤非法链接',
+        version: '1.0.0',
+        count: 10,
+        bytes: -5,
+        archiveUrl: 'https://example.com/c.zip',
+        sha256: validSha,
+        homepage: 'javascript:alert(1)',
+        source: 'data:text/html,evil',
+      },
       { id: 'deepseek-chan', name: '无ZIP包', version: '1.0.2', count: 128, manifestUrl: 'https://example.com/m.json' },
       { id: 'bad-sha', name: '坏校验', archiveUrl: 'https://example.com/b.zip', sha256: 'short' },
     ],
   })
-  assert.deepEqual(parsed.map(pack => pack.id), ['whale-girl-emoji'])
+  assert.deepEqual(parsed.map(pack => pack.id), ['whale-girl-emoji', 'unsafe-links'])
+  assert.equal(parsed[0].bytes, 3582345)
+  assert.equal(parsed[0].homepage, 'https://fisharchive.pages.dev/')
+  assert.equal(parsed[0].source, 'https://github.com/yyh-001/dsh-meme-packs/issues/8')
+  assert.equal(parsed[1].bytes, undefined)
+  assert.equal(parsed[1].homepage, undefined)
+  assert.equal(parsed[1].source, undefined)
 })
 
 test('QqbotMemeStore handles full install, sha256 mirror failover, update, remove, persona refresh, and dsh-meme delegation', async () => {
@@ -283,8 +371,11 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
           name: '鲸鱼娘表情包',
           version: currentVersion,
           count: currentCount,
+          bytes: currentZip.length,
           maintainer: 'Luocheng114',
           license: 'noncommercial-fan',
+          homepage: 'https://fisharchive.pages.dev/',
+          source: 'https://github.com/yyh-001/dsh-meme-packs/issues/1',
           archiveUrl: `${server.baseUrl}/archive/${currentVersion}.zip`,
           sha256: sha256Hex(currentZip),
         }],
@@ -315,6 +406,7 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     const client = new MemeCatalogClient({
       cacheDir: packsRoot,
       allowHttp: true,
+      catalogCacheTtlMs: 0,
       catalogTiers: [[`${server.baseUrl}/missing`, `${server.baseUrl}/catalog.json`]],
       archiveMirrorUrls: url => corruptFirstMirror && url.endsWith('/1.0.0.zip')
         ? [`${server.baseUrl}/mirror-bad/archive/1.0.0.zip`, url]
@@ -339,9 +431,13 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
 
     // 安装 v1（首镜像损坏应自动切换到下一个镜像并校验通过）
     const afterInstall = await store.install('whale-girl-emoji')
+    assert.equal(afterInstall.maxZipBytes, DEFAULT_MAX_ZIP_BYTES)
     assert.equal(afterInstall.installed?.id, 'whale-girl-emoji')
     assert.equal(afterInstall.installed?.version, '1.0.0')
     assert.equal(afterInstall.installed?.count, 3)
+    assert.equal(afterInstall.installed?.homepage, 'https://fisharchive.pages.dev/')
+    assert.equal(afterInstall.installed?.sourceUrl, 'https://github.com/yyh-001/dsh-meme-packs/issues/1')
+    assert.equal(afterInstall.installed?.source, 'local')
     assert.equal(store.available(), true)
     assert.equal(persona().includes('qqbot_send_meme'), true)
     assert.equal(persona().includes('鲸鱼娘表情包'), true)
@@ -465,5 +561,276 @@ test('handleMemePacksRequest enforces same-origin, content-type, and routes acti
   } finally {
     await routeServer.close()
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('readDshMemeService and QqbotMemeStore enforce contractVersion === 1 with deduplicated warning logs', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-meme-contract-'))
+  try {
+    const warnings = []
+    const logger = { warn(msg) { warnings.push(msg) } }
+    const makeService = contractVersion => ({
+      ...(contractVersion !== undefined ? { contractVersion } : {}),
+      packs: () => [{ id: 'ext', name: '外部包', count: 1 }],
+      search: () => ({ ok: true, memes: [] }),
+      pick: () => ({ ok: false }),
+    })
+
+    const v1 = makeService(1)
+    assert.equal(readDshMemeService({ get: name => name === 'dshMeme' ? v1 : undefined, logger }), v1)
+    assert.equal(warnings.length, 0)
+
+    const v2 = makeService(2)
+    const ctxV2 = { get: name => name === 'dshMeme' ? v2 : undefined, logger }
+    assert.equal(readDshMemeService(ctxV2), undefined)
+    assert.equal(readDshMemeService(ctxV2), undefined)
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /contractVersion \(2\)/)
+
+    const missingVer = makeService(undefined)
+    const store = new QqbotMemeStore({
+      root: join(root, 'packs'),
+      sharedRoot: join(root, 'shared'),
+      externalService: () => missingVer,
+      logger,
+    })
+    assert.equal(store.isManagedByExternal(), false)
+    assert.equal(store.snapshot().managedByExternal, false)
+    assert.equal(store.snapshot().managedByExternal, false)
+    assert.equal(warnings.length, 2)
+    assert.match(warnings[1], /contractVersion \(undefined\)/)
+    store.dispose()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('MemeCatalogClient reuses winning catalog mirror, caches catalog for 60s, and does not lock offline fallback', async () => {
+  const releaseUrl = 'https://github.com/yyh-001/dsh-meme-packs/releases/download/demo-v1.0.0/demo-v1.0.0.zip'
+  assert.equal(extractReleaseMirrorPreference('https://gh-proxy.com/https://raw.githubusercontent.com/yyh-001/dsh-meme-packs/main/catalog.json'), 'https://gh-proxy.com/')
+  assert.equal(extractReleaseMirrorPreference('https://raw.githubusercontent.com/yyh-001/dsh-meme-packs/main/catalog.json'), '')
+  assert.equal(extractReleaseMirrorPreference('https://cdn.jsdelivr.net/gh/yyh-001/dsh-meme-packs@main/catalog.json'), null)
+
+  assert.equal(defaultArchiveMirrorUrls(releaseUrl, 'https://gh-proxy.com/')[0], `https://gh-proxy.com/${releaseUrl}`)
+  assert.equal(defaultArchiveMirrorUrls(releaseUrl, '')[0], releaseUrl)
+  assert.equal(defaultArchiveMirrorUrls(releaseUrl, null)[0], `https://ghfast.top/${releaseUrl}`)
+
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-meme-mirror-cache-'))
+  try {
+    const zipBytes = buildStoreZip([
+      { name: 'manifest.json', data: '{"id":"demo"}' },
+      { name: 'memes/happy/ok.webp', data: Buffer.from('RIFFok') },
+    ])
+    const zipSha = sha256Hex(zipBytes)
+    let clock = 1_000_000
+    let version = '1.0.0'
+    let offline = false
+    let catalogHits = 0
+    const requestedArchiveUrls = []
+
+    const mockFetch = async url => {
+      const target = String(url)
+      if (target.includes('catalog.json')) {
+        if (offline || !target.startsWith('https://gh-proxy.com/')) {
+          return new Response('unavailable', { status: 503 })
+        }
+        catalogHits += 1
+        return new Response(JSON.stringify({
+          schemaVersion: 1,
+          packs: [{
+            id: 'demo',
+            name: '演示包',
+            version,
+            count: 1,
+            bytes: zipBytes.length,
+            archiveUrl: releaseUrl,
+            sha256: zipSha,
+          }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      requestedArchiveUrls.push(target)
+      return new Response(zipBytes, {
+        status: 200,
+        headers: { 'content-type': 'application/zip', 'content-length': String(zipBytes.length) },
+      })
+    }
+
+    const client = new MemeCatalogClient({
+      cacheDir: dir,
+      fetch: mockFetch,
+      catalogTiers: [DEFAULT_CATALOG_TIERS[0]],
+      now: () => clock,
+    })
+
+    // 并发调用共享一次在飞请求，且记住胜出镜像前缀 https://gh-proxy.com/
+    const [first, concurrent] = await Promise.all([client.fetchCatalog(), client.fetchCatalog()])
+    assert.equal(catalogHits, 1)
+    assert.equal(first.cached, false)
+    assert.equal(concurrent.packs[0].version, '1.0.0')
+    assert.equal(client.getPreferredReleaseMirror(), 'https://gh-proxy.com/')
+
+    // 60s 内再次检查命中内存缓存，不发新请求
+    clock += DEFAULT_CATALOG_CACHE_TTL_MS - 1_000
+    version = '1.0.1'
+    const withinTtl = await client.fetchCatalog()
+    assert.equal(catalogHits, 1)
+    assert.equal(withinTtl.cached, true)
+    assert.equal(withinTtl.packs[0].version, '1.0.0')
+
+    // 下载 Release ZIP 优先走同一胜出镜像
+    const outZip = join(dir, 'downloaded.zip')
+    await client.downloadArchiveToFile(first.packs[0], outZip)
+    assert.equal(requestedArchiveUrls[0], `https://gh-proxy.com/${releaseUrl}`)
+
+    // 超过 60s 后重新联网刷新
+    clock += 2_000
+    const refreshed = await client.fetchCatalog()
+    assert.equal(catalogHits, 2)
+    assert.equal(refreshed.cached, false)
+    assert.equal(refreshed.packs[0].version, '1.0.1')
+
+    // 再次过期且离线时降级读磁盘缓存，但不应写入 60s 内存缓存锁死恢复后的重试
+    clock += DEFAULT_CATALOG_CACHE_TTL_MS + 1_000
+    offline = true
+    version = '1.0.2'
+    const fallback = await client.fetchCatalog()
+    assert.equal(fallback.cached, true)
+    assert.equal(fallback.packs[0].version, '1.0.1')
+
+    offline = false
+    clock += 1_000
+    const recovered = await client.fetchCatalog()
+    assert.equal(catalogHits, 3)
+    assert.equal(recovered.cached, false)
+    assert.equal(recovered.packs[0].version, '1.0.2')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('MemeCatalogClient rejects oversized bytes before downloading, switches on idle stall, and allows steady slow streams', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-meme-stream-timeout-'))
+  try {
+    const zipBytes = buildStoreZip([
+      { name: 'manifest.json', data: '{"id":"slow"}' },
+      { name: 'memes/happy/a.webp', data: Buffer.from('hello-slow-stream-payload') },
+    ])
+    const zipSha = sha256Hex(zipBytes)
+    let downloadRequests = 0
+    const splitPoint = Math.floor(zipBytes.length / 2)
+
+    const mockFetch = async url => {
+      downloadRequests += 1
+      const target = String(url)
+      if (target.endsWith('/stalled.zip')) {
+        const stalledStream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(zipBytes.subarray(0, 8))
+            // 故意不再推送也不关闭，触发 idle timeout
+          },
+        })
+        return new Response(stalledStream, { status: 200 })
+      }
+      if (target.endsWith('/steady.zip')) {
+        // 分 3 段推送，每段间隔 45ms，总计 ~135ms > idleTimeoutMs(110ms) 但 < totalTimeoutMs(2000ms)
+        const parts = [
+          zipBytes.subarray(0, Math.floor(splitPoint / 2)),
+          zipBytes.subarray(Math.floor(splitPoint / 2), splitPoint),
+          zipBytes.subarray(splitPoint),
+        ]
+        const steadyStream = new ReadableStream({
+          async start(controller) {
+            for (const part of parts) {
+              await new Promise(resolve => setTimeout(resolve, 45))
+              controller.enqueue(part)
+            }
+            controller.close()
+          },
+        })
+        return new Response(steadyStream, { status: 200 })
+      }
+      return new Response('not found', { status: 404 })
+    }
+
+    const client = new MemeCatalogClient({
+      cacheDir: dir,
+      fetch: mockFetch,
+      allowHttp: true,
+      maxZipBytes: 1024,
+      downloadIdleTimeoutMs: 110,
+      downloadTimeoutMs: 2000,
+      archiveMirrorUrls: () => ['http://127.0.0.1/stalled.zip', 'http://127.0.0.1/steady.zip'],
+    })
+
+    // 目录声明 bytes 超限时，零网络请求直接前置拒绝
+    await assert.rejects(
+      () => client.downloadArchiveToFile(
+        { archiveUrl: 'http://127.0.0.1/oversized.zip', sha256: zipSha, bytes: 2048 },
+        join(dir, 'oversized.zip'),
+      ),
+      { code: 'pack-too-large' },
+    )
+    assert.equal(downloadRequests, 0)
+
+    // 第一个镜像停滞超时后自动切换到第二个稳定慢流镜像，并且稳定慢流不会被空闲超时误杀
+    const progressTotals = []
+    const outPath = join(dir, 'ok.zip')
+    const result = await client.downloadArchiveToFile(
+      { archiveUrl: 'http://127.0.0.1/steady.zip', sha256: zipSha, bytes: zipBytes.length },
+      outPath,
+      { onProgress: (_received, total) => { progressTotals.push(total) } },
+    )
+    assert.equal(downloadRequests, 2)
+    assert.equal(result.bytes, zipBytes.length)
+    assert.equal(existsSync(outPath), true)
+    // 未返回 content-length 时回退使用 entry.bytes 作为总进度
+    assert.ok(progressTotals.every(total => total === zipBytes.length))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('defaultSharedDshMemeRoot follows DSH_MEME_HOME/.dsh -> DSH_HOME -> ~/.dsh and preserves shared attribution links', async () => {
+  assert.equal(
+    defaultSharedDshMemeRoot({ DSH_MEME_HOME: '/custom/meme-root', DSH_HOME: '/custom/dsh' }, '/home/tester'),
+    join('/custom/meme-root', '.dsh', 'meme-packs'),
+  )
+  assert.equal(
+    defaultSharedDshMemeRoot({ DSH_MEME_HOME: '   ', DSH_HOME: '/custom/dsh' }, '/home/tester'),
+    join('/custom/dsh', 'meme-packs'),
+  )
+  assert.equal(
+    defaultSharedDshMemeRoot({}, '/home/tester'),
+    join('/home/tester', '.dsh', 'meme-packs'),
+  )
+
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-meme-shared-meta-'))
+  try {
+    const packDir = join(dir, 'pack-shared')
+    mkdirSync(join(packDir, 'memes', 'happy'), { recursive: true })
+    writeFileSync(join(packDir, 'memes', 'happy', 'ok.webp'), 'ok')
+    writeFileSync(join(packDir, 'manifest.json'), JSON.stringify({
+      id: 'pack-shared',
+      name: '共享图包',
+      version: '1.0.0',
+      maintainer: 'yyh-001',
+      license: 'CC-BY-NC-SA-4.0',
+      homepage: 'https://emotelab.app/',
+      source: 'https://github.com/yyh-001/dsh-meme-packs/issues/10',
+    }))
+    const db = new DatabaseSync(join(packDir, 'index.db'))
+    try {
+      db.exec('CREATE TABLE memes (path TEXT PRIMARY KEY, tag TEXT, file_name TEXT, caption TEXT, keywords TEXT)')
+      db.prepare('INSERT INTO memes VALUES (?, ?, ?, ?, ?)').run('memes/happy/ok.webp', 'happy', 'ok.webp', '开心', '点赞')
+    } finally {
+      db.close()
+    }
+    const shared = readSharedDshMemePacks(dir)
+    assert.equal(shared.packs.length, 1)
+    assert.equal(shared.packs[0].source, 'shared')
+    assert.equal(shared.packs[0].homepage, 'https://emotelab.app/')
+    assert.equal(shared.packs[0].sourceUrl, 'https://github.com/yyh-001/dsh-meme-packs/issues/10')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })

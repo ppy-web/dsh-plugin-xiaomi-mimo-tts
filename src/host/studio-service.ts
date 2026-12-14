@@ -1,3 +1,4 @@
+import type { StudioProgress } from '../types/studio.js'
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import {
@@ -28,8 +29,8 @@ import { synthesizeMoss } from './moss.js'
 import { TtsProviderError } from './provider-error.js'
 import { StudioDiskStore, studioLineCacheKey } from './studio-store.js'
 import type { StudioDirectorRecord, StudioRecords } from './studio-store.js'
-import { decodeWavMono16, stitchWavSegments } from './wav-stitcher.js'
-import type { DecodedWavMono } from './wav-stitcher.js'
+import { stitchWavSegments } from './wav-stitcher.js'
+import { inspectWav } from '../utils/wav-mono.js'
 export interface StudioStartTaskInput { scriptId?: string; title?: string; lines?: StudioLineInput[]; autoStart?: boolean }
 export interface StudioImportScriptInput { id?: string; title: string; description?: string; text: string; defaultNarratorName?: string }
 const SAFE_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/u
@@ -61,7 +62,7 @@ export class HostSpeechStudioService {
   private roles: StudioRole[] = []; private scripts: StudioScript[] = []; private tasks: StudioTask[] = []; private directorRequests: StudioDirectorRecord[] = []; private storageBytes = 0
   private readonly instanceId = randomUUID(); private revision = 1; private loadPromise: Promise<void> | null = null; private releaseStore: (() => Promise<void>) | undefined
   private disposed = false; private disposal: Promise<void> | undefined; private worker: Promise<void> | null = null; private active: StudioRun | undefined
-  private changes: Promise<void> = Promise.resolve(); private readonly retryLines = new Set<string>(); private readonly listeners = new Set<() => void>()
+  private changes: Promise<void> = Promise.resolve(); private readonly listeners = new Set<() => void>()
   constructor(
     private readonly speech: SpeechSynthesisService,
     private readonly currentSettings: () => ResolvedTtsSettings,
@@ -70,7 +71,12 @@ export class HostSpeechStudioService {
     private readonly warn: (message: string) => void = () => {},
   ) {}
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
-  private emit(): void { this.revision += 1; for (const listener of this.listeners) { try { listener() } catch { this.warn('Studio listener failed.') } } }
+  private incremental: { taskId: string; since: number } | undefined
+  private emit(taskId?: string): void {
+    if (!taskId) this.incremental = undefined
+    else if (this.incremental?.taskId !== taskId) this.incremental = { taskId, since: this.revision }
+    this.revision += 1
+    for (const listener of this.listeners) { try { listener() } catch { this.warn('Studio listener failed.') } } }
   async ensureLoaded(): Promise<void> {
     if (this.disposed) throw new TtsProviderError('speech-service-disposed', undefined, 503)
     if (this.loadPromise === null) { this.loadPromise = this.load().catch(error => { this.loadPromise = null; throw error }) } await this.loadPromise
@@ -86,15 +92,34 @@ export class HostSpeechStudioService {
   private mutate<T>(operation: () => Promise<T>): Promise<T> {
     return this.serialize(async () => { await this.ensureLoaded(); if (this.disposed) throw new TtsProviderError('speech-service-disposed', undefined, 503); return operation() })
   }
-  private async commit(changes: Partial<StudioRecords>): Promise<void> {
+  private async commit(changes: Partial<StudioRecords>, taskId?: string): Promise<void> {
     const next = { roles: this.roles, scripts: this.scripts, tasks: this.tasks, directorRequests: this.directorRequests, ...changes }
-    try { await this.store.saveManifest(next) } catch { throw new TtsProviderError('studio-storage-write-failed', 'Studio could not save its state.', 503) } this.roles = next.roles
-    this.scripts = next.scripts; this.tasks = next.tasks; this.directorRequests = next.directorRequests; this.emit()
+    try { await this.store.saveManifest(next) } catch (error) {
+      if (error instanceof TtsProviderError) throw error
+      throw new TtsProviderError('studio-storage-write-failed', 'Studio could not save its state.', 503)
+    }
+    this.roles = next.roles
+    this.scripts = next.scripts; this.tasks = next.tasks; this.directorRequests = next.directorRequests; this.emit(taskId)
   }
   private findTask(taskId: string): StudioTask {
     const task = this.tasks.find(item => item.id === taskId); if (!task) throw new TtsProviderError('studio-task-not-found', 'Studio task not found.', 404); return task
   }
-  private async commitTask(task: StudioTask): Promise<void> { const saved = structuredClone(task); await this.commit({ tasks: this.tasks.map(item => item.id === task.id ? saved : item) }) }
+  private async commitTask(task: StudioTask): Promise<void> { const saved = structuredClone(task); await this.commit({ tasks: this.tasks.map(item => item.id === task.id ? saved : item) }, task.id) }
+  async eventSnapshot(instanceId: string, revision: number): Promise<StudioSnapshot | StudioProgress> {
+    await this.ensureLoaded()
+    const header = { instanceId: this.instanceId, revision: this.revision, storageBytes: this.storageBytes }
+    if (instanceId === this.instanceId && revision === this.revision) return { ...header, progress: null }
+    // All intervening updates must belong to the same immutable task script.
+    if (instanceId !== this.instanceId || !this.incremental || revision < this.incremental.since || revision > this.revision) return this.snapshot()
+    const { lines, ...task } = this.findTask(this.incremental.taskId)
+    return { ...header, progress: { ...task, lines: lines.map(line => ({
+      status: line.status,
+      ...(line.errorCode ? { errorCode: line.errorCode } : {}),
+      ...(line.startMs === undefined ? {} : { startMs: line.startMs }),
+      ...(line.endMs === undefined ? {} : { endMs: line.endMs }),
+      ...(line.durationMs === undefined ? {} : { durationMs: line.durationMs }),
+    })) } }
+  }
   async snapshot(): Promise<StudioSnapshot> {
     await this.ensureLoaded()
     return structuredClone({
@@ -342,8 +367,8 @@ export class HostSpeechStudioService {
       if (this.active?.taskId === taskId || !['paused', 'failed', 'queued'].includes(task.status)) {
         throw new TtsProviderError('studio-task-busy', 'Pause an unfinished task before retrying a line.', 409)
       }
-      await this.store.clearLineCache(taskId, lineIndex); this.retryLines.add(`${taskId}:${lineIndex}`); const target = task.lines[lineIndex]!; target.status = 'pending'
-      delete target.errorCode; this.resetForResume(task); await this.updateStorage(); await this.commitTask(task); return task
+      await this.store.clearLineCache(taskId, lineIndex); const target = task.lines[lineIndex]!; target.status = 'pending'
+      delete target.errorCode; this.resetForResume(task); await this.updateStorage(task.id); await this.commitTask(task); return task
     })
     this.kickWorker(); return result
   }
@@ -376,7 +401,7 @@ export class HostSpeechStudioService {
     const line = this.normalizeLines([input])[0]!; const role = this.roles.find(item => item.id === line.roleId)!; const selected = studioTaskLine(line, role)
     const wav = await this.synthesizeLineWav(selected, signal); signal.throwIfAborted(); return stitchWavSegments([{ wav, pauseAfterMs: 0, speed: studioPlaybackRate(selected) }]).wav
   }
-  private async synthesizeLineWav(line: StudioTaskLine, signal: AbortSignal, bypassCache = false): Promise<Buffer> {
+  private async synthesizeLineWav(line: StudioTaskLine, signal: AbortSignal): Promise<Buffer> {
     if (line.provider === 'moss') {
       const settings = resolveTtsSettings(this.currentSettings())
       if (!settings.mossEnabled) throw new TtsProviderError('moss-disabled', 'Enable MOSS local voice before recording MOSS roles.', 409)
@@ -425,38 +450,51 @@ export class HostSpeechStudioService {
       if (!run) return; try { await this.processTask(run.task, run.run) } finally { this.active = undefined; run.run.finish() }
     }
   }
-  private async updateStorage(): Promise<void> {
-    try { const bytes = await this.store.measureStorageBytes(); if (bytes !== this.storageBytes) { this.storageBytes = bytes; this.emit() } } catch { this.warn('Studio storage usage could not be read.') }
+  private async updateStorage(taskId?: string): Promise<void> {
+    try { const bytes = await this.store.measureStorageBytes(); if (bytes !== this.storageBytes) { this.storageBytes = bytes; this.emit(taskId) } } catch { this.warn('Studio storage usage could not be read.') }
   }
-  private async cleanFiles(remove: () => Promise<void>): Promise<void> { try { await remove() } catch { this.warn('Studio audio cleanup failed.') } await this.updateStorage() }
+  private async cleanFiles(remove: () => Promise<void>, taskId?: string): Promise<void> { try { await remove() } catch { this.warn('Studio audio cleanup failed.') } await this.updateStorage(taskId) }
   private async processTask(task: StudioTask, run: StudioRun): Promise<void> {
     const { signal } = run.controller; let failedLine: StudioTaskLine | undefined; let stagedOutput = false; let lastPersistAt = 0; let pendingPersist = false
-    const publishTaskState = async (forceDisk: boolean): Promise<void> => {
-      const now = Date.now(); task.updatedAt = now
-      if (forceDisk || now - lastPersistAt >= 250) { pendingPersist = false; lastPersistAt = now; await this.serialize(() => this.commitTask(task)) } else { pendingPersist = true; this.tasks = this.tasks.map(item => item.id === task.id ? structuredClone(task) : item); this.emit() }
-    }
+    const publishTaskState = (lineIndex?: number): Promise<void> => this.serialize(async () => {
+      const now = Date.now()
+      task.updatedAt = now
+      if (lineIndex === undefined || now - lastPersistAt >= 250) {
+        pendingPersist = false
+        lastPersistAt = now
+        await this.commitTask(task)
+        return
+      }
+      // Line metadata is immutable during recording. Only copy the row that changed.
+      pendingPersist = true
+      const lines = this.findTask(task.id).lines.slice()
+      lines[lineIndex] = { ...task.lines[lineIndex]! }
+      this.tasks = this.tasks.map(item => item.id === task.id ? { ...task, lines } : item)
+      this.emit(task.id)
+    })
     try {
-      signal.throwIfAborted(); task.status = 'running'; await publishTaskState(true); const total = task.lines.length; const buffers = new Array<Buffer>(total)
-      const decodedSegments = new Array<DecodedWavMono>(total); const hasMoss = task.lines.some(line => line.provider === 'moss')
+      signal.throwIfAborted(); task.status = 'running'; await publishTaskState(); const total = task.lines.length; const sampleRates = new Array<number>(total)
+      const hasMoss = task.lines.some(line => line.provider === 'moss')
       const concurrency = hasMoss ? 1 : Math.min(4, Math.max(1, total)); let cursor = 0; let firstError: unknown = null
       const worker = async (): Promise<void> => {
         for (;;) {
           if (signal.aborted || firstError !== null) return; const index = cursor; if (index >= total) return; cursor += 1; const line = task.lines[index]!
           try {
             signal.throwIfAborted(); if (line.provider.startsWith('external:')) this.validateExternalLine(line); const key = studioLineCacheKey(line)
-            let wav = await this.store.readLineCache(task.id, index, key); let decoded: DecodedWavMono | undefined
-            if (wav) { try { decoded = decodeWavMono16(wav) } catch { await this.store.clearLineCache(task.id, index); wav = null } } signal.throwIfAborted()
+            let wav = await this.store.readLineCache(task.id, index, key); let rate: number | undefined
+            if (wav) { try { rate = inspectWav(wav).sampleRate } catch { await this.store.clearLineCache(task.id, index); wav = null } } signal.throwIfAborted()
             if (!wav) {
-              line.status = 'running'; await publishTaskState(false); signal.throwIfAborted(); const retryKey = `${task.id}:${index}`; const bypassCache = this.retryLines.delete(retryKey)
-              wav = await this.synthesizeLineWav(line, signal, bypassCache); signal.throwIfAborted(); decoded = decodeWavMono16(wav)
-              await this.store.writeLineCache(task.id, index, key, wav); await this.updateStorage()
+              line.status = 'running'; await publishTaskState(index); signal.throwIfAborted(); await this.store.verifyLock()
+              signal.throwIfAborted()
+              wav = await this.synthesizeLineWav(line, signal); signal.throwIfAborted(); rate = inspectWav(wav).sampleRate
+              await this.store.writeLineCache(task.id, index, key, wav); await this.updateStorage(task.id)
             }
-            buffers[index] = wav; decodedSegments[index] = decoded!
+            sampleRates[index] = rate!
             if (line.status !== 'completed') {
-              line.status = 'completed'; delete line.errorCode; task.completedLines = task.lines.filter(item => item.status === 'completed').length; await publishTaskState(false)
+              line.status = 'completed'; delete line.errorCode; task.completedLines = task.lines.filter(item => item.status === 'completed').length; await publishTaskState(index)
             }
           } catch (error) {
-            if (firstError === null) { firstError = error; failedLine = line }
+            if (firstError === null) { firstError = error; failedLine = line; run.controller.abort(error) }
             if (!run.stop && line.status !== 'completed') {
               const code = error instanceof TtsProviderError ? error.code : 'speech-synthesis-failed'; line.status = 'failed'; line.errorCode = code
             }
@@ -464,32 +502,34 @@ export class HostSpeechStudioService {
           }
         }
       }
-      await Promise.all(Array.from({ length: concurrency }, () => worker())); if (firstError !== null) throw firstError; if (pendingPersist) await publishTaskState(true)
+      await Promise.all(Array.from({ length: concurrency }, () => worker())); if (firstError !== null) throw firstError; if (pendingPersist) await publishTaskState()
       signal.throwIfAborted()
-      const stitched = stitchWavSegments(task.lines.map((line, index) => ({
-        wav: buffers[index]!, decoded: decodedSegments[index]!, pauseAfterMs: line.pauseAfterMs, speed: studioPlaybackRate(line),
-      })))
-      await this.store.writeTaskOutput(task.id, stitched.wav); stagedOutput = true
+      const stitched = await this.store.writeTaskOutput(task.id, task.lines.map((line, index) => ({
+        key: studioLineCacheKey(line), sampleRate: sampleRates[index]!, pauseAfterMs: line.pauseAfterMs, speed: studioPlaybackRate(line),
+      })), signal)
+      stagedOutput = true
       await this.serialize(async () => {
         signal.throwIfAborted(); const now = Date.now()
         const archive: StudioTask = {
-          ...task, status: 'completed', completedLines: task.lines.length, failedLines: 0, durationMs: stitched.durationMs, audioSize: stitched.wav.byteLength, completedAt: now,
+          ...task, status: 'completed', completedLines: task.lines.length, failedLines: 0, durationMs: stitched.durationMs, audioSize: stitched.size, completedAt: now,
           updatedAt: now,
           lines: task.lines.map((line, index) => { const { startMs, endMs, speechDurationMs } = stitched.timeline[index]!; return { ...line, startMs, endMs, durationMs: speechDurationMs } }),
         }
-        await this.commitTask(archive); stagedOutput = false; await this.cleanFiles(() => this.store.clearLineCache(task.id))
+        await this.commitTask(archive); stagedOutput = false; await this.cleanFiles(() => this.store.clearLineCache(task.id), task.id)
       })
     } catch (error) {
       await this.serialize(async () => {
-        if (stagedOutput) await this.cleanFiles(() => this.store.removeTaskOutput(task.id)); const stop = run.stop
+        if (stagedOutput) await this.cleanFiles(() => this.store.removeTaskOutput(task.id), task.id); const stop = run.stop
         const code = error instanceof TtsProviderError ? error.code : failedLine ? 'speech-synthesis-failed' : 'studio-stitch-failed'
         for (const line of task.lines) { if (line.status === 'running') { line.status = stop ? 'pending' : 'failed'; if (stop) delete line.errorCode; else line.errorCode = code } }
         if (failedLine && failedLine.status !== 'completed') { failedLine.status = stop ? 'pending' : 'failed'; if (stop) delete failedLine.errorCode; else failedLine.errorCode = code }
         task.status = stop === 'cancel' ? 'canceled' : stop === 'pause' ? 'paused' : 'failed'; if (stop) delete task.errorCode; else task.errorCode = code
         task.completedLines = task.lines.filter(line => line.status === 'completed').length; task.failedLines = task.lines.filter(line => line.status === 'failed').length
         task.updatedAt = Date.now()
-        try { await this.commitTask(task); if (stop === 'cancel') await this.cleanFiles(() => this.store.deleteTaskFiles(task.id)) } catch {
-          task.status = 'failed'; task.errorCode = 'studio-storage-write-failed'; this.tasks = this.tasks.map(item => item.id === task.id ? task : item); this.emit()
+        try { await this.commitTask(task); if (stop === 'cancel') await this.cleanFiles(() => this.store.deleteTaskFiles(task.id), task.id) } catch (persistenceError) {
+          task.status = 'failed'
+          task.errorCode = persistenceError instanceof TtsProviderError ? persistenceError.code : 'studio-storage-write-failed'
+          this.tasks = this.tasks.map(item => item.id === task.id ? task : item); this.emit(task.id)
           this.warn('Studio could not persist the task result.')
         }
       })

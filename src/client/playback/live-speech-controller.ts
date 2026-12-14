@@ -1,4 +1,4 @@
-import { AbortableSentenceQueue, batchTtsStreamSegments, countTtsSpeechCharacters, DEFAULT_TTS_SEGMENT_CHARACTERS, normalizeVoiceRate, splitCompletedTtsSentences, prepareProviderTtsText, supportsXiaomiAudioTags, splitBreezeTtsSegments } from '../shared.js'
+import { AbortableSentenceQueue, batchTtsStreamSegments, countTtsSpeechCharacters, DEFAULT_TTS_SEGMENT_CHARACTERS, normalizeVoiceRate, splitCompletedTtsSentences, prepareProviderTtsText, supportsXiaomiAudioTags } from '../shared.js'
 import type { LiveSpeechCursor } from '../shared.js'
 import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
@@ -9,34 +9,22 @@ import { DuplexPcmStream } from './duplex-pcm.js'
 import { selectionKey, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
 import type { ResolvedTtsSettings } from '../../types/settings.js'
-import { engineMaxTextLength, externalEngine, externalText, splitExternalText } from '../engine-state.js'
+import { engineMaxTextLength, externalEngine, externalText } from '../engine-state.js'
 import { readingCaptionText } from './reading-captions.js'
 import type { ReadingCaptions } from './reading-captions.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
 import type { PlainChineseSpeechCache } from '../../text/plain-speech.js'
 import { SpeechController } from './speech-controller.js'
 import { Fifo } from '../../utils/fifo.js'
+import { takeStreamChunk, trackPcmProgress } from './stream-progress.js'
 import { splitSelectionSegments } from './playback-helpers.js'
 function isAutoplayBlockedError(error: unknown): boolean {
   return (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'NotAllowedError')
     || (error instanceof Error && (error.name === 'NotAllowedError' || error.message === 'autoplay-blocked'))
 }
-interface DuplexJob { text: string[]; finished: boolean; stream: DuplexPcmStream | null; batch: DuplexRecording; updateCaption?: () => void; audioComplete?: boolean }
+interface DuplexJob { length: number; text: string[]; finished: boolean; stream: DuplexPcmStream | null; batch: DuplexRecording; updateCaption?: () => void; audioComplete?: boolean }
 interface DuplexRecording { text: string[]; pcm: PcmRecording; sessionId: string | null; messageId: string | null; pending: number; finished: boolean; saveReady: boolean }
 interface CompletedStreamPlayback { sessionId: string; messageId: string; audioStarted: boolean; fallback?: (() => void) | undefined }
-export function trackPcmProgress() {
-  const chunks = new Fifo<{ elapsed: () => number; duration: number }>(); let played = 0, total = 0
-  return {
-    addChunk(elapsed: () => number, duration: number): void { chunks.push({ elapsed, duration }); total += duration },
-    elapsed(): number {
-      while (chunks.length > 0) {
-        const chunk = chunks.peek()!, position = chunk.elapsed(); if (position < chunk.duration) return played + position; played += chunk.duration; chunks.shift()
-      }
-      return played
-    },
-    duration: () => total,
-  }
-}
 export class LiveSpeechController extends SpeechController {
   isBusy = (): boolean => this.requestBusy || this.audioBusy || this.status === 'loading' || this.status === 'playing' || this.status === 'paused'
   constructor(private readonly history?: AudioHistory, private readonly captions?: ReadingCaptions) { super() }
@@ -112,7 +100,14 @@ export class LiveSpeechController extends SpeechController {
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
     this.completed = { sessionId, messageId, audioStarted: false, fallback }; this.audioStarted = false; this.messageId = messageId; this.setStatus('loading')
     if (!this.ownsPlayback(revision, generation)) return; if (this.isDuplex()) { this.enqueueDuplex(text); if (this.ownsPlayback(revision, generation)) this.finishDuplexStep(); return }
-    for (const segment of splitSelectionSegments(text, this.selection, this.maxTextLength)) { if (!this.ownsPlayback(revision, generation)) return; this.queue.enqueue(segment) }
+    try {
+      const segments = splitSelectionSegments(text, this.selection, this.maxTextLength)
+      if (!segments.length) throw new Error('text-required')
+      for (const segment of segments) {
+        if (!this.ownsPlayback(revision, generation)) return
+        this.queue.enqueue(segment)
+      }
+    } catch (error) { this.handleStreamError(error) }
   }
   protected finishSegment(final: LiveMessageIdentity): void { if (this.duplexRecording !== null) this.duplexRecording.messageId = final.messageId; this.finishDuplexStep() }
   async dispose(): Promise<void> { this.cancel(); this.handled.clear(); this.manuallyStoppedTurns.clear(); await this.audio.dispose() }
@@ -145,7 +140,10 @@ export class LiveSpeechController extends SpeechController {
     if (!flush && !inCode && remainder.trim().length > 0) {
       const preparedRemainder = this.prepared ? remainder : this.prepareText(remainder); const needed = DEFAULT_TTS_SEGMENT_CHARACTERS - countTtsSpeechCharacters(this.pendingText)
       if (countTtsSpeechCharacters(preparedRemainder) >= needed) {
-        const provisional = takeStreamChunk(remainder, needed, !externalEngine() && (this.selection.provider === 'breeze' || supportsXiaomiAudioTags(this.selection)))
+        const engine = externalEngine()
+        const tags = engine ? engine.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
+          : this.selection.provider === 'breeze' || supportsXiaomiAudioTags(this.selection)
+        const provisional = takeStreamChunk(remainder, needed, tags)
         if (provisional.length > 0) { this.stageSentences([provisional], false); if (!this.ownsPlayback(revision, generation)) return; this.consumed += provisional.length }
       }
     }
@@ -166,8 +164,9 @@ export class LiveSpeechController extends SpeechController {
     if (batch.requests.length > 0 && this.active !== null) this.handled.add(this.cursorKey(this.active))
     for (const request of batch.requests) {
       if (!this.ownsPlayback(revision, generation)) return
-      const segments = externalEngine() ? splitExternalText(request, this.maxTextLength, undefined, true)
-        : this.selection.provider === 'breeze' ? splitBreezeTtsSegments(request, undefined, true) : [request]
+      let segments: string[]
+      try { segments = splitSelectionSegments(request, this.selection, this.maxTextLength, true) }
+      catch (error) { this.handleStreamError(error); return }
       for (const segment of segments) { if (!this.ownsPlayback(revision, generation)) return; this.queue.enqueue(segment) }
     }
   }
@@ -198,13 +197,13 @@ export class LiveSpeechController extends SpeechController {
     let complete = false, firstChunk = true
     try {
       await streamPcmAudio(sentence, signal, async pcm => {
-        if (!this.isCurrentStream(generation, signal)) return; recording.append(pcm)
+        if (!this.isCurrentStream(generation, signal)) return; recording.appendBytes(pcm)
         const onStart = firstChunk && progress ? () => this.startCaption(() => {
           if (this.isCurrentStream(generation, signal)) this.captions?.show(this, sessionId, caption, {
             analyser: () => this.audio.getAnalyser(), rate: captionRate, elapsed: progress.elapsed, duration: () => complete ? progress.duration() : Number.NaN,
           })
         }) : undefined
-        firstChunk = false; await this.audio.enqueue(pcm, onStart, progress?.addChunk)
+        firstChunk = false; await this.audio.enqueueBytes(pcm, onStart, progress?.addChunk)
       }, this.selection)
       complete = true
       if (this.isCurrentStream(generation, signal)) recording.save(this.history, {
@@ -229,8 +228,23 @@ export class LiveSpeechController extends SpeechController {
       sessionId: this.sessionId, messageId: this.active === null ? this.messageId : null, text: [], pcm: new PcmRecording(), pending: 0, finished: false, saveReady: false,
     }
     try {
-      if (this.duplexStep === null) { this.duplexStep = { text: [], finished: false, stream: null, batch }; batch.pending += 1; this.duplexJobs.push(this.duplexStep) }
-      this.duplexStep.text.push(text); batch.text.push(text); this.duplexStep.stream?.append(text); this.duplexStep.updateCaption?.()
+      for (const part of splitSelectionSegments(text, this.selection, this.maxTextLength, true)) {
+        if (this.duplexStep && this.duplexStep.length + part.length > this.maxTextLength) {
+          this.duplexStep.finished = true
+          void this.duplexStep.stream?.finish().catch(() => {})
+          this.duplexStep = null
+        }
+        if (!this.duplexStep) {
+          this.duplexStep = { length: 0, text: [], finished: false, stream: null, batch }
+          batch.pending += 1
+          this.duplexJobs.push(this.duplexStep)
+        }
+        this.duplexStep.text.push(part)
+        this.duplexStep.length += part.length
+        batch.text.push(part)
+        this.duplexStep.stream?.append(part)
+        this.duplexStep.updateCaption?.()
+      }
     } catch (error) { this.handleStreamError(error); return }
     if (!this.duplexRunning && this.duplexJobs.length) void this.runDuplexJobs()
   }
@@ -281,22 +295,3 @@ export class LiveSpeechController extends SpeechController {
   }
   protected reportStatus(): void { if (this.sessionId !== null && this.messageId !== null) this.onStateChange?.(this.sessionId, this.messageId, this.status, this.playbackError) }
 }
-function takeStreamChunk(value: string, target: number, preserveTags = false): string {
-  let tagEnd: string | null = null, speechCharacters = 0, end = 0, previous = ''
-  for (const character of value) {
-    end += character.length; if (/^[\p{L}\p{N}]$/u.test(character)) speechCharacters += 1; const nextPoint = value.codePointAt(end)
-    const next = nextPoint === undefined ? '' : String.fromCodePoint(nextPoint)
-    if (preserveTags) {
-      if (tagEnd === null && (character === '[' || character === '(' || character === '（')) tagEnd = character === '[' ? ']' : character === '（' ? '）' : ')'
-      else if (character === tagEnd) tagEnd = null
-    }
-    if (tagEnd === null && speechCharacters >= target && !/\p{M}/u.test(next)) {
-      const inWord = isStreamWordCharacter(character) && (next.length === 0 || isStreamWordCharacter(next)); const beforeDecimal = /\p{N}/u.test(character) && /[.,]/u.test(next)
-      const inDecimal = /[.,]/u.test(character) && /\p{N}/u.test(previous) && (next.length === 0 || /\p{N}/u.test(next))
-      if (!inWord && !beforeDecimal && !inDecimal) return value.slice(0, end)
-    }
-    previous = character
-  }
-  return ''
-}
-function isStreamWordCharacter(value: string): boolean { return /[\p{L}\p{N}\p{M}_'’\-]/u.test(value) && !/\p{Script=Han}/u.test(value) }

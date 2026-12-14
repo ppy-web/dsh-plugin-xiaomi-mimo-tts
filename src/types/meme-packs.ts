@@ -2,6 +2,10 @@ export const MEME_MOODS = ['happy', 'angry', 'sad', 'shy', 'confused', 'daily'] 
 export type MemeMood = typeof MEME_MOODS[number]
 
 export const DEFAULT_RECOMMENDED_MEME_PACK_ID = 'whale-girl-emoji'
+export const SUPPORTED_DSH_MEME_CONTRACT_VERSION = 1
+export const DSH_MEME_REPO_URL = 'https://github.com/yyh-001/dsh-meme'
+export const DSH_MEME_PACKS_REPO_URL = 'https://github.com/yyh-001/dsh-meme-packs'
+export const DSH_MEME_PACKS_LICENSES_URL = 'https://github.com/yyh-001/dsh-meme-packs/blob/main/LICENSES.md'
 
 export interface MemePackCatalogEntry {
   id: string
@@ -9,10 +13,13 @@ export interface MemePackCatalogEntry {
   version: string
   description: string
   count: number
+  bytes?: number
   maintainer: string
   license: string
   archiveUrl: string
   sha256: string
+  homepage?: string
+  source?: string
   preview?: string
   keywords?: readonly string[]
 }
@@ -25,6 +32,8 @@ export interface InstalledMemePack {
   count: number
   maintainer: string
   license: string
+  homepage?: string
+  sourceUrl?: string
   installedAt: number
   source: 'local' | 'shared'
   sha256?: string
@@ -46,6 +55,7 @@ export interface MemePacksSnapshot {
   managedByExternal: boolean
   externalPackCount: number
   recommendedId: string
+  maxZipBytes: number
   installed: InstalledMemePack | null
   sharedPacks: readonly InstalledMemePack[]
   availableUpdate: MemePackAvailableUpdate | null

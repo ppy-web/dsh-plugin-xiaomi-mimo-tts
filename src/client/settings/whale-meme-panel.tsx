@@ -1,16 +1,45 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { DEFAULT_RECOMMENDED_MEME_PACK_ID, type MemePackCatalogEntry, type MemePacksSnapshot } from '../../types/meme-packs.js'
+import {
+  DEFAULT_RECOMMENDED_MEME_PACK_ID,
+  DSH_MEME_PACKS_LICENSES_URL,
+  DSH_MEME_PACKS_REPO_URL,
+  DSH_MEME_REPO_URL,
+  type MemePackCatalogEntry,
+  type MemePacksSnapshot,
+} from '../../types/meme-packs.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { loadMemePacks, MemePackRequestError, runMemePackAction } from './qqbot-meme-packs.js'
 
-const RECOMMENDED_FALLBACK: Pick<MemePackCatalogEntry, 'id' | 'name' | 'count' | 'maintainer' | 'license' | 'description'> = {
+const RECOMMENDED_FALLBACK: Pick<MemePackCatalogEntry, 'id' | 'name' | 'count' | 'bytes' | 'maintainer' | 'license' | 'description' | 'homepage' | 'source'> = {
   id: DEFAULT_RECOMMENDED_MEME_PACK_ID,
   name: '鲸鱼娘表情包',
   count: 91,
+  bytes: 3_582_345,
   maintainer: 'Luocheng114',
   license: 'noncommercial-fan',
   description: '',
+  homepage: 'https://fisharchive.pages.dev/',
+}
+
+function isSafeHttpUrl(url?: string): url is string {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
+function renderPackLinks(homepage: string | undefined, sourceUrl: string | undefined, t: Translate): ReactElement | null {
+  const safeHomepage = isSafeHttpUrl(homepage) ? homepage : undefined
+  const safeSource = isSafeHttpUrl(sourceUrl) && sourceUrl !== safeHomepage ? sourceUrl : undefined
+  if (!safeHomepage && !safeSource) return null
+  return <>
+    {safeHomepage ? <> · <a className="xmimo-qq-meme-link" href={safeHomepage} target="_blank" rel="noopener noreferrer">{t('whale.memeHomepage')} ↗</a></> : null}
+    {safeSource ? <> · <a className="xmimo-qq-meme-link" href={safeSource} target="_blank" rel="noopener noreferrer">{t('whale.memeSource')} ↗</a></> : null}
+  </>
 }
 
 function formatBytes(bytes: number): string {
@@ -184,7 +213,10 @@ export function WhaleMemePanel({ t, enabled }: { t: Translate; enabled: boolean 
     </div> : snapshot.installed ? <div className="xmimo-qq-meme-row">
       <div className="xmimo-qq-meme-info">
         <strong>{snapshot.installed.name} <span className="xmimo-qq-meme-meta">v{snapshot.installed.version} · {fill(t('whale.memeCount'), { count: snapshot.installed.count })}</span></strong>
-        <small>{[snapshot.installed.maintainer, snapshot.installed.license].filter(Boolean).join(' · ') || snapshot.installed.id}</small>
+        <small>
+          {[snapshot.installed.maintainer, snapshot.installed.license].filter(Boolean).join(' · ') || snapshot.installed.id}
+          {renderPackLinks(snapshot.installed.homepage, snapshot.installed.sourceUrl, t)}
+        </small>
         {snapshot.availableUpdate ? <p className="xmimo-qq-meme-update" role="status">
           {fill(t('whale.memeUpdateReady'), { version: snapshot.availableUpdate.version, count: snapshot.availableUpdate.count })}
         </p> : checkNotice === 'upToDate' ? <p className="xmimo-qq-meme-meta" role="status">{t('whale.memeUpToDate')}</p> : null}
@@ -199,11 +231,14 @@ export function WhaleMemePanel({ t, enabled }: { t: Translate; enabled: boolean 
     </div> : <div className="xmimo-qq-meme-row">
       <div className="xmimo-qq-meme-info">
         <strong>{t('whale.memeNotInstalled')}</strong>
-        <small>{fill(t('whale.memeRecommended'), {
-          name: recommended.name,
-          count: recommended.count,
-          meta: [recommended.maintainer, recommended.license].filter(Boolean).join(' · '),
-        })}</small>
+        <small>
+          {fill(t('whale.memeRecommended'), {
+            name: recommended.name,
+            count: recommended.count,
+            meta: [recommended.maintainer, recommended.license].filter(Boolean).join(' · '),
+          })}
+          {renderPackLinks(recommended.homepage, recommended.source, t)}
+        </small>
         {snapshot.sharedPacks.length > 0 ? <small>{fill(t('whale.memeSharedNotice'), { count: snapshot.sharedPacks.length })}</small>
           : enabled ? <small>{t('whale.memeDownloadHint')}</small> : null}
       </div>
@@ -233,21 +268,39 @@ export function WhaleMemePanel({ t, enabled }: { t: Translate; enabled: boolean 
           {filteredCatalog.map(pack => {
             const isCurrent = snapshot.installed?.id === pack.id && snapshot.installed.version === pack.version
             const isRecommended = pack.id === snapshot.recommendedId
-            return <li key={pack.id} className="xmimo-qq-meme-item">
+            const isOversized = typeof pack.bytes === 'number' && snapshot.maxZipBytes > 0 && pack.bytes > snapshot.maxZipBytes
+            return <li key={pack.id} className="xmimo-qq-meme-item" data-oversized={isOversized ? 'true' : undefined}>
               <div className="xmimo-qq-meme-item-body">
                 <strong>{pack.name}{isRecommended ? ` · ${t('whale.memeRecommendedBadge')}` : ''}</strong>
-                <small>v{pack.version} · {fill(t('whale.memeCount'), { count: pack.count })}{pack.maintainer ? ` · ${pack.maintainer}` : ''}{pack.license ? ` · ${pack.license}` : ''}</small>
+                <small>
+                  v{pack.version} · {fill(t('whale.memeCount'), { count: pack.count })}
+                  {typeof pack.bytes === 'number' && pack.bytes > 0 ? ` · ${formatBytes(pack.bytes)}` : ''}
+                  {pack.maintainer ? ` · ${pack.maintainer}` : ''}
+                  {pack.license ? ` · ${pack.license}` : ''}
+                  {renderPackLinks(pack.homepage, pack.source, t)}
+                </small>
                 {pack.description ? <p>{pack.description}</p> : null}
+                {isOversized ? <small className="xmimo-qq-meme-oversized-hint">
+                  {fill(t('whale.memeOversizedHint'), { limit: formatBytes(snapshot.maxZipBytes) })}
+                  <a className="xmimo-qq-meme-link" href={DSH_MEME_REPO_URL} target="_blank" rel="noopener noreferrer">dsh-meme ↗</a>
+                  {t('whale.memeOversizedHintSuffix')}
+                </small> : null}
               </div>
-              <Button type="button" variant={isCurrent ? 'outline' : 'primary'} size="sm" disabled={busy || installing || isCurrent}
+              <Button type="button" variant={isCurrent || isOversized ? 'outline' : 'primary'} size="sm" disabled={busy || installing || isCurrent || isOversized}
                 onClick={() => { setPickerOpen(false); void runAction({ action: 'install', packId: pack.id }) }}>
-                {isCurrent ? t('whale.memeInstalledBadge') : t('whale.memeUsePack')}
+                {isCurrent ? t('whale.memeInstalledBadge') : isOversized ? t('whale.memeOversizedBadge') : t('whale.memeUsePack')}
               </Button>
             </li>
           })}
         </ul>}
     </div> : null}
 
-    <small className="xmimo-qq-meme-attribution">{t('whale.memeAttribution')}</small>
+    <small className="xmimo-qq-meme-attribution">
+      {t('whale.memeAttributionPrefix')}
+      <a className="xmimo-qq-meme-link" href={DSH_MEME_PACKS_REPO_URL} target="_blank" rel="noopener noreferrer">dsh-meme-packs ↗</a>
+      {t('whale.memeAttributionSuffix')}
+      {' · '}
+      <a className="xmimo-qq-meme-link" href={DSH_MEME_PACKS_LICENSES_URL} target="_blank" rel="noopener noreferrer">{t('whale.memeLicenses')} ↗</a>
+    </small>
   </div>
 }

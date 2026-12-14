@@ -4,7 +4,7 @@ import { hostRoute } from './client/host-route.js'
 import { SseRecordBuffer } from './utils/sse-records.js'
 import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
-export type PcmChunkConsumer = (pcmBase64: string) => void | Promise<void>
+export type PcmChunkConsumer = (pcm: Uint8Array) => void | Promise<void>
 const MAX_SSE_BUFFER_CHARS = 8 * 1024 * 1024
 const PCM_BATCH_TARGET_BYTES = 4800
 const PCM_READ_PENDING = Symbol('pcm-read-pending')
@@ -17,10 +17,6 @@ function concatBytes(parts: Uint8Array[], total: number): Uint8Array {
 function cancelBody(body: { cancel(reason?: unknown): Promise<unknown> } | null | undefined): void {
   if (!body) return; try { void body.cancel().catch(() => {}) } catch { /* Ignore synchronous cancellation errors. */ }
 }
-function bytesToBase64(bytes: Uint8Array): string {
-  if (typeof Buffer !== 'undefined') return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64'); let binary = ''; const chunk = 0x8000
-  for (let i = 0; i < bytes.byteLength; i += chunk) { binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.byteLength))) } return btoa(binary)
-}
 export async function drainPcmResponse(
   response: Response,
   signal: AbortSignal,
@@ -29,7 +25,10 @@ export async function drainPcmResponse(
 ): Promise<boolean> {
   if (response.body === null) throw new Error('stream-response-empty'); const reader = response.body.getReader()
   const isBinary = response.headers?.get?.('content-type')?.toLowerCase().startsWith('application/octet-stream') === true; let receivedPcm = false; let completed = false
-  if (isBinary) {
+  if (signal.aborted) { cancelBody(reader); reader.releaseLock(); return false }
+  const abort = (): void => cancelBody(reader)
+  signal.addEventListener('abort', abort, { once: true })
+  try {
     let parts: Uint8Array[] = []
     let buffered = 0
     const flush = async (): Promise<void> => {
@@ -38,10 +37,10 @@ export async function drainPcmResponse(
       const aligned = merged.byteLength - (merged.byteLength & 1)
       parts = aligned < merged.byteLength ? [merged.slice(aligned)] : []
       buffered = parts.length
-      await consume(bytesToBase64(merged.subarray(0, aligned)))
+      await consume(merged.subarray(0, aligned))
       receivedPcm = true
     }
-    try {
+    if (isBinary) {
       let next: ReturnType<typeof reader.read> | undefined
       while (shouldContinue()) {
         const { done, value } = await (next ?? reader.read())
@@ -59,25 +58,44 @@ export async function drainPcmResponse(
         if (shouldContinue()) await flush()
       }
       if (shouldContinue()) await flush()
-    } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
-    return receivedPcm
-  }
-  const decoder = new TextDecoder(); const records = new SseRecordBuffer()
-  const consumeEvents = async (events: string[]): Promise<void> => {
-    for (const event of events) { if (!shouldContinue()) return; const pcm = pcmDeltaFromSse(event); if (pcm === null) continue; await consume(pcm); receivedPcm = true }
-  }
-  try {
+      return receivedPcm
+    }
+
+    const decoder = new TextDecoder()
+    const records = new SseRecordBuffer()
+    let done = false
+    const consumeEvents = async (events: string[]): Promise<void> => {
+      for (const event of events) {
+        if (!shouldContinue()) return
+        if (done) throw new Error('stream-after-done')
+        if (event === '[DONE]') { done = true; continue }
+        const pcm = pcmDeltaFromSse(event)
+        if (pcm === null) continue
+        const bytes = Uint8Array.from(atob(pcm), char => char.charCodeAt(0))
+        parts.push(bytes)
+        buffered += bytes.byteLength
+        await flush()
+      }
+    }
     while (shouldContinue()) {
-      const result = await reader.read(); if (result.done) { completed = true; break } if (!shouldContinue()) break; const chunk = decoder.decode(result.value, { stream: true })
-      if (records.pendingLength + chunk.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit'); await consumeEvents(records.append(chunk))
+      const result = await reader.read()
+      if (result.done) { completed = true; break }
+      if (!shouldContinue()) break
+      const chunk = decoder.decode(result.value, { stream: true })
+      if (records.pendingLength + chunk.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit')
+      await consumeEvents(records.append(chunk))
     }
-    const trailing = decoder.decode()
     if (shouldContinue()) {
-      if (records.pendingLength + trailing.length > MAX_SSE_BUFFER_CHARS) throw new Error('stream-buffer-limit'); await consumeEvents(records.append(trailing))
+      await consumeEvents(records.append(decoder.decode()))
       await consumeEvents(records.finish())
+      if (shouldContinue() && (!done || buffered)) throw new Error('stream-incomplete')
     }
-  } finally { if (!completed) cancelBody(reader); reader.releaseLock() }
-  return receivedPcm
+    return receivedPcm
+  } finally {
+    signal.removeEventListener('abort', abort)
+    if (!completed) cancelBody(reader)
+    reader.releaseLock()
+  }
 }
 export async function streamPcmAudio(text: string, signal: AbortSignal, consume: PcmChunkConsumer, selection?: TtsSelection): Promise<void> {
   if (signal.aborted) return

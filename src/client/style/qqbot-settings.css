@@ -106,3 +106,8 @@ label.xmimo-qq-transfer-row { cursor: pointer; }
 .xmimo-qq-meme-item-body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
 .xmimo-qq-meme-item-body small { color: var(--xmimo-ui-text-muted); font-size: 12px; }
 .xmimo-qq-meme-item-body p { color: var(--xmimo-ui-text-muted); font-size: 12px; }
+.xmimo-qq-meme-item[data-oversized="true"] { opacity: .78; }
+.xmimo-qq-meme-oversized-hint { color: var(--dsw-alias-state-warning-primary, #9a640c); font-size: 12px; }
+.xmimo-qq-meme-link { color: var(--xmimo-ui-brand); text-decoration: none; white-space: nowrap; }
+.xmimo-qq-meme-link:hover { text-decoration: underline; }
+.xmimo-qq-meme-link:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; border-radius: 3px; }

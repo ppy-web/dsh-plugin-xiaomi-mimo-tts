@@ -1,6 +1,6 @@
 const errorBrand = Symbol.for('dsh-xiaomi-tts.provider-error')
 export class TtsProviderError extends Error {
-  private readonly [errorBrand] = true
+  readonly [errorBrand] = true
   static [Symbol.hasInstance](value: unknown): boolean { return value instanceof Error && (value as unknown as Record<symbol, unknown>)[errorBrand] === true }
   constructor(readonly code: string, message = code, readonly status = 502, readonly upstreamCode?: string, readonly requestId?: string) { super(message) }
 }

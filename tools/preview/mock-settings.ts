@@ -143,18 +143,20 @@ function previewPcm(): ArrayBuffer {
 
 function previewAudioResponse(stream: boolean): Response {
   const samples = previewPcm()
-  const pcm = btoa(Array.from(new Uint8Array(samples), (byte) => String.fromCharCode(byte)).join(''))
   if (stream) {
+    const pcm = btoa(Array.from(new Uint8Array(samples), (byte) => String.fromCharCode(byte)).join(''))
     return new Response(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: pcm } } }] })}\n\ndata: [DONE]\n\n`, {
       headers: { 'content-type': 'text/event-stream' },
     })
   }
   const recording = new PcmRecording()
-  recording.append(pcm)
+  recording.appendBytes(new Uint8Array(samples))
   return new Response(recording.toWav(), { headers: { 'content-type': 'audio/wav' } })
 }
 
 /** Keep the preview shell local: host mutations and MiMo requests are simulated. */
+const PREVIEW_MEME_MAX_ZIP_BYTES = 200 * 1024 * 1024
+
 const PREVIEW_MEME_CATALOG: readonly MemePackCatalogEntry[] = [
   {
     id: DEFAULT_RECOMMENDED_MEME_PACK_ID,
@@ -162,10 +164,12 @@ const PREVIEW_MEME_CATALOG: readonly MemePackCatalogEntry[] = [
     version: '1.0.1',
     description: '91 张鲸鱼娘日常与情绪表情包',
     count: 91,
+    bytes: 3_582_345,
     maintainer: 'Luocheng114',
     license: 'noncommercial-fan',
     archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/whale-girl-emoji-v1.0.1/whale-girl-emoji-v1.0.1.zip',
     sha256: '0'.repeat(64),
+    homepage: 'https://fisharchive.pages.dev/',
     keywords: ['鲸鱼娘', 'DeepSeek'],
   },
   {
@@ -174,10 +178,12 @@ const PREVIEW_MEME_CATALOG: readonly MemePackCatalogEntry[] = [
     version: '1.0.1',
     description: '64 张猫鲸风格梗图，CC0 协议',
     count: 64,
+    bytes: 10_678_897,
     maintainer: '1cyberlangke1',
     license: 'CC0-1.0',
     archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/deepseek-maojing-v1.0.1/deepseek-maojing-v1.0.1.zip',
     sha256: '1'.repeat(64),
+    homepage: 'https://xn--pssy23gqgbz2d718b.com/topics/maojing.html',
     keywords: ['猫鲸', 'CC0'],
   },
   {
@@ -186,11 +192,28 @@ const PREVIEW_MEME_CATALOG: readonly MemePackCatalogEntry[] = [
     version: '1.3.1',
     description: '24 张 DeepSeek 鲸鱼娘 Q 版日常表情',
     count: 24,
+    bytes: 950_263,
     maintainer: 'yyh-001',
     license: 'personal',
     archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/dafeiyu-001-v1.3.1/dafeiyu-001-v1.3.1.zip',
     sha256: '2'.repeat(64),
+    homepage: 'https://github.com/yyh-001/dsh-meme',
     keywords: ['大肥鱼', 'chibi'],
+  },
+  {
+    id: 'dafeiyu-2-emotes',
+    name: '大肥鱼2.0 动态表情包',
+    version: '1.0.0',
+    description: '239 张高帧率动态表情包',
+    count: 239,
+    bytes: 170_707_186,
+    maintainer: 'yyh-001',
+    license: 'noncommercial-fan',
+    archiveUrl: 'https://github.com/yyh-001/dsh-meme-packs/releases/download/dafeiyu-2-emotes-v1.0.0/dafeiyu-2-emotes-v1.0.0.zip',
+    sha256: '3'.repeat(64),
+    homepage: 'https://emotelab.app/',
+    source: 'https://steamcommunity.com/sharedfiles/filedetails/?id=3811197171',
+    keywords: ['大肥鱼', '动态'],
   },
 ]
 
@@ -202,6 +225,7 @@ function createPreviewMemeState(): { handle: (method: string, bodyText?: string)
     managedByExternal: mode === 'external',
     externalPackCount: mode === 'external' ? 3 : 0,
     recommendedId: DEFAULT_RECOMMENDED_MEME_PACK_ID,
+    maxZipBytes: PREVIEW_MEME_MAX_ZIP_BYTES,
     installed: mode === 'installed' || mode === 'update' ? {
       id: recommended.id,
       name: recommended.name,
@@ -210,6 +234,8 @@ function createPreviewMemeState(): { handle: (method: string, bodyText?: string)
       count: mode === 'update' ? 85 : recommended.count,
       maintainer: recommended.maintainer,
       license: recommended.license,
+      ...(recommended.homepage ? { homepage: recommended.homepage } : {}),
+      ...(recommended.source ? { sourceUrl: recommended.source } : {}),
       installedAt: Date.now() - 60_000,
       source: 'local',
     } : null,
@@ -275,7 +301,10 @@ function createPreviewMemeState(): { handle: (method: string, bodyText?: string)
               ...state,
               installed: {
                 id: target.id, name: target.name, version: target.version, description: target.description,
-                count: target.count, maintainer: target.maintainer, license: target.license, installedAt: Date.now(), source: 'local',
+                count: target.count, maintainer: target.maintainer, license: target.license,
+                ...(target.homepage ? { homepage: target.homepage } : {}),
+                ...(target.source ? { sourceUrl: target.source } : {}),
+                installedAt: Date.now(), source: 'local',
               },
               availableUpdate: null,
               job: { status: 'idle' },

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiKey2Line, RiSearchLine, RiVolumeUpLine } from '../icons.js'
@@ -12,25 +12,18 @@ import { VoiceAvatar } from '../settings/controls/voice-avatar.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
 import type { VoiceReadingSelectOption } from '../settings/voice-reading-select.js'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
-import { readVoiceIdHistory, readVoiceIdNames, rememberVoiceId, subscribeVoiceIds, voiceIdRevision, writeVoiceIdHistory } from '../settings/voice-id-history.js'
+import { readVoiceIdHistory, rememberVoiceId, writeVoiceIdHistory } from '../settings/voice-id-history.js'
+import { useStudioVoices } from './use-studio-voices.js'
 import { studioClient, studioErrorMessage } from './studio-client-store.js'
 import {
   CUSTOM_VOICE_DESIGN_OPTION,
-  buildBreezeCustomVoiceChoices,
-  buildBreezePresetChoices,
-  buildDoubaoClonedVoiceChoices,
-  buildDoubaoStandardCustomVoiceChoices,
-  buildDoubaoStandardPresetChoices,
-  buildFishCustomVoiceChoices,
-  buildFishPresetChoices,
-  buildXiaomiVoiceDesignChoices,
   findVoiceDesignPresetByPrompt,
   isBuiltinBreezeVoice,
   isBuiltinDoubaoVoice,
   isBuiltinFishVoice,
   resolveStudioRoleVoiceLabel,
 } from './studio-voice-options.js'
-import type { StudioRoleSettingsSlice, StudioVoiceChoice, StudioVoiceIdLibrary } from './studio-voice-options.js'
+import type { StudioRoleSettingsSlice, StudioVoiceChoice } from './studio-voice-options.js'
 import { studioWorkspaceStore, useStudioWorkspaceState, type StudioRoleDraft } from './studio-workspace-store.js'
 import { resolveStudioProviderAvailability, resolveStudioRoleAvailability } from './use-studio-provider-statuses.js'
 import type { StudioProviderKeyMap } from './use-studio-provider-statuses.js'
@@ -62,11 +55,11 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
   const [customVoiceMode, setCustomVoiceMode] = useState(false); const [saving, setSaving] = useState(false); const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [providerFilter, setProviderFilter] = useState(''); const [query, setQuery] = useState(''); const [changingRoleIds, setChangingRoleIds] = useState(() => new Set<string>())
   const [error, setError] = useState<string | null>(null); const voiceDesignTextareaRef = useRef<HTMLTextAreaElement | null>(null); const customDesignPromptRef = useRef<string>('')
-  const lastPresetVoiceRef = useRef<string>(''); const voiceIdRev = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
-  const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(() => ({
-    cloned: { history: readVoiceIdHistory('cloned'), names: readVoiceIdNames('cloned') }, standard: { history: readVoiceIdHistory('standard'), names: readVoiceIdNames('standard') },
-    fish: { history: readVoiceIdHistory('fish'), names: readVoiceIdNames('fish') }, breeze: { history: readVoiceIdHistory('breeze'), names: readVoiceIdNames('breeze') },
-  }), [voiceIdRev])
+  const lastPresetVoiceRef = useRef<string>('')
+  const {
+    voiceIdLibrary, voiceDesignChoices, doubaoClonedChoices, doubaoStandardPresetChoices, doubaoStandardCustomChoices,
+    breezePresetChoices, breezeCustomChoices, fishPresetChoices, fishCustomChoices,
+  } = useStudioVoices(settings, roles)
   const roleCards = useMemo(() => roles.map(role => ({ role, providerName: providerLabel(role.provider, external), voiceLabel: resolveStudioRoleVoiceLabel(role, voiceIdLibrary) })), [roles, external, voiceIdLibrary])
   const allProviders = { id: '', label: t('studio.roles.allProviders') }; const providerNames = new Map(roleCards.map(({ role, providerName }) => [role.provider, providerName]))
   const filterOptions = [allProviders, ...Array.from(providerNames, ([id, label]) => ({ id, label }))]
@@ -77,14 +70,6 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
     const text = [role.name, providerName, role.provider, voiceLabel, role.voice, role.model, role.speechInstruction] .join('\n').normalize('NFKC').toLowerCase()
     return terms.every(term => text.includes(term))
   })
-  const voiceDesignChoices = useMemo(() => buildXiaomiVoiceDesignChoices(), [])
-  const doubaoClonedChoices = useMemo( () => buildDoubaoClonedVoiceChoices(voiceIdLibrary, settings, roles), [voiceIdLibrary, settings, roles])
-  const doubaoStandardPresetChoices = useMemo( () => buildDoubaoStandardPresetChoices(voiceIdLibrary), [voiceIdLibrary])
-  const doubaoStandardCustomChoices = useMemo( () => buildDoubaoStandardCustomVoiceChoices(voiceIdLibrary, settings, roles), [voiceIdLibrary, settings, roles])
-  const breezePresetChoices = useMemo( () => buildBreezePresetChoices(voiceIdLibrary), [voiceIdLibrary])
-  const breezeCustomChoices = useMemo( () => buildBreezeCustomVoiceChoices(voiceIdLibrary, settings, roles), [voiceIdLibrary, settings, roles])
-  const fishPresetChoices = useMemo( () => buildFishPresetChoices(voiceIdLibrary), [voiceIdLibrary])
-  const fishCustomChoices = useMemo( () => buildFishCustomVoiceChoices(voiceIdLibrary, settings, roles), [voiceIdLibrary, settings, roles])
   const voiceDesign = editing?.provider === 'xiaomi' && editing.model === 'mimo-v2.5-tts-voicedesign'
   const externalModels = editing?.provider === external?.provider ? external?.models : undefined; const externalVoices = externalModels?.find(model => model.id === editing?.model)?.voices
   const externalModel = externalModels?.find(model => model.id === editing?.model)

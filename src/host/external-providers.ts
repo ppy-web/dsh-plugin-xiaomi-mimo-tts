@@ -24,7 +24,9 @@ function snapshot(provider: ExternalSpeechProvider): ExternalSpeechProviderSnaps
     name: value.name.trim(), ready: value.ready, formats: [...new Set(value.formats)], maxTextLength: value.maxTextLength,
     ...(code(value.unavailableReason) ? { unavailableReason: code(value.unavailableReason)! } : {}),
     ...(typeof value.modelName === 'string' ? { modelName: value.modelName.slice(0, 120) } : {}), ...(typeof value.voiceName === 'string' ? { voiceName: value.voiceName.slice(0, 120) } : {}),
-    ...catalog, configurable: typeof provider.configure === 'function',
+    ...catalog,
+    ...(catalog.models && typeof provider.streamPcm !== 'function' ? { models: catalog.models.map(model => ({ ...model, streaming: false })) } : {}),
+    configurable: typeof provider.configure === 'function',
     configurationSwitchable: typeof provider.selectConfiguration === 'function' && !!catalog.configurations?.length,
   }
 }
@@ -32,6 +34,14 @@ function snapshot(provider: ExternalSpeechProvider): ExternalSpeechProviderSnaps
 export interface PreparedExternalSpeech {
   state: ExternalSpeechEngineState
   options: Partial<ExternalSpeechSelection>
+}
+
+export function externalSpeechText(request: SpeechRequest, { state, options }: PreparedExternalSpeech): string {
+  if (typeof request.text !== 'string') throw new TtsProviderError('text-required', undefined, 400)
+  const model = state.models?.find(model => model.id === (options.model ?? state.selection?.model))
+  const text = prepareExternalTtsText(request.text, model?.audioTags?.map(tag => tag.value)); if (!text.trim()) throw new TtsProviderError('text-required', undefined, 400)
+  if (text.length > state.maxTextLength) throw new TtsProviderError('text-too-long', undefined, 413)
+  return text
 }
 
 export type ExternalSpeechAction<T> = (provider: ExternalSpeechProvider, text: string, signal: AbortSignal, prepared: PreparedExternalSpeech) => Promise<T>
@@ -104,12 +114,10 @@ export class ExternalProviders {
   }
   async run<T>(request: SpeechRequest, settings: ResolvedTtsSettings, action: ExternalSpeechAction<T>, prepared = this.prepare(request, settings)): Promise<T> {
     const entry = this.active
-    const { state, options } = prepared
+    const { state } = prepared
     if (!this.enabled || !entry || entry.provider.id !== state.provider || this.revision !== state.revision) throw new TtsProviderError('speech-engine-changed', undefined, 409)
-    if (typeof request.text !== 'string') throw new TtsProviderError('text-required', undefined, 400)
-    const model = state.models?.find(model => model.id === (options.model ?? state.selection?.model))
-    const text = prepareExternalTtsText(request.text, model?.audioTags?.map(tag => tag.value)); if (!text.trim()) throw new TtsProviderError('text-required', undefined, 400)
-    if (text.length > state.maxTextLength) throw new TtsProviderError('text-too-long', undefined, 413); const controller = new AbortController()
+    const text = externalSpeechText(request, prepared)
+    const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, ...(request.signal ? [request.signal] : [])]); if (signal.aborted) throw new TtsProviderError('tts-canceled', undefined, 499)
     this.jobs.add(controller); const timer = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', undefined, 504)), settings.requestTimeoutMs)
     try {

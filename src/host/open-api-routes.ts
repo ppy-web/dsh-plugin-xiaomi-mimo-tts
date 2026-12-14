@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { open, readFile } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
@@ -139,7 +139,7 @@ export function registerOpenApiRoutes(ctx: Context, currentToken: () => string, 
         else if (action === 'delete-task') { const taskId = str(input, 'taskId'); await studio.deleteTask(taskId); json(res, 200, { deleted: taskId }) } else if (action === 'export-task-audio') {
           const audio = await studio.getTaskAudioFile(str(input, 'taskId'))
           const artifact = await writeSpeechArtifact({
-            data: await readFile(audio.path), text: audio.task.title, provider: 'xiaomi', format: 'wav', contentType: 'audio/wav',
+            source: audio.path, format: 'wav', contentType: 'audio/wav',
             ...(audio.task.durationMs === undefined ? {} : { durationMs: audio.task.durationMs }),
           })
           json(res, 201, await downloads.publish(artifact))

@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
-import { writeAtomicFile, writeAtomicJson } from './atomic-json.js'
+import { renameWithRetry, writeAtomicFile, writeAtomicJson } from './atomic-json.js'
 import { releaseFileLock, releaseOwnedFileLock, staleFileLockOwner } from './file-lock.js'
+import { renderStudioAudio, type RenderResult } from './studio-render.js'
 import { TtsProviderError } from './provider-error.js'
 import { STUDIO_MAX_STORAGE_BYTES, createBuiltinStudioRoles } from '../types/studio.js'
 import type { StudioRole, StudioScript, StudioTask, StudioTaskLine } from '../types/studio.js'
@@ -17,9 +18,12 @@ interface PersistedStudioManifest extends Omit<StudioRecords, 'directorRequests'
 function notFound(error: unknown): boolean { return (error as NodeJS.ErrnoException).code === 'ENOENT' }
 async function fileSize(filename: string): Promise<number> { try { return (await stat(filename)).size } catch (error) { if (!notFound(error)) throw error; return 0 } }
 async function fileExists(filename: string): Promise<boolean> { try { return (await stat(filename)).isFile() } catch (error) { if (!notFound(error)) throw error; return false } }
-const STUDIO_LOCK_HEARTBEAT_MS = 10_000
-const STUDIO_LOCK_LEASE_MS = 35_000
-async function lockStudioRoot(root: string): Promise<() => Promise<void>> {
+interface StudioLock {
+  verify(): Promise<void>
+  release(): Promise<void>
+}
+
+async function lockStudioRoot(root: string): Promise<StudioLock> {
   await mkdir(root, { recursive: true })
   const lock = join(root, 'manifest.lock')
   const token = `${process.pid}:${randomUUID()}`
@@ -27,26 +31,21 @@ async function lockStudioRoot(root: string): Promise<() => Promise<void>> {
     try {
       await writeFile(lock, token, { flag: 'wx', mode: 0o600 })
       let released = false
-      const heartbeat = setInterval(() => {
-        if (released) return
-        void (async () => {
-          try {
-            if (await readFile(lock, 'utf8') !== token) return
-            const now = new Date()
-            await utimes(lock, now, now)
-          } catch { /* ignore transient lock refresh errors */ }
-        })()
-      }, STUDIO_LOCK_HEARTBEAT_MS)
-      heartbeat.unref()
-      return async () => {
-        if (released) return
-        released = true
-        clearInterval(heartbeat)
-        await releaseOwnedFileLock(lock, token)
+      return {
+        async verify() {
+          if (released || await readFile(lock, 'utf8').catch(() => null) !== token) {
+            throw new TtsProviderError('studio-store-busy', 'Studio storage lock lost.', 409)
+          }
+        },
+        async release() {
+          if (released) return
+          released = true
+          await releaseOwnedFileLock(lock, token)
+        },
       }
     } catch (error) {
       if (!['EEXIST', 'EPERM', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
-      const holder = await staleFileLockOwner(lock, 1000, STUDIO_LOCK_LEASE_MS)
+      const holder = await staleFileLockOwner(lock, 1000)
       if (holder === undefined || !await releaseFileLock(lock, holder)) break
     }
   }
@@ -80,7 +79,22 @@ export class StudioDiskStore {
     const profile = createHash('sha256').update(process.platform === 'win32' ? profileBase.toLowerCase() : profileBase).digest('hex')
     return new StudioDiskStore(join(base, 'profiles', profile), STUDIO_MAX_STORAGE_BYTES, { root: base, profile })
   }
+  private lock?: StudioLock
+  readonly verifyLock = async (): Promise<void> => {
+    if (!this.lock) throw new TtsProviderError('studio-store-busy', 'Open Studio storage before writing.', 409)
+    await this.lock.verify()
+  }
   async open(): Promise<() => Promise<void>> {
+    if (this.lock) throw new TtsProviderError('studio-store-busy', undefined, 409)
+    const lock = await this.acquire()
+    this.lock = lock
+    return async () => {
+      if (this.lock !== lock) return
+      delete this.lock
+      await lock.release()
+    }
+  }
+  private async acquire(): Promise<StudioLock> {
     await prepareSpeechData(this.preferredRoot)
     this.directory = this.preferredRoot; const legacy = this.legacy
     if (!legacy || !await fileExists(join(legacy.root, 'manifest.json')) || await fileExists(join(this.preferredRoot, 'manifest.json'))) { return lockStudioRoot(this.root) }
@@ -93,14 +107,19 @@ export class StudioDiskStore {
     }
     const existingOwner = await readOwner()
     if (existingOwner !== undefined) { this.directory = existingOwner === legacy.profile ? legacy.root : this.preferredRoot; return lockStudioRoot(this.root) }
-    const release = await lockStudioRoot(legacy.root)
+    const lease = await lockStudioRoot(legacy.root)
     try {
       const owner = await readOwner(); if (owner === undefined) await writeAtomicJson(legacy.root, marker, legacy.profile)
-      if (owner === undefined || owner === legacy.profile) { this.directory = legacy.root; return release }
-    } catch (error) { await release(); throw error }
-    await release(); this.directory = this.preferredRoot; return lockStudioRoot(this.root)
+      if (owner === undefined || owner === legacy.profile) { this.directory = legacy.root; return lease }
+    } catch (error) { await lease.release(); throw error }
+    await lease.release(); this.directory = this.preferredRoot; return lockStudioRoot(this.root)
   }
   async load(): Promise<StudioRecords & { storageBytes: number }> {
+    await this.verifyLock()
+    const staged = await readdir(this.outputsRoot, { withFileTypes: true }).catch(error => { if (notFound(error)) return []; throw error })
+    for (const entry of staged) {
+      if (entry.isFile() && /^\.render-[a-f0-9-]{36}\.tmp$/u.test(entry.name)) await rm(join(this.outputsRoot, entry.name), { force: true })
+    }
     const now = Date.now(); let manifest: PersistedStudioManifest
     try { manifest = JSON.parse(await readFile(this.manifestPath, 'utf8')) as PersistedStudioManifest } catch (error) {
       if (notFound(error)) manifest = {
@@ -134,13 +153,17 @@ export class StudioDiskStore {
       version: 1, builtinCatalogVersion: STUDIO_BUILTIN_CATALOG_VERSION, roles: state.roles, scripts: state.scripts, tasks: state.tasks,
       ...(state.directorRequests.length > 0 ? { directorRequests: state.directorRequests } : {}),
     }
-    await writeAtomicJson(this.root, this.manifestPath, payload)
+    await this.verifyLock()
+    await writeAtomicFile(this.root, this.manifestPath, JSON.stringify(payload), this.verifyLock)
   }
   measureStorageBytes(refresh = false): Promise<number> {
     return this.serializeAudio(() => this.readStorageBytes(refresh))
   }
   private serializeAudio<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.audioChanges.then(operation)
+    const result = this.audioChanges.then(async () => {
+      await this.verifyLock()
+      return operation()
+    })
     this.audioChanges = result.then(() => {}, () => { this.trackedBytes = null })
     return result
   }
@@ -161,7 +184,7 @@ export class StudioDiskStore {
     return this.serializeAudio(async () => {
       const current = await this.readStorageBytes(); const file = this.lineCachePath(taskId, index, key); const existingSelf = await fileSize(file)
       if (current - existingSelf + wav.byteLength > this.maxStorageBytes) { throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507) }
-      const dir = join(this.cacheRoot, taskId); await writeAtomicFile(dir, file, wav); this.adjustTrackedBytes(wav.byteLength - existingSelf)
+      const dir = join(this.cacheRoot, taskId); await writeAtomicFile(dir, file, wav, this.verifyLock); this.adjustTrackedBytes(wav.byteLength - existingSelf)
       const prefix = `${String(index).padStart(4, '0')}-`; const existing = await readdir(dir); const filename = `${prefix}${key}.wav`
       for (const name of existing.filter(name => name !== filename && name.startsWith(prefix))) await this.removeAudioFile(join(dir, name))
     })
@@ -176,15 +199,25 @@ export class StudioDiskStore {
       for (const name of existing.filter(name => name.startsWith(prefix))) await this.removeAudioFile(join(dir, name))
     })
   }
-  writeTaskOutput(taskId: string, wav: Buffer): Promise<string> {
+  writeTaskOutput(taskId: string, lines: Array<{ key: string; sampleRate: number; pauseAfterMs: number; speed: number }>, signal: AbortSignal): Promise<RenderResult> {
     return this.serializeAudio(async () => {
-      assertSafeId(taskId); const cacheDir = join(this.cacheRoot, taskId); const outPath = this.outputPath(taskId)
+      const outPath = this.outputPath(taskId)
       const totalBytes = await this.readStorageBytes()
-      const [taskCacheBytes, existingOutput] = await Promise.all([directoryBytes(cacheDir), fileSize(outPath)])
-      if (Math.max(0, totalBytes - taskCacheBytes - existingOutput) + wav.byteLength > this.maxStorageBytes) {
-        throw new TtsProviderError('studio-storage-limit-exceeded', 'Studio disk storage limit exceeded.', 507)
-      }
-      await writeAtomicFile(this.outputsRoot, outPath, wav); this.adjustTrackedBytes(wav.byteLength - existingOutput); return outPath
+      const [cacheBytes, existing] = await Promise.all([directoryBytes(join(this.cacheRoot, taskId)), fileSize(outPath)])
+      const budget = this.maxStorageBytes - Math.max(0, totalBytes - cacheBytes - existing)
+      await mkdir(this.outputsRoot, { recursive: true })
+      const output = join(this.outputsRoot, `.render-${randomUUID()}.tmp`)
+      try {
+        const result = await renderStudioAudio({
+          lines: lines.map(({ key, ...line }, index) => ({ ...line, file: this.lineCachePath(taskId, index, key) })),
+          output, budget,
+        }, signal)
+        await this.verifyLock()
+        signal.throwIfAborted()
+        await renameWithRetry(output, outPath)
+        this.adjustTrackedBytes(result.size - existing)
+        return result
+      } finally { await rm(output, { force: true }) }
     })
   }
   removeTaskOutput(taskId: string): Promise<void> {

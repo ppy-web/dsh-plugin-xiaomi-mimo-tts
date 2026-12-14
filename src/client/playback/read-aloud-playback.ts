@@ -29,7 +29,7 @@ function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scop
     local.cancelSession(sessionId)
     if (!engineSupportsRealtime(settings)) {
       live.cancelSession(sessionId)
-      if (externalEngine() || splitTtsSegments(scopedText).length > 1) void playback.segmented(sessionId, messageId, scopedText, automatic, localFallback)
+      if (externalEngine() || scopedText.length > settings.maxTextLength || splitTtsSegments(scopedText).length > 1) void playback.segmented(sessionId, messageId, scopedText, automatic, localFallback)
       else void playback.toggle(sessionId, messageId, scopedText, automatic, localFallback, 'mp3')
     } else {
       playback.cancelPlayback(sessionId)

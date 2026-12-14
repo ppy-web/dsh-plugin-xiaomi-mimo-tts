@@ -100,17 +100,9 @@ export function nativeReadingText(value: string, settings: ResolvedTtsSettings, 
 }
 function synthesisChunks(text: string, provider: string, maximum: number, tags: readonly string[] = []): string[] {
   if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error('invalid-text-limit')
-  if (provider.startsWith('external:')) {
-    const parts: string[] = []; let part = '', offset = 0; const sorted = [...tags].filter(Boolean).sort((a, b) => b.length - a.length)
-    while (offset < text.length) {
-      const tag = sorted.find(item => text.startsWith(item, offset)); const token = tag ?? String.fromCodePoint(text.codePointAt(offset)!)
-      if (token.length > maximum) throw new Error('text-too-long'); if (part.length + token.length > maximum) { if (part.trim()) parts.push(part); part = '' } part += token
-      offset += token.length
-    }
-    if (part.trim()) parts.push(part); return parts
-  }
-  const pieces = provider === 'breeze' ? splitBreezeTtsSegments(text, maximum) : splitTtsSegments(text)
-  return pieces.flatMap(piece => splitProviderText(piece, maximum)).filter(piece => piece.trim().length > 0)
+  if (provider.startsWith('external:')) return splitProviderText(text, maximum, tags)
+  if (provider === 'breeze') return splitBreezeTtsSegments(text, maximum)
+  return splitTtsSegments(text).flatMap(piece => splitProviderText(piece, maximum, provider === 'xiaomi' ? true : []))
 }
 interface WavPcm { formatCode: number; channels: number; sampleRate: number; bytesPerSec: number; blockAlign: number; bitsPerSample: number; data: Buffer }
 function readWavPcm(audio: Buffer): WavPcm {

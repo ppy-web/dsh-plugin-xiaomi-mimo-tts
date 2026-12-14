@@ -1,3 +1,4 @@
+import { mergeStudioProgress } from './studio-progress.js'
 import { useSyncExternalStore } from 'react'
 import {
   STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_STORAGE_BYTES, TTS_DESKTOP_WRITE_HEADER,
@@ -93,10 +94,18 @@ function connectionFailed(code = 'studio-unavailable'): void { state = { ...stat
 function connectEvents(): void {
   if (listeners.size === 0 || eventSource !== null) return; if (typeof EventSource === 'undefined') { scheduleRefresh(); return }
   try {
-    const source = new EventSource(hostRoute(TTS_STUDIO_EVENTS_ROUTE)); eventSource = source
+    const query = new URLSearchParams({ progress: '1', instance: state.instanceId ?? '', revision: String(state.revision) })
+    const source = new EventSource(`${hostRoute(TTS_STUDIO_EVENTS_ROUTE)}?${query}`)
+    eventSource = source
     source.onmessage = event => {
       if (eventSource !== source) return
-      try { applyHostSnapshot(studioSnapshot(JSON.parse(event.data))); clearTimeout(retryTimer); retryTimer = undefined } catch { /* ignore malformed frame */ }
+      try {
+        const value = JSON.parse(event.data)
+        const next = 'progress' in value ? mergeStudioProgress(state, value) : studioSnapshot(value)
+        if (next !== state || state.status !== 'ready') applyHostSnapshot(next)
+        clearTimeout(retryTimer)
+        retryTimer = undefined
+      } catch { void refreshStudioState() }
     }
     source.onerror = () => { if (eventSource !== source) return; if (source.readyState === EventSource.CLOSED) eventSource = null; connectionFailed() }
   } catch { scheduleRefresh() }

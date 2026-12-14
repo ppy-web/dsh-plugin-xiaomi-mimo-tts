@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import './support/host-fixtures.mjs'
+
+const { resolveTtsSettings } = await import('../src/shared.ts')
+
+test('manual and live requests respect configured text limits for every built-in provider', async () => {
+  const { splitSelectionSegments } = await import('../src/client/playback/playback-helpers.ts')
+  const { ttsSelection } = await import('../src/types/providers.ts')
+  const { prepareSpeechText } = await import('../src/host/complete-synthesis.ts')
+  const text = '这一小段文字没有标点'.repeat(18)
+  for (const provider of ['xiaomi', 'fish', 'breeze', 'doubao']) {
+    const settings = resolveTtsSettings({ provider, maxTextLength: 100, breezeEnabled: true })
+    for (const prepared of [true, false]) {
+      const parts = splitSelectionSegments(text, ttsSelection(settings), 100, prepared)
+      assert.equal(parts.length, 2)
+      assert.equal(parts.map(part => prepareSpeechText(settings, part)).join(''), text)
+    }
+  }
+})
+
+test('provider splitting preserves speech tags, decimals, punctuation and graphemes', async () => {
+  const { splitProviderText } = await import('../src/text/split-provider-text.ts')
+  for (const [token, tags] of [['[轻笑]', true], ['（温柔）', true], ['<smile>', ['<smile>', '<sm']], ['12.34', []], ['👨‍👧', []], ['e\u0301', []], ['1️⃣', []]]) {
+    const value = '你好世界再见呀' + token + '早上好'
+    const parts = splitProviderText(value, 8, tags)
+    assert.equal(parts.join(''), value)
+    assert.ok(parts.every(part => part.length <= 8))
+    assert.ok(parts.some(part => part.includes(token)))
+  }
+  assert.deepEqual(splitProviderText('第一句话。第二句话。', 7), ['第一句话。', '第二句话。'])
+  assert.throws(() => splitProviderText('[轻笑]', 3, true), /text-too-long/)
+  assert.throws(() => splitProviderText('abc', 0), /invalid-text-limit/)
+})
+
+test('a segmented preview saves the entire recording once across different WAV sample rates', async t => {
+  const { PreviewPlayer } = await import('../src/client/playback/preview-player.ts')
+  const { engineStateStore } = await import('../src/client/engine-state.ts')
+  const { encodeWavMono16, decodeWavMono16 } = await import('../src/host/wav-stitcher.ts')
+  const saved = []
+  const player = new PreviewPlayer(() => {}, { stopReplay() {}, add(entry) { saved.push(entry) } })
+  const original = globalThis.Audio
+  const engine = engineStateStore.getSnapshot()
+  t.after(async () => {
+    await player.dispose()
+    if (original) globalThis.Audio = original
+    else delete globalThis.Audio
+    engineStateStore.publish(engine.status, engine.engine)
+  })
+  globalThis.Audio = class {
+    async play() { setImmediate(() => this.onended?.()) }
+    pause() {}
+    load() {}
+    removeAttribute() {}
+  }
+  engineStateStore.accept({ revision: 12, provider: 'external:test', name: 'Example', ready: true, formats: ['wav'], streaming: false, maxTextLength: 15 })
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body).text)
+    assert.equal(player.getRecording(), null)
+    const rate = requests.length === 1 ? 16000 : 24000
+    return new Response(encodeWavMono16(new Int16Array(rate / 100).fill(requests.length), rate))
+  })
+  const text = '这是一段测试文字'.repeat(3)
+  await player.play(text, resolveTtsSettings({ localSpeechMode: 'disabled' }))
+  assert.equal(player.getView().status, 'idle')
+  assert.equal(requests.length, 2)
+  assert.equal(requests.join(''), text)
+  assert.equal(saved.length, 1)
+  const recording = player.getRecording()
+  assert.equal(recording.text, text)
+  assert.equal(saved[0].blob, recording.blob)
+  const { samples } = decodeWavMono16(Buffer.from(await recording.blob.arrayBuffer()))
+  assert.deepEqual(samples, new Int16Array(480).fill(1).fill(2, 240))
+})
+
+test('engine windows ignore superseded responses and clean up in-flight fetches on close', async t => {
+  const { EngineStateStore } = await import('../src/client/engine-state.ts')
+  const saved = globalThis.EventSource
+  const windows = [], requests = []
+  globalThis.EventSource = class {
+    constructor(url) { assert.match(url, /changes=1/); windows.push(this) }
+    close() { this.closed = true }
+  }
+  t.after(() => { if (saved) globalThis.EventSource = saved; else delete globalThis.EventSource })
+  t.mock.method(globalThis, 'fetch', (_, { signal }) => {
+    const request = Promise.withResolvers()
+    requests.push({ ...request, signal })
+    return request.promise
+  })
+  const stores = [new EngineStateStore(), new EngineStateStore()]
+  const stops = stores.map(store => store.start())
+  const send = revision => windows.forEach(window => window.onmessage({ data: JSON.stringify({ revision }) }))
+  const resolve = (index, revision) => requests[index].resolve(Response.json({
+    provider: 'xiaomi', revision, name: 'Test', formats: ['wav'], maxTextLength: 100, ready: true, streaming: true,
+  }))
+  send(1)
+  send(2)
+  assert.ok(requests.slice(0, 2).every(request => request.signal.aborted))
+  resolve(2, 2); resolve(3, 2); resolve(0, 1); resolve(1, 1)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(stores.map(store => store.getSnapshot().engine.revision), [2, 2])
+  send(2)
+  assert.equal(requests.length, 4)
+  send(3)
+  stops.forEach(stop => stop())
+  assert.ok(requests.slice(-2).every(request => request.signal.aborted))
+  assert.ok(windows.every(window => window.closed))
+})
+
+test('draft edits during a pending save survive host acknowledgement, including reverting to the old value', async () => {
+  const { editDraft, editOpenApiTokenDraft, pruneDraftEdits, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
+  const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
+  const value = resolveTtsSettings({ voiceVolume: 0.6, voiceRate: 1 })
+  const baseline = { accepted: field => value[field], overridden: () => false }
+  const pending = Promise.withResolvers()
+  const scope = {
+    getSnapshot: () => ({ value, user: {}, base: {}, revision: 42 }),
+    mutate(ops, revision) {
+      assert.equal(revision, 42)
+      assert.deepEqual(ops.map(op => op.path[0]).sort(), ['openApiToken', 'voiceRate', 'voiceVolume'])
+      return pending.promise
+    },
+  }
+  const saved = editOpenApiTokenDraft(editDraft(EMPTY_DRAFT, { voiceVolume: 0.4, voiceRate: 1.2 }, 'set', baseline), 'token-one')
+  const saving = saveSettingsDraft(scope, { ...value, ...saved.values }, saved.changes, saved.keys, false, saved.openApiToken)
+  const edited = editOpenApiTokenDraft(editDraft(saved, { voiceVolume: 0.6 }, 'set', baseline, true), 'token-two')
+  pending.resolve(true)
+  await saving
+  const next = pruneDraftEdits(edited, saved.changes)
+  assert.deepEqual(next.values, { voiceVolume: 0.6 })
+  assert.equal(next.openApiToken, 'token-two')
+  assert.deepEqual(Object.keys(next.changes).sort(), ['openApiToken', 'voiceVolume'])
+  await assert.rejects(saveSettingsDraft({ ...scope, mutate: async () => false }, { ...value, ...saved.values }, saved.changes, saved.keys, false, saved.openApiToken), { code: 'host-rejected' })
+})
+
+test('streamed text waits for a complete external tag or decimal before cutting a chunk', async () => {
+  const { takeStreamChunk } = await import('../src/client/playback/stream-progress.ts')
+  assert.equal(takeStreamChunk('一二<笑', 3, ['<笑声>']), '')
+  assert.equal(takeStreamChunk('一二<笑声>三', 3, ['<笑声>']), '一二<笑声>')
+  assert.equal(takeStreamChunk('一二12.36三', 3), '一二12.36')
+})

@@ -24,7 +24,8 @@ export class PlaybackController {
   private segmentedState: { sessionId: string; messageId: string; segments: string[]; index: number; voiceRate: number } | null = null; private request: AbortController | null = null
   private generation = 0; private playbackOperation = 0; private replyPreparation = 0; private activeSessionId: string | null = null; private beforePlayback: (() => void) | null = null
   private volume = 1; private voiceRate = 1; private selection: TtsSelection | undefined
-  configure(settings: ResolvedTtsSettings): void { this.selection = ttsSelection(settings); this.voiceRate = normalizeVoiceRate(settings.voiceRate) }
+  private maxTextLength = 12000
+  configure(settings: ResolvedTtsSettings): void { this.maxTextLength = settings.maxTextLength; this.selection = ttsSelection(settings); this.voiceRate = normalizeVoiceRate(settings.voiceRate) }
   getSnapshot = (): PlaybackView => this.view; subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => this.listeners.delete(listener) }
   setBeforePlayback(handler: (() => void) | null): void { this.beforePlayback = handler }
   setVolume(value: number): void {
@@ -85,8 +86,12 @@ export class PlaybackController {
   async segmented(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void): Promise<void> {
     if (this.beginOperation(sessionId) === null) return; const previous = this.segmentedState
     const resume = previous !== null && previous.sessionId === sessionId && previous.messageId === messageId; this.stopCurrent(); if (!resume) this.captions?.clear(this)
-    const segments = resume ? previous.segments : splitSelectionSegments(text, this.selection); const startIndex = resume ? previous.index : 0
-    const voiceRate = resume ? previous.voiceRate : this.voiceRate
+    let segments: string[]
+    try { segments = resume ? previous.segments : splitSelectionSegments(text, this.selection, this.maxTextLength) }
+    catch { this.publish({ sessionId, messageId, source: 'segmented', status: 'error', error: 'text-too-long' }); return }
+    const startIndex = resume ? previous.index : 0
+    const cloudRate = !externalEngine() && this.selection !== undefined && usesCloudVoiceRate(this.selection.provider)
+    const voiceRate = resume ? previous.voiceRate : cloudRate ? 1 : this.voiceRate
     if (segments.length === 0) { this.publish({ sessionId, messageId, source: 'segmented', status: 'error', error: 'no-text' }); return }
     const state = { sessionId, messageId, segments, index: startIndex, voiceRate }; this.segmentedState = state; const generation = ++this.generation
     const controller = new AbortController(); this.request = controller; let audioStarted = false; this.publish({ sessionId, messageId, source: 'segmented', status: 'loading', error: null })
@@ -94,7 +99,7 @@ export class PlaybackController {
       let nextAudio = prefetchSegmentAudio(segments[startIndex]!, controller.signal)
       for (let index = startIndex; index < segments.length; index += 1) {
         state.index = index; const result = await nextAudio; if (generation !== this.generation || this.activeSessionId !== sessionId) return; if (!result.ok) throw result.error
-        const blob = result.blob; void this.history?.add({ blob, text: segments[index]!, format: 'wav', source: 'conversation', sessionId, messageId })
+        const blob = result.blob; void this.history?.add({ blob, text: segments[index]!, format: 'wav', source: 'conversation', sessionId, messageId, voiceRateApplied: cloudRate })
         if (index + 1 < segments.length) nextAudio = prefetchSegmentAudio(segments[index + 1]!, controller.signal)
         await playSegmentAudio(blob, {
           signal: controller.signal, volume: this.volume, voiceRate, automatic, onCreated: audio => { this.segmentQueue.add(audio) }, onReleased: audio => { this.segmentQueue.delete(audio) },
@@ -119,6 +124,7 @@ export class PlaybackController {
     } finally { if (generation === this.generation) this.request = null }
   }
   async toggle(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void, format: 'mp3' | 'wav' = 'mp3'): Promise<void> {
+    if (text.length > this.maxTextLength) return this.segmented(sessionId, messageId, text, automatic, fallback)
     const operation = this.beginOperation(sessionId); if (operation === null) return
     if (this.view.source === 'complete' && this.view.sessionId === sessionId && this.view.messageId === messageId && this.current !== null) {
       const { audio, caption } = this.current, generation = this.generation

@@ -2,28 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { execFile } from 'node:child_process'
 import { mkdir, mkdtempDisposable, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
-import { registerHooks, stripTypeScriptTypes } from 'node:module'
-import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { drainPcmResponse } from '../lib/pcm-stream.js'
 
-const sourceRoot = new URL('../src/', import.meta.url).href
-registerHooks({
-  resolve(specifier, context, next) {
-    if (context.parentURL?.startsWith(sourceRoot) && specifier.startsWith('.') && specifier.endsWith('.js')) {
-      return next(specifier.slice(0, -3) + '.ts', context)
-    }
-    return next(specifier, context)
-  },
-  load(url, context, next) {
-    if (!url.startsWith(sourceRoot) || !url.endsWith('.ts')) return next(url, context)
-    const { source } = next(url, { ...context, format: 'module' })
-    return { format: 'module', source: stripTypeScriptTypes(String(source), { mode: 'transform', sourceUrl: url }) }
-  },
-})
+import { serveRoutes, jsonHeaders, sourceRoot } from './support/host-fixtures.mjs'
 
 const { StudioDiskStore } = await import('../src/host/studio-store.ts')
 const { PassportSession, PassportSessionStore } = await import('../src/passport/session.ts')
@@ -32,7 +16,7 @@ const { registerEngineRoutes } = await import('../src/host/engine-routes.ts')
 const { registerSynthesisRoutes } = await import('../src/host/synthesis-routes.ts')
 const { HostSpeechService } = await import('../src/host/speech-service.ts')
 const { resolveTtsSettings } = await import('../src/shared.ts')
-const { TTS_DESKTOP_WRITE_HEADER, TTS_ENGINE_SELECTION_ROUTE, TTS_STREAM_ROUTE } = await import('../src/constants.ts')
+const { TTS_ENGINE_SELECTION_ROUTE, TTS_STREAM_ROUTE } = await import('../src/constants.ts')
 const { observeSubagents } = await import('../src/client/announcements/subagents.ts')
 
 test('subagent announcements detect a batched completion without replaying historical results', () => {
@@ -120,6 +104,7 @@ test('scheduled cleanup waits for the live host and deletes only the plugin data
 test('concurrent Studio line writes enforce the shared disk budget and allow retry', async () => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'tts-studio-test-'))
   const store = new StudioDiskStore(dir.path, 100)
+  await using lease = { [Symbol.asyncDispose]: await store.open() }
   await store.load()
   const [first, second] = await Promise.allSettled([
     store.writeLineCache('task', 0, 'voice', Buffer.alloc(60)),
@@ -160,27 +145,6 @@ test('Passport preserves invalid session state and only rotates a valid previous
   await session.dispose()
 })
 
-async function serveRoutes(t, speech, register) {
-  const routes = new Map()
-  const disposers = []
-  register({
-    speechSynthesis: speech,
-    get: name => name === 'speechSynthesis' ? speech : undefined,
-    effect: setup => disposers.push(setup()),
-    webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } },
-  })
-  const server = createServer((req, res) => { void routes.get(req.url).handler(req, res) })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(async () => {
-    for (const dispose of disposers.reverse()) dispose()
-    await new Promise(resolve => { server.close(resolve); server.closeAllConnections() })
-  })
-  return `http://127.0.0.1:${server.address().port}`
-}
-
-const jsonHeaders = { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' }
-
 for (const provider of ['breeze', 'fish']) {
   test(`${provider} streams complete PCM samples while the next upstream chunk is pending`, { timeout: 5000 }, async t => {
     const settings = resolveTtsSettings({
@@ -218,7 +182,7 @@ for (const provider of ['breeze', 'fish']) {
     assert.equal(response.status, 200)
     const received = []
     const ok = await drainPcmResponse(response, signal, pcm => {
-      received.push(Buffer.from(pcm, 'base64'))
+      received.push(Buffer.from(pcm))
       if (received.length === 1) upstream.enqueue(second)
       if (received.length === 2) upstream.close()
     })
@@ -247,7 +211,7 @@ test('an error after a PCM chunk aborts the binary response without appending SS
   assert.equal(response.headers.get('content-type'), 'application/octet-stream')
   const received = []
   await assert.rejects(drainPcmResponse(response, new AbortController().signal, pcm => {
-    received.push(Buffer.from(pcm, 'base64'))
+    received.push(Buffer.from(pcm))
     failure.resolve()
   }), TypeError)
   assert.deepEqual(Buffer.concat(received), chunk)
@@ -430,4 +394,95 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   await assertHidden()
   claim(2, { kind: 'user' })
   await assert.rejects(validate(signal), { code: 'qqbot-identity-unavailable' })
+})
+
+test('engine SSE delivers large catalogs plus credentials and supports revision-only notifications', async t => {
+  const speech = new HostSpeechService(() => resolveTtsSettings({}))
+  t.after(() => speech.dispose())
+  const voices = Array.from({ length: 2000 }, (_, i) => ({ id: 'id-' + i, name: 'Test voice ' + i }))
+  speech.registerProvider({
+    id: 'external:large', apiVersion: 1, subscribe: () => () => {},
+    getSnapshot: () => ({ name: 'Catalog', ready: true, formats: ['wav'], maxTextLength: 1000,
+      models: [{ id: 'm', name: 'Model', voices }], selection: { model: 'm', voice: 'id-0' } }),
+    async synthesize() { throw new Error('unexpected synthesis') },
+  })
+  const { TTS_ENGINE_EVENTS_ROUTE } = await import('../src/constants.ts')
+  const origin = await serveRoutes(t, speech, ctx => registerEngineRoutes(ctx, { read: () => ({ fish: 'missing' }), subscribe: () => () => {} }))
+  for (const query of ['', '?changes=1']) {
+    const response = await fetch(origin + TTS_ENGINE_EVENTS_ROUTE + query, { headers: { origin }, signal: AbortSignal.timeout(3000) })
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+    let text = ''
+    while (text.split('\n\n').length < 3) {
+      const chunk = await reader.read()
+      assert.equal(chunk.done, false)
+      text += chunk.value
+    }
+    await reader.cancel()
+    const [status, credentials] = text.split('\n\n')
+    const data = JSON.parse(status.slice(6))
+    if (query) assert.deepEqual(data, { revision: speech.engineState().revision })
+    else assert.equal(data.models[0].voices.length, 2000)
+    assert.match(credentials, /"fish":"missing"/)
+  }
+})
+
+test('streaming follows the requested external model and detects split WAVE headers', async t => {
+  const speech = new HostSpeechService(() => resolveTtsSettings({}))
+  t.after(() => speech.dispose())
+  const provider = 'external:models'
+  const getSnapshot = () => ({
+    name: 'Mixed', ready: true, formats: ['wav'], maxTextLength: 100,
+    models: ['files', 'stream'].map(id => ({ id, name: id, streaming: id === 'stream', voices: [{ id: 'v', name: 'Test' }] })),
+    selection: { model: 'files', voice: 'v' },
+  })
+  const base = { apiVersion: 1, id: provider, getSnapshot, subscribe: () => () => {}, synthesize: assert.fail }
+  const off = speech.registerProvider(base)
+  assert.equal(speech.engineState().models[1].streaming, false)
+  off()
+  speech.registerProvider({ ...base, async *streamPcm({ text }) {
+    if (text === 'bad') { yield Buffer.from('RI'); yield Buffer.from('FF1234WA'); yield Buffer.from('VE'); return }
+    yield Uint8Array.of(1); yield Uint8Array.of(2, 3, 4)
+  } })
+  assert.equal(speech.engineState().streaming, false)
+  const request = { provider, text: 'test', model: 'stream', voice: 'v' }
+  const output = []
+  await speech.streamPcm(request, data => { output.push(data) })
+  assert.deepEqual(Buffer.concat(output), Buffer.from([1, 2, 3, 4]))
+  await assert.rejects(speech.streamPcm({ ...request, text: 'bad' }, assert.fail), { code: 'invalid-audio-format' })
+  await assert.rejects(speech.streamPcm({ ...request, model: 'files' }, assert.fail), { code: 'streaming-model-unsupported' })
+})
+
+test('the web streaming route enforces the same byte ceiling as host synthesis', async t => {
+  const settings = resolveTtsSettings({ provider: 'fish', fishApiKey: 'test', maxWavAudioBytes: 100 })
+  const speech = new HostSpeechService(() => settings)
+  t.after(() => speech.dispose())
+  const send = globalThis.fetch
+  t.mock.method(globalThis, 'fetch', async () => new Response(Buffer.alloc(120), { headers: { 'content-type': 'application/octet-stream' } }))
+  for (const service of [speech, undefined]) {
+    const origin = await serveRoutes(t, service, ctx => registerSynthesisRoutes(ctx, () => settings))
+    const response = await send(origin + TTS_STREAM_ROUTE, {
+      method: 'POST', headers: { ...jsonHeaders, accept: 'application/octet-stream' }, body: JSON.stringify({ text: 'Hello' }),
+    })
+    assert.equal(response.status, 413)
+    assert.equal((await response.json()).error, 'audio-too-large')
+  }
+})
+
+test('long delivery uses the configured cap even when the provider allows more text', async t => {
+  const settings = resolveTtsSettings({ maxTextLength: 100 })
+  const speech = new HostSpeechService(() => settings)
+  t.after(() => speech.dispose())
+  const parts = []
+  speech.registerProvider({
+    apiVersion: 1, id: 'external:long', subscribe: () => () => {},
+    getSnapshot: () => ({ name: 'External test', ready: true, formats: ['wav', 'mp3'], maxTextLength: 1000 }),
+    async synthesize({ text }) { parts.push(text); return { format: 'mp3', data: Buffer.from('ID3test') } },
+  })
+  const sent = []
+  speech.registerDelivery({ id: 'qqbot', format: 'mp3', async send(audio) { sent.push(audio.text); return { adapter: 'qqbot' } } })
+  const text = '测试'.repeat(101)
+  await speech.deliver({ text, splitLongText: true, bypassCache: true }, 'qqbot', { signal: new AbortController().signal })
+  assert.deepEqual(parts.map(part => part.length), [100, 100, 2])
+  assert.deepEqual(sent, parts)
+  assert.equal(sent.join(''), text)
 })

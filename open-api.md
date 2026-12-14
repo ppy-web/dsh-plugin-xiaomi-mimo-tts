@@ -65,7 +65,7 @@ export async function apply(ctx: Context) {
 
 请求不接受供应商密钥、上游地址或输出路径。单次覆盖不改变保存的配置。托管文件位于宿主用户目录下的 `.dsh-xiaomi-tts/audio`，超过 24 小时后由启动及每小时清理任务删除；应及时取走需要长期保留的文件。
 
-`configFingerprint` 是按实际合成配置生成的不透明值，不含凭据、上游地址、正文或提示词原文。调用方可把它和正文一起作为音频缓存键。外部供应商的指纹仅在当前服务实例内复用。预读和合成应传相同的覆盖项，例如指定的 `format`、`voice` 和 `voiceRate`。
+`configFingerprint` 是按实际合成配置生成的不透明值，不含凭据、上游地址、正文或提示词原文。调用方可把它和正文一起作为音频缓存键。普通整段合成会合并配置、正文和限制相同的并发请求。每个调用方可独立取消，所有等待者都取消时才会终止上游请求。传入 `bypassCache: true` 可跳过缓存和并发复用。外部供应商的指纹仅在当前服务实例内复用。预读和合成应传相同的覆盖项，例如指定的 `format`、`voice` 和 `voiceRate`。
 
 ```ts
 const options = { format: 'wav' } as const
@@ -261,11 +261,12 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 | 路由（同一前缀） | 能力 |
 | --- | --- |
 | `POST /synthesize` | 返回完整 MP3 / WAV 二进制，参数为通用合成选择字段。 |
-| `POST /synthesize-stream` | SSE 流，每个音频事件的 Base64 数据位于 `choices[0].delta.audio.data`；消费端按 24 kHz、单声道 PCM16 播放。 |
+| `POST /synthesize-stream` | 默认返回 SSE，每个音频事件的 Base64 位于 `choices[0].delta.audio.data`，成功流以 `data: [DONE]` 结束。请求头 `Accept: application/octet-stream` 可直接获取二进制音频。两种响应都使用 24 kHz 单声道 PCM16 小端格式，超过 `maxWavAudioBytes` 会中止。 |
 | WebSocket `/synthesize-duplex` | 仅豆包；必须发送匹配宿主的 Origin。依次发送 `start`（可带 `selection`）、等待 `ready`、发送多条 `text`、发送 `finish`；二进制消息为 PCM，`done` 表示完成，`cancel` 取消。 |
 | `GET /api-key-status?provider=...` | 查询供应商密钥配置状态，不返回密钥。 |
 | `POST /moss/probe`、`POST /moss/synthesize` | 探测本地 MOSS 服务、合成 WAV，详见用户手册。 |
 | `GET /studio/state`、`GET /studio/events`、`POST/DELETE /studio/roles`、`POST/DELETE /studio/scripts`、`POST/DELETE /studio/tasks`、`GET /studio/audio?taskId=...` | 录音棚同源管理与实时 SSE 状态推送，音频路由支持 HTTP `Range` 分段拖拽回放与 `?download=1` 下载。纯文本导入超限返回 HTTP 413，响应中的 `lineNumber` 是原文行号。 |
+| `GET /studio/events?progress=1&instance=…&revision=…` | 用 `/studio/state` 的 `instanceId` 和 `revision` 订阅增量。初始版本一致时 `progress` 为 `null`。同一任务的进度事件携带 `instanceId`、`revision`、`storageBytes` 和 `progress`，其中任务的 `lines` 只含状态、错误和时间字段，按原下标合并。跨任务、剧本变更或实例更换时发送完整快照。 |
 | `POST /studio/preview` | 接受 `roleId`、`text` 和可选的 `speechInstruction`，按指定角色的配置生成试听 WAV。 |
 | `GET/POST /open-studio`（需 Bearer 令牌） | 沿用 `openApiToken` 鉴权的录音棚开放管理接口，支持查询状态、任务和导演请求回执，以及 `save-role`、`save-script`、`import-script`、`start-task`、`pause-task`、`resume-task`、`cancel-task`、`delete-task` 与 `export-task-audio`（生成受控下载 URL）。 |
 
@@ -349,7 +350,7 @@ ctx.effect(() => ctx.speechSynthesis.registerProvider(adapter, { activate: false
 
 宿主新增 `engineState()`、`subscribeEngine(listener)` 和 `resolveProvider(request)`。状态字段为 `provider`、`revision`、`name`、`ready`、`formats`、`maxTextLength`、`streaming` 及可选展示名称和未就绪错误码；引擎 ID 使用公开的 `SpeechProviderId`，原内置 `TtsProvider` 配置不变。接管期间 `capabilities().engine` 提供同一状态，`provider`、`formats` 及音频结果反映实际引擎。
 
-Web 客户端通过同源 `GET /plugins/xiaomi-mimo-tts/engine-state` 读取状态，通过 `GET /plugins/xiaomi-mimo-tts/engine-events` 订阅初始及后续状态。SSE 的每条 `data` 是完整状态 JSON。沿用宿主 Web 访问控制，无需管理令牌；跨域请求拒绝，无 CORS。独立管理客户端继续使用带令牌的 `/capabilities`。
+Web 客户端通过同源 `GET /plugins/xiaomi-mimo-tts/engine-state` 读取状态，通过 `GET /plugins/xiaomi-mimo-tts/engine-events` 订阅初始及后续状态。默认 SSE 的状态事件包含完整状态 JSON。使用 `GET /plugins/xiaomi-mimo-tts/engine-events?changes=1` 时，状态事件只包含 `revision`，版本变化后再请求 `/engine-state`。密钥状态通过独立的命名事件推送。沿用宿主 Web 访问控制，无需管理令牌；跨域请求拒绝，无 CORS。独立管理客户端继续使用带令牌的 `/capabilities`。
 
 浏览器合成请求携带 `engineRevision`。版本过期返回 `speech-engine-changed`，禁止把旧任务转交给新引擎。浏览器状态断线时停止当前播放并暂停新的默认合成；重连读取新状态，不重播旧回复。宿主 `streamPcm(request, consume)` 提供外部 PCM 消费接口；Web 路由将其包装为原有 SSE 音频结构，外部首版不扩展豆包双工协议。
 

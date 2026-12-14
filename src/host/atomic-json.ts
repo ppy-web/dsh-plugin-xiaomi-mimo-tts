@@ -8,7 +8,7 @@ export async function renameWithRetry(from: string, to: string): Promise<void> {
   }
 }
 export async function writeAtomicJson(directory: string, path: string, value: unknown): Promise<void> { await writeAtomicFile(directory, path, JSON.stringify(value)) }
-export async function writeAtomicFile(directory: string, path: string, value: string | Uint8Array): Promise<void> {
+export async function writeAtomicFile(directory: string, path: string, value: string | Uint8Array, beforeCommit?: () => Promise<void>): Promise<void> {
   await mkdir(directory, { recursive: true }); const temporary = `${path}.${randomUUID()}.tmp`
-  try { await writeFile(temporary, value, { flag: 'wx', mode: 0o600 }); await renameWithRetry(temporary, path) } finally { await rm(temporary, { force: true }) }
+  try { await writeFile(temporary, value, { flag: 'wx', mode: 0o600 }); await beforeCommit?.(); await renameWithRetry(temporary, path) } finally { await rm(temporary, { force: true }) }
 }

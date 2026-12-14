@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { mkdir, open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { SpeechArtifact, SpeechAudio } from '../host-api.js'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
@@ -7,12 +8,22 @@ export { SPEECH_DATA_ROOT }
 export const SPEECH_AUDIO_ROOT = join(SPEECH_DATA_ROOT, 'audio')
 export const SPEECH_FILE_PREFIX = 'dsh-speech-'
 export const SPEECH_FILE_TTL_MS = 24 * 60 * 60 * 1000
-export async function writeSpeechArtifact(audio: SpeechAudio, directory = SPEECH_AUDIO_ROOT): Promise<SpeechArtifact> {
+export async function writeSpeechArtifact(audio: SpeechAudio | { source: string; format: 'wav'; contentType: 'audio/wav'; durationMs?: number }, directory = SPEECH_AUDIO_ROOT): Promise<SpeechArtifact> {
   await prepareSpeechData(directory)
   await mkdir(directory, { recursive: true }); const path = join(directory, `${SPEECH_FILE_PREFIX}${randomUUID()}.${audio.format}`)
-  await writeFile(path, audio.data, { flag: 'wx', mode: 0o600 })
+  const file = await open(path, 'wx', 0o600)
+  let size: number
+  try {
+    try {
+      await file.writeFile('source' in audio ? createReadStream(audio.source) : audio.data)
+      size = (await file.stat()).size
+    } finally { await file.close() }
+  } catch (error) {
+    await rm(path, { force: true })
+    throw error
+  }
   return {
-    path, size: audio.data.length, format: audio.format, contentType: audio.contentType, ...(audio.durationMs === undefined ? {} : { durationMs: audio.durationMs }),
+    path, size, format: audio.format, contentType: audio.contentType, ...(audio.durationMs === undefined ? {} : { durationMs: audio.durationMs }),
     remove: () => rm(path, { force: true }),
   }
 }

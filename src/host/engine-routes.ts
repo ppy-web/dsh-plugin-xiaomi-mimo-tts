@@ -1,3 +1,4 @@
+import { stateWriter } from './sse-writer.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ExternalSpeechConfigurationChange } from '../host-api.js'
 import { TTS_API_KEY_STATUS_EVENT, TTS_ENGINE_EVENTS_ROUTE, TTS_ENGINE_STATE_ROUTE, TTS_ENGINE_SELECTION_ROUTE } from '../constants.js'
@@ -48,11 +49,25 @@ export function registerEngineRoutes(ctx: Context, credentials?: { read: () => R
       if (!events) { json(res, 200, ctx.speechSynthesis.engineState()); return }
       if (connections.size >= MAX_ENGINE_SSE_CONNECTIONS) { json(res, 429, { error: 'too-many-connections' }); return } res.setHeader('content-type', 'text/event-stream; charset=utf-8')
       res.setHeader('x-accel-buffering', 'no')
-      const write = (message: string) => { if (res.destroyed || res.writableEnded) return; if (res.writableLength > 65536) { res.destroy(); return } res.write(message) }
-      const send = () => write(`data: ${JSON.stringify(ctx.speechSynthesis.engineState())}\n\n`)
-      const sendCredentials = (payload: string) => write(`event: ${TTS_API_KEY_STATUS_EVENT}\ndata: ${payload}\n\n`); const off = ctx.speechSynthesis.subscribeEngine(send)
-      if (credentials) credentialListeners.add(sendCredentials); const heartbeat = setInterval(() => write(': heartbeat\n\n'), 25000); heartbeat.unref()
-      const close = () => { off(); credentialListeners.delete(sendCredentials); clearInterval(heartbeat); connections.delete(close); if (!res.writableEnded) res.end() }
+      const writer = stateWriter(res)
+      const changesOnly = new URL(req.url ?? '/', 'http://localhost').searchParams.get('changes') === '1'
+      const send = () => writer.send('state', () => {
+        const state = changesOnly ? { revision: ctx.speechSynthesis.engineRevision } : ctx.speechSynthesis.engineState()
+        return `data: ${JSON.stringify(state)}\n\n`
+      })
+      const sendCredentials = (payload: string) => writer.send('credentials', () => `event: ${TTS_API_KEY_STATUS_EVENT}\ndata: ${payload}\n\n`)
+      const off = ctx.speechSynthesis.subscribeEngine(send)
+      if (credentials) credentialListeners.add(sendCredentials)
+      const heartbeat = setInterval(() => writer.send('heartbeat', () => ': heartbeat\n\n'), 25000)
+      heartbeat.unref()
+      const close = () => {
+        writer.dispose()
+        off()
+        credentialListeners.delete(sendCredentials)
+        clearInterval(heartbeat)
+        connections.delete(close)
+        if (!res.writableEnded) res.end()
+      }
       connections.add(close); res.once('close', close); send(); if (credentialPayload !== undefined) sendCredentials(credentialPayload)
     },
   }))

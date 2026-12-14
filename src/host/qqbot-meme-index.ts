@@ -21,6 +21,8 @@ export interface LocalMemeCatalog {
   description: string
   maintainer: string
   license: string
+  homepage?: string
+  sourceUrl?: string
   installedAt: number
   sha256?: string
   memes: LocalMemeCatalogEntry[]
@@ -34,6 +36,8 @@ interface RawPackManifest {
   maintainer?: unknown
   author?: unknown
   license?: unknown
+  homepage?: unknown
+  source?: unknown
 }
 
 function readPackManifest(packDir: string): RawPackManifest {
@@ -48,6 +52,17 @@ function readPackManifest(packDir: string): RawPackManifest {
 function cleanText(value: unknown, maxLength = 200): string {
   const text = typeof value === 'string' ? value.replace(/[\r\n\t]+/gu, ' ').trim() : ''
   return text.length > maxLength ? text.slice(0, maxLength) : text
+}
+
+function cleanHttpUrl(value: unknown, maxLength = 500): string {
+  const text = cleanText(value, maxLength)
+  if (!text) return ''
+  try {
+    const parsed = new URL(text)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? text : ''
+  } catch {
+    return ''
+  }
 }
 
 function resolveContainedFile(packDir: string, rawPath: string): { absPath: string; relPath: string } | null {
@@ -138,6 +153,8 @@ export interface BuildCatalogMeta {
   description?: string
   maintainer?: string
   license?: string
+  homepage?: string
+  sourceUrl?: string
   sha256?: string
   installedAt?: number
 }
@@ -151,6 +168,8 @@ export function buildLocalMemeCatalog(packDir: string, meta: BuildCatalogMeta): 
   }
   const fromSqlite = readEntriesFromSqlite(packDir)
   const memes = fromSqlite.length > 0 ? fromSqlite : scanEntriesFromDirectory(packDir)
+  const homepage = cleanHttpUrl(meta.homepage) || cleanHttpUrl(manifest.homepage)
+  const sourceUrl = cleanHttpUrl(meta.sourceUrl) || cleanHttpUrl(manifest.source)
   return {
     schema: 1,
     id: meta.id,
@@ -159,6 +178,8 @@ export function buildLocalMemeCatalog(packDir: string, meta: BuildCatalogMeta): 
     description: cleanText(meta.description, 240) || cleanText(manifest.description, 240),
     maintainer: cleanText(meta.maintainer, 80) || cleanText(manifest.maintainer, 80) || cleanText(manifest.author, 80),
     license: cleanText(meta.license, 60) || cleanText(manifest.license, 60),
+    ...(homepage ? { homepage } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
     installedAt: meta.installedAt ?? Date.now(),
     ...(meta.sha256 ? { sha256: meta.sha256 } : {}),
     memes,
@@ -187,6 +208,8 @@ export function readLocalMemeCatalog(packDir: string): { meta: InstalledMemePack
         packId: raw.id,
       })
     }
+    const homepage = cleanHttpUrl(raw.homepage)
+    const sourceUrl = cleanHttpUrl(raw.sourceUrl)
     const meta: InstalledMemePack = {
       id: raw.id,
       name: cleanText(raw.name, 80) || raw.id,
@@ -195,6 +218,8 @@ export function readLocalMemeCatalog(packDir: string): { meta: InstalledMemePack
       count: memes.length,
       maintainer: cleanText(raw.maintainer, 80),
       license: cleanText(raw.license, 60),
+      ...(homepage ? { homepage } : {}),
+      ...(sourceUrl ? { sourceUrl } : {}),
       installedAt: typeof raw.installedAt === 'number' && Number.isFinite(raw.installedAt) ? raw.installedAt : 0,
       source: 'local',
       ...(typeof raw.sha256 === 'string' && raw.sha256 ? { sha256: raw.sha256 } : {}),
@@ -233,6 +258,8 @@ export function readSharedDshMemePacks(sharedRoot: string): { packs: InstalledMe
           packId: entry.name,
         })
       }
+      const homepage = cleanHttpUrl(manifest.homepage)
+      const sourceUrl = cleanHttpUrl(manifest.source)
       packs.push({
         id: entry.name,
         name: cleanText(manifest.name, 80) || entry.name,
@@ -241,6 +268,8 @@ export function readSharedDshMemePacks(sharedRoot: string): { packs: InstalledMe
         count: packMemes.length,
         maintainer: cleanText(manifest.maintainer, 80) || cleanText(manifest.author, 80),
         license: cleanText(manifest.license, 60),
+        ...(homepage ? { homepage } : {}),
+        ...(sourceUrl ? { sourceUrl } : {}),
         installedAt: 0,
         source: 'shared',
       })

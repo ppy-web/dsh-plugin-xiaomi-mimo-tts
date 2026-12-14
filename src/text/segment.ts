@@ -1,3 +1,4 @@
+import { splitProviderText } from './split-provider-text.js'
 import { prepareBreezeTtsText, prepareTtsText } from './normalize.js'
 import { XIAOMI_AUDIO_TAG_PATTERN, stripXiaomiAudioTags } from './xiaomi-audio-tags.js'
 import { DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS, MIN_TTS_SEGMENT_CHARACTERS, MIN_TTS_STREAM_CHARACTERS, BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
@@ -39,21 +40,9 @@ function segmentsFromPreparedText(text: string, target: number, maximum: number)
 export function splitTtsSegments(value: string, target = DEFAULT_TTS_SEGMENT_CHARACTERS, maximum = MAX_TTS_SEGMENT_CHARACTERS, prepare = prepareTtsText): string[] {
   const text = prepare(value); return text.length === 0 ? [] : segmentsFromPreparedText(text, target, maximum)
 }
-const GRAPHEME_SEGMENTER = typeof Intl === 'undefined' ? null : new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-function tokenizeBreezeText(value: string): string[] {
-  const tokens: string[] = []; const pattern = /\[[^\[\]\r\n]+\]|\([^()\r\n]+\)/gu; let last = 0
-  const pushPlain = (part: string): void => {
-    if (!part) return; if (GRAPHEME_SEGMENTER) { for (const segment of GRAPHEME_SEGMENTER.segment(part)) tokens.push(segment.segment) } else { for (const char of part) tokens.push(char) }
-  }
-  for (const match of value.matchAll(pattern)) {
-    const start = match.index ?? 0; if (start > last) pushPlain(value.slice(last, start)); tokens.push(match[0]); last = start + match[0].length
-  }
-  if (last < value.length) pushPlain(value.slice(last)); return tokens
-}
 export function splitBreezeTtsSegments(value: string, maximum = BREEZE_MAX_TEXT_LENGTH, prepared = false): string[] {
-  const text = prepared ? value : prepareBreezeTtsText(value); if (text.length === 0) return []; const tokens = tokenizeBreezeText(text); const segments: string[] = []; let current = ''
-  for (const token of tokens) { if (current && current.length + token.length > maximum) { const pushed = current.trim(); if (pushed) segments.push(pushed); current = '' } current += token }
-  const tail = current.trim(); if (tail) segments.push(tail); return segments
+  const text = prepared ? value : prepareBreezeTtsText(value)
+  return splitProviderText(text, Math.min(maximum, BREEZE_MAX_TEXT_LENGTH), true)
 }
 export function splitBreezeTtsSentences(value: string, target = DEFAULT_TTS_SEGMENT_CHARACTERS, maximum = MAX_TTS_SEGMENT_CHARACTERS, prepared = false): string[] {
   const text = prepared ? value : prepareBreezeTtsText(value); return text.length === 0 ? [] : segmentsFromPreparedText(text, target, maximum)

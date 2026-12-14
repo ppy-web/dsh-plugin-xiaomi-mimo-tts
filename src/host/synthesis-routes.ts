@@ -4,15 +4,15 @@ import WebSocket, { WebSocketServer } from 'ws'
 import { TTS_ROUTE, TTS_STREAM_ROUTE, TTS_DUPLEX_ROUTE } from '../constants.js'
 import { prepareTtsText, resolveTtsSettings } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
-import { json, methodAllowed, readJsonBody, sameOriginRequest, isJsonContentType, cancelResponseBody } from './http.js'
+import { json, methodAllowed, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
 import type { SynthesizeBody } from './synthesis.js'
 import type { SpeechProviderId, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
 import { synthesisOptions, validateSynthesisSettings, completeAudioFormat, CompleteAudioResponseError } from './validation.js'
 import { TtsProviderError, safeProviderError } from './provider-error.js'
-import { DoubaoSession, synthesizeDoubao } from './doubao.js'
-import { streamXiaomi } from './xiaomi.js'
-import { streamFish } from './fish.js'
-import { streamBreeze, evenPcmChunks } from './breeze.js'
+import { DoubaoSession } from './doubao.js'
+import { once } from 'node:events'
+import { streamSynthesis } from './stream-synthesis.js'
+import { pcmConsumer } from './pcm-consumer.js'
 import { supportsDuplexTts, ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
@@ -62,64 +62,38 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
             const audio = await service.synthesize(request); res.setHeader('content-type', audio.contentType); res.setHeader('content-length', audio.data.length); res.setHeader('cache-control', 'no-store'); res.end(audio.data); return
           }
           const wantsBinaryPcm = stream && typeof req.headers.accept === 'string' && req.headers.accept.includes('application/octet-stream')
-          if (service && selected?.startsWith('external:')) {
-            await service.streamPcm(request, bytes => {
-              if (res.destroyed) throw new TtsProviderError('tts-canceled', undefined, 499); const overhead = wantsBinaryPcm ? bytes.byteLength : bytes.byteLength * 2
-              if (res.writableLength + overhead > settings.maxPausedPcmBytes) throw new TtsProviderError('stream-buffer-limit')
-              if (!res.headersSent) {
-                res.setHeader('content-type', wantsBinaryPcm ? 'application/octet-stream' : 'text/event-stream; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.setHeader('x-accel-buffering', 'no')
-              }
-              if (wantsBinaryPcm) res.write(bytes); else res.write(`data: ${JSON.stringify({ choices: [{ delta: { audio: { data: Buffer.from(bytes).toString('base64') } } }] })}\n\n`)
-            })
-            res.end(wantsBinaryPcm ? undefined : 'data: [DONE]\n\n'); return
-          }
-        settings = resolveTtsSettings(current()); const prepared = prepareSpeechRequest(settings, { ...body, ...(selected ? { provider: selected } : {}) }); settings = prepared.settings
-        const text = prepared.text
-        if (!stream && body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
-        if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
-        if (stream) {
-          const begin = (binary = false) => {
-            res.statusCode = 200; res.setHeader('content-type', binary ? 'application/octet-stream' : 'text/event-stream; charset=utf-8'); res.setHeader('cache-control', 'no-store')
-            res.setHeader('x-accel-buffering', 'no')
-          }
-          const forward = (data: Uint8Array | string) => {
-            if (res.destroyed) throw new TtsProviderError('tts-canceled')
-            if (res.writableLength + Buffer.byteLength(data) > settings.maxPausedPcmBytes) throw new TtsProviderError('stream-buffer-limit'); res.write(data)
-          }
-          if (settings.provider === 'doubao') {
-            await synthesizeDoubao(text, { ...connection, settings, signal: controller.signal, onAudio: bytes => {
-              if (!res.headersSent) begin(wantsBinaryPcm)
-              forward(wantsBinaryPcm ? bytes : `data: ${JSON.stringify({ choices: [{ delta: { audio: { data: bytes.toString('base64') } } }] })}\n\n`)
-            } })
-            if (!wantsBinaryPcm) forward('data: [DONE]\n\n')
-          } else {
-            if (settings.provider === 'fish' || settings.provider === 'breeze') {
-              const upstream = settings.provider === 'fish' ? await streamFish(settings, text, controller.signal) : await streamBreeze(settings, text, controller.signal)
-              begin(wantsBinaryPcm)
-              for await (const chunk of evenPcmChunks(upstream.body!)) {
-                forward(wantsBinaryPcm ? chunk : `data: ${JSON.stringify({ choices: [{ delta: { audio: { data: chunk.toString('base64') } } }] })}\n\n`)
-              }
-              if (!wantsBinaryPcm) forward('data: [DONE]\n\n')
-            } else {
-              const upstream = await streamXiaomi(settings, text, controller.signal); begin(); const reader = upstream.body!.getReader(); let completed = false
-              try {
-                for (;;) {
-                  controller.signal.throwIfAborted()
-                  const chunk = await reader.read()
-                  controller.signal.throwIfAborted()
-                  if (chunk.done) { completed = true; break }
-                  forward(chunk.value)
-                }
-              } finally { if (!completed) cancelResponseBody(reader); reader.releaseLock() }
+          const forward = async (bytes: Uint8Array): Promise<void> => {
+            if (res.destroyed) throw new TtsProviderError('tts-canceled', undefined, 499)
+            const frame = wantsBinaryPcm ? bytes : `data: ${JSON.stringify({ choices: [{ delta: { audio: { data: Buffer.from(bytes).toString('base64') } } }] })}\n\n`
+            if (res.writableLength + Buffer.byteLength(frame) > settings.maxPausedPcmBytes) throw new TtsProviderError('stream-buffer-limit')
+            if (!res.headersSent) {
+              res.setHeader('content-type', wantsBinaryPcm ? 'application/octet-stream' : 'text/event-stream; charset=utf-8')
+              res.setHeader('cache-control', 'no-store')
+              res.setHeader('x-accel-buffering', 'no')
             }
+            if (!res.write(frame)) await once(res, 'drain', { signal: controller.signal })
           }
-          if (!res.destroyed) res.end()
-        } else {
-          const format = body.format === 'mp3' || body.format === 'wav' ? body.format : completeAudioFormat(settings)
-          const audio = service ? (await service.synthesize({ ...request, format })).data : await synthesizeCompleteAudio(settings, text, format, controller, runtime)
-          res.setHeader('content-type', format === 'wav' ? 'audio/wav' : 'audio/mpeg'); res.setHeader('content-length', audio.length); res.setHeader('cache-control', 'no-store')
-          res.end(audio)
-        }
+          if (service) {
+            await service.streamPcm(request, forward)
+          } else {
+            const prepared = prepareSpeechRequest(settings, body)
+            settings = prepared.settings
+            if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
+            if (!stream) {
+              if (body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
+              const format = body.format ?? completeAudioFormat(settings)
+              const audio = await synthesizeCompleteAudio(settings, prepared.text, format, controller, runtime)
+              res.setHeader('content-type', format === 'wav' ? 'audio/wav' : 'audio/mpeg')
+              res.setHeader('content-length', audio.length)
+              res.setHeader('cache-control', 'no-store')
+              res.end(audio)
+              return
+            }
+            const pcm = pcmConsumer(controller.signal, () => current().maxWavAudioBytes, request.maxDurationMs, forward)
+            await streamSynthesis(settings, prepared.text, controller.signal, pcm.write, runtime)
+            await pcm.finish()
+          }
+          if (!res.destroyed) res.end(wantsBinaryPcm ? undefined : 'data: [DONE]\n\n')
       } catch (error) {
         if (!disconnected) responseError(res, controller.signal.reason instanceof TtsProviderError ? controller.signal.reason : controller.signal.aborted && !(error instanceof CompleteAudioResponseError) ? new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504) : error, settings, effectiveProvider)
       } finally { clearTimeout(timeout); offEngine(); controllers.delete(controller); controller.abort(); req.off('aborted', abort); res.off('close', abort) }
@@ -159,8 +133,11 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               service?.resolveProvider({ provider: settings.provider, ...(command.engineRevision === undefined ? {} : { engineRevision: command.engineRevision as number }) })
               if (service) offEngine = watchRequestEngine(service, current, settings.provider, settings.provider === service.currentProvider?.(), () => fail(new TtsProviderError('speech-engine-changed', undefined, 409)))
               validateSynthesisSettings(settings); state = 'starting'
+              let received = 0
               const options = { settings, signal: controller.signal, onAudio: (bytes: Buffer) => {
                 if (ws.readyState !== WebSocket.OPEN) throw new TtsProviderError('tts-canceled')
+                received += bytes.length
+                if (received > settings.maxWavAudioBytes) throw new TtsProviderError('audio-too-large', undefined, 413)
                 if (ws.bufferedAmount + bytes.length > settings.maxPausedPcmBytes) throw new TtsProviderError('stream-buffer-limit'); ws.send(bytes)
               } }
               session = new DoubaoSession({ ...options, ...connection })

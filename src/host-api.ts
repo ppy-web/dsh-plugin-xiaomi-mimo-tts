@@ -1,8 +1,8 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { TtsProvider } from './types/providers.js'
-import type { StudioLine, StudioLineInput, StudioRole, StudioRoleInput, StudioRoleProvider, StudioScript, StudioScriptInput, StudioSnapshot, StudioTask, StudioTaskLine, StudioTaskStatus } from './types/studio.js'
+import type { StudioLine, StudioLineInput, StudioRole, StudioRoleInput, StudioRoleProvider, StudioScript, StudioScriptInput, StudioProgress, StudioSnapshot, StudioTask, StudioTaskLine, StudioTaskStatus } from './types/studio.js'
 import type { VoiceAgeGroup, VoiceGender, VoiceLanguageCode } from './types/voice-catalog.js'
-export type { StudioLine, StudioLineInput, StudioRole, StudioRoleInput, StudioRoleProvider, StudioScript, StudioScriptInput, StudioSnapshot, StudioTask, StudioTaskLine, StudioTaskStatus }
+export type { StudioLine, StudioLineInput, StudioRole, StudioRoleInput, StudioRoleProvider, StudioScript, StudioScriptInput, StudioProgress, StudioSnapshot, StudioTask, StudioTaskLine, StudioTaskStatus }
 export { TtsProviderError } from './host/provider-error.js'
 export type SpeechProviderId = TtsProvider | `external:${string}`
 export interface SpeechVoiceCapabilities {
@@ -78,7 +78,7 @@ export interface SpeechDeliveryAdapter {
 export interface SpeechConversationDelivery { supports(agent: Agent, signal: AbortSignal): boolean | Promise<boolean>; limits(): { maxAutoCharacters: number; maxDurationMs: number } }
 export interface SpeechConversationCapability { format: SpeechFormat; automatic: boolean; policy: SpeechConversationDelivery }
 export interface SpeechSynthesisService {
-  registerProvider(provider: ExternalSpeechProvider, options?: RegisterExternalProviderOptions): () => void; engineState(): SpeechEngineState
+  registerProvider(provider: ExternalSpeechProvider, options?: RegisterExternalProviderOptions): () => void; readonly engineRevision: number; engineState(): SpeechEngineState
   subscribeEngine(listener: () => void): () => void
   configureProvider(request: { provider: SpeechProviderId; engineRevision: number; signal?: AbortSignal } & ExternalSpeechConfigurationChange): Promise<SpeechEngineState>
   resolveProvider(request: Pick<SpeechRequest, 'provider' | 'engineRevision'>): SpeechProviderId
@@ -91,6 +91,7 @@ export interface SpeechSynthesisService {
 }
 export interface StudioDirectorReceipt { requestId: string; status: 'generating' | 'submitted' | 'incomplete' | 'failed' | 'interrupted'; scriptIds: string[]; taskIds: string[] }
 export interface SpeechStudioService {
+  eventSnapshot(instanceId: string, revision: number): Promise<StudioProgress | StudioSnapshot>
   subscribe(listener: () => void): () => void; snapshot(): Promise<StudioSnapshot>; getDirectorRequest(requestId: string): Promise<StudioDirectorReceipt>
   saveRole(input: StudioRoleInput): Promise<StudioRole>; setRoleEnabled(roleId: string, enabled: boolean): Promise<StudioRole>; deleteRole(roleId: string): Promise<void>
   saveScript(input: StudioScriptInput): Promise<StudioScript>

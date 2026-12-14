@@ -2,7 +2,6 @@ import type { AudioHistory, AudioHistoryInput } from './audio-history.js'
 export class PcmRecording {
   private chunks: Uint8Array<ArrayBuffer>[] = []; private bytes = 0; private overflow = false; private readonly maxBytes: number
   constructor(maxBytes = 100 * 1024 * 1024 - 44) { this.maxBytes = maxBytes }
-  append(base64: string): void { const binary = atob(base64); this.appendBytes(Uint8Array.from(binary, (character) => character.charCodeAt(0))) }
   appendBytes(bytes: Uint8Array): void {
     if (this.overflow) return; this.bytes += bytes.length; if (this.bytes > this.maxBytes) { this.overflow = true; this.chunks = []; return } this.chunks.push(Uint8Array.from(bytes))
   }

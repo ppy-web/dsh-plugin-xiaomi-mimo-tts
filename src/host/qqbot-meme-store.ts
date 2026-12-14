@@ -7,6 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import {
   DEFAULT_RECOMMENDED_MEME_PACK_ID,
   MEME_MOODS,
+  SUPPORTED_DSH_MEME_CONTRACT_VERSION,
   type DshMemeService,
   type InstalledMemePack,
   type MemePackAvailableUpdate,
@@ -19,10 +20,10 @@ import {
 } from '../types/meme-packs.js'
 import { renameWithRetry, writeAtomicJson } from './atomic-json.js'
 import { TtsProviderError } from './provider-error.js'
-import { MemeCatalogClient } from './qqbot-meme-catalog.js'
+import { MemeCatalogClient, type FetchCatalogOptions } from './qqbot-meme-catalog.js'
 import { buildLocalMemeCatalog, readLocalMemeCatalog, readSharedDshMemePacks } from './qqbot-meme-index.js'
 import { buildMemePromptSummary, isAllowedMemeExtension, normalizeMemeMood, pickMemeFromList } from './qqbot-meme-moods.js'
-import { extractSafeMemeZip } from './qqbot-meme-zip.js'
+import { extractSafeMemeZipFile } from './qqbot-meme-zip.js'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
 
 const CURRENT_MANIFEST = 'current.json'
@@ -55,24 +56,57 @@ export interface QqbotMemeStoreOptions {
   logger?: { debug?(message: string): void; warn?(message: string): void }
 }
 
-/** 探测同宿主运行的社区插件 dsh-meme 提供的只读服务 */
-export function readDshMemeService(ctx: Pick<Context, 'get'>): DshMemeService | undefined {
-  const candidate = (ctx.get as (name: string) => unknown)('dshMeme')
+const warnedUnsupportedServices = new WeakMap<object, unknown>()
+
+function warnUnsupportedContractOnce(
+  service: object,
+  version: unknown,
+  logger?: { warn?(message: string): void },
+): void {
+  if (!logger?.warn) return
+  if (warnedUnsupportedServices.has(service) && warnedUnsupportedServices.get(service) === version) return
+  warnedUnsupportedServices.set(service, version)
+  logger.warn(
+    `dsh-xiaomi-tts: unsupported dshMeme contractVersion (${String(version)}), expected ${SUPPORTED_DSH_MEME_CONTRACT_VERSION}; falling back to local meme packs.`,
+  )
+}
+
+/** 校验外部 dshMeme 服务签名与 contractVersion，不兼容时温和降级并去重告警 */
+export function validateDshMemeService(
+  candidate: unknown,
+  logger?: { warn?(message: string): void },
+): DshMemeService | undefined {
   if (!candidate || typeof candidate !== 'object') return undefined
   const service = candidate as Partial<DshMemeService>
   if (typeof service.packs !== 'function' || typeof service.search !== 'function' || typeof service.pick !== 'function') {
     return undefined
   }
+  if (service.contractVersion !== SUPPORTED_DSH_MEME_CONTRACT_VERSION) {
+    warnUnsupportedContractOnce(candidate, service.contractVersion, logger)
+    return undefined
+  }
   return service as DshMemeService
+}
+
+/** 探测同宿主运行的社区插件 dsh-meme 提供的只读服务 */
+export function readDshMemeService(
+  ctx: Pick<Context, 'get'> & { logger?: { warn?(message: string): void } },
+  logger?: { warn?(message: string): void },
+): DshMemeService | undefined {
+  const candidate = (ctx.get as (name: string) => unknown)('dshMeme')
+  return validateDshMemeService(candidate, logger ?? ctx.logger)
 }
 
 export function defaultMemePacksRoot(): string {
   return join(SPEECH_DATA_ROOT, 'packs', 'memes')
 }
 
-export function defaultSharedDshMemeRoot(): string {
-  const explicit = String(process.env.DSH_HOME ?? '').trim()
-  return join(explicit || join(homedir(), '.dsh'), 'meme-packs')
+export function defaultSharedDshMemeRoot(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  const memeHome = String(env.DSH_MEME_HOME ?? '').trim()
+  if (memeHome) return join(memeHome, '.dsh', 'meme-packs')
+  const dshHome = String(env.DSH_HOME ?? '').trim()
+  if (dshHome) return join(dshHome, 'meme-packs')
+  return join(home, '.dsh', 'meme-packs')
 }
 
 function isUsableImageFile(filePath: string): boolean {
@@ -146,7 +180,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
     const entries = await readdir(this.root, { withFileTypes: true }).catch(() => [])
     await Promise.all(
       entries
-        .filter(entry => entry.isDirectory() && entry.name.startsWith(STAGING_PREFIX))
+        .filter(entry => (entry.isDirectory() || entry.isFile()) && entry.name.startsWith(STAGING_PREFIX))
         .map(entry => rm(join(this.root, entry.name), { recursive: true, force: true }).catch(() => {})),
     )
   }
@@ -204,7 +238,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
   }
 
   private activeExternal(): DshMemeService | undefined {
-    try { return this.externalService() } catch { return undefined }
+    try { return validateDshMemeService(this.externalService(), this.logger) } catch { return undefined }
   }
 
   isManagedByExternal(): boolean {
@@ -342,6 +376,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
       managedByExternal,
       externalPackCount: managedByExternal ? this.externalPacks().length : 0,
       recommendedId: this.recommendedId,
+      maxZipBytes: this.catalogClient.maxZipBytes,
       installed: managedByExternal ? null : this.installedPack,
       sharedPacks: managedByExternal ? [] : this.sharedPacks,
       availableUpdate: managedByExternal ? null : this.computeAvailableUpdate(),
@@ -353,11 +388,11 @@ export class QqbotMemeStore implements QqbotMemeProvider {
     }
   }
 
-  async checkCatalog(signal?: AbortSignal): Promise<MemePacksSnapshot> {
+  async checkCatalog(signal?: AbortSignal, options?: FetchCatalogOptions): Promise<MemePacksSnapshot> {
     this.catalogError = null
     try {
       await prepareSpeechData(this.root)
-      const result = await this.catalogClient.fetchCatalog(signal)
+      const result = await this.catalogClient.fetchCatalog(signal, options)
       this.catalog = result.packs
       this.catalogCheckedAt = result.checkedAt
       this.catalogCached = result.cached
@@ -416,6 +451,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
   private async runInstall(targetId: string, controller: AbortController): Promise<void> {
     const signal = controller.signal
     let stagingDir: string | null = null
+    let archivePath: string | null = null
     try {
       await prepareSpeechData(this.root)
       await mkdir(this.root, { recursive: true })
@@ -432,8 +468,12 @@ export class QqbotMemeStore implements QqbotMemeProvider {
 
       const entry = catalog.find(item => item.id === targetId)
       if (!entry) throw new TtsProviderError('pack-not-found', `Meme pack "${targetId}" was not found in the catalog.`, 404)
+      if (entry.bytes !== undefined && entry.bytes > this.catalogClient.maxZipBytes) {
+        throw new TtsProviderError('pack-too-large', 'Meme pack archive exceeds size limit.', 413)
+      }
 
-      const zipBuffer = await this.catalogClient.downloadArchive(entry, {
+      archivePath = join(this.root, `${STAGING_PREFIX}${randomUUID()}.zip`)
+      await this.catalogClient.downloadArchiveToFile(entry, archivePath, {
         signal,
         onProgress: (received, total) => {
           if (!signal.aborted && this.job.status === 'installing' && this.job.packId === targetId) {
@@ -443,19 +483,25 @@ export class QqbotMemeStore implements QqbotMemeProvider {
       })
       signal.throwIfAborted()
 
-      const extracted = extractSafeMemeZip(zipBuffer)
       stagingDir = join(this.root, `${STAGING_PREFIX}${randomUUID()}`)
       await mkdir(stagingDir, { recursive: true })
+      const resolvedStaging = resolve(stagingDir)
 
-      for (const file of extracted) {
-        signal.throwIfAborted()
-        const dest = resolve(stagingDir, file.path)
-        if (!dest.startsWith(resolve(stagingDir) + sep)) {
-          throw new TtsProviderError('pack-invalid', 'Extracted file escapes staging directory.', 400)
-        }
-        await mkdir(dirname(dest), { recursive: true })
-        await writeFile(dest, file.data, { flag: 'wx', mode: 0o600 })
-      }
+      await extractSafeMemeZipFile(
+        archivePath,
+        async file => {
+          signal.throwIfAborted()
+          const dest = resolve(resolvedStaging, file.path)
+          if (!dest.startsWith(resolvedStaging + sep)) {
+            throw new TtsProviderError('pack-invalid', 'Extracted file escapes staging directory.', 400)
+          }
+          await mkdir(dirname(dest), { recursive: true })
+          await writeFile(dest, file.data, { flag: 'wx', mode: 0o600 })
+        },
+        { maxZipBytes: this.catalogClient.maxZipBytes, signal },
+      )
+      await rm(archivePath, { force: true }).catch(() => {})
+      archivePath = null
 
       let localCatalog
       try {
@@ -466,6 +512,8 @@ export class QqbotMemeStore implements QqbotMemeProvider {
           description: entry.description,
           maintainer: entry.maintainer,
           license: entry.license,
+          ...(entry.homepage ? { homepage: entry.homepage } : {}),
+          ...(entry.source ? { sourceUrl: entry.source } : {}),
           sha256: entry.sha256,
         })
       } catch (error) {
@@ -508,6 +556,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
         })
       }
     } catch (error) {
+      if (archivePath) await rm(archivePath, { force: true }).catch(() => {})
       if (stagingDir) await rm(stagingDir, { recursive: true, force: true }).catch(() => {})
       if (signal.aborted) {
         this.job = { status: 'idle' }
@@ -517,6 +566,7 @@ export class QqbotMemeStore implements QqbotMemeProvider {
       this.job = { status: 'failed', packId: targetId, error: code }
       throw error instanceof TtsProviderError ? error : new TtsProviderError(code, 'Failed to install meme pack.', 500)
     } finally {
+      if (archivePath) await rm(archivePath, { force: true }).catch(() => {})
       if (this.activeInstallController === controller) {
         this.activeInstallController = null
         this.activeInstallPromise = null

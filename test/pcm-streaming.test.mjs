@@ -36,7 +36,7 @@ test('drainPcmResponse coalesces tiny odd-sized binary PCM chunks without losing
   const ok = await drainPcmResponse(
     binaryStreamResponse(rawChunks),
     new AbortController().signal,
-    (pcmBase64) => { received.push(Buffer.from(pcmBase64, 'base64')) },
+    pcm => { assert.ok(pcm instanceof Uint8Array); received.push(Buffer.from(pcm)) },
   )
 
   assert.equal(ok, true)
@@ -53,7 +53,7 @@ test('drainPcmResponse flushes short binary PCM streams on completion', async ()
   const ok = await drainPcmResponse(
     binaryStreamResponse([chunk.subarray(0, 37), chunk.subarray(37)]),
     new AbortController().signal,
-    (pcmBase64) => { received.push(Buffer.from(pcmBase64, 'base64')) },
+    pcm => { assert.ok(pcm instanceof Uint8Array); received.push(Buffer.from(pcm)) },
   )
   assert.equal(ok, true)
   assert.equal(received.length, 1)
@@ -71,11 +71,35 @@ test('drainPcmResponse cancels its pending read when playback stops', { timeout:
   const response = new Response(body, { headers: { 'content-type': 'application/octet-stream' } })
   const received = []
   const ok = await drainPcmResponse(response, controller.signal, pcm => {
-    received.push(Buffer.from(pcm, 'base64'))
+    received.push(Buffer.from(pcm))
     controller.abort()
   })
   assert.equal(ok, true)
   assert.equal(canceled, true)
   assert.equal(body.locked, false)
   assert.deepEqual(received, [Buffer.from([1, 2])])
+})
+
+test('SSE aligns samples across events and requires a clean end marker', async () => {
+  const { drainPcmResponse } = await loadLib('pcm-stream.js')
+  const event = bytes => 'data: ' + JSON.stringify({ choices: [{ delta: { audio: { data: Buffer.from(bytes).toString('base64') } } }] }) + '\n\n'
+  const audio = event([1]) + event([2, 3, 4])
+  const done = 'data: [DONE]\n\n'
+  const received = []
+  const read = data => drainPcmResponse(new Response(data), new AbortController().signal, bytes => { received.push(bytes) })
+  assert.equal(await read(audio + done), true)
+  assert.deepEqual(Buffer.concat(received), Buffer.from([1, 2, 3, 4]))
+  await assert.rejects(read(audio), /stream-incomplete/)
+  await assert.rejects(read(event([1]) + done), /stream-incomplete/)
+  await assert.rejects(read(done + audio), /stream-after-done/)
+})
+
+test('abort cancels a stalled PCM reader before the first sample', { timeout: 1000 }, async () => {
+  const { drainPcmResponse } = await loadLib('pcm-stream.js')
+  const controller = new AbortController()
+  const body = new ReadableStream()
+  const pending = drainPcmResponse(new Response(body), controller.signal, assert.fail)
+  controller.abort()
+  assert.equal(await pending, false)
+  assert.equal(body.locked, false)
 })

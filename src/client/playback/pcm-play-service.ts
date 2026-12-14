@@ -1,7 +1,7 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { XiaomiMimoTtsService } from '../../client-api.js'
-import { prepareProviderTtsText, resolveTtsSettings, splitTtsSegments } from '../shared.js'
+import { prepareProviderTtsText, resolveTtsSettings } from '../shared.js'
 import type { TtsSettings } from '../shared.js'
 import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
@@ -13,22 +13,7 @@ import type { SnapshotSource } from '../plugin-activity.js'
 import { engineCanRequest, engineMaxTextLength, engineText, externalEngine, splitExternalText } from '../engine-state.js'
 import { playSegmentAudio, prefetchSegmentAudio } from './segmented-audio.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
-function splitVoiceDesignText(text: string, maximum: number): string[] {
-  if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error('invalid-text-limit'); const result: string[] = []
-  const add = (part: string): void => { if (prepareProviderTtsText(part, { provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign' })) result.push(part) }
-  for (const segment of splitTtsSegments(text, undefined, undefined, value => value)) {
-    let remaining = segment
-    while (remaining.length > maximum) {
-      const target = Math.floor(remaining.length / Math.ceil(remaining.length / maximum)); let length = 0
-      for (const character of remaining) {
-        if (character.length > maximum) throw new Error('text-too-long'); if (length > 0 && length + character.length > target) break; length += character.length
-      }
-      add(remaining.slice(0, length)); remaining = remaining.slice(length)
-    }
-    add(remaining)
-  }
-  return result
-}
+import { splitBuiltinSegments } from './playback-helpers.js'
 export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsService {
   private readonly musicFocus = new MusicAudioFocus()
   private readonly audio = new PcmAudioQueue({ onBusyChange: (busy) => { this.audioBusy = busy; this.refreshActivity() }, onPlaybackStart: () => this.musicFocus.acquire() })
@@ -78,14 +63,12 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
         const external = externalEngine()
         if (external?.streaming) {
           for (const segment of splitExternalText(normalized, engineMaxTextLength(settings.maxTextLength))) {
-            await streamPcmAudio(segment, controller.signal, async pcm => {
-              if (this.disposed || controller.signal.aborted || generation !== this.generation) return; recording.append(pcm); await this.audio.enqueue(pcm)
-            })
+            await streamPcmAudio(segment, controller.signal, consume)
           }
           return
         }
         if (external || (settings.provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign')) {
-          const segments = external ? splitExternalText(normalized, engineMaxTextLength(settings.maxTextLength)) : splitVoiceDesignText(normalized, settings.maxTextLength)
+          const segments = external ? splitExternalText(normalized, engineMaxTextLength(settings.maxTextLength)) : splitBuiltinSegments(normalized, ttsSelection(settings), settings.maxTextLength)
           const selection = external ? undefined : ttsSelection(settings)
           for (const segment of segments) {
             controller.signal.throwIfAborted(); const result = await prefetchSegmentAudio(segment, controller.signal, selection); if (!result.ok) throw result.error
@@ -96,16 +79,16 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
           }
           return
         }
-        if (!external && supportsDuplexTts(settings.provider)) {
+        const selection = ttsSelection(settings)
+        for (const part of splitBuiltinSegments(normalized, selection, settings.maxTextLength, true)) {
           controller.signal.throwIfAborted()
-          const stream = new DuplexPcmStream(ttsSelection(settings), controller.signal, consume, settings.maxPausedPcmBytes, settings.requestTimeoutMs, settings.maxTextLength)
-          stream.append(normalized); await stream.finish(); return
-        }
-        const parts = [normalized]
-        for (const part of parts) {
-          await streamPcmAudio(part, controller.signal, async (pcm) => {
-            if (this.disposed || controller.signal.aborted || generation !== this.generation) { return } recording.append(pcm); await this.audio.enqueue(pcm)
-          }, ttsSelection(settings))
+          if (supportsDuplexTts(settings.provider)) {
+            const stream = new DuplexPcmStream(selection, controller.signal, consume, settings.maxPausedPcmBytes, settings.requestTimeoutMs, settings.maxTextLength)
+            stream.append(part)
+            await stream.finish()
+            continue
+          }
+          await streamPcmAudio(part, controller.signal, consume, selection)
         }
       }
       void synthesize().then(() => {

@@ -1,6 +1,6 @@
 import { drainPcmResponse } from '../../pcm-stream.js'
 import { browserVoice } from '../browser-voice.js'
-import { TTS_ROUTE, TTS_STREAM_ROUTE, normalizeVoiceRate, splitBreezeTtsSegments, splitTtsSegments, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
+import { TTS_ROUTE, TTS_STREAM_ROUTE, normalizeVoiceRate, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
 import type { TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel } from '../shared.js'
 import { removeEmoteMarkup } from '../../text/markup.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
@@ -17,7 +17,8 @@ import { playMossAudio } from './moss-playback.js'
 import type { MossAudioHandle } from './moss-playback.js'
 import type { ExternalSpeechSelection } from '../../host-api.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
-import { clampVolume, postTtsRoute, readHttpErrorPayload, releaseAudioElement } from './playback-helpers.js'
+import { decodeWavMono16, resamplePcm16 } from '../../utils/wav-mono.js'
+import { clampVolume, splitBuiltinSegments, postTtsRoute, readHttpErrorPayload, releaseAudioElement } from './playback-helpers.js'
 export type PreviewStatus = 'idle' | 'loading' | 'playing' | 'error'
 export type PreviewSource = 'mimo' | 'doubao' | 'fish' | 'breeze' | 'external' | 'local' | null
 export type PreviewError = 'api-key-not-configured' | 'api-key-rejected' | 'rate-limited' | 'timeout' | 'local-voice-unavailable' | 'autoplay-blocked' | 'request-failed' | 'save-key-first' | 'voice-required' | 'voice-unavailable' | 'resource-unavailable' | 'stream-buffer-limit'
@@ -117,47 +118,70 @@ export class PreviewPlayer {
   }
   private async playRemote(text: string, settings: PreviewSettings, generation: number): Promise<void> {
     const external = previewExternal(settings)
-    if (external) {
-      for (const segment of splitExternalText(text, external.maxTextLength, settings.externalSelection, false, external)) {
-        if (generation !== this.generation) return
-        if (external.streaming && (!settings.externalSelection || external.models?.find(model => model.id === settings.externalSelection?.model)?.streaming)) await this.playPcm(segment, settings, generation)
-        else await this.playComplete(segment, settings, generation, 'wav', 'external')
-      }
-      return
+    const resolved = resolveTtsSettings(settings)
+    const selection = ttsSelection(resolved)
+    const provider = settings.provider ?? 'xiaomi'
+    const source = external ? 'external' : provider === 'xiaomi' ? 'mimo' : provider
+    const voiceRateApplied = !external && usesCloudVoiceRate(provider)
+    const streaming = external
+      ? settings.externalSelection ? external.models?.find(model => model.id === settings.externalSelection?.model)?.streaming : external.streaming
+      : provider !== 'breeze' && !(provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign')
+    const segments = external
+      ? splitExternalText(text, resolved.maxTextLength, settings.externalSelection, false, external)
+      : splitBuiltinSegments(text, selection, resolved.maxTextLength, streaming)
+    if (!segments.length) throw new Error('preview-empty')
+    const recording = new PcmRecording()
+    const controller = new AbortController()
+    this.request = controller
+    this.requestBusy = true
+    this.pcm.setPlaybackRate(voiceRateApplied ? 1 : this.voiceRate)
+    const consume = async (bytes: Uint8Array): Promise<void> => {
+      if (controller.signal.aborted) return
+      recording.appendBytes(bytes)
+      await this.pcm.enqueueBytes(bytes)
     }
-    if (settings.provider && supportsDuplexTts(settings.provider)) {
-      this.pcm.setPlaybackRate(1); this.publish('loading', settings.provider); const controller = new AbortController(); this.request = controller; this.requestBusy = true
-      const recording = new PcmRecording()
-      try {
-        const resolved = resolveTtsSettings(settings); controller.signal.throwIfAborted()
-        const stream = new DuplexPcmStream(ttsSelection(resolved), controller.signal, async bytes => {
-          if (generation !== this.generation || controller.signal.aborted) return; recording.appendBytes(bytes); await this.pcm.enqueueBytes(bytes)
-        }, resolved.maxPausedPcmBytes, resolved.requestTimeoutMs, resolved.maxTextLength)
-        stream.append(text); await stream.finish()
-        if (generation === this.generation) {
-          const blob = recording.toWav(); if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
-          recording.save(this.history, { text, source: 'preview', voiceRateApplied: true })
+    this.publish('loading', source)
+    const format = !external && !streaming && segments.length === 1 ? 'mp3' : 'wav'
+    let blob: Blob | null = null
+    try {
+      for (const part of segments) {
+        controller.signal.throwIfAborted()
+        if (!external && supportsDuplexTts(provider)) {
+          const stream = new DuplexPcmStream(selection, controller.signal, consume, resolved.maxPausedPcmBytes, resolved.requestTimeoutMs, resolved.maxTextLength)
+          stream.append(part)
+          await stream.finish()
+          continue
         }
-      } finally { controller.abort(); if (generation === this.generation) { this.request = null; this.requestBusy = false; this.maybeFinishPcm() } }
-      return
+        const body = speechRequestBody(this.requestBody(part, settings, streaming ? undefined : format), settings.externalSelection, external)
+        if (streaming) {
+          const response = await postTtsRoute(TTS_STREAM_ROUTE, body, controller.signal, 'application/octet-stream, text/event-stream')
+          if (!response.ok) throw await responseError(response)
+          if (!await drainPcmResponse(response, controller.signal, consume)) throw new Error('preview-stream-audio-empty')
+          continue
+        }
+        this.publish('loading', source)
+        const response = await postTtsRoute(TTS_ROUTE, body, controller.signal)
+        if (!response.ok) throw await responseError(response)
+        const audio = await response.blob()
+        controller.signal.throwIfAborted()
+        if (segments.length === 1) blob = audio
+        else {
+          const wav = decodeWavMono16(new Uint8Array(await audio.arrayBuffer()), true)
+          const samples = resamplePcm16(wav.samples, wav.sampleRate, 24000)
+          recording.appendBytes(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength))
+        }
+        controller.signal.throwIfAborted()
+        await this.playBlob(audio, generation, source, voiceRateApplied ? 1 : this.voiceRate)
+      }
+      if (generation !== this.generation) return
+      blob ??= recording.toWav()
+      if (!blob?.size) { void this.history?.reportSkipped(); return }
+      this.setRecording({ blob, text, format })
+      void this.history?.add({ blob, text, format, source: 'preview', voiceRateApplied })
+    } finally {
+      controller.abort()
+      if (generation === this.generation) { this.request = null; this.requestBusy = false; this.maybeFinishPcm() }
     }
-    if (settings.provider === 'fish') { this.pcm.setPlaybackRate(1); await this.playPcm(text, settings, generation); return }
-    if (settings.provider === 'breeze') {
-      this.pcm.setPlaybackRate(1); this.publish('loading', 'breeze')
-      if (splitBreezeTtsSegments(text).length > 1) await this.playSegmented(text, settings, generation); else await this.playComplete(text, settings, generation, 'mp3', 'breeze'); return
-    }
-    if (settings.model === 'mimo-v2.5-tts-voicedesign') {
-      if (splitTtsSegments(text).length > 1) await this.playSegmented(text, settings, generation); else await this.playComplete(text, settings, generation, 'mp3'); return
-    }
-    await this.playPcm(text, settings, generation)
-  }
-  private async playComplete(text: string, settings: PreviewSettings, generation: number, format: 'mp3' | 'wav', source: PreviewSource = 'mimo', capture = true): Promise<void> {
-    this.publish('loading', source); const controller = new AbortController(); this.request = controller
-    const response = await postTtsRoute(TTS_ROUTE, speechRequestBody({ ...this.requestBody(text, settings, format) }, settings.externalSelection, previewExternal(settings)), controller.signal)
-    if (!response.ok) throw await responseError(response); const blob = await response.blob(); if (generation !== this.generation) return
-    if (capture && blob.size > 0) this.setRecording({ blob, text, format }); const voiceRateApplied = !previewExternal(settings) && usesCloudVoiceRate(settings.provider ?? 'xiaomi')
-    void this.history?.add({ blob, text, format, source: 'preview', voiceRateApplied }); this.request = null
-    await this.playBlob(blob, generation, source, voiceRateApplied ? 1 : this.voiceRate)
   }
   private async playBlob(blob: Blob, generation: number, source: PreviewSource, voiceRate: number): Promise<void> {
     const url = URL.createObjectURL(blob), audio = new Audio(url); audio.volume = this.volume; applyMediaVoiceRate(audio, voiceRate); this.audioUrl = url; this.audio = audio
@@ -172,39 +196,6 @@ export class PreviewPlayer {
       this.finishAudio = () => finish(); audio.onended = () => finish(); audio.onerror = () => finish(new PreviewPlaybackError('request-failed', 'preview-audio-failed'))
       void audio.play().then(() => { if (!settled && generation === this.generation) { this.remoteStarted = true; this.publish('playing', source) } }).catch(() => finish(new PreviewPlaybackError('autoplay-blocked', 'preview-audio-blocked')))
     })
-  }
-  private async playSegmented(text: string, settings: PreviewSettings, generation: number): Promise<void> {
-    const breeze = settings.provider === 'breeze'
-    for (const segment of breeze ? splitBreezeTtsSegments(text) : splitTtsSegments(text)) {
-      if (generation !== this.generation) return; await this.playComplete(segment, settings, generation, 'wav', breeze ? 'breeze' : 'mimo', false)
-    }
-  }
-  private async playPcm(text: string, settings: PreviewSettings, generation: number, combinedRecording?: PcmRecording): Promise<void> {
-    this.publish('loading', previewExternal(settings) ? 'external' : settings.provider === 'fish' ? 'fish' : 'mimo'); const controller = new AbortController(); this.request = controller
-    this.requestBusy = true
-    const response = await postTtsRoute(
-      TTS_STREAM_ROUTE,
-      speechRequestBody({ ...this.requestBody(text, settings) }, settings.externalSelection, previewExternal(settings)),
-      controller.signal,
-      'application/octet-stream, text/event-stream',
-    )
-    if (!response.ok) throw await responseError(response); if (response.body === null) throw new Error('preview-stream-empty'); const recording = combinedRecording ?? new PcmRecording()
-    let received = false
-    try {
-      received = await drainPcmResponse(
-        response, controller.signal,
-        async delta => { recording.append(delta); await this.pcm.enqueue(delta) },
-        () => generation === this.generation && !controller.signal.aborted,
-      )
-      if (generation === this.generation && !controller.signal.aborted && !combinedRecording) {
-        const blob = recording.toWav(); if (blob !== null) this.setRecording({ blob, text, format: 'wav' })
-        recording.save(this.history, { text, source: 'preview', voiceRateApplied: !previewExternal(settings) && usesCloudVoiceRate(settings.provider ?? 'xiaomi') })
-      }
-    } finally {
-      if (!controller.signal.aborted && generation !== this.generation) controller.abort()
-      if (generation === this.generation) { this.request = null; this.requestBusy = false; this.maybeFinishPcm() }
-    }
-    if (!received && generation === this.generation) throw new Error('preview-stream-audio-empty')
   }
   private playLocal(text: string, settings: Pick<PreviewSettings, 'localVoiceURI' | 'localVoiceEngine' | 'mossBaseURL' | 'mossVoice' | 'voiceVolume' | 'voiceRate'>, generation: number): Promise<void> {
     if (this.recording !== null) this.setRecording(null); this.publish('loading', 'local'); if (settings.localVoiceEngine === 'moss') return this.playMossLocal(text, settings, generation)

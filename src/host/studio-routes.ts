@@ -1,6 +1,7 @@
 import { open } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { studioEvents } from './studio-events.js'
+import type { IncomingMessage } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import { MAX_STUDIO_REQUEST_BODY_BYTES, TTS_STUDIO_AUDIO_ROUTE, TTS_STUDIO_EVENTS_ROUTE, TTS_STUDIO_PREVIEW_ROUTE, TTS_STUDIO_ROLES_ROUTE, TTS_STUDIO_SCRIPTS_ROUTE, TTS_STUDIO_STATE_ROUTE, TTS_STUDIO_TASKS_ROUTE } from '../constants.js'
 import type { StudioLineInput, StudioRoleInput } from '../host-api.js'
@@ -26,26 +27,19 @@ export function registerStudioRoutes(ctx: Context): void {
     async handler(_req, res) { json(res, 200, await studio.snapshot()) },
   })
   ctx.effect(() => {
-    const connections = new Set<() => void>()
+    const events = studioEvents(studio)
     const unregister = ctx.webServer.register({
       kind: 'exact', path: TTS_STUDIO_EVENTS_ROUTE,
       async handler(req, res) {
-        if (!sameOriginRequest(req)) { json(res, 403, { error: 'cross-origin-denied' }); return } if (!methodAllowed(req, res, ['GET'])) return; res.statusCode = 200
+        if (!sameOriginRequest(req)) { json(res, 403, { error: 'cross-origin-denied' }); return } if (!methodAllowed(req, res, ['GET'])) return
+        if (events.size >= 32) { json(res, 429, { error: 'too-many-connections' }); return }
+        res.setHeader('x-accel-buffering', 'no')
         res.setHeader('content-type', 'text/event-stream; charset=utf-8'); res.setHeader('cache-control', 'no-cache, no-store'); res.setHeader('connection', 'keep-alive')
-        res.flushHeaders?.(); let closed = false; let timer: ReturnType<typeof setTimeout> | null = null
-        const push = async () => {
-          if (closed || res.destroyed || res.writableEnded) return
-          try { const snap = await studio.snapshot(); if (!closed && !res.destroyed && !res.writableEnded) res.write(`data: ${JSON.stringify(snap)}\n\n`) } catch { /* ignore transient snapshot errors */ }
-        }
-        const schedulePush = () => { if (closed || timer !== null) return; timer = setTimeout(() => { timer = null; void push() }, 40) }; const unsubscribe = studio.subscribe(schedulePush)
-        const heartbeat = setInterval(() => { if (!closed && !res.destroyed && !res.writableEnded) res.write(': ping\n\n') }, 25000); heartbeat.unref()
-        const cleanup = () => {
-          if (closed) return; closed = true; if (timer !== null) clearTimeout(timer); clearInterval(heartbeat); unsubscribe(); connections.delete(close); res.off('close', cleanup)
-        }
-        const close = () => { cleanup(); res.end() }; connections.add(close); res.once('close', cleanup); await push()
+        res.flushHeaders?.()
+        events.connect(res, new URL(req.url ?? '/', 'http://localhost').searchParams)
       },
     })
-    return () => { unregister(); for (const close of connections) close() }
+    return () => { unregister(); events.dispose() }
   }, 'xiaomi-mimo-tts: studio events route')
   registerSameOriginRoute(ctx, {
     path: TTS_STUDIO_ROLES_ROUTE, methods: ['POST', 'PATCH', 'DELETE'], write: true, description: 'xiaomi-mimo-tts: studio roles route', fallbackError: 'studio-operation-failed',

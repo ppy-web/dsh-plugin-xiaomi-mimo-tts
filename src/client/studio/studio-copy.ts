@@ -108,6 +108,7 @@ export const { zh: studioZh, en: studioEn } = bilingual([
   ["studio.recording.check", "录制前需处理 {count} 个角色", "Check {count} roles before recording"], ["studio.recording.configure", "去配置 {provider}", "Configure {provider}"],
   ["studio.recording.reassign", "改派第 {line} 句", "Reassign line {line}"], ["studio.recording.line", "第 {line} 句", "Line {line}"],
   ["studio.recording.returnToScript", "返回录音棚", "Back to the studio"], ["studio.tasks.active", "录制任务", "Recording tasks"], ["studio.tasks.archive", "历史成品与记录", "Past recordings"],
+  ["studio.tasks.more", "再显示 {count} 条记录", "Show {count} more recordings"],
   ["studio.tasks.showLines", "查看台词", "Show dialogue"], ["studio.tasks.hideLines", "收起台词", "Hide dialogue"], ["studio.tasks.openArchive", "查看成品", "Open recording"],
   ["studio.tasks.closeArchive", "收起成品", "Close recording"], ["studio.tasks.failureLine", "第 {line} 句 · {role}", "Line {line} · {role}"],
   ["studio.tasks.deleteTitle", "删除录制记录", "Delete recording"], ["studio.tasks.deleteDescription", "这会删除该任务及其音频文件。", "This deletes the recording task and its audio files."],

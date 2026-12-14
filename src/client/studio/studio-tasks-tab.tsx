@@ -17,6 +17,7 @@ import { studioWorkspaceStore } from './studio-workspace-store.js'
 export interface StudioTasksTabProps {
   t: Translate; tasks: readonly StudioTask[]; storageBytes: number; maxStorageBytes: number; storageRoot?: string | undefined; volume: number; focusedTaskId?: string | undefined; beforePlayback: () => boolean; onGoScripts: () => void; onDeleteError: (message: string) => void
 }
+const ARCHIVE_BATCH_SIZE = 10
 const activeTaskStatuses = new Set<StudioTaskStatus>(['running', 'failed', 'paused', 'queued'])
 const lineStatusLabels = { pending: 'studio.progress.pending', running: 'studio.progress.running', completed: 'studio.progress.completed', failed: 'studio.progress.failed' } as const satisfies Record<StudioTaskLineStatus, string>
 export function StudioTasksTab({ t, tasks, storageBytes, maxStorageBytes, storageRoot, volume, focusedTaskId, beforePlayback, onGoScripts, onDeleteError }: StudioTasksTabProps): ReactElement {
@@ -29,6 +30,8 @@ export function StudioTasksTab({ t, tasks, storageBytes, maxStorageBytes, storag
     history: tasks.filter(task => !activeTaskStatuses.has(task.status)).sort((a, b) => (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt)),
   }), [tasks])
   const [expandedId, setExpandedId] = useState<string | null>(() => active[0]?.id ?? studioWorkspaceStore.getSnapshot().playback.activeTaskId)
+  const [archiveCount, setArchiveCount] = useState(ARCHIVE_BATCH_SIZE)
+  const visibleCount = Math.max(archiveCount, history.findIndex(task => task.id === focusedTaskId) + 1, history.findIndex(task => task.id === expandedId) + 1)
   const locale = typeof document === 'undefined' ? undefined : document.documentElement?.lang || undefined
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale])
   const storagePercent = Math.min(100, Math.round((storageBytes / Math.max(1, maxStorageBytes)) * 100)); useEffect(() => { if (focusedTaskId) focusTarget.current?.focus() }, [focusedTaskId])
@@ -149,7 +152,11 @@ export function StudioTasksTab({ t, tasks, storageBytes, maxStorageBytes, storag
       <Button type="button" variant="primary" size="sm" onClick={onGoScripts}> <RiClapperboardLine size={14} aria-hidden="true" /><span>{t('studio.tasks.goScripts')}</span> </Button>
     </div> : null}
     {active.length > 0 ? <section className="xmimo-studio-task-group" aria-label={t('studio.tasks.active')}>{active.map(renderTask)}</section> : null}
-    {history.length > 0 ? <section className="xmimo-studio-task-group" aria-label={t('studio.tasks.archive')}>{history.map(renderTask)}</section> : null}
+    {history.length > 0 ? <section className="xmimo-studio-task-group" aria-label={t('studio.tasks.archive')}>{history.slice(0, visibleCount).map(renderTask)}
+      {history.length > visibleCount ? <Button type="button" variant="outline" size="sm" onClick={() => setArchiveCount(visibleCount + ARCHIVE_BATCH_SIZE)}>
+        {t('studio.tasks.more').replace('{count}', String(Math.min(ARCHIVE_BATCH_SIZE, history.length - visibleCount)))}
+      </Button> : null}
+    </section> : null}
     {pendingDelete ? <StudioDeleteDialog
       t={t} title={t('studio.tasks.deleteTitle')} name={pendingDelete.title} description={t('studio.tasks.deleteDescription')}
       onCancel={() => setPendingDelete(null)} onConfirm={() => { void deleteTask(pendingDelete) }}
