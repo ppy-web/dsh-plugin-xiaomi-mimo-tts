@@ -1,7 +1,7 @@
 export type PreviewLocale = 'zh' | 'en'
 export const PREVIEW_PALETTES = ['vintage-paper', 'notebook', 'kodama-grove', 'ocean-breeze', 'amethyst-haze', 'original'] as const
 export type PreviewPalette = typeof PREVIEW_PALETTES[number]
-export type PreviewView = 'settings' | 'workbench' | 'live2d' | 'voice' | 'conversation' | 'detail' | 'demo' | 'components' | 'filter' | 'manual' | 'qqbot' | 'xiaomi' | 'doubao' | 'breeze' | 'passport'
+export type PreviewView = 'settings' | 'workbench' | 'live2d' | 'voice' | 'conversation' | 'call' | 'detail' | 'demo' | 'components' | 'filter' | 'manual' | 'qqbot' | 'xiaomi' | 'doubao' | 'breeze' | 'passport'
 
 export interface PreviewCopy {
   workspace: string
@@ -44,6 +44,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       workbench: { title: '音色工坊', description: '在音色工坊配置音色、试听与音效。' },
       voice: { title: '语音朗读', description: '宿主设置中的快捷入口，调整音色、语速和自动朗读。' },
       conversation: { title: '对话效果', description: '在一段示例对话中体验消息朗读与播放控制。' },
+      call: { title: '实时通话', description: '模拟双向语音通话、弹窗位置、形象切换与全部舞台状态。' },
       detail: { title: '插件详情', description: '检查详情扩展在不同服务商和密钥状态下的显示。' },
       demo: { title: '演示视频', description: '《开麦彩排》 · 六位嘉宾，一个话筒' },
       components: { title: '包含的组件', description: '查看语音插件、QQ Bot 传声筒与 AI Passport 的组件列表。' },
@@ -73,6 +74,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       workbench: { title: 'Voice Studio', description: 'Configure voices, previews, and sound effects in a dedicated studio.' },
       voice: { title: 'Voice reading', description: 'Quick voice, speed, and automatic reading controls from host settings.' },
       conversation: { title: 'Conversation', description: 'Try message reading and playback controls in a sample conversation.' },
+      call: { title: 'Voice call', description: 'Simulate voice calls, window docking, avatar switching, and every stage state.' },
       detail: { title: 'Plugin details', description: 'Inspect contributions across providers and key states.' },
       demo: { title: 'Demo video', description: 'Mic Check · Six guests, one mic' },
       components: { title: 'Included components', description: 'Explore the speech plugin, QQ Bot Megaphone, and AI Passport components.' },

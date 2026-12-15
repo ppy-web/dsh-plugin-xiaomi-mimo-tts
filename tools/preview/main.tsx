@@ -34,6 +34,7 @@ import { TTS_VERSION } from '../../src/shared.js'
 import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
 import { AudioHistory } from '../../src/client/history/audio-history.js'
 import { ConversationPreview } from './conversation-preview.js'
+import { CallPreview } from './call-preview.js'
 import { VoiceReadingPreview } from './voice-reading-preview.js'
 import { bindApiKeyStatus } from '../../src/client/settings/api-key-status-store.js'
 import { PluginDetailPreview, previewPluginChanges, PREVIEW_PLUGIN_SUBJECT } from './plugin-detail-preview.js'
@@ -202,6 +203,7 @@ function PreviewApp() {
               : activeView === 'workbench' ? <VoiceSettingsPage {...settingsPageProps} onOpenPluginSettings={() => { window.location.hash = 'detail' }} />
               : activeView === 'voice' ? <div className="preview-voice-surface"><VoiceReadingPreview scope={scope} t={t} onOpenPluginSettings={() => { window.location.hash = 'settings' }} /></div>
               : activeView === 'conversation' ? <ConversationPreview scope={scope} soundEffects={soundEffects} />
+              : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} />
               : activeView === 'detail' ? <PluginDetailPreview scope={scope} t={t} settingsProps={settingsPageProps} onOpenWorkbench={openWorkbench}
                 externalTakeover={externalTakeover} externalTakeoverLabel={copy.externalTakeover} />
               : activeView === 'demo' ? <figure className="preview-demo">
@@ -220,7 +222,7 @@ function PreviewApp() {
         </div>
       </main>
     </div>
-    {activeView !== 'live2d' && activeView !== 'components' ? <Live2dWidget locale={locale} /> : null}
+    {activeView !== 'live2d' && activeView !== 'components' && activeView !== 'call' ? <Live2dWidget locale={locale} /> : null}
     {mobile && navigationOpen ? <Modal open headless title={copy.navigation} onClose={() => setNavigationOpen(false)} className="preview-mobile-sidebar">
       <div id="preview-mobile-navigation"><PreviewSidebar {...sidebarProps} onClose={() => setNavigationOpen(false)} /></div>
     </Modal> : null}

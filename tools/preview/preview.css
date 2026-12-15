@@ -237,3 +237,34 @@
 .preview-orb-composer textarea { display: block; box-sizing: border-box; width: 100%; resize: vertical; border: 0; outline: 0; padding: 10px 12px; color: inherit; background: transparent; font: inherit }
 .preview-orb-composer textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f6ef7); border-radius: 8px }
 .preview-orb-composer-footer { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; font-size: 12px; color: var(--preview-muted) }
+
+.preview-call-page { display: grid; gap: 20px; max-width: 960px; }
+.preview-call-card { display: grid; gap: 14px; padding: 20px; border-radius: 16px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); }
+.preview-call-notice { margin: 0; font-size: 13px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
+.preview-call-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 12px; background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); }
+.preview-call-toggle-copy { display: grid; gap: 4px; }
+.preview-call-toggle-copy strong { font-size: 14px; color: var(--dsw-alias-label-primary); }
+.preview-call-toggle-copy small { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.preview-call-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.preview-call-input { flex: 1 1 200px; min-width: 160px; height: 32px; padding: 0 10px; border-radius: 8px; border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; }
+.preview-call-input:focus-visible { outline: 2px solid var(--preview-focus-ring); outline-offset: 1px; }
+.preview-call-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dsw-alias-label-secondary); cursor: pointer; user-select: none; }
+.preview-call-composer-shell { margin-top: 4px; }
+.preview-call-composer-box { display: grid; gap: 12px; padding: 14px 16px; border-radius: 20px; background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); }
+.preview-call-composer-placeholder { font-size: 14px; color: var(--dsw-alias-label-secondary); }
+.preview-call-composer-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.preview-call-logs { display: grid; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.preview-call-log-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.preview-call-log-label { flex: none; color: var(--dsw-alias-label-tertiary); font-weight: 500; }
+.preview-call-log-chips { display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 6px; }
+.preview-call-chip { padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); font-size: 12px; }
+.preview-call-log-empty, .preview-call-cues { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.preview-call-gallery-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.preview-call-gallery-head h2 { margin: 0 0 4px; font-size: 16px; color: var(--dsw-alias-label-primary); }
+.preview-call-gallery-head p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }
+.preview-call-gallery-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.preview-call-slider { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.preview-call-slider strong { min-width: 34px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-primary); }
+.preview-call-stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.preview-call-stage-tile { padding: 12px; border-radius: 16px; background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l1); text-align: center; }
+.preview-call-stage-tile > small { display: block; margin-top: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
