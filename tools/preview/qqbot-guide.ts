@@ -32,10 +32,10 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'qqbot-configure', title: '开启传声与选择预设',
         summary: '启用传声筒后，当前 QQ 预设即可接入语音。',
         steps: [
-          { title: '开启 QQ Bot 传声筒组件', detail: '在“设置 → 插件 → 本插件 → 包含的组件”开启“QQ Bot 传声筒”。该组件注册 QQ 鲸鱼娘（qq-speech-assistant），并提供自定义人设、记忆、表情包开关和语音发送。' },
+          { title: '开启 QQ Bot 传声筒组件', detail: '在“设置 → 插件 → 本插件 → 包含的组件”开启“QQ Bot 传声筒”。该组件注册 QQ 语音助手（qq-speech-assistant），并提供自定义人设、记忆、表情包开关和语音发送。' },
           { title: '开启自动发送来源并保存', detail: '打开本插件“播报台 → 插件联动”，打开“QQ Bot”来源开关，再点击底部“保存”。来源默认关闭；希望每轮普通回复都带语音时才打开。浏览器“语音播放”“自动播放”和音效开关不控制 QQ 发送。' },
-          { title: '查看可选预设', detail: '想更换人设时，在目标私聊或群发送 /preset，查看宿主已有预设。', command: '/preset' },
-          { title: '按 ID 选择预设', detail: '发送 /preset 和预设 ID。下面以传声筒内置的 QQ 鲸鱼娘为例。', command: '/preset qq-speech-assistant' },
+          { title: '查看可选预设', detail: '想更换预设时，在目标私聊或群发送 /preset，查看宿主已有预设。', command: '/preset' },
+          { title: '按 ID 选择预设', detail: '发送 /preset 和预设 ID。下面以传声筒内置的 QQ 语音助手为例。', command: '/preset qq-speech-assistant' },
           { title: '应用新选的预设', detail: '在同一个 QQ 私聊或群发送 /new，新会话就会使用所选预设。继续使用当前预设时，可直接发消息测试。', command: '/new' },
         ],
         items: [],
@@ -113,8 +113,8 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         steps: [
           { title: 'Enable QQ Bot Megaphone', detail: 'Open Settings → Plugins → this plugin → Included components. Turn on QQ Bot Megaphone (QQ Bot 传声筒). It registers the qq-speech-assistant preset with its own persona, memory, meme and voice delivery settings.' },
           { title: 'Enable and save automatic delivery', detail: 'In Broadcast Desk → Plugin integrations, turn QQ Bot on and click Save. It starts off. Browser speech, autoplay, and sound effect switches do not control QQ delivery.' },
-          { title: 'List available presets', detail: 'If you want a different persona, send /preset in the target private chat or group to list the Host presets.', command: '/preset' },
-          { title: 'Select by preset ID', detail: 'Send /preset followed by the preset ID. This example selects the built-in QQ Whale Girl.', command: '/preset qq-speech-assistant' },
+          { title: 'List available presets', detail: 'If you want a different preset, send /preset in the target private chat or group to list the Host presets.', command: '/preset' },
+          { title: 'Select by preset ID', detail: 'Send /preset followed by the preset ID. This example selects the built-in QQ voice assistant.', command: '/preset qq-speech-assistant' },
           { title: 'Apply the new preset', detail: 'Send /new in the same QQ chat to start a conversation with the newly selected preset. If you kept your current preset, you can send a test message now.', command: '/new' },
         ], items: [],
         links: [{ label: 'Official preset command', href: 'https://github.com/tencent-connect/dsh-qqbot/blob/main/src/commands/preset.ts' }],
@@ -145,7 +145,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'qqbot-troubleshooting', title: 'Locate the failure', summary: 'Check text connectivity, cloud synthesis, component and preset, then QQ delivery. Change one thing at a time.',
         items: [
           { label: 'No text or voice', detail: 'Check Settings → QQ Bot for online status, then confirm the target chat, group mention requirements, and the conversation model. Check Megaphone tool status if only voice is affected.' },
-          { label: 'Missing or ineffective preset', detail: 'Check that QQ Bot Megaphone is enabled and the plugins share one profile. Preset confirmation is not enough: confirm the switch and send /new in the same QQ target. QQ Bot Megaphone registers its own QQ Whale Girl preset and custom persona settings.' },
+          { label: 'Missing or ineffective preset', detail: 'Check that QQ Bot Megaphone is enabled and the plugins share one profile. Preset confirmation is not enough: confirm the switch and send /new in the same QQ target. QQ Bot Megaphone registers its own QQ voice assistant preset and custom persona settings.' },
           { label: 'Text without automatic voice', detail: 'Verify cloud synthesis first, then check that Megaphone and the saved QQ Bot source are enabled. Ask for a voice message to test requested speech.' },
           { label: 'Requested voice also fails', detail: 'Inspect synthesis errors and QQBot file delivery logs. Separate key/resource/voice errors from unavailable qqbot_send_file, tool policy rejection, path restrictions, or QQ quota. Megaphone uses the media subdirectory of QQBot’s data directory. To isolate an instance, set QQBOT_DATA_DIR to an absolute path before starting DSH.' },
           { label: 'Only part of a long reply arrives', detail: 'Find the first failed segment and inspect provider, file delivery, and quota errors. Later segments stop rather than retry. Resolve the cause before explicitly requesting the missing content.' },

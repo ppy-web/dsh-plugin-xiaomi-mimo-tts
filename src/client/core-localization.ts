@@ -48,7 +48,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.playError", "播放失败，请检查语音播报设置。", "Playback failed. Check voice settings."],
   ["call.focus", "通话已停止，请回到当前会话重试。", "Call stopped. Return to the conversation and retry."],
   ["locale.lang", "zh", "en"], ["settings.voiceSettingsNav", "音色工坊", "Voice Studio"],
-  ["qq.description", "为 QQ 会话发送语音，并配置内置 QQ 鲸鱼娘。", "Send voice replies to QQ chats and configure the built-in QQ Whale Girl."],
+  ["qq.description", "为 QQ 会话发送语音，并配置 QQ 语音助手的人设。", "Send voice replies to QQ chats and configure the QQ voice assistant’s persona."],
   ["passport.description", "通过 Wi-Fi 与 DSH 语音对话，使用所选语音识别、Agent 预设和已保存的 TTS 音色。", "Talk to DSH over Wi-Fi using Host speech recognition, Agent presets and your saved TTS voice."],
   ["studio.directorDraftGuide", "请把创意或附件编成多角色剧本并保存到录音棚，定稿后给出可复制的剧本。可以上传文章、小说或宣传文案。小说默认完整保留旁白和角色对白。\n以下内容选填，附件可直接随消息发送。\n- 题材 / 原文或改编范围：\n- 角色与声线风格：\n- 用途 / 篇幅与情绪氛围：\n- 是否在保存后后台录制：", "Turn my idea or attachment into a multi-role script, save it to Recording Studio, and give me a copy-ready script. I can upload an article, novel, or promotional copy. Preserve the full narration and character dialogue in novels by default.\nThe fields below are optional. I can send an attachment with this message.\n- Theme / source text or adaptation range:\n- Cast & voice styles:\n- Purpose / length & tone:\n- Start background recording after saving:"],
   ["detail.star", "Star", "Star"], ["detail.manual", "手册", "Manual"], ["detail.workshop", "工坊", "Studio"], ["detail.keyLoading", "正在检查密钥", "Checking key"],

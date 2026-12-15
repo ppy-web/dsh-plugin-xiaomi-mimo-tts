@@ -81,7 +81,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx, mediaRoot)))
   ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
   ctx.plugin(AgentPreset, {
-    id: QQ_PRESET_ID, name: 'QQ 鲸鱼娘', description: '独立配置的 QQ 鲸鱼娘，支持自动语音、可选表情包与隔离记忆。', order: 42,
+    id: QQ_PRESET_ID, name: 'QQ 语音助手', description: '可自定义人设的 QQ 助手，支持自动语音、可选表情包与隔离记忆。', order: 42,
     plugins: [
       { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' }, { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
       { id: 'speech-agent', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'qqbot' } },

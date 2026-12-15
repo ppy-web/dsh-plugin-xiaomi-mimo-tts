@@ -18,7 +18,7 @@ const COPY = {
     ttsTitle: '音色工坊',
     ttsDescription: '给 DSH 换副百变好嗓子，支持 10+ 云端与本地语音引擎、流式朗读、多角色录音棚与多端联动。',
     qqbotTitle: 'QQ Bot 传声筒',
-    qqbotDescription: '为当前 QQ 预设接入语音，也可在 QQ 用 /preset 选择内置鲸鱼娘。',
+    qqbotDescription: '为当前 QQ 预设接入语音，也可在 QQ 用 /preset 选择可自定义人设的语音助手。',
   },
   en: {
     heading: 'Included components',
@@ -29,7 +29,7 @@ const COPY = {
     ttsTitle: 'Voice Studio',
     ttsDescription: 'Give DSH a versatile voice with 10+ cloud and local engines, streaming TTS, multi-role Recording Studio, and multi-platform integrations.',
     qqbotTitle: 'QQ Bot Megaphone',
-    qqbotDescription: 'Add voice replies to the current QQ preset, or choose Whale Girl with /preset in QQ.',
+    qqbotDescription: 'Add voice replies to the current QQ preset, or choose the customizable voice assistant with /preset in QQ.',
   },
 } as const
 

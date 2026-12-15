@@ -1,27 +1,28 @@
 {
   "meta": {
     "title": "QQ Bot 传声筒",
-    "description": "为宿主预设的 QQ 会话发送语音，附带独立的 QQ 鲸鱼娘预设。"
+    "description": "为宿主预设的 QQ 会话发送语音，附带可自定义人设的 QQ 语音助手。"
   },
   "config": {
     "persona": {
-      "$description": "QQ 鲸鱼娘人设（独立配置，保存后下一轮生效）",
+      "$description": "QQ 人设（默认鲸鱼娘，保存后下一轮生效）",
+      "custom": "使用自定义人设",
       "name": "角色名",
       "selfReference": "自称",
       "userAddress": "默认用户称呼（可留空）",
       "relationship": "关系与背景",
-      "personality": "性格补充",
-      "replyStyle": "回复风格补充",
+      "personality": "性格",
+      "replyStyle": "回复风格",
       "likes": "角色喜好",
       "boundaries": "避雷与禁忌"
     },
     "memory": {
       "$description": "QQ 本地记忆",
-      "enabled": "允许 QQ 鲸鱼娘读取和保存各私聊或群的独立记忆。"
+      "enabled": "允许 QQ 语音助手读取和保存各私聊或群的独立记忆。"
     },
     "memes": {
       "$description": "QQ 表情包",
-      "enabled": "允许 QQ 鲸鱼娘在对话中发送可选的社区表情包（装有 dsh-meme 时交由其管理）。"
+      "enabled": "允许 QQ 语音助手在对话中发送可选的社区表情包（装有 dsh-meme 时交由其管理）。"
     }
   }
 }

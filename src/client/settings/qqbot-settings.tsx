@@ -10,7 +10,7 @@ import { RiArrowDownSLine } from '../icons.js'
 import { useSettingsSnapshot } from './scope.js'
 import { saveQqSpeechDraft, validQqSpeechDraft, type QqSpeechDraft } from './qqbot-speech-draft.js'
 import { loadQqMemory, updateQqMemory, type QqMemoryPeer } from './qqbot-memory.js'
-import type { WhaleSettings } from '../../types/whale.js'
+import { resolveQqPersona, type WhaleSettings } from '../../types/whale.js'
 import { saveWhaleDraft, validateWhaleDraft } from './whale-draft.js'
 import { WhalePersonaFields } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
@@ -70,7 +70,8 @@ function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES
   useEffect(() => { refreshMemory() }, []); const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
   const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
   const value = speechDraft?.value ?? accepted
-  const personaValue = personaDraft?.value ?? persona.value
+  const acceptedPersona = useMemo(() => persona.value && { ...persona.value, persona: resolveQqPersona(persona.value.persona) }, [persona.value])
+  const personaValue = personaDraft?.value ?? acceptedPersona
   const speechDisabled = !canWrite(snapshot) || changing || state === 'saving'
   const personaDisabled = !canWrite(persona) || changing || state === 'saving'
   const dirty = speechDraft !== null || personaDraft !== null
@@ -93,9 +94,9 @@ function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES
     if (state !== 'partial') setState('idle')
   }
   const editPersona = (change: (current: WhaleSettings) => WhaleSettings): void => {
-    const { value: accepted, revision } = persona
-    if (personaDisabled || accepted === undefined || revision === undefined) return
-    setPersonaDraft(previous => editDraft(previous, accepted, revision, change))
+    const { revision } = persona
+    if (personaDisabled || acceptedPersona === undefined || revision === undefined) return
+    setPersonaDraft(previous => editDraft(previous, acceptedPersona, revision, change))
     if (state !== 'partial') setState('idle')
   }
   const discard = (): void => {
@@ -159,7 +160,7 @@ function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES
             <p className="xmimo-qq-hint">{t('qq.ruleHint')}</p>
           </section> : null}
           {persona.status === 'ready' && personaValue
-            ? <WhalePersonaFields value={personaValue} t={t} disabled={personaDisabled} edit={editPersona} />
+            ? <WhalePersonaFields value={personaValue} revision={persona.revision} t={t} disabled={personaDisabled} edit={editPersona} />
             : <section aria-label={t('qq.persona')}><h4>{t('qq.persona')}</h4>
               <p role="status">{t(persona.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
             </section>}

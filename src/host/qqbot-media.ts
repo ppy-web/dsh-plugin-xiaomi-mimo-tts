@@ -9,7 +9,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import type { SpeechDeliveryContext, SpeechDeliveryResult } from '../host-api.js'
 import type { DshMemeService, MemePickResult } from '../types/meme-packs.js'
-import { DEFAULT_WHALE_SETTINGS, type WhalePersona } from '../types/whale.js'
+import { DEFAULT_WHALE_SETTINGS, resolveQqPersona, type StoredQqPersona } from '../types/whale.js'
 import { TtsProviderError } from './provider-error.js'
 import { SPEECH_FILE_TTL_MS } from './speech-files.js'
 import { buildWhalePersona, whalePackageRoot, type WhaleMemePromptState } from './whale-persona.js'
@@ -30,10 +30,10 @@ declare module '@deepseek-ai/cordis' {
 
 export function buildQqbotPersona(
   root = whalePackageRoot(),
-  persona: WhalePersona = DEFAULT_WHALE_SETTINGS.persona,
+  persona: StoredQqPersona = DEFAULT_WHALE_SETTINGS.persona,
   memes?: Pick<WhaleMemePromptState, 'available' | 'summary'>,
 ): string {
-  return buildWhalePersona({ persona, memory: { enabled: true } }, root, memes)
+  return buildWhalePersona({ persona: resolveQqPersona(persona), memory: { enabled: true } }, root, memes)
 }
 
 export async function sendQqbotFile(ctx: Context, path: string, context: SpeechDeliveryContext): Promise<SpeechDeliveryResult> {

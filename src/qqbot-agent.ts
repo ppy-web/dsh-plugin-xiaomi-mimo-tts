@@ -122,7 +122,7 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
   function requireTurn(agent?: Agent) {
     const validateRoute = agent && ctx.get('qqbotSpeech')?.qqTurnValidator(agent)
     if (!agent || !validateRoute) throw new TtsProviderError('qqbot-agent-required', 'Use memes in a turn prompted from QQ.', 400)
-    if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ Whale Girl memes are disabled in settings.', 409)
+    if (!enabled()) throw new TtsProviderError('qqbot-memes-disabled', 'QQ memes are disabled in settings.', 409)
     return { agent, validateRoute }
   }
   ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) })

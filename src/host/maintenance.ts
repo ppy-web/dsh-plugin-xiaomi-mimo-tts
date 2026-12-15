@@ -31,7 +31,8 @@ function omitDefaults(current: Record<string, unknown>, inherited: Record<string
   for (const [key, value] of Object.entries(current)) {
     if (Object.hasOwn(inherited, key) || !Object.hasOwn(defaults, key)) continue
     const defaultValue = defaults[key]
-    if (plainObject(value) && plainObject(defaultValue)) {
+    // A custom QQ persona is one complete profile. Its fields do not inherit the template.
+    if (plainObject(value) && plainObject(defaultValue) && defaultValue !== DEFAULT_WHALE_SETTINGS.persona) {
       const compacted = omitDefaults(value, {}, defaultValue)
       if (Object.keys(compacted).length) next[key] = compacted
       else delete next[key]

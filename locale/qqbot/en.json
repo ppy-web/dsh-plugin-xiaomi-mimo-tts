@@ -1,27 +1,28 @@
 {
   "meta": {
     "title": "QQ Bot Megaphone",
-    "description": "Voice replies for Host presets in QQ chats, with an independent QQ Whale Girl preset included."
+    "description": "Voice replies for Host presets in QQ chats, with a customizable QQ voice assistant."
   },
   "config": {
     "persona": {
-      "$description": "QQ Whale Girl persona (independent; applies on the next turn)",
+      "$description": "QQ persona (defaults to Whale Girl and applies on the next turn)",
+      "custom": "Use a custom persona",
       "name": "Character name",
       "selfReference": "Self reference",
       "userAddress": "Default user address (may be empty)",
       "relationship": "Relationship and background",
-      "personality": "Additional personality",
-      "replyStyle": "Additional reply style",
+      "personality": "Personality",
+      "replyStyle": "Reply style",
       "likes": "Character interests",
       "boundaries": "Boundaries and topics to avoid"
     },
     "memory": {
       "$description": "QQ local memory",
-      "enabled": "Allow QQ Whale Girl to read and save isolated memories for each private chat or group."
+      "enabled": "Allow the QQ voice assistant to read and save isolated memories for each private chat or group."
     },
     "memes": {
       "$description": "QQ memes",
-      "enabled": "Allow QQ Whale Girl to send optional community memes in conversations (delegates to dsh-meme when installed)."
+      "enabled": "Allow the QQ voice assistant to send community memes in conversations (delegates to dsh-meme when installed)."
     }
   }
 }

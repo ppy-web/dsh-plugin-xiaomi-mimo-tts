@@ -1,6 +1,6 @@
-import type { ReactElement, ReactNode } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { WHALE_PERSONA_LIMITS } from '../../types/whale.js'
+import { useState, type ReactElement, type ReactNode } from 'react'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { DEFAULT_WHALE_PERSONA, EMPTY_QQ_PERSONA, isDefaultPersona, WHALE_PERSONA_LIMITS } from '../../types/whale.js'
 import type { WhaleSettings, WhalePersona } from '../../types/whale.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { WhaleMemePanel } from './whale-meme-panel.js'
@@ -13,25 +13,42 @@ interface WhalePersonaFieldsProps {
 }
 const PERSONA_FIELDS: ReadonlyArray<{ field: keyof WhalePersona; label: LocaleKey; multiline?: boolean }> = [
   { field: 'name', label: 'whale.name' }, { field: 'selfReference', label: 'whale.selfReference' }, { field: 'userAddress', label: 'whale.userAddress' },
-  { field: 'relationship', label: 'whale.relationship' }, { field: 'personality', label: 'whale.personality', multiline: true },
+  { field: 'relationship', label: 'whale.relationship', multiline: true }, { field: 'personality', label: 'whale.personality', multiline: true },
   { field: 'replyStyle', label: 'whale.replyStyle', multiline: true }, { field: 'likes', label: 'whale.likes', multiline: true },
   { field: 'boundaries', label: 'whale.boundaries', multiline: true },
 ]
 function Field({ label, children }: { label: string; children: ReactNode }): ReactElement { return <label className="xmimo-qq-field"><span>{label}</span>{children}</label> }
-export function WhalePersonaFields({ value, t, disabled, edit }: WhalePersonaFieldsProps): ReactElement {
-  return <>
-    <section aria-label={t('qq.persona')}>
+function PersonaEditor({ value, t, disabled, edit }: WhalePersonaFieldsProps): ReactElement {
+  const usingDefault = isDefaultPersona(value.persona)
+  const [previous, setPrevious] = useState<WhalePersona | null>(null)
+  const switchPersona = () => {
+    const next = usingDefault ? previous ?? EMPTY_QQ_PERSONA : DEFAULT_WHALE_PERSONA
+    setPrevious(usingDefault ? null : value.persona)
+    edit(current => ({ ...current, persona: { ...next } }))
+  }
+  return <section aria-label={t('qq.persona')}>
+    <div className="xmimo-qq-heading">
       <h4>{t('qq.persona')}</h4>
-      <p className="xmimo-qq-hint">{t('qq.personaHint')}</p>
-      <div className="xmimo-qq-grid">
-        {PERSONA_FIELDS.map(({ field, label, multiline }) => <Field key={field} label={t(label)}>
-          {multiline ? <textarea rows={3} maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled}
-            onChange={event => { const next = event.currentTarget.value; edit(current => ({ ...current, persona: { ...current.persona, [field]: next } })) }} />
-            : <input maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled} required={field === 'name' || field === 'selfReference'}
-              onChange={event => { const next = event.currentTarget.value; edit(current => ({ ...current, persona: { ...current.persona, [field]: next } })) }} />}
-        </Field>)}
-      </div>
-    </section>
+      <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={switchPersona}>
+        {t(!usingDefault ? 'qq.restorePersona' : previous ? 'qq.undoRestore' : 'qq.customizePersona')}
+      </Button>
+    </div>
+    <p className="xmimo-qq-hint">{t(!usingDefault ? 'qq.personaHint' : previous ? 'qq.restoredPersonaHint' : 'qq.defaultPersonaHint')}</p>
+    <div className="xmimo-qq-grid">
+      {PERSONA_FIELDS.map(({ field, label, multiline }) => <Field key={field} label={t(label)}>
+        {multiline ? <textarea rows={3} maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled} readOnly={usingDefault}
+          onChange={event => { const next = event.currentTarget.value; edit(current => ({ ...current, persona: { ...current.persona, [field]: next } })) }} />
+          : <input maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled} readOnly={usingDefault} required={field === 'name' || field === 'selfReference'}
+            onChange={event => { const next = event.currentTarget.value; edit(current => ({ ...current, persona: { ...current.persona, [field]: next } })) }} />}
+      </Field>)}
+    </div>
+    <p className="xmimo-qq-hint">{t('qq.presetHint')}</p>
+  </section>
+}
+export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: number | undefined }): ReactElement {
+  const { value, t, disabled, edit } = props
+  return <>
+    <PersonaEditor key={props.revision} {...props} />
     <section aria-label={t('whale.memory')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memory')}</h4>
         <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
