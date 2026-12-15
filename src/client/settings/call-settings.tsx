@@ -12,7 +12,8 @@ const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLiv
   'live2d-full': 'call.avatarLive2dFull',
 }
 
-const POSITION_LABELS: Record<CallWindowPosition, 'call.positionComposer' | 'call.positionRight'> = {
+const POSITION_LABELS: Record<CallWindowPosition, 'call.positionLeft' | 'call.positionComposer' | 'call.positionRight'> = {
+  left: 'call.positionLeft',
   composer: 'call.positionComposer',
   right: 'call.positionRight',
 }
@@ -49,12 +50,10 @@ export function CallSettingsPanel({ scope, t }: { scope: ConfigForm<TtsSettings>
     <SegmentedControl id={id + '-avatar'} label={t('call.avatar')} value={value.voiceCallAvatar}
       options={CALL_AVATARS.map(item => ({ value: item, label: t(AVATAR_LABELS[item]) }))}
       disabled={disabled} onChange={next => save('voiceCallAvatar', next)} />
-    <div className="xmimo-call-setting-row xmimo-call-inline-segment">
-      <span className="xmimo-call-setting-label">{t('call.position')}</span>
-      <SegmentedControl id={id + '-position'} label={t('call.position')} value={value.voiceCallPosition}
-        options={CALL_POSITIONS.map(item => ({ value: item, label: t(POSITION_LABELS[item]) }))}
-        disabled={disabled} onChange={next => save('voiceCallPosition', next)} />
-    </div>
+    <p>{t('call.position')}</p>
+    <SegmentedControl id={id + '-position'} label={t('call.position')} value={value.voiceCallPosition}
+      options={CALL_POSITIONS.map(item => ({ value: item, label: t(POSITION_LABELS[item]) }))}
+      disabled={disabled} onChange={next => save('voiceCallPosition', next)} />
     <p>{t('call.pause')}</p>
     <SegmentedControl id={id} label={t('call.pause')} value={value.voiceCallPause}
       options={CALL_PAUSES.map(item => ({ value: item, label: t(`call.${item}`) }))}

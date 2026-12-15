@@ -17,8 +17,8 @@ export interface WindowPoint {
 
 const EDGE_MARGIN = 8
 const COMPOSER_GAP = 12
-const RIGHT_MARGIN = 24
-const RIGHT_TOP_RATIO = .15
+const SIDE_MARGIN = 24
+const SIDE_TOP_RATIO = .15
 const FALLBACK_BOTTOM_OFFSET = 136
 
 export function clampCallWindowPosition(point: WindowPoint, panel: RectSize, viewport: RectSize): WindowPoint {
@@ -36,10 +36,16 @@ export function resolveCallWindowPosition(
   viewport: RectSize,
   composer?: RectBox | null,
 ): WindowPoint {
+  if (position === 'left') {
+    return clampCallWindowPosition({
+      left: SIDE_MARGIN,
+      top: viewport.height * SIDE_TOP_RATIO,
+    }, panel, viewport)
+  }
   if (position === 'right') {
     return clampCallWindowPosition({
-      left: viewport.width - panel.width - RIGHT_MARGIN,
-      top: viewport.height * RIGHT_TOP_RATIO,
+      left: viewport.width - panel.width - SIDE_MARGIN,
+      top: viewport.height * SIDE_TOP_RATIO,
     }, panel, viewport)
   }
   const hasComposer = composer && composer.width > 0 && composer.height > 0

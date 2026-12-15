@@ -1,7 +1,7 @@
 export const CALL_PAUSES = ['short', 'normal', 'longPause'] as const
-export const CALL_SENSITIVITIES = ['low', 'medium', 'high'] as const
+export const CALL_SENSITIVITIES = ['veryLow', 'low', 'medium', 'high'] as const
 export const CALL_AVATARS = ['whale', 'live2d-bust', 'live2d-full'] as const
-export const CALL_POSITIONS = ['composer', 'right'] as const
+export const CALL_POSITIONS = ['left', 'composer', 'right'] as const
 export type CallAvatarMode = typeof CALL_AVATARS[number]
 export type CallWindowPosition = typeof CALL_POSITIONS[number]
 export type CallSettings = {

@@ -312,7 +312,7 @@
 .xmimo-call-options {
   text-align: start;
   margin-top: 6px;
-  max-height: min(416px, calc(100dvh - 156px));
+  max-height: min(440px, calc(100dvh - 156px));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline-end: 2px;
@@ -338,8 +338,6 @@
   margin-block-start: 8px;
   min-height: 26px;
 }
-.xmimo-call-inline-segment > .xmimo-call-setting-label { flex: none; }
-.xmimo-call-inline-segment [role="tablist"] { width: auto; flex: 1; min-width: 0; max-width: 184px; }
 .xmimo-call-setting-label {
   display: inline-flex;
   align-items: center;

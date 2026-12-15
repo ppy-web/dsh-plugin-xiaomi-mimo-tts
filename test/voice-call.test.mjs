@@ -279,13 +279,28 @@ for (const action of ['mute', 'hang up', 'switch']) test(action + ' drops both d
   assert.equal(port.closed, true)
 })
 
-test('quiet speakers and noisy rooms can use different voice thresholds', () => {
-  for (const [sensitivity, expected] of [['low', 0], ['medium', 0], ['high', 1]]) {
+test('quiet speakers and noisy rooms can use different voice thresholds', async () => {
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  assert.equal(resolveTtsSettings({ voiceCallSensitivity: 'veryLow' }).voiceCallSensitivity, 'veryLow')
+  for (const [sensitivity, expected] of [['veryLow', 0], ['low', 0], ['medium', 0], ['high', 1]]) {
     const gate = new VoiceGate()
     gate.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: sensitivity })
     const onsets = Array.from({ length: 10 }, () => gate.push(frame(430), false)).filter(v => v === 'start')
     assert.equal(onsets.length, expected)
   }
+  // Moderate office noise (~0.029 RMS) triggers low but is rejected by veryLow.
+  for (const [sensitivity, expected] of [['veryLow', 0], ['low', 1]]) {
+    const gate = new VoiceGate()
+    gate.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: sensitivity })
+    const onsets = Array.from({ length: 12 }, () => gate.push(frame(950), false)).filter(v => v === 'start')
+    assert.equal(onsets.length, expected)
+  }
+  // Short loud tap (140 ms) is ignored by veryLow, while sustained close speech (200 ms) triggers cleanly.
+  const veryLowGate = new VoiceGate()
+  veryLowGate.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: 'veryLow' })
+  assert.equal(Array.from({ length: 7 }, () => veryLowGate.push(frame(1400), false)).filter(v => v === 'start').length, 0)
+  for (let i = 0; i < 6; i++) veryLowGate.push(frame(0), false)
+  assert.equal(Array.from({ length: 10 }, () => veryLowGate.push(frame(1400), false)).filter(v => v === 'start').length, 1)
 })
 
 test('dictation holds multiple utterances without submitting commands or sending on mute', async t => {
@@ -527,10 +542,11 @@ test('switching mic is transactional, preserves mute, and stops late media after
   assert.equal(late.stopped, true)
 })
 
-test('call window defaults centered above composer and supports switching to right side with viewport clamping', async () => {
+test('call window defaults centered above composer and supports left/right docking with viewport clamping', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { clampCallWindowPosition, resolveCallWindowPosition } = await import('../src/client/call/call-window-position.ts')
   assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'composer')
+  assert.equal(resolveTtsSettings({ voiceCallPosition: 'left' }).voiceCallPosition, 'left')
   assert.equal(resolveTtsSettings({ voiceCallPosition: 'right' }).voiceCallPosition, 'right')
   assert.equal(resolveTtsSettings({ voiceCallPosition: 'invalid' }).voiceCallPosition, 'composer')
 
@@ -538,6 +554,7 @@ test('call window defaults centered above composer and supports switching to rig
   const panel = { width: 296, height: 370 }
   const composer = { left: 360, top: 760, width: 720, height: 112 }
 
+  assert.deepEqual(resolveCallWindowPosition('left', panel, viewport, composer), { left: 24, top: 135 })
   assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, composer), { left: 572, top: 378 })
   assert.deepEqual(resolveCallWindowPosition('composer', { width: 296, height: 500 }, viewport, { left: 360, top: 320, width: 720, height: 112 }), { left: 572, top: 8 })
   assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, null), { left: 572, top: 394 })
