@@ -39,6 +39,36 @@ test('saving a director draft preserves newer in-call preferences and inherits t
   }
 })
 
+test('voice reading toggles only voiceCallEnabled, inherits the default and rolls back failed saves', async () => {
+  const { voiceCallWriteOps } = await import('../src/client/settings/voice-reading-options.ts')
+  const { createVoiceReadingWrites } = await import('../src/client/settings/voice-reading-writes.ts')
+  const base = { voiceCallEnabled: false }
+  const path = ['voiceCallEnabled']
+  const mutations = []
+  let value = { ...base, voiceCallPause: 'longPause', savingReplay: true }
+  let accept = true
+  const writes = createVoiceReadingWrites({
+    getSnapshot: () => ({ base, value }),
+    mutate: async ops => {
+      mutations.push(ops)
+      if (accept) value = { ...value, voiceCallEnabled: ops[0].op === 'set' ? ops[0].value : base.voiceCallEnabled }
+      return accept
+    },
+  }, () => true)
+  writes.write(voiceCallWriteOps(true))
+  assert.deepEqual(writes.getSnapshot().patch, { voiceCallEnabled: true })
+  await tick()
+  assert.deepEqual(mutations[0], [{ op: 'set', path, value: true }])
+  writes.write(voiceCallWriteOps(false))
+  await tick()
+  assert.deepEqual(mutations[1], [{ op: 'unset', path }])
+  accept = false
+  writes.write(voiceCallWriteOps(true))
+  await tick()
+  assert.deepEqual(writes.getSnapshot(), { patch: {}, failed: true })
+  assert.equal(value.voiceCallEnabled, false)
+})
+
 test('the saved host toggle controls call routes without remounting on preference updates', () => {
   const routes = new Map()
   let enabled = false
