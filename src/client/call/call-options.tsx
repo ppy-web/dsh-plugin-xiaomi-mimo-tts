@@ -41,9 +41,11 @@ export function CallOptionsPanel({ call, view, scope, t, canCancel }: {
   return <div className="xmimo-call-options">
     <div className="xmimo-call-mic-row">
       <span className="xmimo-call-setting-label">{t('call.mic')}</span>
-      <VoiceReadingSelect label={t('call.mic')} value={view.deviceId} buttonVariant="outline" align="start"
-        fallbackLabel={t('call.defaultMic')} options={inputs.map((d, i) => ({ id: d.deviceId, label: d.label || t('call.mic') + ' ' + (i + 1) }))}
-        disabled={!inputs.length || view.switching || view.phase === 'listening'} onSelect={id => void call.current?.selectMicrophone(id)} />
+      <div className="xmimo-call-mic-select">
+        <VoiceReadingSelect label={t('call.mic')} value={view.deviceId} buttonVariant="outline" align="start"
+          fallbackLabel={t('call.defaultMic')} options={inputs.map((d, i) => ({ id: d.deviceId, label: d.label || t('call.mic') + ' ' + (i + 1) }))}
+          disabled={!inputs.length || view.switching || view.phase === 'listening'} onSelect={id => void call.current?.selectMicrophone(id)} />
+      </div>
     </div>
     <InputLevel call={call} t={t} />
     {view.switching || view.note === 'deviceFailed' ? <small role="status">{t(view.switching ? 'call.switching' : 'call.deviceFailed')}</small> : null}

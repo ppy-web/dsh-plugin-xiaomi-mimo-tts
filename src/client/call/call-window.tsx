@@ -2,16 +2,17 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from 'react-dom'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { LuArrowLeft, LuMicOff, LuPhone } from 'react-icons/lu'
-import { LuSettings } from '../icons.js'
+import { LuArrowLeft, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuPhone } from 'react-icons/lu'
+import { LuAudioLines, LuSettings } from '../icons.js'
 import { observeSettingsSlice, resolvedSettingsSnapshot } from '../settings/scope.js'
-import { CallOptionsPanel, InputLevel } from './call-options.js'
-import { Button, IconChevronDownOutlineRegular, IconMicrophoneOutlineRegular, IconStopFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { CallOptionsPanel } from './call-options.js'
+import { Button, IconStopFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AudioResponseStyle } from '../../types/settings.js'
 import type { CallAvatarMode, CallWindowPosition } from '../../types/voice-call.js'
 import { CaptionVisual } from '../conversation/caption-visual.js'
 import type { OrbState } from '../conversation/voiceorbs/lib/orb-state.js'
-import { prefersReducedMotion } from '../conversation/voiceorbs/lib/use-reduced-motion.js'
+import { observeActivity } from '../conversation/voiceorbs/lib/use-in-view.js'
+import { prefersReducedMotion, subscribeReducedMotion } from '../conversation/voiceorbs/lib/use-reduced-motion.js'
 import type { Translate } from '../localization.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
 import { useClientStyle } from '../style/inject.js'
@@ -22,6 +23,8 @@ import { clampCallWindowPosition, resolveCallWindowPosition } from './call-windo
 import style from './call.css?raw'
 const CallLive2dStage = lazy(() => import('./call-live2d-stage.js').then(module => ({ default: module.CallLive2dStage })))
 export type { CallServices } from './call-session.js'
+
+const WAVE_REST_HEIGHTS = [.32, .62, .92, .56, .34] as const
 
 export interface CallWindowProps extends CallOptions {
   launch: object
@@ -120,6 +123,7 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
   const handle = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
       if (event.button || !panel.current) return
+      if (event.target instanceof Element && event.target.closest('button')) return
       event.currentTarget.setPointerCapture(event.pointerId)
       grab.current = { x: event.clientX - panel.current.offsetLeft, y: event.clientY - panel.current.offsetTop, startX: event.clientX, startY: event.clientY }
     },
@@ -144,6 +148,118 @@ function Duration({ since }: { since: number }) {
   return <time>{[Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':')}</time>
 }
 
+function CallStatusWave({ state, readLevel }: { state: OrbState; readLevel: () => number }) {
+  const waveRef = useRef<HTMLSpanElement>(null)
+  const stateRef = useRef(state)
+  const readLevelRef = useRef(readLevel)
+  const wakeRef = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    stateRef.current = state
+    wakeRef.current()
+  }, [state])
+
+  useEffect(() => { readLevelRef.current = readLevel }, [readLevel])
+
+  useEffect(() => {
+    const wave = waveRef.current
+    if (!wave) return
+    let raf = 0
+    let active = true
+    let reduced = prefersReducedMotion()
+    let lastNow: number | null = null
+    let elapsed = 0
+    let smoothLevel = 0
+
+    const applyStatic = (current: OrbState) => {
+      const bars = wave.children
+      const scale = current === 'disabled' || current === 'error' ? .55 : current === 'idle' ? .76 : 1
+      for (let i = 0; i < bars.length; i++) {
+        const bar = bars[i] as HTMLElement
+        const base = WAVE_REST_HEIGHTS[i] ?? .5
+        bar.style.transform = `scaleY(${Math.max(.22, base * scale).toFixed(3)})`
+      }
+    }
+
+    const halt = () => {
+      if (raf !== 0) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      }
+      lastNow = null
+    }
+
+    const tick = (nowMs: number) => {
+      raf = 0
+      if (!active) return
+      const current = stateRef.current
+      if (reduced || current === 'disabled' || current === 'error') {
+        applyStatic(current)
+        return
+      }
+      const dt = lastNow === null ? 0 : Math.min((nowMs - lastNow) / 1000, .05)
+      lastNow = nowMs
+      elapsed += dt
+
+      const raw = current === 'listening'
+        ? Math.max(0, Math.min(1, readLevelRef.current()))
+        : current === 'speaking'
+          ? .56 + .32 * (.5 + .5 * Math.sin(elapsed * 5.8))
+          : current === 'thinking' || current === 'connecting'
+            ? .36 + .22 * (.5 + .5 * Math.sin(elapsed * 3.1))
+            : Math.max(0, Math.min(.45, readLevelRef.current() * .9))
+      const rate = raw > smoothLevel ? 14 : 7
+      smoothLevel += (raw - smoothLevel) * (1 - Math.exp(-rate * dt))
+
+      const bars = wave.children
+      for (let i = 0; i < bars.length; i++) {
+        const bar = bars[i] as HTMLElement
+        const base = WAVE_REST_HEIGHTS[i] ?? .5
+        const ripple = current === 'idle'
+          ? .86 + .14 * Math.sin(elapsed * 2.2 + i * 1.1)
+          : .52 + .48 * Math.sin(elapsed * (6.4 + i * 1.7) + i * 1.35)
+        const boost = current === 'idle' ? .62 + smoothLevel * .6 : .42 + smoothLevel * .82
+        const scale = Math.max(.22, Math.min(1, base * boost * ripple))
+        bar.style.transform = `scaleY(${scale.toFixed(3)})`
+      }
+      raf = requestAnimationFrame(tick)
+    }
+
+    const wake = () => {
+      if (!active) return
+      const current = stateRef.current
+      if (reduced || current === 'disabled' || current === 'error') {
+        halt()
+        applyStatic(current)
+        return
+      }
+      if (raf === 0) raf = requestAnimationFrame(tick)
+    }
+
+    wakeRef.current = wake
+    const unobserve = observeActivity(wave, next => {
+      active = next
+      if (next) wake()
+      else halt()
+    })
+    const unsubReduced = subscribeReducedMotion(() => {
+      reduced = prefersReducedMotion()
+      wake()
+    })
+    wake()
+    return () => {
+      halt()
+      unobserve()
+      unsubReduced()
+      wakeRef.current = () => {}
+    }
+  }, [])
+
+  return <span ref={waveRef} className="xmimo-call-status-wave" data-state={state} aria-hidden="true">
+    <span /><span /><span /><span /><span />
+  </span>
+}
+
 export function CallWindow(props: CallWindowProps) {
   useClientStyle('call', style)
   const { t, onBack, sessionId, launch, anchor, scope, canCancel, observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer } = props
@@ -154,6 +270,7 @@ export function CallWindow(props: CallWindowProps) {
   const { panel, handle } = useFloatingWindow(windowPosition, anchor)
   const [collapsed, setCollapsed] = useState<object | null>(null)
   const [options, setOptions] = useState(false)
+  const [showCaption, setShowCaption] = useState(true)
   const [retry, restart] = useState(0)
   const [view, setView] = useState<CallView>(INITIAL)
   const [avatarMode, setAvatarMode] = useState<CallAvatarMode>(() => {
@@ -197,9 +314,14 @@ export function CallWindow(props: CallWindowProps) {
   const caption = view.phase === 'queued' ? view.transcript : state === 'speaking' ? speaking ? words.text : '' : view.note ? t(`call.${view.note}`) : view.transcript
   const canSend = view.phase === 'idle' || view.phase === 'waiting' || view.phase === 'queued'
   const split = view.holding || ((view.phase === 'waiting' || view.phase === 'queued') && !!view.transcript)
-  const micLabel = t(view.muted ? 'call.unmute' : 'call.mute')
+  const micActionLabel = t(view.muted ? 'call.unmute' : 'call.mute')
+  const micCaption = t(view.muted ? 'call.micOff' : 'call.micOn')
+  const captionActionLabel = t(showCaption ? 'call.hideCaptions' : 'call.showCaptions')
+  const captionBadge = t(showCaption ? 'call.captionsOn' : 'call.captionsOff')
   const configuring = options && !view.error
   const compact = collapsed === launch && !view.error
+  const hasActiveCaption = Boolean(caption)
+  const displayCaption = caption || t(view.holding ? 'call.holdHint' : 'call.auto')
   useEffect(() => {
     if (configuring || compact || state === 'connecting') return
     if (shownAvatarRef.current === avatarMode) return
@@ -212,58 +334,101 @@ export function CallWindow(props: CallWindowProps) {
   const orb = <CaptionVisual variant={variant} control={compact ? { label: t('call.expand'), onClick: () => setCollapsed(null) } : undefined} captions={captions} state={state} readRecordingLevel={call.current?.level} />
   function minimize() { setOptions(false); setCollapsed(launch) }
   function end() { call.current?.close(); onBack() }
-  return createPortal(<aside className="xmimo-call" ref={panel} aria-label={t('call.title')} data-mini={compact} data-state={state}
+  return createPortal(<aside className="xmimo-call" ref={panel} aria-label={t('call.title')} data-mini={compact} data-state={state} data-configuring={configuring}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { if (configuring) setOptions(false); else minimize() } }}>
-    <header>
-      <div className="xmimo-call-grip" {...handle}>
-        {!compact && <strong>{configuring ? label : t('call.title')}</strong>}
-        {!view.error && <Duration since={view.since} />}
-      </div>
-      {!compact && !view.error && (status === 'playing' || status === 'loading') && <Tooltip label={t('call.stopSpeech')} portal>
-        <Button size="sm" aria-label={t('call.stopSpeech')} data-xmimo-call-cue="stop" onClick={() => call.current?.stopSpeech()}><IconStopFillRegular /></Button>
-      </Tooltip>}
-      {!compact && !view.error && <Tooltip label={t(configuring ? 'call.back' : 'call.options')} portal>
-        <Button size="sm" disabled={!view.since} aria-label={t(configuring ? 'call.back' : 'call.options')} aria-expanded={configuring} data-xmimo-call-cue={configuring ? 'close' : 'open'}
-          onClick={() => setOptions(!configuring)}>
-          {configuring ? <LuArrowLeft size={16} aria-hidden="true" /> : <LuSettings size={16} aria-hidden="true" />}
-        </Button>
-      </Tooltip>}
-      {!compact && <Button size="sm" data-xmimo-call-cue="close" aria-label={t('call.collapse')} disabled={!!view.error} onClick={minimize}><IconChevronDownOutlineRegular /></Button>}
-    </header>
     {compact ? <>
+      <header className="xmimo-call-mini-header" {...handle}>
+        <Duration since={view.since} />
+      </header>
       <div className="xmimo-call-mini-orb">{orb}</div>
-      <small>{view.muted ? t('call.muted') : label}</small>
+      <small className="xmimo-call-mini-label">{view.muted ? t('call.muted') : label}</small>
     </> : <>
-      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} canCancel={running && canCancel} /> : <>
-      {avatarMode === 'whale'
-        ? (state === 'connecting' || switchingAvatar
-          ? <CallLoadingStage avatarMode="whale" />
-          : <CallStage state={state} captions={captions} readLevel={readCallLevel} />)
-        : <Suspense fallback={<CallLoadingStage avatarMode={avatarMode} />}>
-            <CallLive2dStage mode={avatarMode} state={state} captions={captions} readLevel={readCallLevel}
-              switching={state === 'connecting' || switchingAvatar} />
-          </Suspense>}
-      <div className="xmimo-call-state" role="status">{label}</div>
-      {!view.error && <>
-        <InputLevel call={call} t={t} />
-        <div className="xmimo-call-caption" data-draft={view.holding || view.phase === 'queued'} title={caption}>{caption || t(view.holding ? 'call.holdHint' : 'call.auto')}</div>
-      </>}
-      </>}
-      <footer>
-        <Button variant="outline" className="xmimo-call-mic" disabled={!view.since || !!view.error} aria-label={micLabel} title={micLabel}
-          data-xmimo-call-cue={view.muted ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted}
-          icon={view.muted ? <LuMicOff aria-hidden="true" size={16} /> : <IconMicrophoneOutlineRegular />}
-          onClick={() => call.current?.mute(!view.muted)}><span className="xmimo-call-side-label">{micLabel}</span></Button>
-        <div className="xmimo-call-center" data-split={split && !view.error}>
-          {view.error ? <Button variant="primary" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
-            : split ? <>
-              <Button variant="outline" data-xmimo-call-cue="delete" onClick={() => { setOptions(false); call.current?.discard() }}>{t('call.discard')}</Button>
-              <Button variant="primary" data-xmimo-call-cue="send" disabled={!canSend || !view.transcript} onClick={() => { setOptions(false); call.current?.send(view.phase === 'queued') }}>{t(view.phase === 'queued' ? 'call.sendNow' : 'call.send')}</Button>
-            </> : <Button variant="primary" data-xmimo-call-cue="open" disabled={!view.since || view.muted || view.phase === 'sending'}
-              onClick={() => { setOptions(false); call.current?.hold() }}>{t('call.hold')}</Button>}
+      <header className="xmimo-call-header" {...handle}>
+        <div className="xmimo-call-header-slot xmimo-call-header-left">
+          <Tooltip label={t('call.collapse')} portal>
+            <Button size="sm" className="xmimo-call-top-btn" data-xmimo-call-cue="close" aria-label={t('call.collapse')} disabled={!!view.error} onClick={minimize}>
+              <LuMinimize2 size={17} aria-hidden="true" />
+            </Button>
+          </Tooltip>
         </div>
-        <Button variant="outline" className="xmimo-call-hangup" aria-label={t('call.end')} title={t('call.end')} data-xmimo-call-cue="close"
-          icon={<LuPhone aria-hidden="true" size={16} />} onClick={end}><span className="xmimo-call-side-label">{t('call.end')}</span></Button>
+        <div className="xmimo-call-header-center">
+          {configuring ? <strong className="xmimo-call-options-title">{t('call.options')}</strong>
+            : view.error ? <strong className="xmimo-call-options-title">{t('call.title')}</strong>
+              : <>
+                <CallStatusWave state={state} readLevel={readCallLevel} />
+                <span className="xmimo-call-status-text" role="status">{label}</span>
+              </>}
+        </div>
+        <div className="xmimo-call-header-slot xmimo-call-header-right">
+          {!view.error && (status === 'playing' || status === 'loading') && <Tooltip label={t('call.stopSpeech')} portal>
+            <Button size="sm" className="xmimo-call-top-btn xmimo-call-stop-btn" aria-label={t('call.stopSpeech')} data-xmimo-call-cue="stop" onClick={() => call.current?.stopSpeech()}>
+              <IconStopFillRegular />
+            </Button>
+          </Tooltip>}
+          {!view.error && <Tooltip label={t(configuring ? 'call.back' : 'call.options')} portal>
+            <Button size="sm" className="xmimo-call-top-btn" disabled={!view.since} aria-label={t(configuring ? 'call.back' : 'call.options')} aria-expanded={configuring} data-xmimo-call-cue={configuring ? 'close' : 'open'}
+              onClick={() => setOptions(!configuring)}>
+              {configuring ? <LuArrowLeft size={17} aria-hidden="true" /> : <LuSettings size={17} aria-hidden="true" />}
+            </Button>
+          </Tooltip>}
+        </div>
+      </header>
+      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} canCancel={running && canCancel} /> : <>
+        {avatarMode === 'whale'
+          ? (state === 'connecting' || switchingAvatar
+            ? <CallLoadingStage avatarMode="whale" />
+            : <CallStage state={state} captions={captions} readLevel={readCallLevel} />)
+          : <Suspense fallback={<CallLoadingStage avatarMode={avatarMode} />}>
+              <CallLive2dStage mode={avatarMode} state={state} captions={captions} readLevel={readCallLevel}
+                switching={state === 'connecting' || switchingAvatar} />
+            </Suspense>}
+        <div className="xmimo-call-meta">
+          {view.error ? <div className="xmimo-call-caption xmimo-call-caption-error" role="alert">{label}</div>
+            : showCaption ? <div className="xmimo-call-caption" data-active={hasActiveCaption} data-draft={view.holding || view.phase === 'queued'} title={displayCaption}>{displayCaption}</div>
+              : null}
+          {!view.error && <div className="xmimo-call-timer"><Duration since={view.since} /></div>}
+        </div>
+      </>}
+      <footer className="xmimo-call-footer">
+        <div className="xmimo-call-actions">
+          <div className="xmimo-call-action">
+            <Tooltip label={micActionLabel} portal>
+              <Button className="xmimo-call-circle xmimo-call-mic" disabled={!view.since || !!view.error} aria-label={micActionLabel}
+                data-xmimo-call-cue={view.muted ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted} data-active={!view.muted}
+                onClick={() => call.current?.mute(!view.muted)}>
+                {view.muted ? <LuMicOff size={21} aria-hidden="true" /> : <LuMic size={21} aria-hidden="true" />}
+              </Button>
+            </Tooltip>
+            <span className="xmimo-call-action-label">{micCaption}</span>
+          </div>
+          <div className="xmimo-call-action">
+            <Tooltip label={t('call.end')} portal>
+              <Button className="xmimo-call-circle xmimo-call-hangup" aria-label={t('call.end')} data-xmimo-call-cue="close" onClick={end}>
+                <LuPhone size={21} fill="currentColor" aria-hidden="true" />
+              </Button>
+            </Tooltip>
+            <span className="xmimo-call-action-label">{t('call.end')}</span>
+          </div>
+          <div className="xmimo-call-action">
+            <Tooltip label={captionActionLabel} portal>
+              <Button className="xmimo-call-circle xmimo-call-captions-toggle" disabled={!!view.error} aria-label={captionActionLabel}
+                data-xmimo-call-cue={showCaption ? 'toggle-off' : 'toggle-on'} aria-pressed={showCaption} data-active={showCaption}
+                onClick={() => setShowCaption(value => !value)}>
+                {showCaption ? <LuMessageSquareText size={20} aria-hidden="true" /> : <LuMessageSquareOff size={20} aria-hidden="true" />}
+              </Button>
+            </Tooltip>
+            <span className="xmimo-call-action-label">{captionBadge}</span>
+          </div>
+        </div>
+        {!configuring && <div className="xmimo-call-bottom" data-split={split && !view.error}>
+          {view.error ? <Button variant="primary" className="xmimo-call-retry-btn" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
+            : split ? <>
+              <Button className="xmimo-call-discard-btn" data-xmimo-call-cue="delete" onClick={() => { setOptions(false); call.current?.discard() }}>{t('call.discard')}</Button>
+              <Button variant="primary" className="xmimo-call-send-btn" data-xmimo-call-cue="send" disabled={!canSend || !view.transcript} onClick={() => { setOptions(false); call.current?.send(view.phase === 'queued') }}>{t(view.phase === 'queued' ? 'call.sendNow' : 'call.send')}</Button>
+            </> : <Button className="xmimo-call-hold-btn" data-xmimo-call-cue="open" disabled={!view.since || view.muted || view.phase === 'sending'}
+              icon={<LuAudioLines size={16} aria-hidden="true" />}
+              onClick={() => { setOptions(false); call.current?.hold() }}>{t('call.hold')}</Button>}
+        </div>}
       </footer>
     </>}
   </aside>, document.body)
