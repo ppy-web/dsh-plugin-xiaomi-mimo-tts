@@ -2,13 +2,14 @@ import type { CSSProperties, ReactElement } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { resolveTtsSettings, TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
-import type { TtsSettings } from '../shared.js'
+import type { TtsSettings, VoiceGender } from '../shared.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { AvatarStyleContext, VoiceAvatar } from './controls/voice-avatar.js'
+import { VoiceGenderIcon } from './controls/voice-gender-icon.js'
 import { ReadScopeCards } from './controls/read-scope-cards.js'
 import { ReadingSettingLabel } from './controls/reading-setting-label.js'
 import { SavingReplayLabel } from './controls/saving-replay-label.js'
@@ -41,6 +42,12 @@ interface VoiceReadingPageProps {
   changes?: SnapshotSource<boolean> | undefined; scope: ConfigForm<TtsSettings>; t: Translate; localeRevision?: SnapshotSource<number> | undefined; openPluginSettings: () => void
 }
 const RANGE_SAVE_DELAY = 250
+function voiceLabel(name: string, gender: VoiceGender | undefined, t: Translate) {
+  return gender ? <span className="xmimo-voice-reading-voice-label">
+    <span>{name}</span>
+    <VoiceGenderIcon gender={gender} t={t} />
+  </span> : name
+}
 interface VoiceReadingRangesProps { t: Translate; volume: number; rate: number; disabled: boolean; minimal: boolean; write: (ops: VoiceReadingWriteOp[], delay: number) => void }
 const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, disabled, minimal, write }: VoiceReadingRangesProps): ReactElement {
   return <>
@@ -86,7 +93,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
         icon: <VoiceAvatar compact voice={voiceDesign ? undefined : { provider: voiceProvider, id: source.value }} label={customVoiceLabel} fallback="+" />,
       }]),
       ...source.choices.map(choice => ({
-        id: choice.value, label: choice.detail ? `${choice.label} · ${choice.detail}` : choice.label,
+        id: choice.value, label: voiceLabel(choice.label, choice.gender, t),
         icon: <VoiceAvatar compact voice={{ provider: voiceProvider, id: choice.avatarId ?? choice.value }} label={choice.label} />,
       })),
     ]
@@ -136,7 +143,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
           label={t('settings.voiceReadingVoice')}
           value={external ? externalSelection?.voice ?? external.voiceName ?? '' : source.value}
           options={external ? (externalModel?.voices ?? []).map(voice => ({
-            id: voice.id, label: voice.name, icon: <VoiceAvatar compact voice={{ provider: external.provider, model: externalModel?.id, id: voice.id }} label={voice.name} />,
+            id: voice.id, label: voiceLabel(voice.name, voice.gender, t), icon: <VoiceAvatar compact voice={{ provider: external.provider, model: externalModel?.id, id: voice.id }} label={voice.name} />,
           })) : voiceOptions}
           disabled={disabled || (external !== null && (externalPending !== null || !external.configurable || !externalSelection))}
           onSelect={(id) => { if (external) void writeExternal(external, externalReadingVoice(external, id)); else writes.write(voiceChoiceWriteOps(source, id)) }}

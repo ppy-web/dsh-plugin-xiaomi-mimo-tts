@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import './support/host-fixtures.mjs'
 import {
   BREEZE_VOICE_CATALOG,
   BuiltinVoice,
@@ -9,6 +10,34 @@ import {
   XIAOMI_DESIGN_VOICE_CATALOG,
   XIAOMI_VOICE_CATALOG,
 } from '../lib/shared.js'
+
+const { buildVoiceReadingVoiceSource } = await import('../src/client/settings/voice-reading-options.ts')
+const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+
+test('voice reading keeps preset gender without adding descriptions or guessing custom voice gender', () => {
+  for (const [catalog, config] of [
+    [XIAOMI_VOICE_CATALOG, { provider: 'xiaomi' }],
+    [XIAOMI_DESIGN_VOICE_CATALOG, { provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign' }],
+    [DOUBAO_VOICE_CATALOG, { provider: 'doubao' }],
+    [FISH_VOICE_CATALOG, { provider: 'fish' }],
+    [BREEZE_VOICE_CATALOG, { provider: 'breeze' }],
+  ]) {
+    const { choices } = buildVoiceReadingVoiceSource({ ...resolveTtsSettings(undefined), ...config })
+    for (const voice of catalog) {
+      const choice = choices.find(item => item.value === voice.value)
+      assert.equal(choice.label, voice.name)
+      assert.equal(choice.gender, voice.gender)
+      assert.equal(choice.detail, undefined)
+      if (catalog === XIAOMI_DESIGN_VOICE_CATALOG) assert.equal(choice.avatarId, voice.id)
+    }
+  }
+  const preset = FISH_VOICE_CATALOG.items[0]
+  const { choices } = buildVoiceReadingVoiceSource({ ...resolveTtsSettings(undefined), provider: 'fish', fishVoice: preset.value }, [], {
+    fish: { names: { [preset.value]: 'Nickname', custom: 'Female voice' }, history: ['custom'] },
+  })
+  assert.deepEqual(choices[0], { value: preset.value, label: 'Nickname', gender: preset.gender })
+  assert.deepEqual(choices.at(-1), { value: 'custom', label: 'Female voice' })
+})
 
 test('all built-in voice catalogs expose OOP BuiltinVoice instances with complete metadata', () => {
   const catalogs = [

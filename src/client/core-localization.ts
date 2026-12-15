@@ -106,6 +106,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["settings.voiceReadingWarningVoiceRequired", "未选音色，请选择或在{settings}填写", "No voice selected. Choose one or enter it in {settings}"],
   ["settings.voiceReadingDismissWarning", "关闭提醒", "Dismiss warning"], ["settings.voiceReadingVoice", "朗读音色", "Reading voice"],
   ["settings.voiceReadingVoiceInfo", "朗读音色说明", "About reading voices"], ["settings.voiceCallInfo", "实时通话说明", "About voice calls"],
+  ["settings.voiceFemale", "女性", "Female"], ["settings.voiceMale", "男性", "Male"],
   ["settings.voiceReadingHintXiaomi", "小米 MiMo 内置音色", "Built-in Xiaomi MiMo voices"],
   ["settings.voiceReadingHintVoiceDesign", "按描述生成音色，选择预设可更新描述", "Generate a voice from a description, or choose a preset"],
   ["settings.voiceReadingHintDoubaoStandard", "豆包标准合成音色", "Doubao standard synthesis voices"],

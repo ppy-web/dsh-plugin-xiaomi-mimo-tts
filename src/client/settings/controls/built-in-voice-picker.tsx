@@ -5,6 +5,7 @@ import type { BuiltinVoice, VoiceDisplayMeta, VoiceGender } from '../../shared.j
 import { XIAOMI_VOICE_CATALOG } from '../../shared.js'
 import { usePresetDropdown } from './use-preset-dropdown.js'
 import { VoiceAvatar } from './voice-avatar.js'
+import { VoiceGenderIcon } from './voice-gender-icon.js'
 
 export interface VoicePickerPreset {
   id: string
@@ -30,19 +31,6 @@ export function toVoicePickerPreset(voice: BuiltinVoice, avatar: ReactElement, m
     ageBadge: display.ageBadge,
     avatar,
   }
-}
-
-export function VoiceGenderIcon({ gender }: { gender: VoiceGender }): ReactElement {
-  const isFemale = gender === 'female'
-  return <span
-    className={`xmimo-tts-voice-gender xmimo-tts-voice-gender-${gender}`}
-    title={isFemale ? '女性' : '男性'}
-    aria-label={isFemale ? '女性' : '男性'}
-  >
-    {isFemale
-      ? <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="6" r="3.6" /><path d="M8 9.6v4.6M5.8 12.1h4.4" /></svg>
-      : <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.6" cy="9.4" r="3.6" /><path d="M9.2 6.8 13.4 2.6M10.1 2.6h3.3v3.3" /></svg>}
-  </span>
 }
 
 export const VoiceOptionCopy = memo(function VoiceOptionCopy({ label, summary, gender, languageBadge, ageBadge, minimal = false }: {

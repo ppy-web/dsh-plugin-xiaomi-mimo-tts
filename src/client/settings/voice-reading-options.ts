@@ -1,5 +1,5 @@
 import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
-import type { ResolvedTtsSettings, TtsReadScope } from '../shared.js'
+import type { BuiltinVoice, ResolvedTtsSettings, TtsReadScope, VoiceGender } from '../shared.js'
 import type { LocaleKey } from '../localization.js'
 import type { VoiceIdHistoryKind } from './voice-id-history.js'
 import type { ApiKeyStatus } from './api-key-state.js'
@@ -9,7 +9,7 @@ export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStat
   if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'; return null
 }
 export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
-export interface VoiceReadingChoice { value: string; label: string; detail?: string; avatarId?: string }
+export interface VoiceReadingChoice { value: string; label: string; gender?: VoiceGender | undefined; avatarId?: string }
 type VoiceReadingWriteField = VoiceReadingField | 'voiceDesignCustomPrompt' | 'provider' | 'useExternalProvider' | 'enabled' | 'autoPlay' | 'savingReplay'
   | 'voiceCallEnabled' | 'readScope' | 'voiceVolume' | 'voiceRate' | 'soundEnabled' | 'taskSounds' | 'clickSounds'
 export type VoiceReadingWriteOp = { op: 'set'; path: [VoiceReadingWriteField]; value: string | number | boolean }
@@ -17,11 +17,14 @@ export interface VoiceReadingVoiceSource { field: VoiceReadingField; value: stri
 const DOUBAO_CLONED_MODEL = 'seed-icl-2.0'
 const XIAOMI_VOICE_DESIGN_MODEL = 'mimo-v2.5-tts-voicedesign'
 export type VoiceIdLibrary = Partial<Record<VoiceIdHistoryKind, { history: readonly string[]; names: Record<string, string> }>>
-function voiceChoices(presets: readonly VoiceReadingChoice[], current: string, library: VoiceIdLibrary, kind: VoiceIdHistoryKind): VoiceReadingChoice[] {
-  const saved = library[kind]; const choices = new Map(presets.map(choice => [choice.value, choice]))
+function presetChoice({ value, name, gender }: BuiltinVoice): VoiceReadingChoice {
+  return { value, label: name, gender }
+}
+function voiceChoices(presets: readonly BuiltinVoice[], current: string, library: VoiceIdLibrary, kind: VoiceIdHistoryKind): VoiceReadingChoice[] {
+  const saved = library[kind]; const choices = new Map(presets.map(voice => [voice.value, presetChoice(voice)]))
   for (const id of [current, ...saved?.history ?? []]) { if (id.trim() && !choices.has(id)) choices.set(id, { value: id, label: id }) }
   return [...choices.values()].map(choice => {
-    const remark = saved?.names && Object.hasOwn(saved.names, choice.value) ? saved.names[choice.value]?.trim() : ''; return remark ? { value: choice.value, label: remark } : choice
+    const remark = saved?.names && Object.hasOwn(saved.names, choice.value) ? saved.names[choice.value]?.trim() : ''; return remark ? { ...choice, label: remark } : choice
   })
 }
 export function buildVoiceReadingVoiceSource(
@@ -32,11 +35,11 @@ export function buildVoiceReadingVoiceSource(
 ): VoiceReadingVoiceSource {
   if (settings.provider === 'fish') return {
     field: 'fishVoice', value: settings.fishVoice,
-    choices: [ ...voiceChoices(FISH_VOICE_PRESETS.map(voice => ({ value: voice.value, label: voice.name })), settings.fishVoice, library, 'fish')], hintKey: 'settings.voiceReadingHintFish',
+    choices: voiceChoices(FISH_VOICE_PRESETS, settings.fishVoice, library, 'fish'), hintKey: 'settings.voiceReadingHintFish',
   }
   if (settings.provider === 'breeze') return {
     field: 'breezeVoice', value: settings.breezeVoice,
-    choices: voiceChoices(BREEZE_VOICE_PRESETS.map(voice => ({ value: voice.value, label: voice.name })), settings.breezeVoice, library, 'breeze'), hintKey: 'settings.voiceReadingHintBreeze',
+    choices: voiceChoices(BREEZE_VOICE_PRESETS, settings.breezeVoice, library, 'breeze'), hintKey: 'settings.voiceReadingHintBreeze',
   }
   if (settings.provider === 'doubao') {
     if (settings.doubaoModel === DOUBAO_CLONED_MODEL) {
@@ -48,19 +51,19 @@ export function buildVoiceReadingVoiceSource(
     }
     return {
       field: 'doubaoVoice', value: settings.doubaoVoice,
-      choices: voiceChoices(DOUBAO_VOICE_PRESETS.map((voice) => ({ value: voice.value, label: voice.name, detail: voice.scene })), settings.doubaoVoice, library, 'standard'),
+      choices: voiceChoices(DOUBAO_VOICE_PRESETS, settings.doubaoVoice, library, 'standard'),
       hintKey: 'settings.voiceReadingHintDoubaoStandard',
     }
   }
   if (settings.model === XIAOMI_VOICE_DESIGN_MODEL) {
     return {
       field: 'voiceDesignPrompt', value: settings.voiceDesignPrompt,
-      choices: TTS_VOICE_DESIGN_PRESETS.map((preset) => ({ value: preset.prompt, label: preset.label, detail: preset.summary, avatarId: preset.id })),
+      choices: TTS_VOICE_DESIGN_PRESETS.map(preset => ({ ...presetChoice(preset), avatarId: preset.id })),
       hintKey: 'settings.voiceReadingHintVoiceDesign',
     }
   }
   return {
-    field: 'voice', value: settings.voice, choices: TTS_VOICE_PRESETS.map((preset) => ({ value: preset.value, label: preset.value, detail: preset.summary })),
+    field: 'voice', value: settings.voice, choices: TTS_VOICE_PRESETS.map(presetChoice),
     hintKey: 'settings.voiceReadingHintXiaomi',
   }
 }

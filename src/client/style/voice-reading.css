@@ -84,6 +84,12 @@
 .xmimo-voice-reading-voice-row { gap: 12px; }
 .xmimo-voice-reading-voice-row > .xmimo-voice-reading-row-title { flex: none; }
 .xmimo-voice-reading-voice-row > .xmimo-voice-reading-selector { flex-shrink: 1; min-width: 0; }
+.xmimo-voice-reading-voice-label { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.xmimo-voice-reading-voice-label > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xmimo-tts-voice-gender { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; corner-shape: round; background: color-mix(in srgb, currentColor 15%, transparent); }
+.xmimo-tts-voice-gender svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.xmimo-tts-voice-gender-female { color: color-mix(in srgb, var(--dsw-alias-state-error-secondary) 86%, var(--dsw-alias-trajectory-accent)); }
+.xmimo-tts-voice-gender-male { color: var(--dsw-alias-trajectory-accent); }
 .xmimo-voice-reading-menu.xmimo-voice-reading-menu { max-height: min(300px, calc(100vh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)))); }
 .xmimo-voice-reading-selector { display: inline-flex; align-items: center; gap: 12px; flex: none; max-width: 260px; height: 36px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2, #d7dbe2) 82%, transparent); border-radius: var(--dsw-radius-md, 12px); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-module-platform, #eef0f3)); box-shadow: var(--xmimo-skeuo-key-shadow, none); font: inherit; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary, #1f2328); cursor: pointer; transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 120ms ease; }
 .xmimo-voice-reading-selector:hover:not(:disabled) { background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, #e4e7eb)); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }

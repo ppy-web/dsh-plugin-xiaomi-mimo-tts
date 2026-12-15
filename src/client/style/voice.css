@@ -5,10 +5,6 @@
 .xmimo-tts-voice-option-copy, .xmimo-tts-builtin-voice-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
 .xmimo-tts-builtin-voice-heading { display: flex; min-width: 0; align-items: center; gap: 5px; }
 .xmimo-tts-builtin-voice-option .xmimo-tts-builtin-voice-heading { padding-right: 16px; }
-.xmimo-tts-voice-gender { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; corner-shape: round; }
-.xmimo-tts-voice-gender svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
-.xmimo-tts-voice-gender-female { color: #e54868; background: color-mix(in srgb, #e54868 15%, transparent); }
-.xmimo-tts-voice-gender-male { color: #3b82f6; background: color-mix(in srgb, #3b82f6 15%, transparent); }
 .xmimo-tts-builtin-voice-badges { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .xmimo-tts-voice-badge { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 999px; corner-shape: round; font-size: 10.5px; font-weight: 500; line-height: 16px; white-space: nowrap; }
 .xmimo-tts-voice-badge-lang { color: var(--dsw-alias-label-secondary, #5f6875); background: color-mix(in srgb, var(--xmimo-ui-text, #1f2328) 7%, transparent); border: 1px solid color-mix(in srgb, var(--xmimo-ui-text, #1f2328) 10%, transparent); }
