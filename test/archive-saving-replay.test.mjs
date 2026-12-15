@@ -200,6 +200,62 @@ test('savingReplay defaults to false across host schema, readConfig, resolveTtsS
   }
 })
 
+test('ArchiveDiskStore keeps the previous complete audio when a regeneration is interrupted or oversized', async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-preserve-'))
+  let clock = 1_700_000_000_000
+  const store = new ArchiveDiskStore({
+    root: dir.path,
+    maxEntryBytes: 8_000,
+    recordingTimeoutMs: 1_000,
+    minFreeDiskBytes: 0,
+    now: () => clock,
+    freeDiskBytes: async () => 10_000_000_000,
+  })
+
+  await store.upsertEntry({ id: 'reply-1', replyId: 'reply-1', source: 'conversation', text: '第一版', format: 'wav' })
+  const original = await store.putAudio('reply-1', 'wav', sampleWav(4, 240))
+  assert.equal(original.status, 'complete')
+
+  // A regeneration that exceeds the single-entry limit must not destroy the previous audio
+  clock += 1_000
+  await store.upsertEntry({ id: 'reply-1', replyId: 'reply-1', source: 'conversation', text: '第二版', format: 'wav' })
+  await assert.rejects(store.putAudio('reply-1', 'wav', sampleWav(5, 5_000)), { code: 'archive-entry-too-large', status: 413 })
+  const preserved = await store.getEntry('reply-1')
+  assert.equal(preserved?.status, 'complete')
+  assert.equal(preserved?.bytes, original.bytes)
+  assert.ok((await store.lookupCompleteReply('reply-1')) !== null, 'preserved audio must stay hittable')
+  assert.equal((await store.getAudioFile('reply-1')).record.bytes, original.bytes)
+
+  // An interrupted regeneration heals back to the previous complete record instead of dropping to partial
+  clock += 1_000
+  await store.upsertEntry({ id: 'reply-1', replyId: 'reply-1', source: 'conversation', text: '第三版', format: 'wav' })
+  clock += 5_000
+  const healed = (await store.list()).entries.find(item => item.id === 'reply-1')
+  assert.equal(healed?.status, 'complete')
+  assert.equal(healed?.bytes, original.bytes)
+  assert.ok((await store.lookupCompleteReply('reply-1')) !== null)
+
+  // A recording that never produced audio still heals to partial and stays un-hittable
+  await store.upsertEntry({ id: 'reply-2', replyId: 'reply-2', source: 'conversation', text: '没有音频', format: 'wav' })
+  clock += 5_000
+  const noAudio = (await store.list()).entries.find(item => item.id === 'reply-2')
+  assert.equal(noAudio?.status, 'partial')
+  assert.equal(noAudio?.bytes, 0)
+  assert.equal(await store.lookupCompleteReply('reply-2'), null)
+})
+
+test('ArchiveDiskStore refreshes its cached index when another instance writes', async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-refresh-'))
+  const storeA = new ArchiveDiskStore({ root: dir.path, freeDiskBytes: async () => 10_000_000_000 })
+  const storeB = new ArchiveDiskStore({ root: dir.path, freeDiskBytes: async () => 10_000_000_000 })
+
+  assert.equal((await storeA.list()).total, 0)
+  await storeB.upsertEntry({ id: 'foreign-1', source: 'conversation', text: '另一个实例', format: 'wav' })
+  await storeB.putAudio('foreign-1', 'wav', sampleWav(2, 240))
+  assert.equal((await storeA.list()).total, 1, 'foreign writes must invalidate the cached index')
+  assert.equal((await storeA.getStats()).count, 1)
+})
+
 test('ArchiveDiskStore enforces atomic writes, hashed path safety, quotas, disk-space guard, size limits, and self-healing', async () => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-store-'))
   let clock = 1_700_000_000_000
@@ -631,6 +687,14 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   const history = new AudioHistory({ disableMigration: true })
   await history.ensureLoaded()
 
+  // Wait for the client to acknowledge each write before inspecting the files on disk.
+  async function savedEntry(id, status) {
+    await waitFor(() => history.getSnapshot().entries.some(entry => entry.id === id && entry.status === status))
+    const entry = await store.getEntry(id)
+    assert.equal(entry?.status, status)
+    return entry
+  }
+
   // A) Segmented playback (2 segments) -> 1 stitched complete record
   const playback = new PlaybackController(history)
   playback.configure(resolveTtsSettings({ provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign', maxTextLength: 10 }))
@@ -641,8 +705,7 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   await waitFor(() => audioInstances.length === 2)
   audioInstances[1].emit('ended')
   await segPromise
-  await waitFor(async () => (await store.getEntry('s-seg:m-seg'))?.status === 'complete')
-  const segEntry = await store.getEntry('s-seg:m-seg')
+  const segEntry = await savedEntry('s-seg:m-seg', 'complete')
   assert.equal(segEntry.partCount, 2)
   assert.equal((await store.list()).total, 1)
 
@@ -651,9 +714,8 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   live.configure(resolveTtsSettings({ provider: 'xiaomi', model: 'mimo-v2.5-tts', maxTextLength: 10 }))
   live.activateSession('s-live')
   live.playCompleted('s-live', 'm-live', '第一句流式测试。第二句流式测试。第三句流式测试。')
-  await waitFor(async () => (await store.getEntry('s-live:m-live'))?.status === 'complete')
+  const liveEntry = await savedEntry('s-live:m-live', 'complete')
   assert.ok(streamCount >= 2, `expected multi-sentence stream requests, got ${streamCount}`)
-  const liveEntry = await store.getEntry('s-live:m-live')
   assert.equal(liveEntry.replyId, makeReplyArchiveId('s-live', 'm-live'))
   assert.equal(liveEntry.bytes, 44 + streamCount * pcmChunk.length)
   assert.equal((await store.list()).total, 2)
@@ -676,8 +738,7 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   live.playCompleted('s-live', 'm-interrupted', '第一句已完成。第二句会被中途打断。')
   await gate.promise
   live.stop('s-live')
-  await waitFor(async () => (await store.getEntry('s-live:m-interrupted'))?.status === 'partial')
-  const partialEntry = await store.getEntry('s-live:m-interrupted')
+  const partialEntry = await savedEntry('s-live:m-interrupted', 'partial')
   assert.ok(partialEntry.bytes > 44, 'interrupted stream should preserve partial playable WAV')
   assert.equal(await store.lookupCompleteReply('s-live:m-interrupted'), null)
 
@@ -687,7 +748,8 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   assert.equal(overflowRec.isOverflow(), true)
   assert.equal(overflowRec.toWav(), null)
   overflowRec.save(history, { id: 's-live:m-overflow', replyId: 's-live:m-overflow', text: '超限', source: 'conversation', sessionId: 's-live', messageId: 'm-overflow' })
-  await waitFor(async () => (await store.getEntry('s-live:m-overflow'))?.status === 'partial' && history.getSnapshot().skipped === true)
+  await savedEntry('s-live:m-overflow', 'partial')
+  assert.equal(history.getSnapshot().skipped, true)
 
   // E) Live streaming via observe() + finish() merges into 1 complete record keyed by sessionId:messageId
   let liveObserveCalls = 0
@@ -702,9 +764,9 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   live.observe('s-live', 1, 0, '你好世界。')
   live.observe('s-live', 1, 0, '你好世界。第二句话也来了。')
   live.finish('s-live', { messageId: 'm-live-obs', turn: 1, step: 0, text: '你好世界。第二句话也来了。', interrupted: false })
-  await waitFor(async () => (await store.getEntry('s-live:m-live-obs'))?.status === 'complete')
+  const observedEntry = await savedEntry('s-live:m-live-obs', 'complete')
   assert.ok(liveObserveCalls >= 1)
-  assert.equal((await store.getEntry('s-live:m-live-obs'))?.replyId, 's-live:m-live-obs')
+  assert.equal(observedEntry.replyId, 's-live:m-live-obs')
 
   // F) Segmented pause & resume still merges into 1 complete record; interrupted segmented finalizes as partial
   withBaseUrl(t, baseUrl, async (url) => {
@@ -721,13 +783,13 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   playback.pauseSegmented('s-seg', 'm-seg-pause')
   await segPausePromise
   // Still recording while paused, not yet partial
-  assert.equal((await store.getEntry('s-seg:m-seg-pause'))?.status, 'recording')
+  await waitFor(async () => (await store.getEntry('s-seg:m-seg-pause'))?.status === 'recording')
   const resumePromise = playback.segmented('s-seg', 'm-seg-pause', '暂停前第一段。恢复后第二段。', false)
   await waitFor(() => audioInstances.length === segPauseCountBefore + 3)
   audioInstances[segPauseCountBefore + 2].emit('ended')
   await resumePromise
-  await waitFor(async () => (await store.getEntry('s-seg:m-seg-pause'))?.status === 'complete')
-  assert.equal((await store.getEntry('s-seg:m-seg-pause'))?.partCount, 2)
+  const resumedEntry = await savedEntry('s-seg:m-seg-pause', 'complete')
+  assert.equal(resumedEntry.partCount, 2)
 
   playback.dispose()
   await live.dispose()
@@ -775,6 +837,13 @@ test('Background IndexedDB migration moves 100 legacy records to host archive an
   assert.equal((await store.list()).total, 100)
   assert.equal(history.getSnapshot().entries.length, 100)
   assert.equal(history.getSnapshot().status, 'ready')
+
+  // Legacy conversation clips are per-sentence/per-segment, so they must stay replay-only
+  const migratedConversation = await store.getEntry('legacy-0')
+  assert.equal(migratedConversation?.sessionId, 'legacy-s')
+  assert.equal(migratedConversation?.messageId, 'm-0')
+  assert.equal(migratedConversation?.replyId, undefined)
+  assert.equal(await store.lookupCompleteReply('legacy-s:m-0'), null, 'migrated clips must not hit saving replay')
 
   // Verify HistoryReplay uses entry.audioUrl directly (no createObjectURL needed) and supports seek()
   const audioInstances = installFakeAudio(t)

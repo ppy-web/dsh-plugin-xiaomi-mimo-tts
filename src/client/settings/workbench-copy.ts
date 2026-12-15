@@ -330,10 +330,10 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["archive.summaryEmpty", "暂无音频记录", "No recordings yet"], ["archive.summaryCount", "条音频", "clips"], ["archive.sourceConversation", "对话朗读", "Conversation"],
   ["archive.sourcePreview", "设置试听", "Preview"], ["archive.sourceService", "服务播放", "Service"], ["archive.temporary", "仅本次打开有效", "This visit only"],
   ["archive.loading", "正在读取资料馆…", "Loading archive…"], ["archive.emptyTitle", "资料馆还是空的", "The archive is empty"],
-  ["archive.emptyHint", "对话朗读、设置试听与服务播报生成的音频会自动收录在这里，最多保留 500 条 / 1 GB。", "Audio from conversation playback, previews, and speech services is collected here automatically (up to 500 clips / 1 GB)."],
+  ["archive.emptyHint", "对话朗读、设置试听与服务播报生成的音频会自动收录在这里，最多保留 300 条 / 512 MB。", "Audio from conversation playback, previews, and speech services is collected here automatically (up to 300 clips / 512 MB)."],
   ["archive.recentLabel", "最近收录音频", "Recent archived audio"], ["archive.untitled", "未命名音频", "Untitled audio"],
   ["archive.quickPlay", "播放：{title}", "Play: {title}"], ["archive.quickStop", "暂停：{title}", "Pause: {title}"],
   ["archive.playbackError", "音频播放失败，可进入资料馆重试或下载。", "Could not play audio. Open the archive to retry or download."],
-  ["archive.viewAll", "查看全部", "View all"], ["archive.limitHint", "最多 500 条 / 1 GB", "Up to 500 clips / 1 GB"],
+  ["archive.viewAll", "查看全部", "View all"], ["archive.limitHint", "最多 300 条 / 512 MB", "Up to 300 clips / 512 MB"],
   ["archive.partialTag", "不完整", "Partial"],
 ])

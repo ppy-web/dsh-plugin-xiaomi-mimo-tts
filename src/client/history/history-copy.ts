@@ -12,7 +12,7 @@ export const { zh: historyZh, en: historyEn } = bilingual([
   ["history.state.loading", "正在加载音频…", "Loading audio…"], ["history.state.playing", "正在播放", "Playing"], ["history.state.paused", "已暂停", "Paused"],
   ["history.state.ended", "播放结束", "Playback ended"], ["history.error.blocked", "浏览器阻止了播放，请点击重试播放。", "The browser blocked playback. Select Retry playback."],
   ["history.error.decode", "浏览器无法解码这条音频，可重试或下载文件。", "The browser cannot decode this audio. Retry or download the file."],
-  ["history.error.failed", "音频播放失败，请重试或下载文件。", "Audio playback failed. Retry or download the file."], ["history.hint", "最多 500 条 / 1 GB", "Up to 500 entries / 1 GB"],
+  ["history.error.failed", "音频播放失败，请重试或下载文件。", "Audio playback failed. Retry or download the file."], ["history.hint", "最多 300 条 / 512 MB", "Up to 300 entries / 512 MB"],
   ["history.empty", "还没有生成的音频", "No generated audio yet."], ["history.loading", "正在读取音频历史…", "Loading audio history…"],
   ["history.memory", "宿主归档与浏览器存储均不可用；当前列表仅在本次打开期间保留，建议及时下载。", "Host archive and browser storage are unavailable. This list lasts only for this visit; download audio to keep it."],
   ["history.skipped", "有音频超过单条上限（64 MB，或流式录制超 32 MB），未保存完整音频。", "An audio file exceeded the single-entry limit (64 MB, or 32 MB streaming buffer) and was not saved as complete."],

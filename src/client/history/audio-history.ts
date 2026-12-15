@@ -503,10 +503,8 @@ export class AudioHistory {
       },
       upload: async record => {
         if (record.blob.size > AUDIO_HISTORY_MAX_ENTRY_BYTES) return 'skipped'
-        const replyId = record.sessionId && record.messageId ? makeReplyArchiveId(record.sessionId, record.messageId) : undefined
         await remote.upsertEntry({
           id: record.id,
-          ...(replyId !== undefined ? { replyId } : {}),
           ...(record.sessionId !== undefined ? { sessionId: record.sessionId } : {}),
           ...(record.messageId !== undefined ? { messageId: record.messageId } : {}),
           source: record.source,

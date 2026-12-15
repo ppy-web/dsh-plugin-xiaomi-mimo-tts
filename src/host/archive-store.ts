@@ -23,7 +23,6 @@ export const ARCHIVE_DATA_ROOT = join(SPEECH_DATA_ROOT, 'archive')
 const ARCHIVE_SOURCES = new Set<ArchiveSource>(['conversation', 'preview', 'service'])
 const ARCHIVE_STATUSES = new Set<ArchiveStatus>(['recording', 'complete', 'partial', 'failed'])
 const ARCHIVE_FORMATS = new Set<ArchiveFormat>(['wav', 'mp3'])
-const LIST_CACHE_TTL_MS = 2000
 const MAX_ID_LENGTH = 512
 const MAX_PART_SEQ = 10000
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/u
@@ -86,6 +85,16 @@ interface ParsedWavLayout {
   bytesPerSample: number
   dataChunks: Array<{ offset: number; length: number }>
   totalDataBytes: number
+}
+
+interface ArchiveSnapshot {
+  entries: ArchiveRecord[]
+  byId: Map<string, ArchiveRecord>
+  dirMtimeMs: number
+}
+
+function compareArchiveEntries(a: ArchiveRecord, b: ArchiveRecord): number {
+  return b.createdAt - a.createdAt || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
 }
 
 function notFound(error: unknown): boolean {
@@ -287,7 +296,7 @@ export class ArchiveDiskStore {
   private readonly now: () => number
   private readonly getFreeDiskBytes: (directory: string) => Promise<number>
   private readonly logger: ArchiveStoreLogger | undefined
-  private listCache: { entries: ArchiveRecord[]; dirMtimeMs: number; loadedAt: number } | null = null
+  private snapshot: ArchiveSnapshot | null = null
   private lastTmpCleanupAt = 0
 
   constructor(options: ArchiveDiskStoreOptions = {}) {
@@ -309,7 +318,24 @@ export class ArchiveDiskStore {
   private sidecarPath(hash: string): string { return join(this.entriesDir, `${hash}.json`) }
   private audioPath(hash: string, format: ArchiveFormat): string { return join(this.entriesDir, `${hash}.${format}`) }
   private entryPartsDir(hash: string): string { return join(this.partsDir, hash) }
-  private invalidateCache(): void { this.listCache = null }
+
+  private async entriesDirMtimeMs(): Promise<number> {
+    try {
+      return (await stat(this.entriesDir)).mtimeMs
+    } catch (error) {
+      if (notFound(error)) return -1
+      throw error
+    }
+  }
+
+  private async patchSnapshot(updated?: ArchiveRecord, removedIds?: readonly string[]): Promise<void> {
+    const snapshot = this.snapshot
+    if (snapshot === null) return
+    if (removedIds !== undefined) for (const id of removedIds) snapshot.byId.delete(id)
+    if (updated !== undefined) snapshot.byId.set(updated.id, updated)
+    snapshot.entries = [...snapshot.byId.values()].sort(compareArchiveEntries)
+    snapshot.dirMtimeMs = await this.entriesDirMtimeMs()
+  }
 
   private async ensureDirectories(): Promise<void> {
     await prepareSpeechData(this.root)
@@ -342,7 +368,6 @@ export class ArchiveDiskStore {
     } finally {
       await rm(tempPath, { force: true })
     }
-    this.invalidateCache()
   }
 
   private async readSidecarByHash(hash: string): Promise<ArchiveRecord | null> {
@@ -373,10 +398,21 @@ export class ArchiveDiskStore {
     }
   }
 
+  private async statAnyAudio(hash: string): Promise<{ format: ArchiveFormat; bytes: number } | null> {
+    for (const format of ['wav', 'mp3'] as const) {
+      const bytes = await this.statAudio(hash, format)
+      if (bytes !== null) return { format, bytes }
+    }
+    return null
+  }
+
   private async healAndVerify(hash: string, record: ArchiveRecord, presentFiles?: ReadonlySet<string>): Promise<ArchiveRecord> {
     let current = record
     if (current.status === 'recording' && this.now() - current.updatedAt > this.recordingTimeoutMs) {
-      current = { ...current, status: 'partial', bytes: 0, updatedAt: this.now() }
+      const previous = await this.statAnyAudio(hash)
+      current = previous === null
+        ? { ...current, status: 'partial', bytes: 0, updatedAt: this.now() }
+        : { ...current, status: 'complete', format: previous.format, bytes: previous.bytes, updatedAt: this.now() }
       await this.writeSidecar(hash, current).catch(() => {})
       await rm(this.entryPartsDir(hash), { recursive: true, force: true }).catch(() => {})
     }
@@ -475,7 +511,10 @@ export class ArchiveDiskStore {
         rm(this.audioPath(hash, 'mp3'), { force: true }),
         rm(this.entryPartsDir(hash), { recursive: true, force: true }),
       ])
+      await this.patchSnapshot(record)
       await this.enforceQuota()
+    } else {
+      await this.patchSnapshot(record)
     }
     return record
   }
@@ -552,14 +591,23 @@ export class ArchiveDiskStore {
       staged = await this.streamToTemp(hash, format, source, this.maxEntryBytes, options.declaredLength)
     } catch (error) {
       if (error instanceof TtsProviderError && error.code === 'archive-entry-too-large') {
-        const partial: ArchiveRecord = { ...existing, status: 'partial', bytes: 0, updatedAt: this.now() }
-        await Promise.all([
-          rm(this.audioPath(hash, 'wav'), { force: true }),
-          rm(this.audioPath(hash, 'mp3'), { force: true }),
-          rm(this.entryPartsDir(hash), { recursive: true, force: true }),
-        ])
-        await this.writeSidecar(hash, partial)
-        await this.enforceQuota()
+        const previous = await this.statAnyAudio(hash)
+        if (previous !== null) {
+          const restored: ArchiveRecord = { ...existing, status: 'complete', format: previous.format, bytes: previous.bytes, updatedAt: this.now() }
+          await this.writeSidecar(hash, restored)
+          await this.patchSnapshot(restored)
+          await this.enforceQuota()
+        } else {
+          const partial: ArchiveRecord = { ...existing, status: 'partial', bytes: 0, updatedAt: this.now() }
+          await Promise.all([
+            rm(this.audioPath(hash, 'wav'), { force: true }),
+            rm(this.audioPath(hash, 'mp3'), { force: true }),
+            rm(this.entryPartsDir(hash), { recursive: true, force: true }),
+          ])
+          await this.writeSidecar(hash, partial)
+          await this.patchSnapshot(partial)
+          await this.enforceQuota()
+        }
       }
       throw error
     }
@@ -592,6 +640,7 @@ export class ArchiveDiskStore {
         updatedAt: this.now(),
       }
       await this.writeSidecar(hash, updated)
+      await this.patchSnapshot(updated)
       await this.enforceQuota()
       return updated
     } catch (error) {
@@ -623,7 +672,9 @@ export class ArchiveDiskStore {
       const partDir = this.entryPartsDir(hash)
       await mkdir(partDir, { recursive: true })
       await renameWithRetry(staged.tempPath, join(partDir, `${seq}.wav`))
-      await this.writeSidecar(hash, { ...existing, updatedAt: this.now() })
+      const touched: ArchiveRecord = { ...existing, updatedAt: this.now() }
+      await this.writeSidecar(hash, touched)
+      await this.patchSnapshot(touched)
       return { id, seq, bytes: staged.bytes }
     } catch (error) {
       await rm(staged.tempPath, { force: true })
@@ -665,6 +716,7 @@ export class ArchiveDiskStore {
       }
       await rm(partDir, { recursive: true, force: true })
       await this.writeSidecar(hash, updated)
+      await this.patchSnapshot(updated)
       await this.enforceQuota()
       return { entry: updated, skipped: false }
     }
@@ -746,44 +798,37 @@ export class ArchiveDiskStore {
     }
 
     await rm(partDir, { recursive: true, force: true })
-    if (skipped) {
+    const previous = skipped ? await this.statAnyAudio(hash) : null
+    if (skipped && previous === null) {
       await Promise.all([
         rm(this.audioPath(hash, 'wav'), { force: true }),
         rm(this.audioPath(hash, 'mp3'), { force: true }),
       ])
-    } else {
+    } else if (!skipped) {
       await rm(this.audioPath(hash, 'mp3'), { force: true })
     }
 
     const updated: ArchiveRecord = {
       ...existing,
       ...(textPatch ?? {}),
-      status: skipped ? 'partial' : desiredStatus,
-      format: 'wav',
-      bytes: skipped ? 0 : bytes,
-      ...(skipped ? {} : { durationMs }),
+      status: skipped ? (previous === null ? 'partial' : 'complete') : desiredStatus,
+      format: skipped ? (previous?.format ?? existing.format) : 'wav',
+      bytes: skipped ? (previous?.bytes ?? 0) : bytes,
+      ...(skipped || previous !== null ? {} : { durationMs }),
       partCount: orderedParts.length,
       updatedAt: this.now(),
     }
     await this.writeSidecar(hash, updated)
+    await this.patchSnapshot(updated)
     await this.enforceQuota()
     return { entry: updated, skipped }
   }
 
-  private async scanEntries(force = false): Promise<ArchiveRecord[]> {
-    let dirMtimeMs = 0
-    try {
-      dirMtimeMs = (await stat(this.entriesDir)).mtimeMs
-    } catch (error) {
-      if (notFound(error)) {
-        this.listCache = { entries: [], dirMtimeMs: 0, loadedAt: this.now() }
-        return []
-      }
-      throw error
-    }
-
-    if (!force && this.listCache !== null && this.listCache.dirMtimeMs === dirMtimeMs && this.now() - this.listCache.loadedAt < LIST_CACHE_TTL_MS) {
-      return this.listCache.entries
+  private async loadSnapshot(force = false): Promise<ArchiveSnapshot> {
+    const dirMtimeMs = await this.entriesDirMtimeMs()
+    if (!force && this.snapshot !== null && this.snapshot.dirMtimeMs === dirMtimeMs) {
+      await this.healStaleRecordings(this.snapshot)
+      return this.snapshot
     }
 
     if (this.now() - this.lastTmpCleanupAt >= this.recordingTimeoutMs) {
@@ -814,13 +859,29 @@ export class ArchiveDiskStore {
     }))
     const entries = loaded
       .filter((item): item is ArchiveRecord => item !== null)
-      .sort((a, b) => b.createdAt - a.createdAt || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
-    this.listCache = { entries, dirMtimeMs, loadedAt: this.now() }
-    return entries
+      .sort(compareArchiveEntries)
+    this.snapshot = { entries, byId: new Map(entries.map(entry => [entry.id, entry])), dirMtimeMs }
+    return this.snapshot
+  }
+
+  private async healStaleRecordings(snapshot: ArchiveSnapshot): Promise<void> {
+    const stale = snapshot.entries.filter(entry => entry.status === 'recording' && this.now() - entry.updatedAt > this.recordingTimeoutMs)
+    if (stale.length === 0) return
+    let changed = false
+    for (const entry of stale) {
+      const healed = await this.healAndVerify(hashArchiveId(entry.id), entry)
+      if (healed !== entry) {
+        snapshot.byId.set(healed.id, healed)
+        changed = true
+      }
+    }
+    if (!changed) return
+    snapshot.entries = [...snapshot.byId.values()].sort(compareArchiveEntries)
+    snapshot.dirMtimeMs = await this.entriesDirMtimeMs()
   }
 
   async list(options: { limit?: number; offset?: number } = {}): Promise<ArchiveListResponse> {
-    const all = await this.scanEntries(false)
+    const all = (await this.loadSnapshot(false)).entries
     const offset = options.offset !== undefined && Number.isSafeInteger(options.offset) && options.offset > 0 ? options.offset : 0
     const limit = options.limit !== undefined && Number.isSafeInteger(options.limit) && options.limit >= 0 ? options.limit : all.length
     const totalBytes = all.reduce((sum, item) => sum + item.bytes, 0)
@@ -843,10 +904,9 @@ export class ArchiveDiskStore {
     const replyId = assertArchiveId(rawReplyId)
     const hash = hashArchiveId(replyId)
     const record = await this.readSidecarByHash(hash)
-    if (!record) return null
+    if (!record || record.id !== replyId) return null
     const verified = await this.healAndVerify(hash, record)
     if (verified.status !== 'complete' || verified.bytes <= 0) return null
-    if (verified.replyId !== replyId && verified.id !== replyId) return null
     return verified
   }
 
@@ -877,7 +937,7 @@ export class ArchiveDiskStore {
       rm(this.audioPath(hash, 'mp3'), { force: true }),
       rm(this.entryPartsDir(hash), { recursive: true, force: true }),
     ])
-    this.invalidateCache()
+    if (existed) await this.patchSnapshot(undefined, [id])
     return existed
   }
 
@@ -888,11 +948,11 @@ export class ArchiveDiskStore {
       rm(this.partsDir, { recursive: true, force: true }),
       rm(this.tmpDir, { recursive: true, force: true }),
     ])
-    this.invalidateCache()
+    this.snapshot = { entries: [], byId: new Map(), dirMtimeMs: await this.entriesDirMtimeMs() }
   }
 
   async getStats(): Promise<ArchiveStats> {
-    const all = await this.scanEntries(false)
+    const all = (await this.loadSnapshot(false)).entries
     const bytes = all.reduce((sum, item) => sum + item.bytes, 0)
     return {
       count: all.length,
@@ -904,7 +964,7 @@ export class ArchiveDiskStore {
   }
 
   async enforceQuota(): Promise<number> {
-    const all = await this.scanEntries(true)
+    const all = (await this.loadSnapshot(false)).entries
     let count = all.length
     let totalBytes = all.reduce((sum, item) => sum + item.bytes, 0)
     if (count <= this.maxEntries && totalBytes <= this.maxBytes) return 0
@@ -913,7 +973,7 @@ export class ArchiveDiskStore {
       .filter(entry => entry.status !== 'recording')
       .sort((a, b) => a.createdAt - b.createdAt || a.updatedAt - b.updatedAt || a.id.localeCompare(b.id))
 
-    let evicted = 0
+    const evictedIds: string[] = []
     for (const entry of evictable) {
       if (count <= this.maxEntries && totalBytes <= this.maxBytes) break
       const hash = hashArchiveId(entry.id)
@@ -925,9 +985,9 @@ export class ArchiveDiskStore {
       ])
       count -= 1
       totalBytes -= entry.bytes
-      evicted += 1
+      evictedIds.push(entry.id)
     }
-    if (evicted > 0) this.invalidateCache()
-    return evicted
+    if (evictedIds.length > 0) await this.patchSnapshot(undefined, evictedIds)
+    return evictedIds.length
   }
 }
