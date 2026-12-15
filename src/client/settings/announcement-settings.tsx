@@ -8,7 +8,7 @@ import { FieldInfo } from './controls/field-info.js'
 import { useNestedDisclosure } from './use-nested-disclosure.js'
 import { useSettingsSearch } from './settings-search-context.js'
 import type { ComponentSettingsId } from './component-settings-types.js'
-export type AnnouncementToggleField = 'voiceRecognitionService' | 'voiceCallEnabled' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
+export type AnnouncementToggleField = 'voiceRecognitionService' | 'savingReplay' | 'voiceCallEnabled' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
 export interface AnnouncementToggle { value: boolean; overridden: boolean; onChange: (value: boolean) => void; onReset: () => void }
 export interface AnnouncementSettingsProps {
   children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
@@ -29,14 +29,15 @@ const SOURCE_GROUPS = [
   { label: 'settings.announcementsPlugins', hint: 'settings.announcementsPluginsHint', options: PLUGIN_SOURCE_OPTIONS },
 ] as const
 const HOST_TOGGLE_ROWS = [
-  { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
+  { field: 'savingReplay', label: 'settings.savingReplay', hint: 'settings.savingReplayHint', offHint: 'settings.savingReplayOffHint', badge: 'settings.experimental' },
   { field: 'voiceCallEnabled', label: 'call.title', hint: 'call.hint', badge: 'call.experimental' },
+  { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
   { field: 'directorModeEnabled', label: 'settings.directorMode', hint: 'settings.directorModeHint' },
   { field: 'avoidHostReadAloud', label: 'settings.avoidHostReadAloud', hint: 'settings.avoidHostReadAloudHint' },
   { field: 'showInHostSettings', label: 'settings.showInHostSettings', hint: 'settings.showInHostSettingsHint' },
   { field: 'showFeatureGuide', label: 'settings.showFeatureGuide', hint: 'settings.showFeatureGuideHint' },
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
-] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, badge?: string }[]
+] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, offHint?: string, badge?: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
 export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, onOpenHostAsrSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const showMore = search !== null && (search.groups.has('host') || search.groups.has('sources') || search.groups.has('integrations'))
@@ -62,7 +63,7 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
                 <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('call.openHostAsr')}</span>
               </button> : null}
             </div> : <span>{t(option.label)}</span>}
-            <small>{t(option.hint)}</small>
+            <small>{t('offHint' in option && !option.value ? option.offHint : option.hint)}</small>
           </div>
           <Switch checked={option.value} disabled={!writable} label={t(option.label)} onChange={option.onChange} />
         </div>)}

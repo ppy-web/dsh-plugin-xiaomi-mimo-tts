@@ -3,12 +3,11 @@ import { ExternalSpeechFields } from './external-speech-fields.js'
 import type { ReactElement } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { RiArrowDownSLine, RiEqualizerLine } from '../icons.js'
-import { SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_LOCAL_SPEECH_MODES, DOUBAO_VOICE_PRESETS, FISH_TTS_MODELS, fishVoiceLabel, breezeVoiceLabel, TTS_MODELS, TTS_VOICE_DESIGN_PRESETS } from '../shared.js'
 import type { Translate } from '../localization.js'
 import { BuiltInVoicePicker } from './controls/built-in-voice-picker.js'
 import { LensSlider } from './controls/lens-slider.js'
-import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { FieldInfo } from './controls/field-info.js'
 import { LocalVoiceModule } from './local-voice-module.js'
 import { DoubaoVoicePicker } from './controls/doubao-voice-picker.js'
@@ -25,7 +24,7 @@ import { formatVoiceRate, readScopeLabelKey, VOICE_RATE_RANGE } from './voice-re
 import { ReadScopeCards } from './controls/read-scope-cards.js'
 import type { EditableSettingField, SettingField, SettingsValues } from './types.js'
 export const DETAIL_FIELDS = [
-  'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'doubaoInstruction', 'instruction', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'voiceVolume', 'voiceRate', 'readScope', 'autoPlay', 'savingReplay',
+  'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'doubaoInstruction', 'instruction', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'voiceVolume', 'voiceRate', 'readScope', 'autoPlay',
 ] as const satisfies readonly EditableSettingField[]
 export interface DetailsModuleProps {
   external?: SpeechEngineState | null | undefined; draft: Pick<SettingsValues, typeof DETAIL_FIELDS[number]>; externalSelection?: ExternalSpeechSelection | undefined
@@ -36,7 +35,7 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
   const {
     provider, doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, breezeInstruction,
     instruction, model, localSpeechMode, localVoiceURI, localVoiceEngine, mossEnabled, mossBaseURL, mossVoice,
-    mossVoiceName, voice, voiceDesignPrompt, voiceDesignCustomPrompt, voiceVolume, voiceRate, readScope, autoPlay, savingReplay,
+    mossVoiceName, voice, voiceDesignPrompt, voiceDesignCustomPrompt, voiceVolume, voiceRate, readScope, autoPlay,
   } = draft
   const fieldOverridden = useCallback((field: SettingField) => overrides.includes(field), [overrides]); const providerWritable = writable && !external
   const [localVoicesAvailable, setLocalVoicesAvailable] = useState<boolean | null>(null); const { result: search, hide } = useSettingsSearch()
@@ -66,7 +65,7 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
     title={<span className="xmimo-ui-module-title"><RiEqualizerLine size={14} aria-hidden="true" focusable="false" /><span>{t('settings.detailedVoiceConfig')}</span><span className="xmimo-ui-module-subtitle">{t('settings.mixerSubtitle')}</span></span>}
     ariaLabel={t('settings.detailedVoiceConfig')} searchGroups={['mixer', 'playback', 'local']} open={open} onToggle={onToggle}
     summary={<span className="xmimo-tts-details-summary xmimo-ui-summary">
-      <span>{Math.round(voiceVolume * 100)}%</span><span>{formatVoiceRate(voiceRate)}</span><span>{t(readScopeLabelKey(readScope))}</span>{savingReplay ? <span>{t('settings.savingReplay')}</span> : null}
+      <span>{Math.round(voiceVolume * 100)}%</span><span>{formatVoiceRate(voiceRate)}</span><span>{t(readScopeLabelKey(readScope))}</span>
       {external
         ? <><span>{external.name}</span><span>{externalSelection?.model ?? external.modelName}</span><span>{externalSelection?.voice ?? external.voiceName}</span></>
         : <>{provider === 'breeze' ? null : <span>{summaryModel}</span>}<span>{summaryVoice}</span>{summaryInstruction === null ? null : <span title={`${t('settings.speechInstruction')}: ${activeInstruction.trim() || summaryInstruction}`}>{summaryInstruction}</span>}</>}
@@ -154,10 +153,6 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
           <div className="xmimo-tts-format" hidden={hide('readScope')}>
             {heading(t('settings.readScope'), 'readScope', !writable)}
             <ReadScopeCards value={readScope} disabled={!writable} t={t} onChange={next => onChange('readScope', next)} />
-          </div>
-          <div className="xmimo-tts-saving-replay-row" hidden={hide('savingReplay')}>
-            {heading(<SavingReplayLabel enabled={savingReplay} t={t} />, 'savingReplay', !writable)}
-            <Switch checked={savingReplay} disabled={!writable} label={t('settings.savingReplay')} onChange={next => onChange('savingReplay', next)} />
           </div>
           {!minimal || search?.visible.has('localSpeechMode') ? <div className="xmimo-tts-format" hidden={hide('localSpeechMode')}>
             {heading(t('settings.localSpeechMode'), 'localSpeechMode', !writable)}

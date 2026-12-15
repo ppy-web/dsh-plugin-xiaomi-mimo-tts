@@ -17,8 +17,6 @@
 .xmimo-tts-maintenance-actions { display: flex; flex: none; max-width: 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--xmimo-ui-space-2); }
 .xmimo-tts-maintenance-note { margin: 0; color: var(--xmimo-ui-text-muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .xmimo-tts-archive-path { font-family: var(--dsw-font-mono, ui-monospace, monospace); opacity: 0.85; }
-.xmimo-tts-saving-replay-row { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 20px; }
-.xmimo-tts-saving-replay-row > .xmimo-tts-field-heading { flex: 1; flex-wrap: wrap; }
 .xmimo-tts-maintenance-feedback:not(:empty) { display: grid; gap: var(--xmimo-ui-space-1); margin-block-start: var(--xmimo-ui-space-3); }
 .xmimo-tts-maintenance-feedback > p { margin: 0; }
 @container xmimo-broadcast (max-width: 560px) {

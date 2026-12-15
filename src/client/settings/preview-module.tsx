@@ -102,6 +102,7 @@ export function PreviewModule({
       </TactileButton>
       {ANNOUNCEMENT_SOURCE_OPTIONS.filter(option => draft.announcementSources.includes(option.id)).map(option => <span key={option.id}>{t(option.label)}</span>)}
       {draft.qqbotEnabled ? <span>{t('settings.qqbotIntegration')}</span> : null}
+      {toggles.savingReplay.value ? <span>{t('settings.savingReplay')}</span> : null}
       {toggles.voiceRecognitionService.value ? <span>{t('settings.voiceRecognitionService')}</span> : null}
       {draft.announcementSources.length === 0 && !draft.qqbotEnabled ? <span>{t('settings.announcementsNone')}</span> : null}
     </span>
