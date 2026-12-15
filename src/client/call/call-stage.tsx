@@ -5,12 +5,13 @@ import { observeActivity } from '../conversation/voiceorbs/lib/use-in-view.js'
 import { prefersReducedMotion, subscribeReducedMotion } from '../conversation/voiceorbs/lib/use-reduced-motion.js'
 import { hostRoute } from '../host-route.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
-import { faceTransitionDuration, pickWhaleFace, syntheticVoiceEnergy, WHALE_FACES, type WhaleFace } from './whale-face.js'
+import { SpeechLipSync } from './speech-lip-sync.js'
+import { faceTransitionDuration, pickWhaleFace, WHALE_FACES, type WhaleFace } from './whale-face.js'
 
 const MAX_DT = .05
-const ATTACK_RATE = 11
-const RELEASE_RATE = 5.5
-const MOUTH_HOLD_SECONDS = .26
+const ATTACK_RATE = 12
+const RELEASE_RATE = 6
+const MOUTH_HOLD_SECONDS = .065
 const ERROR_SHAKE_SECONDS = .5
 const TAP_JOY_SECONDS = .48
 
@@ -156,7 +157,6 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
   const stateRef = useRef(state)
   const readLevelRef = useRef(readLevel)
   const captionsRef = useRef(captions)
-  const samplesRef = useRef(new Uint8Array(256))
   const pointerTarget = useRef({ x: 0, y: 0 })
   const joyUntilRef = useRef(0)
   const errorAtRef = useRef(-10)
@@ -185,6 +185,7 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
     let energy = 0
     let pointerX = 0
     let pointerY = 0
+    const lipSync = new SpeechLipSync()
     const initialFace = pickWhaleFace(stateRef.current, { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false })
     const blender = createFaceBlender(figure, initialFace)
     let mouthSwitchedAt = -1
@@ -211,20 +212,8 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
       blinkEnd = blinkStart + .13
     }
 
-    const readAudioEnergy = (currentState: OrbState, time: number): number => {
+    const readPassiveEnergy = (currentState: OrbState, time: number): number => {
       if (currentState === 'listening') return Math.max(0, Math.min(1, readLevelRef.current?.() ?? 0))
-      if (currentState === 'speaking') {
-        const analyser = captionsRef.current.getAnalyser()
-        if (analyser) {
-          const samples = samplesRef.current
-          analyser.getByteTimeDomainData(samples)
-          let sum = 0
-          for (const sample of samples) sum += ((sample - 128) / 128) ** 2
-          const rms = Math.sqrt(sum / samples.length)
-          return Math.min(1, rms * 5.2)
-        }
-        return syntheticVoiceEnergy(time)
-      }
       if (currentState === 'thinking') return .12 + .07 * (.5 + .5 * Math.sin(time * 2.6))
       if (currentState === 'connecting') return .1 + .05 * (.5 + .5 * Math.sin(time * 2.1))
       return 0
@@ -251,8 +240,18 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
       elapsed += dt
       const nowSec = nowMs / 1000
 
-      const rawEnergy = readAudioEnergy(currentState, elapsed)
-      energy = approach(energy, rawEnergy, rawEnergy > energy ? ATTACK_RATE : RELEASE_RATE, dt)
+      const lip = lipSync.update({
+        speaking: currentState === 'speaking',
+        dt,
+        time: elapsed,
+        analyser: currentState === 'speaking' ? captionsRef.current.getAnalyser() : null,
+      })
+      if (currentState === 'speaking') {
+        energy = lip.bodyEnergy
+      } else {
+        const rawEnergy = readPassiveEnergy(currentState, elapsed)
+        energy = approach(energy, rawEnergy, rawEnergy > energy ? ATTACK_RATE : RELEASE_RATE, dt)
+      }
       pointerX = approach(pointerX, pointerTarget.current.x, 6, dt)
       pointerY = approach(pointerY, pointerTarget.current.y, 6, dt)
 
@@ -261,8 +260,7 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
       const joyRemaining = Math.max(0, joyUntilRef.current - nowSec)
       const joyful = joyRemaining > 0 && currentState !== 'error' && currentState !== 'disabled'
 
-      const cadence = .5 + .5 * Math.sin(elapsed * 5.8 + Math.sin(elapsed * 2.1) * 1.1)
-      const mouthDrive = currentState === 'speaking' ? energy * (.45 + .55 * cadence) : 0
+      const mouthDrive = currentState === 'speaking' ? lip.mouth : 0
       const desired = pickWhaleFace(currentState, { mouthDrive, previous: blender.current, blinking, joyful })
       const isMouthSwap = currentState === 'speaking' && ((blender.current === 'talk' && desired === 'smile') || (blender.current === 'smile' && desired === 'talk'))
       if (desired !== blender.current && (!isMouthSwap || elapsed - mouthSwitchedAt >= MOUTH_HOLD_SECONDS)) {

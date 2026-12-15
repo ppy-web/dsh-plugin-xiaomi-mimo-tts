@@ -17,7 +17,7 @@ export function pickWhaleFace(state: OrbState, options: {
   if (state === 'disabled') return 'blink'
   if (joyful) return 'blink'
   if (state === 'speaking') {
-    const openThreshold = previous === 'talk' ? .3 : .38
+    const openThreshold = previous === 'talk' ? .16 : .24
     if (mouthDrive >= openThreshold) return 'talk'
     return blinking ? 'blink' : 'smile'
   }
@@ -29,15 +29,7 @@ export function pickWhaleFace(state: OrbState, options: {
 
 export function faceTransitionDuration(from: WhaleFace, to: WhaleFace): number {
   if (from === to) return 0
-  if (from === 'blink' || to === 'blink') return .085
-  if ((from === 'smile' && to === 'talk') || (from === 'talk' && to === 'smile')) return .115
-  return .17
-}
-
-export function syntheticVoiceEnergy(time: number): number {
-  const phrase = .5 + .5 * Math.sin(time * 1.55 + .4)
-  const cadence = .5 + .5 * Math.sin(time * 4.6 + Math.sin(time * 1.9) * 1.2)
-  const accent = .5 + .5 * Math.sin(time * 7.8 + .9)
-  const gate = phrase < .18 ? .1 : 1
-  return Math.min(1, gate * (.14 + .56 * cadence + .24 * accent))
+  if ((from === 'smile' && to === 'talk') || (from === 'talk' && to === 'smile')) return .045
+  if (from === 'blink' || to === 'blink') return .075
+  return .15
 }

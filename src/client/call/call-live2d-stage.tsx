@@ -9,7 +9,7 @@ import { hostRoute } from '../host-route.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
 import { CallLoadingStage } from './call-loading-stage.js'
 import { CallStage } from './call-stage.js'
-import { syntheticVoiceEnergy } from './whale-face.js'
+import { SpeechLipSync } from './speech-lip-sync.js'
 
 export type Live2dAvatarMode = Exclude<CallAvatarMode, 'whale'>
 
@@ -69,7 +69,7 @@ function applyMood(player: Player, state: OrbState, previous?: OrbState) {
     return
   }
   if (state === 'speaking') {
-    player.setExpression('smile', .42)
+    player.setExpression('smile', .24)
     player.lookAt(null)
     return
   }
@@ -86,7 +86,6 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
   const modeRef = useRef(mode)
   const captionsRef = useRef(captions)
   const readLevelRef = useRef(readLevel)
-  const samplesRef = useRef(new Uint8Array(256))
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [fallback, setFallback] = useState(() => !Player.isSupported())
@@ -122,6 +121,10 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
     let active = true
     let reduced = prefersReducedMotion()
     let energy = 0
+    const lipSync = new SpeechLipSync()
+    let nodX = 0
+    let nodV = 0
+    let sinceNod = 10
     let player: Player
     try {
       player = new Player(canvas, {
@@ -147,7 +150,11 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
       if (reduced || !active) {
         player.pause()
         if (reduced) {
+          lipSync.reset()
+          nodX = 0
+          nodV = 0
           player.params.mouthOpen = 0
+          player.params.vowel = 0
           player.resize()
         }
       } else {
@@ -155,20 +162,8 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
       }
     }
 
-    const readAudioEnergy = (currentState: OrbState, time: number): number => {
+    const readPassiveEnergy = (currentState: OrbState, time: number): number => {
       if (currentState === 'listening') return Math.max(0, Math.min(1, readLevelRef.current?.() ?? 0))
-      if (currentState === 'speaking') {
-        const analyser = captionsRef.current.getAnalyser()
-        if (analyser) {
-          const samples = samplesRef.current
-          analyser.getByteTimeDomainData(samples)
-          let sum = 0
-          for (const sample of samples) sum += ((sample - 128) / 128) ** 2
-          const rms = Math.sqrt(sum / samples.length)
-          return Math.min(1, rms * 5.6)
-        }
-        return syntheticVoiceEnergy(time)
-      }
       if (currentState === 'thinking') return .12 + .07 * (.5 + .5 * Math.sin(time * 2.4))
       if (currentState === 'connecting') return .1 + .05 * (.5 + .5 * Math.sin(time * 2))
       return 0
@@ -178,23 +173,45 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
       order: 10,
       update(frame) {
         const currentState = stateRef.current
-        const raw = reduced ? 0 : readAudioEnergy(currentState, frame.time)
         const dt = Math.min(frame.dt, .05)
-        energy = approach(energy, raw, raw > energy ? ATTACK_RATE : RELEASE_RATE, dt)
+        const speaking = currentState === 'speaking' && !reduced
+        const lip = lipSync.update({
+          speaking,
+          dt,
+          time: frame.time,
+          analyser: speaking ? captionsRef.current.getAnalyser() : null,
+        })
+        if (speaking) {
+          energy = lip.bodyEnergy
+        } else {
+          const raw = reduced ? 0 : readPassiveEnergy(currentState, frame.time)
+          energy = approach(energy, raw, raw > energy ? ATTACK_RATE : RELEASE_RATE, dt)
+        }
         stage.style.setProperty('--energy', energy.toFixed(3))
 
-        if (currentState === 'speaking' && !reduced) {
-          const contour = .56 + .44 * (.5 + .5 * Math.sin(frame.time * 8.4 + Math.sin(frame.time * 2.9) * 1.3))
-          frame.params.mouthOpen = Math.min(1, energy * contour * 1.08)
-          frame.params.vowel = Math.sin(frame.time * 4.6 + Math.cos(frame.time * 1.9) * .8) * .55 * Math.min(1, energy * 1.35)
+        sinceNod += dt
+        if (speaking && lip.onset && sinceNod > .42) {
+          nodV -= 18 + Math.min(14, lip.mouth * 16)
+          sinceNod = 0
+        }
+        const subSteps = Math.max(1, Math.ceil(dt * 120))
+        const subDt = dt / subSteps
+        for (let i = 0; i < subSteps; i++) {
+          nodV += (-140 * nodX - 16 * nodV) * subDt
+          nodX = Math.max(-4, Math.min(4, nodX + nodV * subDt))
+        }
+        if (speaking) {
+          frame.params.mouthOpen = lip.mouth
+          frame.params.vowel = lip.vowel
           frame.add({
-            angleY: -energy * 2.2,
-            angleZ: Math.sin(frame.time * 1.9) * (.7 + energy * 1.5),
-            browLY: energy * .14,
-            browRY: energy * .14,
+            angleY: nodX - energy * 1.1,
+            angleZ: Math.sin(frame.time * 1.6) * (.5 + energy * 1.1),
+            browLY: energy * .16,
+            browRY: energy * .16,
           })
         } else {
           frame.params.mouthOpen = 0
+          frame.params.vowel = 0
           if (currentState === 'listening' && !reduced) {
             frame.add({
               angleZ: -2 - energy * 1.4,

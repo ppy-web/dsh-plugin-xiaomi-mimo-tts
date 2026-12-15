@@ -490,16 +490,76 @@ test('whale stage face selector keeps steady eyes during speech and paces cover-
   assert.equal(pickWhaleFace('idle', { mouthDrive: 0, previous: 'smile', blinking: true, joyful: false }), 'blink')
   assert.equal(pickWhaleFace('listening', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false }), 'listen')
   assert.equal(pickWhaleFace('thinking', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false }), 'think')
-  assert.equal(pickWhaleFace('speaking', { mouthDrive: .45, previous: 'smile', blinking: false, joyful: false }), 'talk')
-  assert.equal(pickWhaleFace('speaking', { mouthDrive: .34, previous: 'smile', blinking: false, joyful: false }), 'smile')
-  assert.equal(pickWhaleFace('speaking', { mouthDrive: .34, previous: 'talk', blinking: false, joyful: false }), 'talk')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .3, previous: 'smile', blinking: false, joyful: false }), 'talk')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .2, previous: 'smile', blinking: false, joyful: false }), 'smile')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .2, previous: 'talk', blinking: false, joyful: false }), 'talk')
   assert.equal(pickWhaleFace('speaking', { mouthDrive: .1, previous: 'talk', blinking: true, joyful: false }), 'blink')
   assert.equal(pickWhaleFace('disabled', { mouthDrive: .8, previous: 'talk', blinking: false, joyful: false }), 'blink')
   assert.equal(pickWhaleFace('error', { mouthDrive: .8, previous: 'talk', blinking: false, joyful: true }), 'error')
   assert.equal(pickWhaleFace('idle', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: true }), 'blink')
   assert.equal(faceTransitionDuration('smile', 'smile'), 0)
-  assert.ok(faceTransitionDuration('smile', 'blink') < faceTransitionDuration('smile', 'talk'))
-  assert.ok(faceTransitionDuration('smile', 'talk') < faceTransitionDuration('smile', 'think'))
+  assert.ok(faceTransitionDuration('smile', 'talk') < faceTransitionDuration('smile', 'blink'))
+  assert.ok(faceTransitionDuration('smile', 'blink') < faceTransitionDuration('smile', 'think'))
+})
+
+test('speech lip sync tracks quiet and loud syllables rapidly and separates vowel shapes', async () => {
+  const { SpeechLipSync, syntheticSpeechSample } = await import('../src/client/call/speech-lip-sync.ts')
+  const lip = new SpeechLipSync()
+  let rmsLevel = 0
+  let vowelMode = 'round'
+  const sampleRate = 24000
+  const fftSize = 256
+  const binHz = sampleRate / fftSize
+  const analyser = {
+    fftSize,
+    frequencyBinCount: fftSize / 2,
+    context: { sampleRate },
+    getFloatTimeDomainData(buf) { buf.fill(rmsLevel) },
+    getByteTimeDomainData(buf) { buf.fill(Math.round(128 + rmsLevel * 127)) },
+    getFloatFrequencyData(db) {
+      db.fill(-90)
+      for (let i = 1; i < db.length; i++) {
+        const hz = i * binHz
+        if (vowelMode === 'round') {
+          if (hz >= 300 && hz < 900) db[i] = -10
+          else if (hz >= 1800 && hz < 3500) db[i] = -42
+        } else {
+          if (hz >= 250 && hz < 650) db[i] = -14
+          else if (hz >= 650 && hz < 1300) db[i] = -36
+          else if (hz >= 1800 && hz < 3500) db[i] = -12
+        }
+      }
+    },
+  }
+
+  // Quiet voice syllable (~0.04 RMS): AGC should lift mouth rapidly while keeping bodyEnergy smoother.
+  rmsLevel = .04
+  vowelMode = 'round'
+  let frame
+  for (let i = 0; i < 4; i++) frame = lip.update({ speaking: true, dt: 1 / 60, time: i / 60, analyser })
+  assert.ok(frame.mouth > .65, `expected fast mouth open, got ${frame.mouth}`)
+  assert.ok(frame.bodyEnergy < frame.mouth, 'bodyEnergy should stay smoother than mouth')
+  assert.ok(frame.vowel < -.1, `expected round vowel < 0, got ${frame.vowel}`)
+
+  // Switch to bright/wide vowel ('i'/'e')
+  vowelMode = 'wide'
+  for (let i = 0; i < 6; i++) frame = lip.update({ speaking: true, dt: 1 / 60, time: .1 + i / 60, analyser })
+  assert.ok(frame.vowel > .1, `expected wide vowel > 0, got ${frame.vowel}`)
+
+  // Consonant valley between continuous syllables (non-zero RMS) still dips mouth crisply
+  rmsLevel = .012
+  for (let i = 0; i < 6; i++) frame = lip.update({ speaking: true, dt: 1 / 60, time: .22 + i / 60, analyser })
+  assert.ok(frame.mouth < .2, `expected syllable valley dip < 0.2, got ${frame.mouth}`)
+
+  // Next syllable peak snaps mouth open again
+  rmsLevel = .04
+  for (let i = 0; i < 4; i++) frame = lip.update({ speaking: true, dt: 1 / 60, time: .35 + i / 60, analyser })
+  assert.ok(frame.mouth > .65, `expected syllable peak reopen > 0.65, got ${frame.mouth}`)
+
+  // Synthetic fallback alternates between open syllables and pauses
+  const samples = Array.from({ length: 120 }, (_, i) => syntheticSpeechSample(i * .03).mouth)
+  assert.ok(Math.max(...samples) > .75)
+  assert.ok(Math.min(...samples) < .15)
 })
 
 test('control words inside ordinary sentences and short repeats remain ordinary speech', () => {
