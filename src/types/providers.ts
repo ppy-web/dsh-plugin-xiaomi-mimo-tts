@@ -48,6 +48,7 @@ export const FISH_VOICE_CATALOG = new VoiceCatalog('fish', [
   new FishBuiltinVoice({ value: '0f08cacd3e354471a4b94dd00b4cc4a3', name: '曼波', gender: 'female', ageGroup: 'teen', language: 'zh', description: '搞怪魔性的二次元趣味声线' }),
   new FishBuiltinVoice({ value: 'fbe02f8306fc4d3d915e9871722a39d5', name: '嘉岚3.0', gender: 'female', ageGroup: 'young', language: 'zh', description: '清晰温润的现代通用女声' }),
   new FishBuiltinVoice({ value: '6ce7ea8ada884bf3889fa7c7fb206691', name: '茉莉', gender: 'female', ageGroup: 'young', language: 'zh', description: '柔和甜美的日常陪伴女声' }),
+  new FishBuiltinVoice({ value: '33f931ec7a8749c88cda37f1100a4809', name: '豆包', gender: 'female', ageGroup: 'middle', language: 'zh', description: '吐字清晰、表达流畅的对话女声' }),
   new FishBuiltinVoice({ value: '72c76aac8453436fb6b5b9bad5dd81f4', name: '影视解说', gender: 'male', ageGroup: 'adult', language: 'zh', description: '节奏紧凑的短视频影视解说男声' }),
   new FishBuiltinVoice({ value: 'f06eb73a578f496ab334493d5fd4b4d0', name: '乌萨奇', gender: 'female', ageGroup: 'child', language: 'zh', description: '活泼鬼马的可爱卡通声线' }),
   new FishBuiltinVoice({ value: 'aebaa2305aa2452fbdc8f41eec852a79', name: '雷军', gender: 'male', ageGroup: 'middle', language: 'zh', description: '亲切诚恳的科技发布会男声' }),
