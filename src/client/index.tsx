@@ -45,6 +45,7 @@ import { createLazySoundEffects } from './sound-effects/lazy.js'
 import { CORE_CLIENT_STYLES } from './style/core.js'
 import { disposePersistentClientStyles, ensureClientStyle } from './style/inject.js'
 import { AudioHistory } from './history/audio-history.js'
+import { isArchiveMigrated } from './history/archive-migration.js'
 import { TabAudioFocus } from './playback/tab-audio-focus.js'
 import { SpeechActivity, isSpeechBusy } from './announcements/speech-activity.js'
 import { AnnouncementManager } from './announcements/manager.js'
@@ -98,7 +99,13 @@ export function apply(ctx: Context): void {
     const offTabAudio = tabAudioFocus.subscribe(() => { if (!tabAudioFocus.canPlay()) void soundEffects.dispose() }); return () => { offRuntime(); offSettings(); offTabAudio() }
   }, 'xiaomi-mimo-tts: sound effects')
   const entry = new CallEntry()
-  const history = new AudioHistory(); ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history'); const captions = new ReadingCaptions()
+  const history = new AudioHistory(); ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history')
+  ctx.effect(() => {
+    if (typeof indexedDB === 'undefined' || isArchiveMigrated()) return () => {}
+    const check = () => { if (scope.getSnapshot().status === 'ready') { off(); void history.ensureLoaded() } }
+    const off = scope.subscribe(check); check(); return off
+  }, 'xiaomi-mimo-tts: archive migration')
+  const captions = new ReadingCaptions()
   const playback = new PlaybackController(history, captions); const observedTurns = new ObservedTurns()
   ctx.effect(() => observedTurns.start(ctx), 'xiaomi-mimo-tts: automatic turn observation'); const live = new LiveSpeechController(history, captions)
   const local = new LocalSpeechController(captions); const speechActivity = new SpeechActivity()

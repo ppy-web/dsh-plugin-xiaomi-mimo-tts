@@ -24,7 +24,7 @@ export interface TtsSettings extends Partial<CallSettings> {
   localSpeechMode?: TtsLocalSpeechMode; localVoiceURI?: string; localVoiceEngine?: TtsLocalVoiceEngine; mossEnabled?: boolean; mossBaseURL?: string; mossVoice?: string
   mossVoiceName?: string; voice?: string; voiceDesignPrompt?: string; voiceDesignCustomPrompt?: string; presetStylePrompt?: string; format?: TtsFormat
   voiceDesignPlaybackMode?: TtsVoiceDesignPlaybackMode; avatarStyle?: TtsAvatarStyle | 'greyscale'; showHoloCards?: boolean; showAvatarStyle?: boolean
-  readScope?: TtsReadScope | 'first-segment'; autoPlay?: boolean; showReadingCaptions?: boolean; showAudioResponse?: boolean; audioResponseStyle?: AudioResponseStyle
+  readScope?: TtsReadScope | 'first-segment'; autoPlay?: boolean; savingReplay?: boolean; showReadingCaptions?: boolean; showAudioResponse?: boolean; audioResponseStyle?: AudioResponseStyle
   customizeReadAloudWave?: boolean; readAloudWaveStyle?: ReadAloudWaveStyle | 'center' | 'breathe'; readAloudWaveRainbow?: boolean
   importantAnnouncementsFirst?: boolean; instruction?: string; maxTextLength?: number; requestTimeoutMs?: number; maxMp3AudioBytes?: number; maxWavAudioBytes?: number
   maxPausedPcmBytes?: number; voiceVolume?: number; voiceRate?: number; soundEnabled?: boolean; soundVolume?: number; soundPack?: SoundPack; taskSounds?: boolean; clickSounds?: boolean
@@ -38,7 +38,7 @@ export interface ResolvedTtsSettings extends CallSettings {
   breezeApiKey: string; breezeVoice: string; breezeInstruction: string; enabled: boolean; apiKey: string; baseURL: string; model: TtsModel; localSpeechMode: TtsLocalSpeechMode
   localVoiceURI: string; localVoiceEngine: TtsLocalVoiceEngine; mossEnabled: boolean; mossBaseURL: string; mossVoice: string; mossVoiceName: string; voice: string; voiceDesignPrompt: string
   voiceDesignCustomPrompt: string; presetStylePrompt: string; format: TtsFormat; voiceDesignPlaybackMode: TtsVoiceDesignPlaybackMode; avatarStyle: TtsAvatarStyle; showHoloCards: boolean
-  showAvatarStyle: boolean; readScope: TtsReadScope; autoPlay: boolean; showReadingCaptions: boolean; showAudioResponse: boolean; audioResponseStyle: AudioResponseStyle
+  showAvatarStyle: boolean; readScope: TtsReadScope; autoPlay: boolean; savingReplay: boolean; showReadingCaptions: boolean; showAudioResponse: boolean; audioResponseStyle: AudioResponseStyle
   customizeReadAloudWave: boolean; readAloudWaveStyle: ReadAloudWaveStyle; readAloudWaveRainbow: boolean
   importantAnnouncementsFirst: boolean; instruction: string; maxTextLength: number; requestTimeoutMs: number; maxMp3AudioBytes: number; maxWavAudioBytes: number; maxPausedPcmBytes: number
   voiceVolume: number; voiceRate: number; soundEnabled: boolean; soundVolume: number; soundPack: SoundPack; taskSounds: boolean; clickSounds: boolean
@@ -52,7 +52,7 @@ export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
   breezeApiKey: '', breezeVoice: 'voc_rh6e8hdbraz6', breezeInstruction: '', enabled: true, apiKey: '', baseURL: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.5-tts',
   localSpeechMode: 'auto', localVoiceURI: '', localVoiceEngine: 'browser', mossEnabled: false, mossBaseURL: DEFAULT_MOSS_BASE_URL, mossVoice: '', mossVoiceName: '', voice: '冰糖',
   voiceDesignPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', voiceDesignCustomPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', presetStylePrompt: '', format: 'pcm',
-  voiceDesignPlaybackMode: 'complete', avatarStyle: 'default', showHoloCards: false, showAvatarStyle: false, readScope: 'smart', autoPlay: false, showReadingCaptions: false,
+  voiceDesignPlaybackMode: 'complete', avatarStyle: 'default', showHoloCards: false, showAvatarStyle: false, readScope: 'smart', autoPlay: false, savingReplay: false, showReadingCaptions: false,
   showAudioResponse: false, audioResponseStyle: 'aura-field', customizeReadAloudWave: false, readAloudWaveStyle: 'default', readAloudWaveRainbow: false, importantAnnouncementsFirst: false, instruction: '', maxTextLength: 12000, requestTimeoutMs: 120000,
   maxMp3AudioBytes: DEFAULT_MAX_MP3_AUDIO_BYTES, maxWavAudioBytes: DEFAULT_MAX_WAV_AUDIO_BYTES, maxPausedPcmBytes: DEFAULT_MAX_PAUSED_PCM_BYTES, voiceVolume: 1, voiceRate: 1,
   ...DEFAULT_SOUND_SETTINGS,

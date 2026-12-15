@@ -45,6 +45,7 @@ import { registerEngineRoutes } from './host/engine-routes.js'
 import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerQqbotStatusRoute } from './host/qqbot-status.js'
 import { registerMaintenanceRoute } from './host/maintenance.js'
+import { registerArchiveRoutes } from './host/archive-routes.js'
 import { manageStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
@@ -97,7 +98,7 @@ export const Config = z.object({
   avatarStyle: z.union([...TTS_AVATAR_STYLES, 'greyscale'] as const).default(DEFAULT_TTS_SETTINGS.avatarStyle).volatile(),
   showHoloCards: z.boolean().default(DEFAULT_TTS_SETTINGS.showHoloCards).volatile(), showAvatarStyle: z.boolean().default(DEFAULT_TTS_SETTINGS.showAvatarStyle).volatile(),
   readScope: z.union([...TTS_READ_SCOPES, 'first-segment'] as const).default(DEFAULT_TTS_SETTINGS.readScope).volatile(),
-  autoPlay: z.boolean().default(DEFAULT_TTS_SETTINGS.autoPlay).volatile(), showReadingCaptions: z.boolean().default(DEFAULT_TTS_SETTINGS.showReadingCaptions).volatile(),
+  autoPlay: z.boolean().default(DEFAULT_TTS_SETTINGS.autoPlay).volatile(), savingReplay: z.boolean().default(DEFAULT_TTS_SETTINGS.savingReplay).volatile(), showReadingCaptions: z.boolean().default(DEFAULT_TTS_SETTINGS.showReadingCaptions).volatile(),
   showAudioResponse: z.boolean().default(DEFAULT_TTS_SETTINGS.showAudioResponse).volatile(),
   audioResponseStyle: z.union(AUDIO_RESPONSE_STYLES).default(DEFAULT_TTS_SETTINGS.audioResponseStyle).volatile(),
   customizeReadAloudWave: z.boolean().default(DEFAULT_TTS_SETTINGS.customizeReadAloudWave).volatile(),
@@ -123,7 +124,7 @@ const FIELD_DESCRIPTIONS = {
   fishEnabled: { zh: '启用鱼声 Fish Audio', en: 'Enable Fish Audio' }, fishModel: { zh: '鱼声模型', en: 'Fish Audio model' }, fishVoice: { zh: '鱼声音色', en: 'Fish Audio voice' },
   breezeEnabled: { zh: '启用 Breeze', en: 'Enable Breeze' }, breezeVoice: { zh: 'Breeze 音色', en: 'Breeze voice' }, breezeInstruction: { zh: 'Breeze 语音指令', en: 'Breeze instruction' },
   readScope: { zh: '朗读范围', en: 'Reading range' }, maxTextLength: { zh: '单次文本上限', en: 'Text limit' }, voiceVolume: { zh: '语音音量', en: 'Voice volume' },
-  voiceRate: { zh: '播放语速', en: 'Playback speed' },
+  voiceRate: { zh: '播放语速', en: 'Playback speed' }, savingReplay: { zh: '省流重播', en: 'Save-data replay' },
 } satisfies Partial<Record<keyof Config, { zh: string, en: string }>>
 const MOBILE_VISIBLE_FIELDS = new Set<keyof Config>([
   'provider', 'model', 'voice', 'voiceDesignCustomPrompt', 'instruction', 'doubaoEnabled', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishEnabled', 'fishModel', 'fishVoice',
@@ -217,7 +218,7 @@ export function apply(ctx: Context, config: Config): void {
       const provider = (query ?? settings.provider) as typeof TTS_PROVIDERS[number]; json(res, 200, { provider, ...apiKeyStatus(settings, provider) })
     },
   }), 'xiaomi-mimo-tts: API key status route')
-  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current); registerMaintenanceRoute(ctx)
+  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current); registerMaintenanceRoute(ctx); registerArchiveRoutes(ctx)
 }
 function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number]) {
   const key = ttsApiKey({ ...settings, provider }); return { configured: key.length > 0, supported: key.length > 0 && isSupportedTtsApiKey(key, provider) }

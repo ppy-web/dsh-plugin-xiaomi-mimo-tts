@@ -6,6 +6,7 @@ import { removeEmoteMarkup } from '../../text/markup.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
 import { applyMediaVoiceRate, applySpeechVoiceRate } from './voice-rate.js'
 import type { AudioHistory } from '../history/audio-history.js'
+import { buildArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { ttsSelection, supportsDuplexTts, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection, TtsProvider, DoubaoTtsModel, FishTtsModel } from '../../types/providers.js'
@@ -177,7 +178,7 @@ export class PreviewPlayer {
       blob ??= recording.toWav()
       if (!blob?.size) { void this.history?.reportSkipped(); return }
       this.setRecording({ blob, text, format })
-      void this.history?.add({ blob, text, format, source: 'preview', voiceRateApplied })
+      void this.history?.add({ blob, text, format, source: 'preview', status: 'complete', voiceRateApplied, ...buildArchiveMetadata(external ? undefined : selection, this.voiceRate) })
     } finally {
       controller.abort()
       if (generation === this.generation) { this.request = null; this.requestBusy = false; this.maybeFinishPcm() }

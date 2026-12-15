@@ -7,7 +7,7 @@ const RiCloseLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentCo
 const RiDeleteBinLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M17 6H22V8H20V21C20 21.5523 19.5523 22 19 22H5C4.44772 22 4 21.5523 4 21V8H2V6H7V3C7 2.44772 7.44772 2 8 2H16C16.5523 2 17 2.44772 17 3V6ZM18 8H6V20H18V8ZM9 11H11V17H9V11ZM13 11H15V17H13V11ZM9 4V6H15V4H9Z"}]]])
 const RiDownloadLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M3 19H21V21H3V19ZM13 13.1716L19.0711 7.1005L20.4853 8.51472L12 17L3.51472 8.51472L4.92893 7.1005L11 13.1716V2H13V13.1716Z"}]]])
 const RiSearchLine = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"currentColor"},[["path",{"d":"M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168ZM16.0247 15.8748C17.2475 14.6146 18 12.8956 18 11C18 7.1325 14.8675 4 11 4C7.1325 4 4 7.1325 4 11C4 14.8675 7.1325 18 11 18C12.8956 18 14.6146 17.2475 15.8748 16.0247L16.0247 15.8748Z"}]]])
-import { Button, IconRefreshOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconRefreshOutlineMedium, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AudioHistory, AudioHistoryEntry } from './audio-history.js'
 import type { Translate } from '../localization.js'
 import { filterAudioHistory, HistoryDownloads, historyFileSize, historyTime } from './history-list.js'
@@ -39,16 +39,17 @@ const HistoryRow = memo(function HistoryRow({
   entry, t, activePlayback, expanded, deleting, pending,
   onTogglePlay, onSeek, onToggleExpand, onDownload, onDeleteBlur, onDeleteEscape, onDeleteClick,
 }: HistoryRowProps): ReactElement {
-  const label = entry.text.trim() || t('history.untitled'); const shortLabel = label.slice(0, 60); const charCount = useMemo(() => Array.from(label).length, [label])
+  const label = entry.text.trim() || t('history.untitled'); const shortLabel = label.slice(0, 60); const charCount = entry.textLength || Array.from(label).length
   const created = useMemo(() => { const date = new Date(entry.createdAt); return { iso: date.toISOString(), local: date.toLocaleString() } }, [entry.createdAt])
+  const playable = entry.bytes > 0 && (entry.audioUrl !== undefined || entry.blob !== undefined)
   const selected = activePlayback !== null; const busy = selected && (activePlayback.status === 'loading' || activePlayback.status === 'playing')
-  const playbackLabel = selected ? t(busy ? 'history.pause' : activePlayback.status === 'error' ? 'history.retry' : 'history.play') : t('history.listen')
-  const durationLabel = selected && activePlayback.duration > 0 ? historyTime(activePlayback.duration) : '--:--'
+  const playbackLabel = !playable ? t('history.unavailableAudio') : selected ? t(busy ? 'history.pause' : activePlayback.status === 'error' ? 'history.retry' : 'history.play') : t('history.listen')
+  const durationLabel = selected && activePlayback.duration > 0 ? historyTime(activePlayback.duration) : entry.durationMs && entry.durationMs > 0 ? historyTime(entry.durationMs / 1000) : '--:--'
   const progressStyle = selected
     ? { '--xmimo-history-progress': `${activePlayback.duration > 0 ? Math.min(100, Math.max(0, activePlayback.currentTime / activePlayback.duration * 100)) : 0}%` } as CSSProperties
     : undefined
   return <li className={`xmimo-tts-history-row${selected ? ' xmimo-tts-history-row-selected' : ''}`} data-playing={busy ? 'true' : undefined}>
-    <Button type="button" variant="primary" size="sm" className="xmimo-tts-history-player-toggle" title={playbackLabel} aria-label={`${playbackLabel}: ${shortLabel}`} onClick={() => onTogglePlay(entry)}>
+    <Button type="button" variant="primary" size="sm" disabled={!playable} className="xmimo-tts-history-player-toggle" title={playbackLabel} aria-label={`${playbackLabel}: ${shortLabel}`} onClick={() => onTogglePlay(entry)}>
       {selected && activePlayback.status === 'error' ? <IconRefreshOutlineMedium size={16} aria-hidden="true" /> : <PlaybackIcon state={!selected || !busy ? 'play' : 'pause'} />}
     </Button>
     <div className="xmimo-tts-history-copy">
@@ -57,9 +58,12 @@ const HistoryRow = memo(function HistoryRow({
       </button>
       <div className="xmimo-tts-history-meta">
         <span className="xmimo-tts-history-source-tag">{t(`history.${entry.source}`)}</span>
+        {entry.status !== 'complete' ? <Tag tone={entry.status === 'failed' ? 'danger' : 'warning'}>{t(`history.status.${entry.status}`)}</Tag> : null}
+        {entry.configLabel ? <span className="xmimo-tts-history-meta-item xmimo-tts-history-config-label">{entry.configLabel}</span> : null}
         <span className="xmimo-tts-history-meta-item">{charCount} {t('history.characters')}</span>
+        {entry.durationMs && entry.durationMs > 0 ? <span className="xmimo-tts-history-meta-item">{historyTime(entry.durationMs / 1000)}</span> : null}
         <time className="xmimo-tts-history-meta-item" dateTime={created.iso}>{created.local}</time>
-        <span className="xmimo-tts-history-meta-item xmimo-tts-history-meta-format">{entry.format.toUpperCase()} · {historyFileSize(entry.blob.size)}</span>
+        <span className="xmimo-tts-history-meta-item xmimo-tts-history-meta-format">{entry.format.toUpperCase()} · {historyFileSize(entry.bytes)}</span>
       </div>
       {selected ? <div className="xmimo-tts-history-player" aria-label={t('history.player')}>
         <div className="xmimo-tts-history-player-controls">
@@ -70,7 +74,7 @@ const HistoryRow = memo(function HistoryRow({
       </div> : null}
     </div>
     <div className="xmimo-tts-history-actions">
-      <Button type="button" variant="outline" size="sm" className="xmimo-tts-history-action" title={t('history.download')} aria-label={`${t('history.download')}: ${shortLabel}`} onClick={() => onDownload(entry)}><RiDownloadLine aria-hidden="true" /><span>{t('history.download')}</span></Button>
+      <Button type="button" variant="outline" size="sm" disabled={!playable} className="xmimo-tts-history-action" title={playable ? t('history.download') : t('history.unavailableAudio')} aria-label={`${t('history.download')}: ${shortLabel}`} onClick={() => onDownload(entry)}><RiDownloadLine aria-hidden="true" /><span>{t('history.download')}</span></Button>
       <Button type="button" variant="outline" size="sm" disabled={pending} className="xmimo-tts-history-action xmimo-danger-action"
         data-confirm={deleting ? 'true' : undefined}
         title={t(deleting ? 'history.confirmDelete' : 'history.delete')}
@@ -99,7 +103,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
     const observer = new ResizeObserver(([entry]) => { if (entry && entry.contentRect.width <= 520) setQuery('') }); observer.observe(page); return () => { observer.disconnect() }
   }, [])
   const hasEntries = view.entries.length > 0; const entries = useMemo(() => filterAudioHistory(view.entries, query, source), [view.entries, query, source])
-  const totalBytes = useMemo(() => view.entries.reduce((sum, entry) => sum + entry.blob.size, 0), [view.entries])
+  const totalBytes = view.totalBytes
   const mutate = useCallback(async (id?: string): Promise<void> => {
     setPending(true); setDownloadError(false)
     try {
@@ -182,7 +186,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
     </div>
     <footer className="xmimo-tts-history-footer">
       {hasEntries ? <div className="xmimo-tts-history-storage">
-        <span className="xmimo-tts-history-storage-summary">{t(view.status === 'memory' ? 'history.temporary' : 'history.savedHere')} · {view.entries.length} · {historyFileSize(totalBytes)}</span>
+        <span className="xmimo-tts-history-storage-summary">{t(view.status === 'memory' ? 'history.temporary' : view.status === 'fallback' ? 'history.savedBrowser' : 'history.savedHost')} · {view.entries.length} · {historyFileSize(totalBytes)}</span>
         <span className="xmimo-tts-history-limit">{t('history.hint')}</span>
       </div> : null}
       <Button type="button" variant="outline" size="sm" className="xmimo-tts-history-back" onClick={onBack}>

@@ -6,6 +6,7 @@ import type { TtsSettings } from '../shared.js'
 import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
 import type { AudioHistory } from '../history/audio-history.js'
+import { buildArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
@@ -70,12 +71,39 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
         if (external || (settings.provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign')) {
           const segments = external ? splitExternalText(normalized, engineMaxTextLength(settings.maxTextLength)) : splitBuiltinSegments(normalized, ttsSelection(settings), settings.maxTextLength)
           const selection = external ? undefined : ttsSelection(settings)
-          for (const segment of segments) {
-            controller.signal.throwIfAborted(); const result = await prefetchSegmentAudio(segment, controller.signal, selection); if (!result.ok) throw result.error
-            controller.signal.throwIfAborted(); void this.history?.add({ blob: result.blob, text: segment, format: 'wav', source: 'service', voiceRateApplied: false })
+          const metadata = buildArchiveMetadata(selection, settings.voiceRate)
+          if (segments.length === 1) {
+            controller.signal.throwIfAborted(); const result = await prefetchSegmentAudio(segments[0]!, controller.signal, selection); if (!result.ok) throw result.error
+            controller.signal.throwIfAborted(); void this.history?.add({ blob: result.blob, text: normalized, format: 'wav', source: 'service', status: 'complete', voiceRateApplied: false, ...metadata })
             await playSegmentAudio(result.blob, { signal: controller.signal, volume: this.volume, voiceRate: settings.voiceRate, automatic: false, onCreated: audio => { this.media = audio },
               onReleased: audio => { if (this.media === audio) this.media = null }, onStarted: () => this.musicFocus.acquire(),
             })
+            return
+          }
+          let sessionPromise: ReturnType<AudioHistory['beginMultipart']> | null = null
+          const uploads: Promise<unknown>[] = []
+          let uploadedCount = 0
+          try {
+            for (let index = 0; index < segments.length; index += 1) {
+              controller.signal.throwIfAborted(); const result = await prefetchSegmentAudio(segments[index]!, controller.signal, selection); if (!result.ok) throw result.error
+              controller.signal.throwIfAborted()
+              if (this.history) {
+                sessionPromise ??= this.history.beginMultipart({ text: normalized, source: 'service', voiceRateApplied: false, ...metadata })
+                uploadedCount += 1
+                uploads.push(sessionPromise.then(session => session?.uploadPart(index, result.blob)).catch(() => false))
+              }
+              await playSegmentAudio(result.blob, { signal: controller.signal, volume: this.volume, voiceRate: settings.voiceRate, automatic: false, onCreated: audio => { this.media = audio },
+                onReleased: audio => { if (this.media === audio) this.media = null }, onStarted: () => this.musicFocus.acquire(),
+              })
+            }
+            if (sessionPromise && uploadedCount > 0) {
+              void sessionPromise.then(async session => { if (!session) return; await Promise.allSettled(uploads); await session.finalize('complete', normalized) }).catch(() => {})
+            }
+          } catch (error) {
+            if (sessionPromise && uploadedCount > 0) {
+              void sessionPromise.then(async session => { if (!session) return; await Promise.allSettled(uploads); await session.finalize('partial', normalized) }).catch(() => {})
+            }
+            throw error
           }
           return
         }
@@ -93,7 +121,11 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
       }
       void synthesize().then(() => {
         if (!this.disposed && !controller.signal.aborted && generation === this.generation) {
-          recording.save(this.history, { text: normalized, source: 'service', voiceRateApplied: !externalEngine() && usesCloudVoiceRate(settings.provider) })
+          const selection = externalEngine() ? undefined : ttsSelection(settings)
+          recording.save(this.history, {
+            text: normalized, source: 'service', status: 'complete', voiceRateApplied: !externalEngine() && usesCloudVoiceRate(settings.provider),
+            ...buildArchiveMetadata(selection, settings.voiceRate),
+          })
         }
       }).catch((error: unknown) => {
         if (this.disposed || controller.signal.aborted || generation !== this.generation) return

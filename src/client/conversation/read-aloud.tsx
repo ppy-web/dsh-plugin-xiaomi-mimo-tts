@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconRefreshOutlineMedium, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiVoiceAiFill } from '../core-icons.js'
 import type { TtsSettings } from '../shared.js'
 import { effectiveReadAloudWaveStyle } from '../shared.js'
@@ -17,7 +17,7 @@ import { automaticReplyMode } from './automatic-reading.js'
 import { useApiKeySupported } from './api-key-status.js'
 import { useEngineState } from '../use-engine-state.js'
 import { engineCanRequest, externalEngine } from '../engine-state.js'
-import { handleReadAloudClick, playCompletedReply } from '../playback/read-aloud-playback.js'
+import { handleReadAloudClick, playCompletedReply, regenerateCompletedReply } from '../playback/read-aloud-playback.js'
 import { unrestrictedAudioFocus } from '../playback/tab-audio-focus.js'
 import type { AutomaticReading } from './automatic-reading.js'
 import type { ObservedTurns } from './observed-turns.js'
@@ -79,19 +79,32 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const error = mine ? view.error : null; const errorText = error === null ? null : t(PLAYBACK_ERROR_KEYS[error] ?? 'error.request')
   const statusText = errorText ?? (source === 'system' && (status === 'loading' || status === 'playing' || status === 'paused') ? t('action.localFallback') : null)
   const tooltipLabel = statusText === null ? label : `${label} · ${statusText}`
+  const showRegenerate = resolvedSettings.savingReplay && ((mine && view.fromArchive === true) || playback.wasArchiveHit(sessionId, messageId)) && !(mine && status === 'loading' && !view.fromArchive)
   return (
-    <Tooltip label={tooltipLabel} side="bottom" portal>
-      <button
-        type="button"
-        className={errorText === null ? 'xmimo-tts-action' : 'xmimo-tts-action xmimo-tts-failed'}
-        aria-label={label}
-        aria-description={statusText ?? undefined}
-        aria-pressed={status === 'playing' || liveActive}
-        disabled={status === 'loading' && source === 'complete'}
-        onClick={() => { audioFocus.claim(); if (audioFocus.canPlay()) { automaticReading.markManual(); handleReadAloudClick(latestRequest(), view) } }}
-      >
-        {status === 'playing' ? <AnimatedAudioLines size={16} variant={effectiveReadAloudWaveStyle(waveSettings)} rainbow={waveSettings.readAloudWaveRainbow} /> : <RiVoiceAiFill className={status === 'loading' ? 'xmimo-tts-pulse' : undefined} size={16} />}
-      </button>
-    </Tooltip>
+    <>
+      <Tooltip label={tooltipLabel} side="bottom" portal>
+        <button
+          type="button"
+          className={errorText === null ? 'xmimo-tts-action' : 'xmimo-tts-action xmimo-tts-failed'}
+          aria-label={label}
+          aria-description={statusText ?? undefined}
+          aria-pressed={status === 'playing' || liveActive}
+          disabled={status === 'loading' && source === 'complete'}
+          onClick={() => { audioFocus.claim(); if (audioFocus.canPlay()) { automaticReading.markManual(); handleReadAloudClick(latestRequest(), view) } }}
+        >
+          {status === 'playing' ? <AnimatedAudioLines size={16} variant={effectiveReadAloudWaveStyle(waveSettings)} rainbow={waveSettings.readAloudWaveRainbow} /> : <RiVoiceAiFill className={status === 'loading' ? 'xmimo-tts-pulse' : undefined} size={16} />}
+        </button>
+      </Tooltip>
+      {showRegenerate ? <Tooltip label={t('action.regenerate')} side="bottom" portal>
+        <button
+          type="button"
+          className="xmimo-tts-action"
+          aria-label={t('action.regenerate')}
+          onClick={() => { audioFocus.claim(); if (audioFocus.canPlay()) { automaticReading.markManual(); regenerateCompletedReply(latestRequest()) } }}
+        >
+          <IconRefreshOutlineMedium size={15} aria-hidden="true" />
+        </button>
+      </Tooltip> : null}
+    </>
   )
 }

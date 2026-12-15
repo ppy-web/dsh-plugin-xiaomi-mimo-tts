@@ -42,7 +42,7 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     doubaoInstruction: typeof resolved.doubaoInstruction === 'string' ? resolved.doubaoInstruction : '',
     doubaoModel: DOUBAO_TTS_MODELS.includes(resolved.doubaoModel) ? resolved.doubaoModel : 'seed-tts-2.0', model, voiceDesignCustomPrompt, localVoiceEngine, mossEnabled, mossBaseURL,
     mossVoice: typeof resolved.mossVoice === 'string' ? resolved.mossVoice : '', mossVoiceName: typeof resolved.mossVoiceName === 'string' ? resolved.mossVoiceName : '',
-    autoPlay: resolved.enabled ? resolved.autoPlay : false, showReadingCaptions: resolved.showReadingCaptions === true, showAudioResponse: resolved.showAudioResponse === true,
+    autoPlay: resolved.enabled ? resolved.autoPlay : false, savingReplay: resolved.savingReplay === true, showReadingCaptions: resolved.showReadingCaptions === true, showAudioResponse: resolved.showAudioResponse === true,
     showHoloCards: resolved.showHoloCards === true, showAvatarStyle: resolved.showAvatarStyle === true,
     audioResponseStyle: AUDIO_RESPONSE_STYLES.includes(resolved.audioResponseStyle) ? resolved.audioResponseStyle : DEFAULT_TTS_SETTINGS.audioResponseStyle,
     customizeReadAloudWave: resolved.customizeReadAloudWave === true,

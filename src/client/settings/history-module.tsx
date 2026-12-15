@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { GoHistory, RiExternalLinkLine, RiPauseMiniFill, RiPlayMiniFill } from '../icons.js'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
 import { hostRoute } from '../host-route.js'
@@ -55,7 +55,7 @@ export function HistoryModule({
     const counts: Record<AudioHistoryEntry['source'], number> = { conversation: 0, preview: 0, service: 0 }
     let bytes = 0
     for (const entry of view.entries) {
-      bytes += entry.blob.size
+      bytes += entry.bytes
       counts[entry.source] += 1
     }
     const sorted = [...view.entries].sort((a, b) => b.createdAt - a.createdAt)
@@ -131,6 +131,7 @@ export function HistoryModule({
               <ul className="xmimo-tts-studio-archive-list">
                 {recentEntries.map((entry, index) => {
                   const label = entry.text.trim() || t('archive.untitled')
+                  const playable = entry.bytes > 0 && (entry.audioUrl !== undefined || entry.blob !== undefined)
                   const playing = playback.entryId === entry.id && (playback.status === 'loading' || playback.status === 'playing')
                   const playLabel = t(playing ? 'archive.quickStop' : 'archive.quickPlay').replace('{title}', label.slice(0, 60))
                   return <li key={entry.id} className="xmimo-tts-studio-archive-card" data-playing={playing ? 'true' : undefined}>
@@ -138,9 +139,10 @@ export function HistoryModule({
                       <div className="xmimo-tts-studio-archive-title-row">
                         <strong title={label}>{label}</strong>
                         {index === 0 ? <span className="xmimo-tts-studio-new-tag">NEW</span> : null}
+                        {entry.status !== 'complete' ? <Tag tone="warning">{t('archive.partialTag')}</Tag> : null}
                       </div>
                       <Button
-                        type="button" variant="ghost" size="sm" className="xmimo-tts-studio-archive-play"
+                        type="button" variant="ghost" size="sm" disabled={!playable} className="xmimo-tts-studio-archive-play"
                         data-playing={playing ? 'true' : undefined} aria-label={playLabel} title={playLabel}
                         onClick={() => toggleQuickPlay(entry)}
                       >
@@ -149,7 +151,8 @@ export function HistoryModule({
                     </div>
                     <div className="xmimo-tts-studio-archive-meta">
                       <span className="xmimo-tts-history-card-source">{t(SOURCE_KEYS[entry.source])}</span>
-                      <span>{entry.format.toUpperCase()} · {historyFileSize(entry.blob.size)}</span>
+                      {entry.configLabel ? <span>{entry.configLabel}</span> : null}
+                      <span>{entry.format.toUpperCase()} · {historyFileSize(entry.bytes)}</span>
                       <time dateTime={new Date(entry.createdAt).toISOString()}>{archiveDateFormat.format(new Date(entry.createdAt))}</time>
                     </div>
                   </li>

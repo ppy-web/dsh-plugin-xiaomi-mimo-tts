@@ -8,12 +8,37 @@ export function methodAllowed(req: IncomingMessage, res: ServerResponse, allowed
 }
 const MAX_REQUEST_BODY_BYTES = 128 * 1024
 export async function readJsonBody(req: IncomingMessage, limit: number = MAX_REQUEST_BODY_BYTES): Promise<unknown> {
-  if (!Number.isSafeInteger(limit) || limit < 0) { req.resume(); throw new Error('request-body-too-large') } const chunks: Buffer[] = []; let size = 0
+  const bytes = await readLimitedBinary(req, limit)
+  if (bytes.length === 0) return {}
+  return JSON.parse(bytes.toString('utf8'))
+}
+export async function readLimitedBinary(req: IncomingMessage, limit: number): Promise<Buffer> {
+  if (!Number.isSafeInteger(limit) || limit < 0) { req.resume(); throw new Error('request-body-too-large') }
+  const declared = req.headers?.['content-length']
+  if (typeof declared === 'string' && /^\d+$/u.test(declared) && Number(declared) > limit) { req.resume(); throw new Error('request-body-too-large') }
+  const chunks: Buffer[] = []; let size = 0
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk); size += bytes.byteLength; if (size > limit) { req.resume(); throw new Error('request-body-too-large') }
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk); size += bytes.byteLength
+    if (size > limit) { req.resume(); throw new Error('request-body-too-large') }
     chunks.push(bytes)
   }
-  if (chunks.length === 0) return {}; return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  return chunks.length === 0 ? Buffer.alloc(0) : Buffer.concat(chunks, size)
+}
+export function safeRequestBodyIterable(req: IncomingMessage): AsyncIterable<Buffer> {
+  return {
+    async *[Symbol.asyncIterator]() {
+      let finished = false
+      const iterator = req.iterator({ destroyOnReturn: false })
+      try {
+        for await (const chunk of iterator) {
+          yield Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        }
+        finished = true
+      } finally {
+        if (!finished) req.resume()
+      }
+    },
+  }
 }
 export function normalizeBaseURL(value: string): string { let end = value.length; while (end > 0 && value[end - 1] === '/') end -= 1; return value.slice(0, end) }
 export function sameOriginRequest(req: IncomingMessage, write = false): boolean {

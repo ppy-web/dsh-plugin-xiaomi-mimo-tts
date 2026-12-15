@@ -13,12 +13,23 @@ import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
 import {
+  ARCHIVE_MAX_BYTES,
+  ARCHIVE_MAX_ENTRIES,
+  TTS_ARCHIVE_ALL_ROUTE,
+  TTS_ARCHIVE_AUDIO_ROUTE,
+  TTS_ARCHIVE_ENTRY_AUDIO_ROUTE,
+  TTS_ARCHIVE_ENTRY_FINALIZE_ROUTE,
+  TTS_ARCHIVE_ENTRY_PARTS_ROUTE,
+  TTS_ARCHIVE_ENTRY_ROUTE,
+  TTS_ARCHIVE_LIST_ROUTE,
+  TTS_ARCHIVE_STATS_ROUTE,
   TTS_DUPLEX_ROUTE,
   TTS_ENGINE_SELECTION_ROUTE,
   TTS_QQ_MEME_PACKS_ROUTE,
   TTS_QQ_STATUS_ROUTE,
   TTS_STUDIO_PREVIEW_ROUTE,
 } from '../../src/constants.js'
+import type { ArchiveRecord } from '../../src/types/archive.js'
 import { DEFAULT_RECOMMENDED_MEME_PACK_ID, type MemePackCatalogEntry, type MemePacksSnapshot } from '../../src/types/meme-packs.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
@@ -324,11 +335,103 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
   const originalFetch = globalThis.fetch.bind(globalThis)
   const restoreSockets = installPreviewSockets()
   const previewMemes = createPreviewMemeState()
+  const previewArchive = new Map<string, { record: ArchiveRecord; blob?: Blob }>()
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const rawUrl = input instanceof Request ? input.url : String(input)
     const url = new URL(rawUrl, window.location.href)
     const pathname = url.pathname
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+    if (pathname === TTS_ARCHIVE_LIST_ROUTE && method === 'GET') {
+      const entries = [...previewArchive.values()].map(item => item.record).sort((a, b) => b.createdAt - a.createdAt)
+      return jsonResponse({ entries, total: entries.length, bytes: entries.reduce((sum, item) => sum + item.bytes, 0) })
+    }
+    if (pathname === TTS_ARCHIVE_STATS_ROUTE && method === 'GET') {
+      const entries = [...previewArchive.values()].map(item => item.record)
+      return jsonResponse({
+        count: entries.length,
+        bytes: entries.reduce((sum, item) => sum + item.bytes, 0),
+        directory: '~/.dsh-xiaomi-tts/archive',
+        maxEntries: ARCHIVE_MAX_ENTRIES,
+        maxBytes: ARCHIVE_MAX_BYTES,
+      })
+    }
+    if (pathname === TTS_ARCHIVE_ALL_ROUTE && method === 'DELETE') {
+      previewArchive.clear()
+      return jsonResponse({ cleared: true })
+    }
+    if (pathname === TTS_ARCHIVE_ENTRY_ROUTE) {
+      if (method === 'GET') {
+        const key = url.searchParams.get('replyId') ?? url.searchParams.get('id') ?? ''
+        const found = previewArchive.get(key)
+        if (!found || (url.searchParams.has('replyId') && found.record.status !== 'complete')) return jsonResponse({ error: 'archive-entry-not-found' }, 404)
+        return jsonResponse(found.record)
+      }
+      if (method === 'DELETE') {
+        const id = url.searchParams.get('id') ?? ''
+        previewArchive.delete(id)
+        return jsonResponse({ deleted: id })
+      }
+      if (method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Partial<ArchiveRecord>
+        const now = Date.now()
+        const id = body.id ?? body.replyId ?? crypto.randomUUID()
+        const text = body.text ?? ''
+        const record: ArchiveRecord = {
+          version: 1,
+          id,
+          ...(body.replyId ? { replyId: body.replyId } : {}),
+          ...(body.sessionId ? { sessionId: body.sessionId } : {}),
+          ...(body.messageId ? { messageId: body.messageId } : {}),
+          source: body.source ?? 'preview',
+          status: body.status ?? 'recording',
+          createdAt: body.createdAt ?? now,
+          updatedAt: now,
+          text,
+          textLength: Array.from(text).length,
+          format: body.format ?? 'wav',
+          bytes: 0,
+          voiceRateApplied: body.voiceRateApplied === true,
+          ...(body.configFingerprint ? { configFingerprint: body.configFingerprint } : {}),
+          ...(body.configLabel ? { configLabel: body.configLabel } : {}),
+          ...(body.engine ? { engine: body.engine } : {}),
+        }
+        previewArchive.set(id, { record })
+        return jsonResponse({ entry: record }, 201)
+      }
+    }
+    if (pathname === TTS_ARCHIVE_ENTRY_AUDIO_ROUTE && method === 'PUT') {
+      const id = url.searchParams.get('id') ?? ''
+      const found = previewArchive.get(id)
+      if (!found) return jsonResponse({ error: 'archive-entry-not-found' }, 404)
+      const blob = init?.body instanceof Blob ? init.body : new Blob([init?.body as BlobPart ?? ''])
+      found.blob = blob
+      found.record = { ...found.record, status: (url.searchParams.get('status') as 'complete' | 'partial') || 'complete', bytes: blob.size, updatedAt: Date.now() }
+      return jsonResponse({ entry: found.record })
+    }
+    if (pathname === TTS_ARCHIVE_ENTRY_PARTS_ROUTE && method === 'POST') {
+      const id = url.searchParams.get('id') ?? ''
+      const found = previewArchive.get(id)
+      if (!found) return jsonResponse({ error: 'archive-entry-not-found' }, 404)
+      const blob = init?.body instanceof Blob ? init.body : new Blob([init?.body as BlobPart ?? ''])
+      found.blob = blob
+      return jsonResponse({ id, seq: Number(url.searchParams.get('seq') ?? 0), bytes: blob.size })
+    }
+    if (pathname === TTS_ARCHIVE_ENTRY_FINALIZE_ROUTE && method === 'POST') {
+      const id = url.searchParams.get('id') ?? ''
+      const found = previewArchive.get(id)
+      if (!found) return jsonResponse({ error: 'archive-entry-not-found' }, 404)
+      found.record = { ...found.record, status: 'complete', bytes: found.blob?.size ?? 0, updatedAt: Date.now() }
+      return jsonResponse({ entry: found.record, skipped: false })
+    }
+    if (pathname === TTS_ARCHIVE_AUDIO_ROUTE && (method === 'GET' || method === 'HEAD')) {
+      const id = url.searchParams.get('id') ?? ''
+      const found = previewArchive.get(id)
+      if (!found?.blob) return jsonResponse({ error: 'archive-audio-not-found' }, 404)
+      return new Response(method === 'HEAD' ? null : found.blob, {
+        status: 200,
+        headers: { 'content-type': found.record.format === 'mp3' ? 'audio/mpeg' : 'audio/wav', 'content-length': String(found.blob.size) },
+      })
+    }
     if (pathname === TTS_QQ_MEME_PACKS_ROUTE) {
       return previewMemes.handle(method, typeof init?.body === 'string' ? init.body : undefined)
     }

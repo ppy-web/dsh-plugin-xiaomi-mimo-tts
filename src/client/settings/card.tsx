@@ -328,7 +328,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const openApiSettings = useMemo<OpenApiSettingsProps>(() => ({
     t, writable, status: openApiStatus, value: openApiToken, pendingClear: openApiPendingClear, lastSavedToken: lastSavedOpenApiToken, onChange: actions.changeOpenApiToken, onClear: actions.clearOpenApiToken,
   }), [t, writable, openApiStatus, openApiToken, openApiPendingClear, lastSavedOpenApiToken, actions])
-  const maintenanceControls = useMemo(() => maintenance ? { disabled: !writable || state === 'saving', onReset: actions.resetMaintenanceDraft } : undefined, [maintenance, writable, state, actions])
+  const maintenanceControls = useMemo(() => maintenance ? { disabled: !writable || state === 'saving', onReset: actions.resetMaintenanceDraft, history } : undefined, [maintenance, writable, state, actions, history])
   const previewVoiceSummary = useMemo<PreviewVoiceSummary>(() => {
     const rateLabel = formatVoiceRate(voiceRate)
     if (external) {
