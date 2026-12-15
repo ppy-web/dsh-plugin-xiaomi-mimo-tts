@@ -602,23 +602,41 @@ test('switching mic is transactional, preserves mute, and stops late media after
   assert.equal(late.stopped, true)
 })
 
-test('call window defaults centered above composer and supports left/right docking with viewport clamping', async () => {
+test('call window defaults right of composer and adapts left/center/right to available space', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { clampCallWindowPosition, resolveCallWindowPosition } = await import('../src/client/call/call-window-position.ts')
-  assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'composer')
+  assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'right')
   assert.equal(resolveTtsSettings({ voiceCallPosition: 'left' }).voiceCallPosition, 'left')
-  assert.equal(resolveTtsSettings({ voiceCallPosition: 'right' }).voiceCallPosition, 'right')
-  assert.equal(resolveTtsSettings({ voiceCallPosition: 'invalid' }).voiceCallPosition, 'composer')
+  assert.equal(resolveTtsSettings({ voiceCallPosition: 'composer' }).voiceCallPosition, 'composer')
+  assert.equal(resolveTtsSettings({ voiceCallPosition: 'invalid' }).voiceCallPosition, 'right')
 
-  const viewport = { width: 1440, height: 900 }
   const panel = { width: 296, height: 370 }
-  const composer = { left: 360, top: 760, width: 720, height: 112 }
 
-  assert.deepEqual(resolveCallWindowPosition('left', panel, viewport, composer), { left: 24, top: 135 })
-  assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, composer), { left: 572, top: 378 })
-  assert.deepEqual(resolveCallWindowPosition('composer', { width: 296, height: 500 }, viewport, { left: 360, top: 320, width: 720, height: 112 }), { left: 572, top: 8 })
-  assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, null), { left: 572, top: 394 })
-  assert.deepEqual(resolveCallWindowPosition('right', panel, viewport, composer), { left: 1120, top: 135 })
-  assert.deepEqual(resolveCallWindowPosition('right', panel, { width: 300, height: 420 }, composer), { left: 8, top: 42 })
-  assert.deepEqual(clampCallWindowPosition({ left: -40, top: 999 }, panel, viewport), { left: 8, top: 522 })
+  // Wide desktop with sidebar: plenty of left/right gutter beside composer card -> sits cleanly outside composer
+  const wideViewport = { width: 1920, height: 1080 }
+  const widePane = { left: 260, top: 0, width: 1660, height: 1080 }
+  const wideComposer = { left: 720, top: 920, width: 740, height: 112 }
+  assert.deepEqual(resolveCallWindowPosition('right', panel, wideViewport, wideComposer, widePane), { left: 1476, top: 538 })
+  assert.deepEqual(resolveCallWindowPosition('composer', panel, wideViewport, wideComposer, widePane), { left: 942, top: 538 })
+  assert.deepEqual(resolveCallWindowPosition('left', panel, wideViewport, wideComposer, widePane), { left: 408, top: 538 })
+
+  // Tighter laptop with sidebar: gutters < panel width -> tucks smoothly inside pane bounds without covering sidebar
+  const laptopViewport = { width: 1440, height: 900 }
+  const laptopPane = { left: 260, top: 0, width: 1180, height: 900 }
+  const laptopComposer = { left: 480, top: 760, width: 740, height: 112 }
+  assert.deepEqual(resolveCallWindowPosition('right', panel, laptopViewport, laptopComposer, laptopPane), { left: 1132, top: 378 })
+  assert.deepEqual(resolveCallWindowPosition('left', panel, laptopViewport, laptopComposer, laptopPane), { left: 272, top: 378 })
+  assert.deepEqual(resolveCallWindowPosition('composer', panel, laptopViewport, laptopComposer, laptopPane), { left: 702, top: 378 })
+
+  // Narrow / mobile pane: available width < panel + 120 -> auto-centers above composer
+  const narrowViewport = { width: 410, height: 840 }
+  const narrowPane = { left: 0, top: 0, width: 410, height: 840 }
+  const narrowComposer = { left: 16, top: 700, width: 378, height: 112 }
+  assert.deepEqual(resolveCallWindowPosition('right', panel, narrowViewport, narrowComposer, narrowPane), { left: 57, top: 318 })
+  assert.deepEqual(resolveCallWindowPosition('left', panel, narrowViewport, narrowComposer, narrowPane), { left: 57, top: 318 })
+
+  // Vertical clamping & fallback without composer
+  assert.deepEqual(resolveCallWindowPosition('composer', { width: 296, height: 500 }, laptopViewport, { left: 480, top: 320, width: 740, height: 112 }, laptopPane), { left: 702, top: 8 })
+  assert.deepEqual(resolveCallWindowPosition('right', panel, laptopViewport, null, null), { left: 1132, top: 394 })
+  assert.deepEqual(clampCallWindowPosition({ left: -40, top: 999 }, panel, laptopViewport), { left: 8, top: 522 })
 })

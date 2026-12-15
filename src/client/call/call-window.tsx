@@ -36,16 +36,27 @@ export interface CallWindowProps extends CallOptions {
   onBack: () => void
 }
 
-function findComposerSeat(preferred?: HTMLElement | null): HTMLElement | null {
-  if (preferred?.isConnected) {
-    const rect = preferred.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) return preferred
-  }
-  for (const node of document.querySelectorAll<HTMLElement>('[data-composer-seat]')) {
+function findComposerTargets(preferred?: HTMLElement | null): { card: HTMLElement | null; seat: HTMLElement | null; pane: HTMLElement | null } {
+  const visible = (node: HTMLElement | null | undefined): HTMLElement | null => {
+    if (!node?.isConnected) return null
     const rect = node.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) return node
+    return rect.width > 0 && rect.height > 0 ? node : null
   }
-  return null
+  const seat = visible(preferred?.closest<HTMLElement>('[data-composer-seat]'))
+    ?? visible(preferred)
+    ?? Array.from(document.querySelectorAll<HTMLElement>('[data-composer-seat]')).find(node => visible(node) !== null)
+    ?? null
+  const card = visible(seat?.querySelector<HTMLElement>('[data-composer-card]'))
+    ?? visible(preferred?.closest<HTMLElement>('[data-composer-card]'))
+    ?? seat
+  const pane = visible(seat?.closest<HTMLElement>('[data-conversation-scroll]'))
+  return { card, seat, pane }
+}
+
+function toRectBox(node: HTMLElement | null): { left: number; top: number; width: number; height: number } | null {
+  if (!node) return null
+  const rect = node.getBoundingClientRect()
+  return rect.width > 0 && rect.height > 0 ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null
 }
 
 function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | null) {
@@ -69,13 +80,13 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
       move(el.offsetLeft, el.offsetTop)
       return
     }
-    const seat = positionRef.current === 'composer' ? findComposerSeat(anchorRef.current) : null
-    const rect = seat?.getBoundingClientRect()
+    const { card, pane } = findComposerTargets(anchorRef.current)
     const next = resolveCallWindowPosition(
       positionRef.current,
       { width: el.offsetWidth, height: el.offsetHeight },
       { width: innerWidth, height: innerHeight },
-      rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+      toRectBox(card),
+      toRectBox(pane),
     )
     el.style.left = next.left + 'px'
     el.style.top = next.top + 'px'
@@ -91,10 +102,9 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
     const sync = () => align()
     const observer = new ResizeObserver(sync)
     observer.observe(el)
-    const seat = findComposerSeat(anchor)
-    if (seat) {
-      observer.observe(seat)
-      if (seat.parentElement) observer.observe(seat.parentElement)
+    const { card, seat, pane } = findComposerTargets(anchor)
+    for (const target of new Set([card, seat, pane, seat?.parentElement].filter((node): node is HTMLElement => node !== null && node !== undefined))) {
+      observer.observe(target)
     }
     const phaseRoot = seat?.closest('[data-content-phase]')
     const mutations = phaseRoot ? new MutationObserver(() => { window.requestAnimationFrame(sync) }) : null
@@ -139,7 +149,7 @@ export function CallWindow(props: CallWindowProps) {
   const { t, onBack, sessionId, launch, anchor, scope, canCancel, observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer } = props
   const [windowPosition, setWindowPosition] = useState<CallWindowPosition>(() => {
     const snap = scope.getSnapshot()
-    return snap.status === 'ready' ? resolvedSettingsSnapshot(snap).voiceCallPosition : 'composer'
+    return snap.status === 'ready' ? resolvedSettingsSnapshot(snap).voiceCallPosition : 'right'
   })
   const { panel, handle } = useFloatingWindow(windowPosition, anchor)
   const [collapsed, setCollapsed] = useState<object | null>(null)

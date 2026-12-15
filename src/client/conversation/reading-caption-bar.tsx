@@ -45,11 +45,13 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
     const fallback = anchor.current?.closest('[data-composer-seat]')
     setLaunch({ sessionId, seat: seat ?? (fallback instanceof HTMLElement ? fallback : null) })
   }, [sessionId, settings])
-  useEffect(() => {
-    if (canCall) return entry.register(sessionId, open)
-  }, [entry, canCall, sessionId, open])
-  useEffect(() => { if (!canCall || launch?.sessionId !== sessionId) setLaunch(null) }, [canCall, sessionId, launch])
+  const close = useCallback(() => setLaunch(null), [])
   const calling = canCall && launch?.sessionId === sessionId
+  useEffect(() => {
+    if (canCall) return entry.register(sessionId, open, close, calling)
+  }, [entry, canCall, sessionId, open, close])
+  useEffect(() => { entry.setCalling(sessionId, calling) }, [entry, sessionId, calling])
+  useEffect(() => { if (!canCall || launch?.sessionId !== sessionId) setLaunch(null) }, [canCall, sessionId, launch])
   const readRecordingLevel = useCallback(() => readComposerRecordingLevel(anchor.current?.closest('[data-composer-seat]') ?? null), [])
   const [phase, setPhase] = useState('idle')
   useEffect(() => {

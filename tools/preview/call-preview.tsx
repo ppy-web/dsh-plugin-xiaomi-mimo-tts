@@ -464,7 +464,7 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
               <SessionPlaybackObserver {...observerProps} />
               <div data-slot-item=""><ReadingCaptionBar {...barProps} /></div>
             </div>
-            <div className="preview-call-composer-box">
+            <div className="preview-call-composer-box" data-composer-card="">
               <span className="preview-call-composer-placeholder">{runtime.status.blank ? copy.composerNew : copy.composerActive}</span>
               <div className="preview-call-composer-footer">
                 <VoiceCallButton entry={runtime.entry} t={t} sessionId={SESSION_ID} />

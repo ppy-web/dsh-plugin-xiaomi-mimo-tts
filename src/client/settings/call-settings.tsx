@@ -12,10 +12,10 @@ const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLiv
   'live2d-full': 'call.avatarLive2dFull',
 }
 
-const POSITION_LABELS: Record<CallWindowPosition, 'call.positionLeft' | 'call.positionComposer' | 'call.positionRight'> = {
-  left: 'call.positionLeft',
-  composer: 'call.positionComposer',
+const POSITION_LABELS: Record<CallWindowPosition, 'call.positionRight' | 'call.positionComposer' | 'call.positionLeft'> = {
   right: 'call.positionRight',
+  composer: 'call.positionComposer',
+  left: 'call.positionLeft',
 }
 
 function SettingHint({ label, hint }: { label: string; hint: string }) {

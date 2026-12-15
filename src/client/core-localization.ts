@@ -14,7 +14,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.avatar", "通话形象", "Call avatar"], ["call.avatarWhale", "鲸鱼娘", "Whale"],
   ["call.avatarLive2dBust", "Live2D半身", "Live2D bust"], ["call.avatarLive2dFull", "Live2D全身", "Live2D full"],
   ["call.avatarCredits", "Kujira：上善无形、ZipZipPipe（CC BY-NC-SA 4.0）· 模型：LivLiv（本地内置）", "Kujira: 上善无形, ZipZipPipe (CC BY-NC-SA 4.0) · Model: LivLiv (bundled locally)"],
-  ["call.position", "弹出位置", "Position"], ["call.positionLeft", "左侧", "Left"], ["call.positionComposer", "输入框上方", "Above input"], ["call.positionRight", "右侧", "Right"],
+  ["call.position", "弹出位置", "Position"], ["call.positionRight", "右", "Right"], ["call.positionComposer", "中", "Center"], ["call.positionLeft", "左", "Left"],
   ["call.smartPause", "智能停顿", "Smart pauses"], ["call.pauseHint", "听到「让我想想」或未说完的连接词时多等 2.5 秒。", "Wait 2.5 seconds longer after hesitation or an unfinished phrase."],
   ["call.bargeIn", "语音打断", "Voice interruption"], ["call.bargeHint", "开口即停播。关闭后，播报期间暂停听写，适合外放。", "Speak to interrupt playback. Turn off to ignore microphone input during replies."],
   ["call.waitForReply", "答完再发", "Wait for reply"],
