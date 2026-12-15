@@ -1,5 +1,5 @@
 import { prepareProviderTtsText, stripXiaomiAudioTags, splitTtsSegments, stripBreezeAudioTags } from '../shared.js'
-import { applyBreezeNonConcisePlaybackScope, applyNonConciseTtsPlaybackScope } from '../../text/scope-light.js'
+import { applyNonConciseTtsPlaybackScope } from '../../text/scope-light.js'
 import { getLoadedConciseText, loadConciseText } from './concise-loader.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import type { LiveSpeechController } from './live-speech-controller.js'
@@ -22,11 +22,10 @@ export interface ReadAloudRequest {
   bypassArchive?: boolean | undefined
 }
 
-function nonConciseReadAloudText(text: string, settings: ResolvedTtsSettings, automatic: boolean): string {
+function nonConciseReadAloudText(text: string, settings: ResolvedTtsSettings): string {
   const scope = settings.readScope === 'concise' ? 'smart' : settings.readScope
-  return externalEngine() ? applyNonConciseTtsPlaybackScope(text, scope, automatic, undefined, externalText) : settings.provider === 'breeze'
-    ? applyBreezeNonConcisePlaybackScope(text, scope, automatic)
-    : applyNonConciseTtsPlaybackScope(text, scope, automatic, undefined, value => prepareProviderTtsText(value, settings, true))
+  const prepare = externalEngine() ? externalText : (value: string) => prepareProviderTtsText(value, settings, true)
+  return applyNonConciseTtsPlaybackScope(text, scope, undefined, prepare)
 }
 
 function fallbackText(text: string, settings: ResolvedTtsSettings): string {
@@ -63,12 +62,12 @@ function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scop
   return true
 }
 
-function withScopedText<T>(request: ReadAloudRequest, automatic: boolean, run: (scopedText: string) => T): T | undefined {
+function withScopedText<T>(request: ReadAloudRequest, run: (scopedText: string) => T): T | undefined {
   const { sessionId, text, settings, playback, canStart } = request
   const isCurrent = playback.beginReplyPreparation(sessionId)
   const start = (module: ReturnType<typeof getLoadedConciseText>): T | undefined => {
     if (!isCurrent() || canStart?.() === false) return
-    return run(module ? module.prepareConciseTtsText(text) : nonConciseReadAloudText(text, settings, automatic))
+    return run(module ? module.prepareConciseTtsText(text) : nonConciseReadAloudText(text, settings))
   }
   if (settings.readScope !== 'concise') return start(null)
   const loaded = getLoadedConciseText()
@@ -87,11 +86,11 @@ export function playCompletedReply(request: ReadAloudRequest, automatic: boolean
     live.cancelSession(sessionId)
     local.cancelSession(sessionId)
     void playback.tryPlayArchived(sessionId, messageId, automatic, () => {
-      withScopedText({ ...request, canStart: undefined }, automatic, scopedText => startCompletedReply(request, automatic, scopedText))
+      withScopedText({ ...request, canStart: undefined }, scopedText => startCompletedReply(request, automatic, scopedText))
     })
     return true
   }
-  return withScopedText(request, automatic, scopedText => {
+  return withScopedText(request, scopedText => {
     const started = startCompletedReply(request, automatic, scopedText)
     if (started) onStarted?.()
     return started
@@ -124,7 +123,7 @@ export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackVi
       unlockLive()
       playCompletedReply(request, false)
     } else {
-      withScopedText(request, false, scopedText => { void playback.toggle(sessionId, messageId, scopedText, false) })
+      withScopedText(request, scopedText => { void playback.toggle(sessionId, messageId, scopedText, false) })
     }
     return
   }
@@ -133,7 +132,7 @@ export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackVi
       playback.cancelReplyPreparation()
       playback.pauseSegmented(sessionId, messageId)
     } else {
-      withScopedText(request, false, scopedText => {
+      withScopedText(request, scopedText => {
         const localText = fallbackText(scopedText, settings)
         void playback.segmented(sessionId, messageId, scopedText, false, settings.localSpeechMode === 'auto' ? () => local.playCompleted(sessionId, messageId, localText) : undefined)
       })

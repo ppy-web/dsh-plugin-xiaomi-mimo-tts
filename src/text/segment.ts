@@ -27,12 +27,12 @@ function groupTtsSentences(pieces: readonly string[], preferred: number, maximum
   }
   for (const piece of pieces) append(piece); return { segments, pending }
 }
-function segmentsFromPreparedText(text: string, target: number, maximum: number): string[] {
+function segmentsFromPreparedText(text: string, target: number, maximum: number, mergeShortTail = true): string[] {
   const preferred = Math.max(MIN_TTS_SEGMENT_CHARACTERS, Math.min(target, maximum)); const { sentences, remainder } = splitPreparedTtsSentences(text)
   const pieces = remainder.length > 0 ? [...sentences, remainder] : sentences; const { segments, pending } = groupTtsSentences(pieces, preferred, maximum, true)
   if (pending.length > 0) {
     const last = segments.at(-1)
-    if (last !== undefined && countTtsSpeechCharacters(pending) < MIN_TTS_SEGMENT_CHARACTERS && countTtsSpeechCharacters(`${last}${pending}`) <= maximum) segments[segments.length - 1] = `${last}${pending}`
+    if (mergeShortTail && last !== undefined && countTtsSpeechCharacters(pending) < MIN_TTS_SEGMENT_CHARACTERS && countTtsSpeechCharacters(`${last}${pending}`) <= maximum) segments[segments.length - 1] = `${last}${pending}`
     else segments.push(pending)
   }
   return segments
@@ -44,9 +44,6 @@ export function splitBreezeTtsSegments(value: string, maximum = BREEZE_MAX_TEXT_
   const text = prepared ? value : prepareBreezeTtsText(value)
   return splitProviderText(text, Math.min(maximum, BREEZE_MAX_TEXT_LENGTH), true)
 }
-export function splitBreezeTtsSentences(value: string, target = DEFAULT_TTS_SEGMENT_CHARACTERS, maximum = MAX_TTS_SEGMENT_CHARACTERS, prepared = false): string[] {
-  const text = prepared ? value : prepareBreezeTtsText(value); return text.length === 0 ? [] : segmentsFromPreparedText(text, target, maximum)
-}
 export function firstTtsSegment(value: string): string { return splitTtsSegments(value)[0] ?? '' }
 export function firstTtsSegments(value: string, count = 1): string { if (count <= 0) return ''; return splitTtsSegments(value).slice(0, count).join('') }
 export class TtsFirstSegmentLimiter {
@@ -56,7 +53,11 @@ export class TtsFirstSegmentLimiter {
   limit(value: string, final = false): string { return this.locked ?? this.limitPrepared(this.prepare(value), final) }
   limitPrepared(text: string, final = false): string {
     if (this.locked !== null) return this.locked
-    if (final) { this.locked = segmentsFromPreparedText(text, DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS).slice(0, this.segmentCount).join(''); return this.locked }
+    if (final) {
+      // A stream may have played the first segment before a short final segment arrived.
+      this.locked = segmentsFromPreparedText(text, DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS, false).slice(0, this.segmentCount).join('')
+      return this.locked
+    }
     const { sentences, remainder } = splitPreparedTtsSentences(text, false)
     const { segments, pending } = groupTtsSentences(sentences, DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS, true)
     if (segments.length >= this.segmentCount) { this.locked = segments.slice(0, this.segmentCount).join(''); return this.locked } const completed = `${segments.join('')}${pending}`

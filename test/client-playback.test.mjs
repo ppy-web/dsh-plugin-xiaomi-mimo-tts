@@ -19,6 +19,41 @@ test('manual and live requests respect configured text limits for every built-in
   }
 })
 
+test('message playback, streaming and dsh-Go use the same excerpt range', async t => {
+  const { handleReadAloudClick, playCompletedReply } = await import('../src/client/playback/read-aloud-playback.ts')
+  const { nativeReadingText } = await import('../src/host/dsh-go.ts')
+  const { applyTtsLivePlaybackScope, prepareProviderTtsText, TtsFirstSegmentLimiter } = await import('../src/shared.ts')
+  t.mock.method(Math, 'random', () => 0)
+
+  const first = `${'甲'.repeat(170)}。`
+  const longTail = `${'乙'.repeat(180)}。`
+  const playback = { configure() {}, cancelPlayback() {}, beginReplyPreparation: () => () => true }
+  const live = { configure() {}, cancelSession() {} }
+  const spoken = []
+  const local = { playCompleted(_session, _message, text) { spoken.push(text) } }
+  for (const provider of ['xiaomi', 'doubao', 'fish', 'breeze']) {
+    const settings = resolveTtsSettings({ provider, breezeEnabled: true, readScope: 'smart', localSpeechMode: 'local-first' })
+    const prepared = (text) => prepareProviderTtsText(text, settings, true)
+    for (const tail of [longTail, '短结语。']) {
+      const text = first + tail
+      const request = { sessionId: 'session', messageId: 'message', text, settings, playback, live, local }
+      handleReadAloudClick(request, { status: 'idle', source: null })
+      playCompletedReply(request, true)
+      const [manual, automatic] = spoken.splice(0)
+      assert.equal(manual, automatic, provider)
+      assert.equal(manual, nativeReadingText(text, settings), provider)
+      assert.ok(manual.startsWith(prepared(first)), provider)
+      assert.ok(!manual.includes(tail.slice(0, 3)), provider)
+      assert.equal(manual.includes('后面还有内容'), tail === longTail, provider)
+
+      const limiter = new TtsFirstSegmentLimiter()
+      assert.equal(applyTtsLivePlaybackScope(prepared(first), 'smart', limiter, false, undefined, false), prepared(first))
+      assert.equal(applyTtsLivePlaybackScope(prepared(text), 'smart', limiter, true, undefined, false), manual)
+      assert.equal(nativeReadingText(text, { ...settings, readScope: 'full' }), prepared(text))
+    }
+  }
+})
+
 test('provider splitting preserves speech tags, decimals, punctuation and graphemes', async () => {
   const { splitProviderText } = await import('../src/text/split-provider-text.ts')
   for (const [token, tags] of [['[轻笑]', true], ['（温柔）', true], ['<smile>', ['<smile>', '<sm']], ['12.34', []], ['👨‍👧', []], ['e\u0301', []], ['1️⃣', []]]) {

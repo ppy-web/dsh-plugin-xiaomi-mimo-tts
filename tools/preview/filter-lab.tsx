@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { en, zh as zhCopy } from '../../src/client/localization.js'
 import { readScopeHintKey, readScopeLabelKey } from '../../src/client/settings/voice-reading-options.js'
-import { applyTtsPlaybackScope, DEFAULT_TTS_SETTINGS, prepareTtsText, TTS_READ_SCOPES } from '../../src/shared.js'
+import { applyTtsPlaybackScope, DEFAULT_TTS_SETTINGS, TTS_READ_SCOPES } from '../../src/shared.js'
 import type { TtsReadScope } from '../../src/shared.js'
 
 type PreviewLocale = 'zh' | 'en'
@@ -30,20 +30,19 @@ function parseSections(raw: string): FixtureSection[] {
   return sections
 }
 
-function previewSpeechText(content: string, readScope: TtsReadScope, automatic: boolean): string {
+function previewSpeechText(content: string, readScope: TtsReadScope): string {
   // Use the same closing cue on every pass so comparisons stay consistent.
-  return applyTtsPlaybackScope(readScope === 'concise' ? content : prepareTtsText(content), readScope, automatic, () => 0)
+  return applyTtsPlaybackScope(content, readScope, () => 0)
 }
 
 export function FilterLab({ locale }: { locale: PreviewLocale }) {
   const [fixturePath, setFixturePath] = useState(fixturePaths[0] ?? '')
   const [draft, setDraft] = useState('')
   const [readScope, setReadScope] = useState<TtsReadScope>(DEFAULT_TTS_SETTINGS.readScope)
-  const [automatic, setAutomatic] = useState(true)
   const fixture = fixtureModules[fixturePath] ?? ''
   const sections = useMemo(() => parseSections(fixture), [fixture])
-  const results = useMemo(() => sections.map((section) => previewSpeechText(section.content, readScope, automatic)), [sections, readScope, automatic])
-  const draftResult = useMemo(() => previewSpeechText(draft, readScope, automatic), [draft, readScope, automatic])
+  const results = useMemo(() => sections.map(section => previewSpeechText(section.content, readScope)), [sections, readScope])
+  const draftResult = useMemo(() => previewSpeechText(draft, readScope), [draft, readScope])
   const inputLength = sections.reduce((total, section) => total + section.content.length, 0)
   const outputLength = results.reduce((total, result) => total + result.length, 0)
   const reduction = inputLength > 0 ? ((1 - outputLength / inputLength) * 100).toFixed(1) : '0.0'
@@ -69,13 +68,6 @@ export function FilterLab({ locale }: { locale: PreviewLocale }) {
         <span>{labels['settings.readScope']}</span>
         <select value={readScope} aria-describedby="preview-filter-range-hint" onChange={(event) => setReadScope(event.currentTarget.value as TtsReadScope)}>
           {TTS_READ_SCOPES.map((scope) => <option value={scope} key={scope}>{labels[readScopeLabelKey(scope)]}</option>)}
-        </select>
-      </label>
-      <label>
-        <span>{zh ? '触发方式' : 'Playback trigger'}</span>
-        <select value={automatic ? 'automatic' : 'manual'} onChange={(event) => setAutomatic(event.currentTarget.value === 'automatic')}>
-          <option value="automatic">{labels['settings.autoPlay']}</option>
-          <option value="manual">{zh ? '手动朗读' : 'Manual playback'}</option>
         </select>
       </label>
       <p id="preview-filter-range-hint">{labels[readScopeHintKey(readScope)]}</p>

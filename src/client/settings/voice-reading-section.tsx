@@ -152,7 +152,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
       <VoiceReadingRanges t={t} volume={settings.voiceVolume} rate={settings.voiceRate} disabled={disabled} minimal={minimalMode} write={writes.write} />
       <div className="xmimo-voice-reading-row xmimo-voice-reading-scope-row">
         <div className="xmimo-voice-reading-copy"> <div className="xmimo-voice-reading-row-title">{t('settings.readScope')}</div> </div>
-        <ReadScopeCards value={settings.readScope} disabled={disabled} t={t} hintDisplay="tooltip" onChange={next => { writes.write(readScopeWriteOps(next)) }} />
+        <ReadScopeCards value={settings.readScope} disabled={disabled} t={t} onChange={next => { writes.write(readScopeWriteOps(next)) }} />
       </div>
       <div className="xmimo-voice-reading-row">
         <div className="xmimo-voice-reading-copy"> <div className="xmimo-voice-reading-row-title">{t('settings.voiceReadingAutoPlay')}</div> </div>

@@ -1,9 +1,6 @@
 import type { TtsEffectiveReadScope, TtsReadScope } from '../types/index.js'
-import { countTtsSpeechCharacters, firstTtsSegment, splitBreezeTtsSentences, splitTtsSegments, TtsFirstSegmentLimiter } from './segment.js'
-import { prepareBreezeTtsText, prepareTtsText } from './normalize.js'
-export function resolveTtsReadScope(scope: TtsReadScope, automatic: boolean): TtsEffectiveReadScope {
-  if (scope === 'concise') return scope; return scope === 'smart' && automatic ? 'first-segment' : 'full'
-}
+import { countTtsSpeechCharacters, firstTtsSegment, TtsFirstSegmentLimiter } from './segment.js'
+import { prepareTtsText } from './normalize.js'
 export function applyNonConciseReadScope(value: string, scope: Exclude<TtsEffectiveReadScope, 'concise'>): string { return scope === 'first-segment' ? firstTtsSegment(value) : value }
 export const TTS_SMART_TRUNCATION_OUTROS = [ '后面还有内容,先陪你念到这里啦~', '剩下的部分,查看文字回复吧。', '完整内容,你来接着往下看吧~', '后面内容太长了,我就不读了,请查阅。', '我先念到这里,后面的内容在文字回复里哦。', '这一段先帮你读到这里,剩下的继续看文字吧。'] as const
 const TTS_OUTRO_PAUSE_END = /[,.;:!?，。！？；、：…]$/u
@@ -17,26 +14,10 @@ export function appendTtsSmartTruncationOutro(fullText: string, spokenText: stri
 export function applyNonConciseTtsPlaybackScope(
   value: string,
   scope: Exclude<TtsReadScope, 'concise'>,
-  automatic: boolean,
   random: () => number = Math.random,
   prepare = prepareTtsText,
 ): string {
-  if (prepare !== prepareTtsText) {
-    const text = prepare(value); if (resolveTtsReadScope(scope, automatic) === 'full') return text; const scoped = splitTtsSegments(text, undefined, undefined, item => item)[0] ?? ''
-    return scope === 'smart' && automatic ? appendTtsSmartTruncationOutro(text, scoped, random, true) : scoped
-  }
-  const effective = resolveTtsReadScope(scope, automatic) as Exclude<TtsEffectiveReadScope, 'concise'>; const scoped = applyNonConciseReadScope(value, effective)
-  return scope === 'smart' && automatic ? appendTtsSmartTruncationOutro(value, scoped, random) : scoped
-}
-export function applyBreezeNonConcisePlaybackScope(
-  value: string,
-  scope: Exclude<TtsReadScope, 'concise'>,
-  automatic: boolean,
-  random: () => number = Math.random,
-): string {
-  const prepared = prepareBreezeTtsText(value); if (prepared.length === 0) return ''; if (scope === 'full' || (scope === 'smart' && !automatic)) return prepared
-  const scoped = splitBreezeTtsSentences(prepared, undefined, undefined, true)[0] ?? ''
-  return scope === 'smart' && automatic ? appendTtsSmartTruncationOutro(prepared, scoped, random, true) : scoped
+  return applyTtsLivePlaybackScope(prepare(value), scope, new TtsFirstSegmentLimiter(), true, random, false)
 }
 export function applyTtsLivePlaybackScope(
   value: string,
@@ -46,6 +27,9 @@ export function applyTtsLivePlaybackScope(
   random: () => number = Math.random,
   prepare: typeof prepareTtsText | false = prepareTtsText,
 ): string {
-  if (scope === 'concise') return ''; if (resolveTtsReadScope(scope, true) === 'full') return value; const text = prepare ? prepare(value) : value
-  const scoped = limiter.limitPrepared(text, final); return final && scope === 'smart' ? appendTtsSmartTruncationOutro(text, scoped, random, prepare === false) : scoped
+  if (scope === 'concise') return ''
+  if (scope === 'full') return value
+  const text = prepare ? prepare(value) : value
+  const scoped = limiter.limitPrepared(text, final)
+  return final ? appendTtsSmartTruncationOutro(text, scoped, random, true) : scoped
 }

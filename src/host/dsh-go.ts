@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getWavFileInfo } from 'silk-wasm'
 import type { SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
-import { applyBreezeTtsPlaybackScope, applyTtsPlaybackScope, appendTtsSmartTruncationOutro, countTtsSpeechCharacters, splitBreezeTtsSegments, splitTtsSegments, prepareExternalTtsText } from '../shared.js'
+import { applyTtsPlaybackScope, appendTtsSmartTruncationOutro, countTtsSpeechCharacters, splitBreezeTtsSegments, splitTtsSegments, prepareExternalTtsText, prepareProviderTtsText } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { splitProviderText } from '../text/split-provider-text.js'
 export interface DshGoScope { sessionId?: string; turnId?: string; messageId?: string; callId?: string; message?: string }
@@ -89,9 +89,10 @@ export function nativeReadingText(value: string, settings: ResolvedTtsSettings, 
     }
     externalText = masked
   }
-  let scoped = external ? applyTtsPlaybackScope(externalText, settings.readScope, false, Math.random, text => prepareExternalTtsText(text, tags)) : settings.provider === 'breeze'
-    ? applyBreezeTtsPlaybackScope(value, settings.readScope, false)
-    : applyTtsPlaybackScope(value, settings.readScope, false)
+  const prepare = external
+    ? (text: string) => prepareExternalTtsText(text, tags)
+    : (text: string) => prepareProviderTtsText(text, settings, true)
+  let scoped = applyTtsPlaybackScope(externalText, settings.readScope, undefined, prepare)
   for (const { tag, token } of placeholders) scoped = scoped.split(token).join(tag); if (external && placeholders.length) scoped = prepareExternalTtsText(scoped, tags)
   const text = scoped.trim(); if (countTtsSpeechCharacters(text) <= MAX_SPEECH_CHARACTERS) return text
   const segments = external ? synthesisChunks(text, external.provider, MAX_SPEECH_CHARACTERS, tags) : settings.provider === 'breeze' ? splitBreezeTtsSegments(text) : splitTtsSegments(text)
