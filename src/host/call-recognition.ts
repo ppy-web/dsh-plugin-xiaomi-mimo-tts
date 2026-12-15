@@ -1,22 +1,31 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { createStaticAssetHandler } from './assets.js'
-import { CALL_ASR_ROUTE, CALL_MAX_SECONDS, CALL_WHALE_ROUTE } from '../constants.js'
+import { CALL_ASR_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_MAX_SECONDS, CALL_WHALE_ROUTE } from '../constants.js'
 import { hostRecognizer } from '../passport/recognition.js'
 import { json, methodAllowed, sameOriginRequest } from './http.js'
 
 const MAX_BYTES = CALL_MAX_SECONDS * 32000
-export function registerCallRoutes(ctx: Context, enabled: () => boolean, subscribe: (update: () => void) => () => void, whale: URL): void {
+export function registerCallRoutes(
+  ctx: Context,
+  enabled: () => boolean,
+  subscribe: (update: () => void) => () => void,
+  whale: URL,
+  live2d: URL = new URL('../../assets/live2d/kujira.livliv', import.meta.url),
+): void {
   ctx.effect(() => {
     let remove: (() => void) | undefined
     const update = () => {
       if (!enabled()) { remove?.(); remove = undefined; return }
       if (remove) return
-      const asset = { path: CALL_WHALE_ROUTE, fileUrl: whale, contentType: 'image/webp', description: 'WhaleTalk call expressions' }
-      const offAsset = ctx.webServer.register({ kind: 'exact', path: asset.path, handler: createStaticAssetHandler(asset) })
+      const whaleAsset = { path: CALL_WHALE_ROUTE, fileUrl: whale, contentType: 'image/webp', description: 'WhaleTalk call expressions' }
+      const live2dAsset = { path: CALL_LIVE2D_MODEL_ROUTE, fileUrl: live2d, contentType: 'application/octet-stream', description: 'Kujira Live2D call model' }
+      const offWhale = ctx.webServer.register({ kind: 'exact', path: whaleAsset.path, handler: createStaticAssetHandler(whaleAsset) })
+      let offLive2d: (() => void) | undefined
       try {
+        offLive2d = ctx.webServer.register({ kind: 'exact', path: live2dAsset.path, handler: createStaticAssetHandler(live2dAsset) })
         const offRecognition = registerCallRecognition(ctx)
-        remove = () => { offRecognition(); offAsset() }
-      } catch (error) { offAsset(); throw error }
+        remove = () => { offRecognition(); offLive2d?.(); offWhale() }
+      } catch (error) { offLive2d?.(); offWhale(); throw error }
     }
     update()
     const unsubscribe = subscribe(update)

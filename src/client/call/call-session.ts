@@ -8,7 +8,7 @@ import type { ReadingCaptions } from '../playback/reading-captions.js'
 import type { PlaybackController } from '../playback/playback-controller.js'
 import { DEFAULT_CALL_SETTINGS, type CallSettings } from '../../types/voice-call.js'
 import type { ObservedTurns } from '../conversation/observed-turns.js'
-import { CallTurns, matchesPlayback } from './call-turns.js'
+import { CallTurns, joinCallText, matchesPlayback } from './call-turns.js'
 import { captureMicrophone, type Microphone } from './microphone.js'
 import { VoiceGate } from './voice-gate.js'
 
@@ -18,6 +18,7 @@ export interface CallServices {
   audioFocus: AudioFocus
   automaticReading: AutomaticReading
   stopAllPlayback: () => void
+  onSteer?: (sessionId: string) => void
 }
 export interface CallOptions extends CallServices {
   sessionId: string
@@ -26,7 +27,7 @@ export interface CallOptions extends CallServices {
 }
 export type CallError = 'unavailable' | 'micError' | 'asrError' | 'sendError' | 'busy' | 'focus'
 export interface CallView {
-  phase: 'connecting' | 'idle' | 'listening' | 'recognizing' | 'waiting' | 'sending'
+  phase: 'connecting' | 'idle' | 'listening' | 'recognizing' | 'waiting' | 'queued' | 'sending'
   holding: boolean
   switching: boolean
   deviceId: string
@@ -36,7 +37,7 @@ export interface CallView {
   transcript: string
   since: number
 }
-interface Phrase { body: ArrayBuffer; continued: boolean; echo: string }
+interface Phrase { body: ArrayBuffer; continued: boolean; echo: string; rms: number }
 export const INITIAL: CallView = { holding: false, switching: false, deviceId: '', note: null, phase: 'connecting', muted: false, transcript: '', since: 0 }
 
 export class CallSession {
@@ -44,6 +45,7 @@ export class CallSession {
   private readonly gate = new VoiceGate()
   private readonly turns = new CallTurns()
   private readonly waiting: Phrase[] = []
+  private queued = ''
   private settings = DEFAULT_CALL_SETTINGS
   private defer?: ReturnType<typeof setTimeout>
   private readonly graceMs = 2500
@@ -81,7 +83,8 @@ export class CallSession {
     window.addEventListener('pagehide', () => this.fail('focus'), { signal })
     const offFocus = audioFocus.subscribe(check)
     const offView = sessions.retainInfo(this.id).subscribe(check)
-    signal.addEventListener('abort', () => { offFocus(); offView() }, { once: true })
+    const offSession = this.binding?.session.subscribe?.(() => this.onSessionChange())
+    signal.addEventListener('abort', () => { offFocus(); offView(); offSession?.() }, { once: true })
     try {
       const response = await fetch(hostRoute(CALL_ASR_ROUTE), { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]), cache: 'no-store' })
       if (!response.ok || (await response.json()).ready !== true) return this.fail('unavailable')
@@ -98,6 +101,22 @@ export class CallSession {
   configure(settings: CallSettings) {
     this.settings = settings
     this.gate.configure(settings)
+    if (!settings.voiceCallWaitForReply && this.queued) this.flushQueued()
+  }
+  syncRunning(running: boolean) {
+    if (!running) this.onSessionChange()
+  }
+  private combinedTranscript() {
+    return joinCallText(this.queued, this.turns.draft)
+  }
+  private onSessionChange() {
+    if (!this.queued || this.binding?.session.getSnapshot().running) return
+    this.flushQueued()
+  }
+  private flushQueued() {
+    if (!this.queued || this.life.signal.aborted || this.view.muted || !this.view.since) return
+    if (this.gate.speaking || this.pending || this.turns.holding || this.waiting.length || this.view.phase === 'waiting') return
+    void this.process()
   }
   async selectMicrophone(deviceId: string) {
     if (!this.mic || this.view.switching || this.gate.speaking || !this.current()) return
@@ -110,10 +129,11 @@ export class CallSession {
       if (!this.life.signal.aborted) this.update({ switching: false, note: 'deviceFailed' })
     }
   }
-  private interrupt(listening: boolean) {
+  private interrupt(listening: boolean, blockTurn = true) {
     const { automaticReading, observedTurns, stopAllPlayback } = this.options
     const current = observedTurns.getSnapshot()
-    automaticReading.holdForInput(this.id, listening, current.sessionId === this.id ? current.turn : null)
+    const turn = blockTurn && current.sessionId === this.id ? current.turn : null
+    automaticReading.holdForInput(this.id, listening, turn)
     stopAllPlayback()
   }
   stopSpeech() {
@@ -147,12 +167,16 @@ export class CallSession {
     if (event === 'start') {
       clearTimeout(this.defer)
       this.echo = this.tailFrames ? this.lastPlayback : ''
-      this.interrupt(true)
-      this.update({ phase: 'listening', transcript: this.turns.draft, note: null })
+      const waitMode = this.settings.voiceCallWaitForReply && !!this.binding?.session.getSnapshot().running
+      this.interrupt(true, !waitMode && (playing || state.status === 'loading'))
+      this.update({ phase: 'listening', transcript: this.combinedTranscript(), note: null })
+    } else if (event === 'cancel') {
+      this.echo = ''
+      this.settle()
     } else if (event) {
       if (this.waiting.length >= 2) return this.fail('busy')
       const continued = !(event instanceof ArrayBuffer)
-      const phrase = { body: continued ? event.chunk : event, continued, echo: this.echo }
+      const phrase = { body: continued ? event.chunk : event, continued, echo: this.echo, rms: this.gate.lastRms }
       this.echo = ''
       if (!continued) this.update({ phase: 'recognizing' })
       if (this.pending) this.waiting.push(phrase)
@@ -161,21 +185,26 @@ export class CallSession {
   }
   private settle() {
     if (this.gate.speaking || this.pending) return
+    if (this.queued && !this.turns.holding && !this.waiting.length && (!this.settings.voiceCallWaitForReply || !this.binding?.session.getSnapshot().running)) {
+      void this.process()
+      return
+    }
     this.options.automaticReading.holdForInput(this.id, this.turns.holding)
-    this.update({ phase: 'idle', holding: this.turns.holding })
+    const phase = this.queued && !this.turns.holding ? 'queued' : 'idle'
+    this.update({ phase, holding: this.turns.holding, transcript: this.combinedTranscript() })
   }
   hold() {
     if (!this.current() || this.view.muted || this.view.phase === 'sending') return
     clearTimeout(this.defer)
     this.turns.holding = true
     this.interrupt(true)
-    this.update({ holding: true, transcript: this.turns.draft, note: null })
+    this.update({ holding: true, transcript: this.combinedTranscript(), note: null })
     this.settle()
   }
-  send() {
+  send(force = false) {
     if (this.pending || this.gate.speaking || !this.current()) return
     clearTimeout(this.defer)
-    void this.process()
+    void this.process(undefined, force)
   }
   discard() {
     if (this.view.phase === 'sending') return
@@ -183,7 +212,7 @@ export class CallSession {
     this.update({ holding: false, phase: 'idle', transcript: '', note: 'discarded' })
   }
   // Recognition is serialized. Keep accepting microphone frames while the host processes a phrase.
-  private async process(phrase?: Phrase) {
+  private async process(phrase?: Phrase, forceSend = false) {
     if (!this.current()) return this.fail('focus')
     const request = new AbortController()
     this.pending = request
@@ -203,13 +232,19 @@ export class CallSession {
           this.update({ note: 'echo' })
           return
         }
-        const decision = this.turns.accept(text.trim(), phrase.continued, this.settings.voiceCallSmartPause)
+        const trimmed = text.trim()
+        if (!trimmed) {
+          if (!phrase.echo) this.gate.adaptNoise(phrase.rms)
+          if (phrase.continued || this.turns.holding || !this.turns.draft) return
+        }
+        const decision = trimmed ? this.turns.accept(trimmed, phrase.continued, this.settings.voiceCallSmartPause) : 'send'
         if (decision === 'discard') {
           this.turns.reset()
+          this.queued = ''
           this.update({ holding: false, transcript: '', note: 'discarded' })
           return
         }
-        this.update({ transcript: this.turns.draft, holding: this.turns.holding })
+        this.update({ transcript: this.combinedTranscript(), holding: this.turns.holding })
         if (decision === 'hold' || decision === 'more') return
         if (decision === 'wait') {
           if (!this.gate.speaking && !this.waiting.length) {
@@ -220,18 +255,33 @@ export class CallSession {
           return
         }
       }
-      const text = this.turns.take()
+      const text = joinCallText(this.queued, this.turns.take())
       this.update({ holding: false })
       if (!text) return
       if (!this.current() || !this.binding) return this.fail('focus')
+      const session = this.binding.session
+      const running = session.getSnapshot().running
+      if (this.settings.voiceCallWaitForReply && running && !forceSend) {
+        this.queued = text
+        this.options.automaticReading.holdForInput(this.id, false)
+        if (!this.gate.speaking && !this.waiting.length) {
+          this.update({ phase: 'queued', transcript: this.queued, note: null })
+        }
+        return
+      }
+      this.queued = ''
       failure = 'sendError'
       if (!this.gate.speaking && !this.waiting.length) {
         this.options.automaticReading.holdForInput(this.id, false)
         this.update({ phase: 'sending', transcript: text })
       }
-      const session = this.binding.session
-      const result = await session.prompt([{ type: 'text', text }], session.getSnapshot().running ? 'steer' : 'queue', signal)
+      const mode = running ? 'steer' : 'queue'
+      const result = await session.prompt([{ type: 'text', text }], mode, signal)
       if (!result.ok) throw new Error()
+      if (mode === 'steer') {
+        this.options.automaticReading.allowSteer(this.id)
+        this.options.onSteer?.(this.id)
+      }
     } catch {
       if (!request.signal.aborted) this.fail(failure)
     } finally {
@@ -251,6 +301,7 @@ export class CallSession {
   private resetInput() {
     clearTimeout(this.defer)
     this.turns.reset()
+    this.queued = ''
     this.waiting.length = 0
     this.pending?.abort()
     this.pending = undefined

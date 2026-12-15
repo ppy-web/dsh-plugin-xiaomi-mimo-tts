@@ -2,6 +2,11 @@ import { CALL_PAUSE_MS, type CallSettings } from '../../types/voice-call.js'
 import { CALL_MAX_SECONDS } from '../../constants.js'
 
 // 20 ms mono frames. Keep pre-roll so confirming voice onset doesn't cut off consonants.
+const MAX_NOISE_FLOOR = .06
+const STEADY_NOISE_FRAMES = 150
+const STEADY_NOISE_CEILING = .035
+const STEADY_NOISE_RATIO = 1.25
+
 export class VoiceGate {
   constructor(private silenceMs: number = CALL_PAUSE_MS.normal) {}
   private gain = 1
@@ -15,15 +20,30 @@ export class VoiceGate {
   private voiced = 0
   private quiet = 0
   private active = false
+  private activeCount = 0
+  private activeSum = 0
+  private activeMin = Infinity
+  private activeMax = 0
+  private quietSum = 0
   level = 0
+  lastRms = 0
 
   reset(): void {
     this.frames = []
     this.voiced = this.quiet = this.level = 0
+    this.activeCount = this.activeSum = this.activeMax = this.quietSum = 0
+    this.activeMin = Infinity
     this.active = false
   }
 
-  push(frame: Int16Array, playing: boolean): 'start' | { chunk: ArrayBuffer } | ArrayBuffer | undefined {
+  // Raise the ambient noise floor when the recognizer confirms a captured segment had no speech.
+  adaptNoise(rms: number): void {
+    if (!Number.isFinite(rms) || rms <= 0) return
+    const target = Math.min(MAX_NOISE_FLOOR, Math.max(this.noise, rms * 1.05))
+    this.noise = Math.min(MAX_NOISE_FLOOR, .5 * this.noise + .5 * target)
+  }
+
+  push(frame: Int16Array, playing: boolean): 'start' | 'cancel' | { chunk: ArrayBuffer } | ArrayBuffer | undefined {
     let sum = 0
     for (const sample of frame) sum += sample * sample
     const rms = Math.sqrt(sum / frame.length) / 32768
@@ -36,24 +56,54 @@ export class VoiceGate {
       if (rms >= threshold) this.voiced++
       else {
         this.voiced = Math.max(0, this.voiced - 2)
-        if (!playing) this.noise = Math.min(.025, .96 * this.noise + .04 * rms)
+        if (!playing) this.noise = Math.min(MAX_NOISE_FLOOR, .96 * this.noise + .04 * rms)
       }
       if (this.voiced < (playing ? 9 : 6)) return
       this.active = true
+      this.activeCount = 1
+      this.activeSum = this.activeMin = this.activeMax = rms
+      this.quietSum = 0
       return 'start'
     }
-    this.quiet = rms < threshold ? this.quiet + 1 : 0
+    this.activeCount++
+    this.activeSum += rms
+    if (rms < this.activeMin) this.activeMin = rms
+    if (rms > this.activeMax) this.activeMax = rms
+    if (rms < threshold) {
+      this.quiet++
+      this.quietSum += rms
+    } else {
+      this.quiet = 0
+      this.quietSum = 0
+    }
     if (this.quiet * 20 >= this.silenceMs) {
+      const avg = this.activeSum / Math.max(1, this.activeCount)
+      const tailNoise = this.quietSum / Math.max(1, this.quiet)
+      if (!playing) this.noise = Math.min(MAX_NOISE_FLOOR, .85 * this.noise + .15 * tailNoise)
+      this.lastRms = avg
       const pcm = new Int16Array((this.frames.length - this.quiet + 9) * frame.length)
       for (let i = 0; i < this.frames.length - this.quiet + 9; i++) pcm.set(this.frames[i]!, i * frame.length)
       this.reset()
       return pcm.buffer
     }
+    // Break out of steady low-level ambient noise (fans, AC, AGC hiss) that never drops below the initial floor.
+    if (!playing && this.activeCount >= STEADY_NOISE_FRAMES && this.activeMax < STEADY_NOISE_CEILING
+      && this.activeMax / Math.max(this.activeMin, 1e-6) < STEADY_NOISE_RATIO) {
+      const steady = this.activeSum / this.activeCount
+      this.noise = Math.min(MAX_NOISE_FLOOR, Math.max(this.noise, steady * 1.1))
+      this.reset()
+      return 'cancel'
+    }
     // Keep the final second in the gate so a pause across the split still closes the same turn.
     if (this.frames.length >= (CALL_MAX_SECONDS - 1) * 50) {
+      this.lastRms = this.activeSum / Math.max(1, this.activeCount)
       const count = this.frames.length - 65
       const pcm = new Int16Array(count * frame.length)
       this.frames.splice(0, count).forEach((item, i) => pcm.set(item, i * frame.length))
+      this.activeCount = 0
+      this.activeSum = 0
+      this.activeMax = 0
+      this.activeMin = Infinity
       return { chunk: pcm.buffer }
     }
   }

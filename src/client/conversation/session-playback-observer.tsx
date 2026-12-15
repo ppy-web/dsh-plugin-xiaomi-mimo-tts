@@ -71,7 +71,10 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     if (!runningSnapshot && turn?.end && turn.end.data.reason.kind !== 'completed') {
       automaticReading.stopAutomatic(() => speech.cancel()); active.current = null; runArmed.current = false; return
     }
-    if (inCall && !automaticReading.allowsReply(sessionId, partial?.turn ?? turn?.turn ?? observedTurn.turn)) {
+    if (inCall && partial !== null) automaticReading.observeStep(sessionId, partial.turn, partial.step)
+    const replyTurn = partial?.turn ?? turn?.turn ?? observedTurn.turn
+    const replyStep = partial?.step ?? (active.current?.turn === replyTurn ? active.current.step : null)
+    if (inCall && !automaticReading.allowsReply(sessionId, replyTurn, replyStep)) {
       active.current = null
       return
     }

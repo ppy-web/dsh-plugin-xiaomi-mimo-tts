@@ -34,21 +34,23 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const isMainSession = useIsMainSessionView(useSessionRetainInfo); const { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled } = useSettingsSlice(settings, selectCaptionSettings)
   const subscribe = useCallback((listener: () => void) => showReadingCaptions ? captions.subscribe(listener) : () => {}, [captions, showReadingCaptions])
   const view = useSyncExternalStore(subscribe, captions.getSnapshot, captions.getSnapshot); const running = useSession(snapshot => snapshot.running)
-  const [launch, setLaunch] = useState<{ sessionId: string } | null>(null)
+  const [launch, setLaunch] = useState<{ sessionId: string; seat: HTMLElement | null } | null>(null)
   const available = useSession(snapshot => snapshot.openState === 'open' && !snapshot.removed && !snapshot.subagent)
   const blank = useSession(snapshot => snapshot.blank)
   const canCancel = useAccess('session/cancel')
   const canCall = useAccess('session/prompt') && isMainSession && available && enabled
-  const open = useCallback(() => {
+  const anchor = useRef<HTMLDivElement>(null)
+  const open = useCallback((seat?: HTMLElement | null) => {
     if (!callsEnabled(settings.getSnapshot())) return
-    setLaunch({ sessionId })
+    const fallback = anchor.current?.closest('[data-composer-seat]')
+    setLaunch({ sessionId, seat: seat ?? (fallback instanceof HTMLElement ? fallback : null) })
   }, [sessionId, settings])
   useEffect(() => {
     if (canCall) return entry.register(sessionId, open)
   }, [entry, canCall, sessionId, open])
   useEffect(() => { if (!canCall || launch?.sessionId !== sessionId) setLaunch(null) }, [canCall, sessionId, launch])
   const calling = canCall && launch?.sessionId === sessionId
-  const anchor = useRef<HTMLDivElement>(null); const readRecordingLevel = useCallback(() => readComposerRecordingLevel(anchor.current?.closest('[data-composer-seat]') ?? null), [])
+  const readRecordingLevel = useCallback(() => readComposerRecordingLevel(anchor.current?.closest('[data-composer-seat]') ?? null), [])
   const [phase, setPhase] = useState('idle')
   useEffect(() => {
     const seat = anchor.current?.closest('[data-composer-seat]')
@@ -61,7 +63,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   }, [showAudioResponse, sessionId, calling, blank])
   const playbackView = useSyncExternalStore(playback.subscribe, playback.getSnapshot, playback.getSnapshot)
   const status = phase === 'transcribing' ? 'thinking' : phase === 'requesting' || phase === 'recording' ? 'listening' : playbackView.sessionId === sessionId && playbackView.status === 'playing' ? 'speaking' : playbackView.sessionId === sessionId && playbackView.status === 'loading' ? 'connecting' : playbackView.sessionId === sessionId && playbackView.status === 'error' ? 'error' : running ? 'thinking' : 'idle'
-  const control = canCall ? { label: t('call.start'), onClick: open } : undefined
+  const control = canCall ? { label: t('call.start'), onClick: () => open() } : undefined
   const showText = showReadingCaptions && view.sessionId === sessionId && !view.paused && !!view.text
   const [retained, setRetained] = useState<{ sessionId: string; text: string; previousText: string } | null>(null)
   useEffect(() => {
@@ -72,7 +74,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const activeInSession = phase !== 'idle' || (playbackView.sessionId === sessionId && playbackView.status !== 'idle')
   const showVisual = showAudioResponse && (isMainSession || activeInSession)
   if (calling) return <CallWindow {...services} key={sessionId} sessionId={sessionId} running={running}
-    launch={launch} scope={settings} canCancel={canCancel} variant={audioResponseStyle} captions={captions} playback={playback} t={t} onBack={() => setLaunch(null)} />
+    launch={launch} anchor={launch.seat} scope={settings} canCancel={canCancel} variant={audioResponseStyle} captions={captions} playback={playback} t={t} onBack={() => setLaunch(null)} />
   if (blank || (!showVisual && visibleText === null)) return null
   return <div ref={anchor} className="xmimo-reading-caption-integrated">
     {showVisual && <CaptionVisual variant={audioResponseStyle} captions={captions} state={status} control={control} hoverable

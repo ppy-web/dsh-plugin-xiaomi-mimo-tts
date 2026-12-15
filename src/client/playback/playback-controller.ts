@@ -74,6 +74,14 @@ export class PlaybackController {
     if (this.view.source !== 'complete') this.publish({ sessionId, messageId, source, status, error: status === 'error' ? (error ?? 'play-failed') : null })
   }
   resetAutomaticPlayback(): void { this.autoPlayArmedAt = Date.now(); this.rememberFinishedTurn(this.seenTurn); this.clearTurnTracking(); this.runFloor = this.runTurn = null }
+  rearmCallSteer(sessionId: string): void {
+    if (this.activeSessionId !== sessionId) return
+    this.autoPlayArmedAt = Date.now()
+    if (this.seenTurn !== null && this.finishedTurn !== null && this.finishedTurn >= this.seenTurn) {
+      this.finishedTurn = this.seenTurn - 1
+      if (this.runFloor !== null && this.runFloor >= this.seenTurn) this.runFloor = this.finishedTurn
+    }
+  }
   private rememberFinishedTurn(turn: number | null): void { if (turn !== null && (this.finishedTurn === null || turn > this.finishedTurn)) this.finishedTurn = turn }
   pauseSegmented(sessionId: string, messageId: string): void {
     if (this.activeSessionId !== sessionId || this.view.source !== 'segmented' || this.view.messageId !== messageId) return; this.generation += 1; this.stopCurrent()

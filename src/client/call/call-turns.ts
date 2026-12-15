@@ -8,7 +8,9 @@ export function matchesPlayback(transcript: string, caption: string) {
   return text.length >= 6 && normalized(caption).includes(text)
 }
 
-function append(before: string, after: string) {
+export function joinCallText(before: string, after: string) {
+  if (!before) return after
+  if (!after) return before
   return before + (/[a-z0-9]$/i.test(before) && /^[a-z0-9]/i.test(after) ? ' ' : '') + after
 }
 
@@ -35,7 +37,7 @@ export class CallTurns {
       if (/^(取消这段|丢弃这段|discardthat)$/u.test(words)) return 'discard'
     }
     if (!this.holding && !continued && smartPause && /^(那个|嗯+|呃+|那个让我想想|让我想想|等我想想|letmethink|um+|uh+)$/u.test(words)) return 'wait'
-    this.draft = append(this.draft, text.trim())
+    this.draft = joinCallText(this.draft, text.trim())
     if (continued) return 'more'
     if (this.holding) return 'hold'
     if (smartPause && (/(?:因为|然后|还有|但是|比如|接下来是|我的意思是|让我想想|我想一下|就是说)$/u.test(words)

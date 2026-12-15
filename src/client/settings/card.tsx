@@ -129,7 +129,8 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
     else leave(target)
   }
   return <>
-    <SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined} />
+    <SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined}
+      onOpenHostAsrSettings={props.componentSettings ? () => requestLeave('host-asr') : undefined} />
     {component && props.componentSettings ? <Modal
       open
       title={t(component === 'qqbot' ? 'settings.qqbotComponent' : 'settings.passportComponent')}
@@ -154,7 +155,7 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
       </>} /> : null}
   </>
 }
-const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onDirtyChange, discardRef, onWriteWithDsh, maintenance, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
+const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onOpenHostAsrSettings, onDirtyChange, discardRef, onWriteWithDsh, maintenance, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onOpenHostAsrSettings?: (() => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
   const t = useSettingsTranslation(translate, localeRevision); useClientStyle('workbench', WORKBENCH_CLIENT_STYLES); useEngineState(); const registeredExternal = registeredExternalEngine()
   const externalDraft = useExternalSelection(registeredExternal); const snapshot = useSettingsSlice(scope, selectCardSettings)
   const changing = useSyncExternalStore(pluginChanges.subscribe, pluginChanges.getSnapshot, pluginChanges.getSnapshot); const writable = snapshot.writable && !changing
@@ -309,6 +310,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     openHistory() { previewPlayer.stop(); setHistoryOpen(true) },
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') },
     openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
+    openHostAsrSettings() { previewPlayer.stop(); onOpenHostAsrSettings?.() },
     togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
@@ -474,7 +476,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onSourcesChange={actions.changeAnnouncementSources} onSourcesReset={actions.resetAnnouncementSources}
             onQqbotChange={actions.changeQqbotEnabled} onAcceptExternalProvidersChange={actions.changeAcceptExternalProviders}
             onMossEnabledChange={actions.changeMossEnabled} onProviderEnabledChange={actions.changeProviderEnabled}
-            openApi={openApiSettings} maintenance={maintenanceControls} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined}
+            openApi={openApiSettings} maintenance={maintenanceControls} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined} onOpenHostAsrSettings={onOpenHostAsrSettings ? actions.openHostAsrSettings : undefined}
           />
           {!minimalMode || search?.visible.has('studio') ? <SettingsStudio
             t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}

@@ -46,10 +46,14 @@
   --dsw-focus-ring-color: var(--preview-focus-ring);
   --dsw-alias-interactive-bg-hover: #f0f3f8;
   --dsw-alias-brand-primary: #4f6ef7;
+  --dsw-alias-state-success-primary: #16a34a;
+  --dsw-alias-state-warn-primary: #d97706;
   --dsw-alias-state-error-primary: #c23f4a;
   --dsw-alias-state-warn-label: #dd8629;
   --dsw-alias-toast-bg: #353638;
   --dsw-alias-toast-label: #fff;
+  --dsw-alias-tooltip-bg: #262930;
+  --dsw-alias-tooltip-label: #f6f7f9;
   --dsw-shadow-lv3: var(--dsw-elevation-prominent);
   --preview-focus-ring: #3f5ed8;
   --preview-scrollbar-thumb: rgba(79, 110, 247, .32);
@@ -83,8 +87,12 @@
   --dsw-alias-button-primary-hover: #a3b3ff;
   --dsw-alias-interactive-bg-hover: #30353d;
   --dsw-alias-brand-primary: #8ea2ff;
+  --dsw-alias-state-success-primary: #4ade80;
+  --dsw-alias-state-warn-primary: #fbbf24;
   --dsw-alias-state-error-primary: #ff8585;
   --dsw-alias-toast-bg: #43454a;
+  --dsw-alias-tooltip-bg: #15171c;
+  --dsw-alias-tooltip-label: #f1f3f6;
   --preview-focus-ring: #b6c2ff;
   --preview-scrollbar-thumb: rgba(142, 162, 255, .45);
   --preview-scrollbar-thumb-hover: rgba(142, 162, 255, .72);

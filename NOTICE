@@ -39,3 +39,12 @@ Licensed under MIT; see assets/licenses/voiceorbs-MIT.txt.
 
 Whale Girl call expressions (assets/ui/call-whale.webp) adapted from the WhaleTalk Passport
 whale-maid-atlas.png character sheet, based on the project-provided reference.
+
+LivLiv Player (@livliv-dev/player): https://github.com/livliv-dev/player
+Licensed under the Apache License 2.0.
+
+Kujira Live2D call model (assets/live2d/kujira.livliv):
+Based on community character 鲸鱼娘 — original character 溟月 by 上善无形,
+maid design by ZipZipPipe, layered and rigged model adapted with AI by LivLiv.
+Licensed under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+See https://github.com/livliv-dev/player/blob/main/characters/CREDITS.md.

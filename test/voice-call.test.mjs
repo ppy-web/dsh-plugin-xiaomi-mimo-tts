@@ -5,9 +5,11 @@ import { serveRoutes, jsonHeaders } from './support/host-fixtures.mjs'
 
 const { VoiceGate } = await import('../src/client/call/voice-gate.ts')
 const { CallSession } = await import('../src/client/call/call-session.ts')
+const { faceTransitionDuration, pickWhaleFace } = await import('../src/client/call/whale-face.ts')
 const { AutomaticReading } = await import('../src/client/conversation/automatic-reading.ts')
+const { PlaybackController } = await import('../src/client/playback/playback-controller.ts')
 const { registerCallRoutes } = await import('../src/host/call-recognition.ts')
-const { CALL_ASR_ROUTE, CALL_WHALE_ROUTE } = await import('../src/constants.ts')
+const { CALL_ASR_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_WHALE_ROUTE } = await import('../src/constants.ts')
 const { CallTurns, matchesPlayback } = await import('../src/client/call/call-turns.ts')
 const { CALL_PAUSE_MS, DEFAULT_CALL_SETTINGS } = await import('../src/types/voice-call.ts')
 const whale = new URL('../assets/ui/call-whale.webp', import.meta.url)
@@ -37,7 +39,7 @@ test('saving a director draft preserves newer in-call preferences and inherits t
   }
 })
 
-test('the saved host toggle controls both routes without remounting on preference updates', () => {
+test('the saved host toggle controls call routes without remounting on preference updates', () => {
   const routes = new Map()
   let enabled = false
   let update, dispose
@@ -52,7 +54,7 @@ test('the saved host toggle controls both routes without remounting on preferenc
   assert.equal(routes.size, 0)
   enabled = true
   update()
-  assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE]))
+  assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE, CALL_LIVE2D_MODEL_ROUTE]))
   const asr = routes.get(CALL_ASR_ROUTE)
   update()
   assert.equal(routes.get(CALL_ASR_ROUTE), asr)
@@ -61,7 +63,7 @@ test('the saved host toggle controls both routes without remounting on preferenc
   assert.equal(routes.size, 0)
   enabled = true
   update()
-  assert.equal(routes.size, 2)
+  assert.equal(routes.size, 3)
   dispose()
   assert.equal(routes.size, 0)
   assert.equal(update, null)
@@ -141,7 +143,13 @@ test('call route enforces origin, readiness and PCM bounds before handing a WAV 
     resolve: input => input,
     async transcribe({ audio }) { recordings.push(audio); return { text: '  听到了  ' } },
   }
-  const url = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => true, () => () => {}, whale)) + CALL_ASR_ROUTE
+  const baseUrl = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => true, () => () => {}, whale))
+  const url = baseUrl + CALL_ASR_ROUTE
+  const modelRes = await fetch(baseUrl + CALL_LIVE2D_MODEL_ROUTE)
+  assert.equal(modelRes.status, 200)
+  const modelBytes = new Uint8Array(await modelRes.arrayBuffer())
+  assert.equal(modelBytes[0], 0x50)
+  assert.equal(modelBytes[1], 0x4b)
   const post = (body, headers) => fetch(url, { method: 'POST', body, headers: { ...jsonHeaders, 'content-type': 'application/octet-stream', ...headers } })
   assert.equal((await fetch(url)).status, 503)
   ready = true
@@ -163,11 +171,14 @@ function mockCall(t) {
   const prompts = []
   const views = []
   let interrupted = 0
+  let steered = 0
   let cancelled = 0
   let caption = { sessionId: null }
   let focused = true
   let running = false
   let onSwitch
+  const sessionListeners = new Set()
+  const notifySession = () => { for (const listener of sessionListeners) listener() }
   const automaticReading = new AutomaticReading()
   const globals = {
     AudioWorkletNode: class { port = port; disconnect() {} },
@@ -193,15 +204,16 @@ function mockCall(t) {
   }
   const binding = { session: {
     getSnapshot: () => ({ openState: 'open', running }),
-    async cancel() { cancelled++; running = false; return { ok: true } },
-    async prompt(content, mode) { prompts.push({ content, mode }); running = true; return { ok: true } },
+    subscribe(listener) { sessionListeners.add(listener); return () => sessionListeners.delete(listener) },
+    async cancel() { cancelled++; running = false; notifySession(); return { ok: true } },
+    async prompt(content, mode) { prompts.push({ content, mode }); running = true; notifySession(); return { ok: true } },
   } }
   const call = new CallSession({
     sessions: { binding: () => binding, retainInfo: () => ({
       subscribe(listener) { onSwitch = listener; return () => {} },
       getSnapshot: () => ({ retainedBy: { mainView: focused ? 1 : 0 } }),
     }) },
-    sessionId: 'a', observedTurns: { getSnapshot: () => ({ sessionId: 'a', turn: running ? 1 : null }) }, automaticReading, stopAllPlayback: () => interrupted++,
+    sessionId: 'a', observedTurns: { getSnapshot: () => ({ sessionId: 'a', turn: running ? 1 : null }) }, automaticReading, stopAllPlayback: () => interrupted++, onSteer: () => steered++,
     captions: { getSnapshot: () => caption },
     playback: { getSnapshot: () => ({ status: running ? 'playing' : 'idle' }) },
     audioFocus: { canPlay: () => true, subscribe: () => () => {}, claim() {} },
@@ -215,7 +227,7 @@ function mockCall(t) {
     requests[index].resolve(Response.json({ text }))
     await tick()
   }
-  return { call, say, speak, cancelled: () => cancelled, setCaption(text) { caption = { sessionId: 'a', text, paused: false } }, track, port, prompts, requests, views, automaticReading, interrupts: () => interrupted, switchAway() { focused = false; onSwitch() } }
+  return { call, say, speak, cancelled: () => cancelled, steered: () => steered, setRunning(value) { running = value; notifySession() }, setCaption(text) { caption = { sessionId: 'a', text, paused: false } }, track, port, prompts, requests, views, automaticReading, interrupts: () => interrupted, switchAway() { focused = false; onSwitch() } }
 }
 
 test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
@@ -357,10 +369,11 @@ test('a long turn is recognized in pieces without sending a partial instruction'
   assert.equal(prompts[0].content[0].text, 'long first part second part')
 })
 
-test('barge-in can be disabled, filters caption echoes and never silently cancels the running task', async t => {
-  const { call, speak, say, prompts, requests, automaticReading, cancelled, setCaption, views } = mockCall(t)
+test('barge-in can be disabled, filters caption echoes, allows same-turn steer replies and never silently cancels the running task', async t => {
+  const { call, speak, say, prompts, requests, automaticReading, cancelled, steered, setCaption, views } = mockCall(t)
   await call.start()
   await speak('开始')
+  automaticReading.observeStep('a', 1, 0)
   call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallBargeIn: false })
   say()
   assert.equal(requests.length, 1)
@@ -371,14 +384,107 @@ test('barge-in can be disabled, filters caption echoes and never silently cancel
   assert.equal(prompts.length, 1)
   await speak('换个例子。')
   assert.equal(prompts.at(-1).mode, 'steer')
-  assert.equal(automaticReading.allowsReply('a', 1), false)
-  assert.equal(automaticReading.allowsReply('a', 2), true)
-  assert.equal(automaticReading.allowsReply('b', 1), true)
+  assert.equal(steered(), 1)
+  assert.equal(automaticReading.allowsReply('a', 1, 0), false)
+  assert.equal(automaticReading.allowsReply('a', 1, 1), true)
+  assert.equal(automaticReading.allowsReply('a', 2, 0), true)
+  assert.equal(automaticReading.allowsReply('b', 1, 0), true)
+  call.stopSpeech()
+  assert.equal(automaticReading.allowsReply('a', 1, 1), false)
   assert.equal(cancelled(), 0)
   await call.cancelTask()
   assert.equal(cancelled(), 1)
   call.close()
-  assert.equal(automaticReading.allowsReply('a', 1), true)
+  assert.equal(automaticReading.allowsReply('a', 1, 0), true)
+})
+
+test('steady ambient noise self-calibrates out of lockup while real speech still triggers', () => {
+  const gate = new VoiceGate()
+  const events = []
+  for (let i = 0; i < 180; i++) {
+    const event = gate.push(frame(600), false)
+    if (event) events.push(event)
+  }
+  assert.deepEqual(events, ['start', 'cancel'])
+  assert.equal(gate.speaking, false)
+  for (let i = 0; i < 40; i++) assert.equal(gate.push(frame(600), false), undefined)
+  let speechStart = false
+  for (let i = 0; i < 10; i++) if (gate.push(frame(4000), false) === 'start') speechStart = true
+  assert.equal(speechStart, true)
+})
+
+test('empty trailing chunk after long speech still submits buffered draft and adapts noise', async t => {
+  const { call, port, requests, prompts } = mockCall(t)
+  await call.start()
+  for (let i = 0; i < 1600; i++) port.onmessage({ data: frame(5000) })
+  requests[0].resolve(Response.json({ text: '长段前半句' }))
+  await tick()
+  for (let i = 0; i < 40; i++) port.onmessage({ data: frame(0) })
+  requests[1].resolve(Response.json({ text: '   ' }))
+  await tick()
+  assert.deepEqual(prompts.map(p => p.content[0].text), ['长段前半句'])
+})
+
+test('rearmCallSteer lets a completed steer reply re-enter automatic playback tracking', () => {
+  const playback = new PlaybackController()
+  playback.activateSession('a')
+  playback.observeSession('a', true, null, false, { chat: 1, observed: 1, duringRun: true, armed: true })
+  playback.resetAutomaticPlayback()
+  playback.rearmCallSteer('a')
+  playback.observeSession('a', true, null, false, { chat: 1, observed: 1, duringRun: true, armed: true })
+  playback.observeSession('a', false, 'msg-2', false, { chat: 1, observed: 1, duringRun: true, armed: true })
+  assert.equal(playback.claimAutomaticPlayback('a', 'msg-2'), true)
+})
+
+test('waitForReply queues transcripts without steering until the running turn finishes', async t => {
+  const { call, speak, prompts, views, setRunning, automaticReading } = mockCall(t)
+  await call.start()
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallWaitForReply: true })
+  setRunning(true)
+  await speak('先记下第一点。')
+  assert.equal(prompts.length, 0)
+  assert.equal(views.at(-1).phase, 'queued')
+  assert.equal(views.at(-1).transcript, '先记下第一点。')
+  assert.equal(automaticReading.allowsReply('a', 1, 0), true)
+  await speak('还有第二点。')
+  assert.equal(prompts.length, 0)
+  assert.equal(views.at(-1).phase, 'queued')
+  assert.equal(views.at(-1).transcript, '先记下第一点。还有第二点。')
+  setRunning(false)
+  await tick()
+  assert.deepEqual(prompts, [{ content: [{ type: 'text', text: '先记下第一点。还有第二点。' }], mode: 'queue' }])
+  await speak('等会儿再发这句。')
+  assert.equal(prompts.length, 1)
+  assert.equal(views.at(-1).phase, 'queued')
+  call.discard()
+  assert.equal(views.at(-1).phase, 'idle')
+  assert.equal(views.at(-1).transcript, '')
+  setRunning(false)
+  await tick()
+  assert.equal(prompts.length, 1)
+  setRunning(true)
+  await speak('马上发这句。')
+  assert.equal(views.at(-1).phase, 'queued')
+  call.send(true)
+  await tick()
+  assert.deepEqual(prompts[1], { content: [{ type: 'text', text: '马上发这句。' }], mode: 'steer' })
+})
+
+test('whale stage face selector keeps steady eyes during speech and paces cover-fade transitions', () => {
+  assert.equal(pickWhaleFace('idle', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false }), 'smile')
+  assert.equal(pickWhaleFace('idle', { mouthDrive: 0, previous: 'smile', blinking: true, joyful: false }), 'blink')
+  assert.equal(pickWhaleFace('listening', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false }), 'listen')
+  assert.equal(pickWhaleFace('thinking', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: false }), 'think')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .45, previous: 'smile', blinking: false, joyful: false }), 'talk')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .34, previous: 'smile', blinking: false, joyful: false }), 'smile')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .34, previous: 'talk', blinking: false, joyful: false }), 'talk')
+  assert.equal(pickWhaleFace('speaking', { mouthDrive: .1, previous: 'talk', blinking: true, joyful: false }), 'blink')
+  assert.equal(pickWhaleFace('disabled', { mouthDrive: .8, previous: 'talk', blinking: false, joyful: false }), 'blink')
+  assert.equal(pickWhaleFace('error', { mouthDrive: .8, previous: 'talk', blinking: false, joyful: true }), 'error')
+  assert.equal(pickWhaleFace('idle', { mouthDrive: 0, previous: 'smile', blinking: false, joyful: true }), 'blink')
+  assert.equal(faceTransitionDuration('smile', 'smile'), 0)
+  assert.ok(faceTransitionDuration('smile', 'blink') < faceTransitionDuration('smile', 'talk'))
+  assert.ok(faceTransitionDuration('smile', 'talk') < faceTransitionDuration('smile', 'think'))
 })
 
 test('control words inside ordinary sentences and short repeats remain ordinary speech', () => {
@@ -419,4 +525,23 @@ test('switching mic is transactional, preserves mute, and stops late media after
   await switching
   assert.equal(replacement.stopped, true)
   assert.equal(late.stopped, true)
+})
+
+test('call window defaults centered above composer and supports switching to right side with viewport clamping', async () => {
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  const { clampCallWindowPosition, resolveCallWindowPosition } = await import('../src/client/call/call-window-position.ts')
+  assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'composer')
+  assert.equal(resolveTtsSettings({ voiceCallPosition: 'right' }).voiceCallPosition, 'right')
+  assert.equal(resolveTtsSettings({ voiceCallPosition: 'invalid' }).voiceCallPosition, 'composer')
+
+  const viewport = { width: 1440, height: 900 }
+  const panel = { width: 296, height: 370 }
+  const composer = { left: 360, top: 760, width: 720, height: 112 }
+
+  assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, composer), { left: 572, top: 378 })
+  assert.deepEqual(resolveCallWindowPosition('composer', { width: 296, height: 500 }, viewport, { left: 360, top: 320, width: 720, height: 112 }), { left: 572, top: 8 })
+  assert.deepEqual(resolveCallWindowPosition('composer', panel, viewport, null), { left: 572, top: 394 })
+  assert.deepEqual(resolveCallWindowPosition('right', panel, viewport, composer), { left: 1120, top: 135 })
+  assert.deepEqual(resolveCallWindowPosition('right', panel, { width: 300, height: 420 }, composer), { left: 8, top: 42 })
+  assert.deepEqual(clampCallWindowPosition({ left: -40, top: 999 }, panel, viewport), { left: 8, top: 522 })
 })

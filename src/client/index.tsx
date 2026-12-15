@@ -104,9 +104,10 @@ export function apply(ctx: Context): void {
   const local = new LocalSpeechController(captions); const speechActivity = new SpeechActivity()
   speechActivity.register(() => isSpeechBusy(playback.getSnapshot().status), () => { playback.resetAutomaticPlayback(); playback.interrupt() })
   speechActivity.register(live.isBusy, () => live.interrupt()); speechActivity.register(local.isBusy, () => local.interrupt()); let questionPlayback: QuestionTitlePlayback | undefined
-  const pcmService = new XiaomiMimoTtsPcmService(ctx, scope, () => { questionPlayback?.stop(); live.interrupt(); local.interrupt(); playback.interrupt() }, history, audioFocus.canPlay)
+  const automaticReading = new AutomaticReading()
+  const pcmService = new XiaomiMimoTtsPcmService(ctx, scope, () => { questionPlayback?.stop(); live.interrupt(); local.interrupt(); playback.interrupt() }, history, () => audioFocus.canPlay() && automaticReading.getCall() === null)
   const automaticAudioFocus = new PluginAudioFocus(audioFocus, pcmService.priorityActivity)
-  questionPlayback = new QuestionTitlePlayback(speechActivity, () => resolveTtsSettings(scope.getSnapshot().value), pcmService.isBusy); const automaticReading = new AutomaticReading()
+  questionPlayback = new QuestionTitlePlayback(speechActivity, () => resolveTtsSettings(scope.getSnapshot().value), pcmService.isBusy)
   ctx.effect(() => pcmService.priorityActivity.subscribe(() => { playback.resetAutomaticPlayback(); if (pcmService.priorityActivity.getSnapshot()) automaticReading.interruptAutomatic() }), 'xiaomi-mimo-tts: important announcement focus')
   const hostChatSettings = ctx.configForms.get<{ foldedReplies?: 'all' | 'final' }>('ui-chat')
   const updateAutomaticReading = () => automaticReading.update(hostChatSettings.getSnapshot().value?.foldedReplies, () => { live.interrupt(); local.interrupt(); playback.interrupt() }, () => playback.resetAutomaticPlayback())
@@ -124,9 +125,14 @@ export function apply(ctx: Context): void {
       const { announcementSources, autoPlay, enabled } = resolvedSettingsSnapshot(snapshot)
       return { enabled: snapshot.status === 'ready' && enabled, sources: autoPlay ? announcementSources : announcementSources.filter(source => source !== 'question-titles') }
     }
-    const update = ({ enabled, sources }: ReturnType<typeof select>) => { collectors.update(sources, enabled && audioFocus.canPlay()); if (!enabled) pcmService.stop() }
+    const update = ({ enabled, sources }: ReturnType<typeof select>) => {
+      const calling = automaticReading.getCall() !== null
+      collectors.update(sources, enabled && audioFocus.canPlay() && !calling)
+      if (!enabled || calling) { pcmService.stop(); questionPlayback?.stop() }
+    }
     const offSettings = observeSettingsSlice(scope, select, update); const offFocus = audioFocus.subscribe(() => update(select(scope.getSnapshot())))
-    return () => { offSettings(); offFocus(); collectors.dispose() }
+    const offCall = automaticReading.subscribe(() => update(select(scope.getSnapshot())))
+    return () => { offSettings(); offFocus(); offCall(); collectors.dispose() }
   }, 'xiaomi-mimo-tts: announcement collectors')
   ctx.effect(() => {
     const off = audioFocus.subscribe(() => {
@@ -187,9 +193,13 @@ export function apply(ctx: Context): void {
   registerSlotContribution(ctx, 'conversation.input.right', () => ctx.slots.register({
     name: 'conversation.input.right', id: 'xiaomi-mimo-tts-voice-call', order: 990, locale: NS, inject: () => ({ entry, t }),
   }, VoiceCallButton))
+  const onCallSteer = (sessionId: string) => {
+    const turn = observedTurns.getSnapshot().sessionId === sessionId ? observedTurns.getSnapshot().turn : null
+    live.allowNextStep(sessionId, turn); local.allowNextStep(sessionId, turn); playback.rearmCallSteer(sessionId)
+  }
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-reading-captions', order: 997, locale: NS, inject: (_sessionId: string) => ({
-      captions, playback, settings: scope, t, entry, observedTurns, sessions: (ctx as unknown as { sessions: ISessions }).sessions, audioFocus, automaticReading, stopAllPlayback,
+      captions, playback, settings: scope, t, entry, observedTurns, sessions: (ctx as unknown as { sessions: ISessions }).sessions, audioFocus, automaticReading, stopAllPlayback, onSteer: onCallSteer,
     }),
   }, ReadingCaptionBar))
   registerSlotContribution(ctx, 'conversation.chat.assistant-actions', () => ctx.slots.register({

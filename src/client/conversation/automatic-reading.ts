@@ -5,17 +5,37 @@ export function automaticReplyMode(foldedReplies: FoldedReplies, readScope: TtsR
 export class AutomaticReading implements SnapshotSource<FoldedReplies> {
   private mode: FoldedReplies = 'all'; private readonly listeners = new Set<() => void>(); private readonly running = new Map<string, boolean>(); private readonly blocked = new Set<string>()
   private call: string | null = null
-  private floor = { listening: false, interrupted: null as number | null }
+  private readonly steps = new Map<string, { turn: number; step: number }>()
+  private floor: { listening: boolean; interrupted: { turn: number; throughStep: number | null } | null } = { listening: false, interrupted: null }
   getCallFloor = () => this.floor
+  observeStep(id: string, turn: number, step: number): void {
+    const previous = this.steps.get(id)
+    if (previous && previous.turn === turn && previous.step >= step) return
+    this.steps.set(id, { turn, step })
+  }
   holdForInput(id: string, listening: boolean, turn: number | null = null) {
     if (this.call !== id) return
-    const interrupted = turn ?? this.floor.interrupted
-    if (this.floor.listening === listening && this.floor.interrupted === interrupted) return
+    const interrupted = turn !== null ? { turn, throughStep: null } : this.floor.interrupted
+    if (this.floor.listening === listening && this.floor.interrupted?.turn === interrupted?.turn && this.floor.interrupted?.throughStep === interrupted?.throughStep) return
     this.floor = { listening, interrupted }
     for (const listener of this.listeners) listener()
   }
-  allowsReply(id: string, turn: number | null | undefined) {
-    return this.call !== id || (!this.floor.listening && (this.floor.interrupted === null || turn !== this.floor.interrupted))
+  allowSteer(id: string): void {
+    if (this.call !== id || this.floor.interrupted === null) return
+    const { turn } = this.floor.interrupted
+    const seen = this.steps.get(id)
+    const throughStep = seen && seen.turn === turn ? seen.step : -1
+    if (this.floor.interrupted.throughStep === throughStep) return
+    this.floor = { listening: this.floor.listening, interrupted: { turn, throughStep } }
+    for (const listener of this.listeners) listener()
+  }
+  allowsReply(id: string, turn: number | null | undefined, step?: number | null) {
+    if (this.call !== id) return true
+    if (this.floor.listening) return false
+    const { interrupted } = this.floor
+    if (interrupted === null || turn !== interrupted.turn) return true
+    if (interrupted.throughStep === null) return false
+    return typeof step === 'number' && step > interrupted.throughStep
   }
   getCall = (): string | null => this.call
   setCall(id: string | null): void {
@@ -37,5 +57,5 @@ export class AutomaticReading implements SnapshotSource<FoldedReplies> {
   interruptAutomatic(): void { for (const [id, running] of this.running) if (running) this.blocked.add(id); this.automatic = false }
   markAutomatic(): void { this.automatic = true }
   markManual(): void { this.automatic = false }
-  release(sessionId: string): void { this.running.delete(sessionId); this.blocked.delete(sessionId) }
+  release(sessionId: string): void { this.running.delete(sessionId); this.blocked.delete(sessionId); this.steps.delete(sessionId) }
 }

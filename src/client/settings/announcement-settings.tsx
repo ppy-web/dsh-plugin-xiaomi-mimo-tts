@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiArrowDownSLine, RiSettings3Line } from '../icons.js'
 import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/settings.js'
 import type { Translate } from '../localization.js'
@@ -14,6 +14,7 @@ export interface AnnouncementSettingsProps {
   children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; qqbotEnabled: boolean; onQqbotChange: (enabled: boolean) => void; toggles: Record<AnnouncementToggleField, AnnouncementToggle>
   onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
+  onOpenHostAsrSettings?: (() => void) | undefined
 }
 const HOST_SOURCE_OPTIONS = [
   { id: 'question-titles', label: 'settings.announcementsQuestions', hint: 'settings.announcementsQuestionsHint', href: null },
@@ -29,15 +30,15 @@ const SOURCE_GROUPS = [
 ] as const
 const HOST_TOGGLE_ROWS = [
   { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
-  { field: 'voiceCallEnabled', label: 'call.title', hint: 'call.hint' },
+  { field: 'voiceCallEnabled', label: 'call.title', hint: 'call.hint', badge: 'call.experimental' },
   { field: 'directorModeEnabled', label: 'settings.directorMode', hint: 'settings.directorModeHint' },
   { field: 'avoidHostReadAloud', label: 'settings.avoidHostReadAloud', hint: 'settings.avoidHostReadAloudHint' },
   { field: 'showInHostSettings', label: 'settings.showInHostSettings', hint: 'settings.showInHostSettingsHint' },
   { field: 'showFeatureGuide', label: 'settings.showFeatureGuide', hint: 'settings.showFeatureGuideHint' },
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
-] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string }[]
+] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, badge?: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
-export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
+export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, onOpenHostAsrSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const showMore = search !== null && (search.groups.has('host') || search.groups.has('sources') || search.groups.has('integrations'))
   const moreSettings = useNestedDisclosure(parentOpen, showMore); const hostOptions = HOST_TOGGLE_ROWS.map(row => ({ ...row, ...toggles[row.field] }))
   return <details {...moreSettings} className="xmimo-tts-more-settings" hidden={search !== null && !showMore}>
@@ -53,7 +54,16 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
           overridden={hostOptions.some(option => option.overridden)} resettable disabled={!writable}
           onReset={() => { for (const option of hostOptions) if (option.overridden) option.onReset() }} />
         {hostOptions.map(option => <div key={option.label} className="xmimo-tts-announcement-source" hidden={hide(option.label)}>
-          <div> <span>{t(option.label)}</span> <small>{t(option.hint)}</small> </div>
+          <div>
+            {'badge' in option ? <div className="xmimo-tts-announcement-heading">
+              <span>{t(option.label)}</span>
+              <Tag tone="warning">{t(option.badge)}</Tag>
+              {option.field === 'voiceCallEnabled' && onOpenHostAsrSettings ? <button type="button" className="xmimo-tts-component-link" title={t('call.openHostAsr')} aria-label={t('call.openHostAsr')} onClick={onOpenHostAsrSettings}>
+                <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('call.openHostAsr')}</span>
+              </button> : null}
+            </div> : <span>{t(option.label)}</span>}
+            <small>{t(option.hint)}</small>
+          </div>
           <Switch checked={option.value} disabled={!writable} label={t(option.label)} onChange={option.onChange} />
         </div>)}
       </section>

@@ -61,6 +61,10 @@ export abstract class SpeechController {
     if (identity === null) return false
     return this.blockedTurn === `${sessionId}:${identity.turn}` || this.manuallyStoppedTurns.has(`${sessionId}:${identity.turn}`) || this.handled.has(`${sessionId}:${identity.turn}:${identity.step}`)
   }
+  allowNextStep(sessionId: string, turn?: number | null): void {
+    if (this.sessionId !== sessionId || this.blockedTurn === null) return
+    if (turn === undefined || turn === null || this.blockedTurn === `${sessionId}:${turn}`) this.blockedTurn = null
+  }
   cancelSession(sessionId: string): void { if (this.sessionId === sessionId) this.cancel() }
   cancel(): void { this.cancelOwned() }
   private cancelOwned(): boolean { this.blockedTurn = null; return this.resetState() }

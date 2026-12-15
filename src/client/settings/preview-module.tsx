@@ -37,11 +37,12 @@ export interface PreviewModuleProps {
   onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi: OpenApiSettingsProps; voiceSummary?: PreviewVoiceSummary | undefined
   maintenance?: MaintenanceControlsProps | undefined
   onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
+  onOpenHostAsrSettings?: (() => void) | undefined
 }
 export function PreviewModule({
   t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
-  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, maintenance, voiceSummary, onOpenComponentSettings,
+  onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, maintenance, voiceSummary, onOpenComponentSettings, onOpenHostAsrSettings,
 }: PreviewModuleProps): ReactElement {
   const { result: search, hide } = useSettingsSearch(); const externalTags = external?.models?.find(model => model.id === (externalSelection?.model ?? external.selection?.model))?.audioTags
   const textRef = useRef<HTMLTextAreaElement>(null); const [downloads] = useState(() => new HistoryDownloads()); const [downloadFailed, setDownloadFailed] = useState(false)
@@ -160,7 +161,7 @@ export function PreviewModule({
         doubaoEnabled={draft.doubaoEnabled} fishEnabled={draft.fishEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />
-      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings}
+      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings} onOpenHostAsrSettings={onOpenHostAsrSettings}
         sources={draft.announcementSources} sourcesOverridden={overrides.includes('announcementSources')}
         onSourcesChange={onSourcesChange} onSourcesReset={onSourcesReset}
         qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange} />

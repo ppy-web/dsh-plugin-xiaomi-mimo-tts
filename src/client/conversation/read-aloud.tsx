@@ -60,13 +60,13 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
     } }
   }
   useEffect(() => {
-    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, message.identity?.turn) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || (!inCall && (settingsSlice.enabled !== true || settingsSlice.autoPlay !== true)) || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
+    if (!isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, message.identity?.turn, message.identity?.step) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || (!inCall && (settingsSlice.enabled !== true || settingsSlice.autoPlay !== true)) || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
     let active = true
     const cancel = window.setTimeout(() => {
       const pending = latestRequest()
       playCompletedReply({ ...pending, canStart: () => active && isMainSession && pending.canStart() && (automaticReading.getCall() === sessionId || resolvedSettingsSnapshot(settings.getSnapshot()).autoPlay)
         && automaticAudioFocus.canPlay() && !live.hasHandled(sessionId, message.identity) && !local.hasHandled(sessionId, message.identity)
-        && automaticReading.allowed(sessionId) && automaticReading.allowsReply(sessionId, message.identity?.turn) && observedTurns.getSnapshot().sessionId === sessionId
+        && automaticReading.allowed(sessionId) && automaticReading.allowsReply(sessionId, message.identity?.turn, message.identity?.step) && observedTurns.getSnapshot().sessionId === sessionId
         && observedTurns.getSnapshot().turn === message.identity?.turn && playback.claimAutomaticPlayback(sessionId, messageId) }, true, () => automaticReading.markAutomatic())
     }, 0)
     return () => { active = false; window.clearTimeout(cancel) }
