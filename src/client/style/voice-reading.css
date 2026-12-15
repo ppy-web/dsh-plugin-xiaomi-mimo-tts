@@ -1,8 +1,7 @@
 .xmimo-voice-reading { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px; padding: 8px 0; color: var(--dsw-alias-label-primary, #1f2328); }
-.xmimo-voice-reading-title { margin: 0 0 -4px; font-size: 18px; line-height: 28px; font-weight: 500; color: var(--dsw-alias-label-primary, #1f2328); }
+.xmimo-voice-reading-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; color: var(--dsw-alias-label-primary); }
 .xmimo-voice-reading::after { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: min(220px, 60%); height: 220px; transform: translate(-50%, -50%); background: var(--xmimo-voice-reading-background) center / contain no-repeat; filter: blur(2px); opacity: 0.2; pointer-events: none; }
 .xmimo-voice-reading-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.xmimo-voice-reading-description { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary, #5f6875); }
 .xmimo-voice-reading-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; }
 .xmimo-voice-reading-qq { position: relative; display: inline-flex; flex: none; }
 .xmimo-voice-reading-action { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--dsw-radius-sm, 8px); background: transparent; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, transform 120ms ease; }
@@ -79,10 +78,12 @@
   .xmimo-voice-reading-provider-face img { width: 26px; height: 26px; }
 }
 .xmimo-voice-reading-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.xmimo-tts-saving-replay-label { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
-.xmimo-tts-saving-replay-label > button { flex: none; width: 20px; height: 20px; padding: 0; color: var(--dsw-alias-label-tertiary); }
+.xmimo-tts-reading-label { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.xmimo-tts-reading-label > button { flex: none; width: 20px; height: 20px; padding: 0; color: var(--dsw-alias-label-tertiary); }
 .xmimo-voice-reading-row-title { font-size: 14px; line-height: 20px; color: var(--dsw-alias-label-primary, #1f2328); }
-.xmimo-voice-reading-row-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary, #5f6875); }
+.xmimo-voice-reading-voice-row { gap: 12px; }
+.xmimo-voice-reading-voice-row > .xmimo-voice-reading-row-title { flex: none; }
+.xmimo-voice-reading-voice-row > .xmimo-voice-reading-selector { flex-shrink: 1; min-width: 0; }
 .xmimo-voice-reading-menu.xmimo-voice-reading-menu { max-height: min(300px, calc(100vh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)))); }
 .xmimo-voice-reading-selector { display: inline-flex; align-items: center; gap: 12px; flex: none; max-width: 260px; height: 36px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2, #d7dbe2) 82%, transparent); border-radius: var(--dsw-radius-md, 12px); background: var(--xmimo-skeuo-key-bg, var(--dsw-alias-bg-module-platform, #eef0f3)); box-shadow: var(--xmimo-skeuo-key-shadow, none); font: inherit; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary, #1f2328); cursor: pointer; transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 120ms ease; }
 .xmimo-voice-reading-selector:hover:not(:disabled) { background: var(--xmimo-skeuo-key-hover-bg, var(--dsw-alias-interactive-bg-hover, #e4e7eb)); box-shadow: var(--xmimo-skeuo-key-hover-shadow, none); }

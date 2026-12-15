@@ -10,6 +10,7 @@ import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { AvatarStyleContext, VoiceAvatar } from './controls/voice-avatar.js'
 import { ReadScopeCards } from './controls/read-scope-cards.js'
+import { ReadingSettingLabel } from './controls/reading-setting-label.js'
 import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { LensSlider } from './controls/lens-slider.js'
 import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
@@ -108,9 +109,8 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
   return <AvatarStyleContext.Provider value={settings.showAvatarStyle ? settings.avatarStyle : 'default'}><div className="xmimo-voice-reading" style={minimalMode ? undefined : {
     '--xmimo-voice-reading-background': `url(${hostRoute(TTS_HISTORY_EMPTY_ASSET_ROUTE)})`,
   } as CSSProperties}>
-    <h2 className="xmimo-voice-reading-title">{t('settings.voiceReadingNav')}</h2>
     <div className="xmimo-voice-reading-header">
-      <p className="xmimo-voice-reading-description">{t('settings.voiceReadingDescription')}</p>
+      <h2 className="xmimo-voice-reading-title">{t('settings.voiceReadingNav')}</h2>
       <VoiceReadingHeaderActions t={t} openPluginSettings={openPluginSettings} />
     </div>
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
@@ -127,10 +127,10 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
           options={(external.models ?? []).map(model => ({ id: model.id, label: model.name }))} disabled={disabled || externalPending !== null || !external.configurable}
           onSelect={model => { void writeExternal(external, externalReadingModel(external, model)) }} />
       </div> : null}
-      <div className="xmimo-voice-reading-row">
-        <div className="xmimo-voice-reading-copy">
-          <div className="xmimo-voice-reading-row-title">{t('settings.voiceReadingVoice')}</div>
-          <div className="xmimo-voice-reading-row-hint">{t(external ? 'settings.externalManaged' : source.hintKey)}</div>
+      <div className="xmimo-voice-reading-row xmimo-voice-reading-voice-row">
+        <div className="xmimo-voice-reading-row-title">
+          <ReadingSettingLabel label={t('settings.voiceReadingVoice')} infoLabel={t('settings.voiceReadingVoiceInfo')}
+            hint={t(external ? 'settings.externalManaged' : source.hintKey)} />
         </div>
         <VoiceReadingSelect
           label={t('settings.voiceReadingVoice')}
