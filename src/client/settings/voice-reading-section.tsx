@@ -10,6 +10,7 @@ import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { AvatarStyleContext, VoiceAvatar } from './controls/voice-avatar.js'
 import { ReadScopeCards } from './controls/read-scope-cards.js'
+import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { LensSlider } from './controls/lens-slider.js'
 import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
 import { VoiceReadingHeaderActions } from './voice-reading-links.js'
@@ -151,10 +152,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
         <Switch checked={settings.autoPlay} disabled={disabled} label={t('settings.voiceReadingAutoPlay')} onChange={(next) => { writes.write(autoPlayWriteOps(next, settings)) }} />
       </div>
       <div className="xmimo-voice-reading-row">
-        <div className="xmimo-voice-reading-copy">
-          <div className="xmimo-voice-reading-row-title">{t('settings.savingReplay')}</div>
-          <div className="xmimo-voice-reading-row-hint">{t(settings.savingReplay ? 'settings.savingReplayHint' : 'settings.savingReplayOffHint')}</div>
-        </div>
+        <div className="xmimo-voice-reading-row-title"><SavingReplayLabel enabled={settings.savingReplay} t={t} /></div>
         <Switch checked={settings.savingReplay} disabled={disabled} label={t('settings.savingReplay')} onChange={(next) => { writes.write(savingReplayWriteOps(next)) }} />
       </div>
       <div className="xmimo-voice-reading-row">

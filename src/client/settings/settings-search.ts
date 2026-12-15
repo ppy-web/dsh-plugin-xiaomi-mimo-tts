@@ -23,7 +23,7 @@ const ENTRIES = {
   voiceRate: { group: 'playback', terms: ['settings.voiceRate', 'settings.voiceRateHint'], aliases: '速度 倍速 speed' },
   avatarStyle: { group: 'portraits', terms: ['settings.avatarStyle', 'settings.avatarStyleHint'], aliases: '头像 avatar' },
   readScope: { group: 'playback', terms: ['settings.readScope'], aliases: '文本过滤 精简' },
-  savingReplay: { group: 'playback', terms: ['settings.savingReplay', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
+  savingReplay: { group: 'playback', terms: ['settings.savingReplay', 'settings.experimental', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
   localSpeechMode: { group: 'local', terms: ['settings.localSpeechMode', 'settings.localSpeechAuto', 'settings.localSpeechFirst', 'settings.localSpeechDisabled'] },
   browserVoice: { group: 'local', terms: ['settings.localVoice', 'settings.localVoiceEngineBrowser'], aliases: 'Edge 浏览器音色' },
   localEngine: { group: 'local', terms: ['settings.localVoiceEngine', 'settings.localVoiceEngineMoss'] },

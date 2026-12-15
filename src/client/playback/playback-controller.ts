@@ -69,7 +69,6 @@ export class PlaybackController {
   private voiceRate = 1
   private selection: TtsSelection | undefined
   private maxTextLength = 12000
-  private lastArchiveHit: { sessionId: string; messageId: string } | null = null
 
   configure(settings: ResolvedTtsSettings): void {
     this.maxTextLength = settings.maxTextLength
@@ -81,24 +80,6 @@ export class PlaybackController {
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   setBeforePlayback(handler: (() => void) | null): void { this.beforePlayback = handler }
   canLookupArchive(): boolean { return this.history !== undefined }
-  wasArchiveHit(sessionId: string, messageId: string): boolean {
-    return this.lastArchiveHit !== null && this.lastArchiveHit.sessionId === sessionId && this.lastArchiveHit.messageId === messageId
-  }
-  clearArchiveHit(sessionId?: string, messageId?: string): void {
-    if (this.lastArchiveHit === null) return
-    if (sessionId !== undefined && this.lastArchiveHit.sessionId !== sessionId) return
-    if (messageId !== undefined && this.lastArchiveHit.messageId !== messageId) return
-    this.lastArchiveHit = null
-  }
-  async removeReplyArchive(sessionId: string, messageId: string): Promise<void> {
-    this.clearArchiveHit(sessionId, messageId)
-    if (!this.history) return
-    try {
-      await this.history.remove(makeReplyArchiveId(sessionId, messageId))
-    } catch {
-      // Proceed with regeneration even if deleting a missing/offline record fails.
-    }
-  }
 
   setVolume(value: number): void {
     this.volume = clampVolume(value)
@@ -272,7 +253,6 @@ export class PlaybackController {
         onError: () => finish(true),
       }
       this.current = current
-      this.lastArchiveHit = { sessionId, messageId }
       this.request = null
       audio.addEventListener('ended', current.onEnded)
       audio.addEventListener('error', current.onError)
@@ -304,7 +284,6 @@ export class PlaybackController {
     const previous = this.segmentedState
     const resume = previous !== null && previous.sessionId === sessionId && previous.messageId === messageId
     if (!resume) this.abandonSegmentedState()
-    this.clearArchiveHit(sessionId, messageId)
     this.stopCurrent()
     if (!resume) this.captions?.clear(this)
     let segments: string[]
@@ -426,7 +405,6 @@ export class PlaybackController {
     if (operation === null) return
     if (text.length === 0) { this.publish({ sessionId, messageId, source: 'complete', status: 'error', error: 'no-text' }); return }
     this.abandonSegmentedState()
-    this.clearArchiveHit(sessionId, messageId)
     this.stopCurrent()
     this.captions?.clear(this)
     const selection = this.selection
@@ -503,7 +481,6 @@ export class PlaybackController {
   private clearTurnTracking(): void { this.liveSessions.clear(); this.completedSessions.clear(); this.completedMessages.clear(); this.attachedMidRun.clear() }
   private clearSessionState(nextSessionId: string | null): void {
     this.stopAndClear(); this.clearTurnTracking(); this.finishedTurn = this.runFloor = this.runTurn = this.seenTurn = null
-    this.lastArchiveHit = null
     this.activeSessionId = nextSessionId
   }
   private stopCurrent(): void {

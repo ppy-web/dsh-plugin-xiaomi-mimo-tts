@@ -79,6 +79,8 @@
   .xmimo-voice-reading-provider-face img { width: 26px; height: 26px; }
 }
 .xmimo-voice-reading-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.xmimo-tts-saving-replay-label { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.xmimo-tts-saving-replay-label > button { flex: none; width: 20px; height: 20px; padding: 0; color: var(--dsw-alias-label-tertiary); }
 .xmimo-voice-reading-row-title { font-size: 14px; line-height: 20px; color: var(--dsw-alias-label-primary, #1f2328); }
 .xmimo-voice-reading-row-hint { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary, #5f6875); }
 .xmimo-voice-reading-menu.xmimo-voice-reading-menu { max-height: min(300px, calc(100vh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)))); }

@@ -29,7 +29,8 @@ const { PcmRecording } = await import('../src/client/history/pcm-recording.ts')
 const { HistoryReplay } = await import('../src/client/history/history-replay.ts')
 const { PlaybackController } = await import('../src/client/playback/playback-controller.ts')
 const { LiveSpeechController } = await import('../src/client/playback/live-speech-controller.ts')
-const { playCompletedReply, handleReadAloudClick, regenerateCompletedReply } = await import('../src/client/playback/read-aloud-playback.ts')
+const { playCompletedReply, handleReadAloudClick } = await import('../src/client/playback/read-aloud-playback.ts')
+const { coreZh, coreEn } = await import('../src/client/core-localization.ts')
 const { searchSettings } = await import('../src/client/settings/settings-search.ts')
 const { savingReplayWriteOps } = await import('../src/client/settings/voice-reading-options.ts')
 const { resolveTtsSettings, makeReplyArchiveId } = await import('../src/shared.ts')
@@ -183,15 +184,9 @@ test('savingReplay defaults to false across host schema, readConfig, resolveTtsS
   assert.equal(resolveTtsSettings({ savingReplay: true }).savingReplay, true)
   assert.deepEqual(savingReplayWriteOps(true), [{ op: 'set', path: ['savingReplay'], value: true }])
 
-  const dict = {
-    'settings.savingReplay': '省流重播',
-    'settings.savingReplayHint': '开启后会复用同一回复的旧音频',
-    'settings.savingReplayOffHint': '关闭时每次重新朗读都会重新合成并消耗额度',
-    'settings.detailedVoiceConfig': '调音台',
-  }
-  const t = key => dict[key] ?? key
-  for (const query of ['省流', '缓存', '重播', 'quota']) {
-    const hit = searchSettings(query, t, {
+  for (const query of ['省流', '缓存', '重播', '实验性', '重新生成', 'Shift', 'quota', 'Experimental']) {
+    const dict = /^[a-z]/i.test(query) ? coreEn : coreZh
+    const hit = searchSettings(query, key => dict[key] ?? key, {
       provider: 'xiaomi', voiceDesign: false, doubaoClone: false, soundEnabled: false,
       mossEnabled: false, mossSelected: false, maintenance: true,
     })
@@ -565,10 +560,12 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
   const playEvents = []
   const audioInstances = installFakeAudio(t, playEvents)
   let ttsCalls = 0
+  let failSynthesis = false
   withBaseUrl(t, baseUrl, async (url) => {
     const pathname = new URL(url).pathname
     if (pathname === TTS_ROUTE) {
       ttsCalls += 1
+      if (failSynthesis) return new Response('Unavailable', { status: 503 })
       return new Response(sampleWav(ttsCalls * 10, 240), { status: 200, headers: { 'content-type': 'audio/wav' } })
     }
     return undefined
@@ -603,6 +600,8 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
     settings: offSettings, apiKeySupported: true, playback, live: stubController, local: stubController,
   }, false)
   await waitFor(() => ttsCalls === 2 && playback.getSnapshot().status === 'playing')
+  // Playback can start before the replacement is written. Time the read of a complete archive.
+  assert.equal((await history.lookupReply('s1', 'm1'))?.entry.status, 'complete')
   assert.equal((await store.list()).total, 1)
   audioInstances.at(-1).emit('ended')
 
@@ -621,7 +620,6 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
   assert.equal(ttsCalls, 2, 'archive hit must not issue a TTS request')
   assert.equal(playback.getSnapshot().source, 'complete')
   assert.equal(playback.getSnapshot().fromArchive, true)
-  assert.equal(playback.wasArchiveHit('s1', 'm1'), true)
   assert.match(audioInstances.at(-1).src, /\/plugins\/xiaomi-mimo-tts\/archive\/audio\?id=s1%3Am1/)
   assert.ok(hitElapsed < 200, `expected archive hit playback < 200ms, got ${hitElapsed.toFixed(1)}ms`)
   assert.equal((await store.list()).total, 1)
@@ -634,14 +632,18 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
   assert.equal(playback.getSnapshot().status, 'paused')
   assert.equal(playback.getSnapshot().fromArchive, true)
 
-  // 4) Regenerate with current settings deletes archive and re-synthesizes fresh
+  // 4) Shift-click on paused archived audio starts fresh instead of resuming or deleting it.
   const regenSettings = resolveTtsSettings({ provider: 'xiaomi', model: 'mimo-v2.5-tts-voicedesign', localSpeechMode: 'disabled', savingReplay: true })
-  regenerateCompletedReply({
-    sessionId: 's1', messageId: 'm1', text: '第一段测试回复。', turn: 1,
+  const regenerate = {
+    sessionId: 's1', messageId: 'm1', text: '重新生成的回复', turn: 1, bypassArchive: true,
     settings: regenSettings, apiKeySupported: true, playback, live: stubController, local: stubController,
-  })
-  await waitFor(async () => ttsCalls === 3 && playback.getSnapshot().status === 'playing' && (await store.list()).total === 1)
+  }
+  const remove = t.mock.method(history, 'remove')
+  handleReadAloudClick(regenerate, playback.getSnapshot())
+  await waitFor(() => ttsCalls === 3 && playback.getSnapshot().status === 'playing')
   assert.equal(playback.getSnapshot().fromArchive, undefined)
+  assert.equal((await history.lookupReply('s1', 'm1')).entry.text, regenerate.text)
+  assert.equal(remove.mock.callCount(), 0)
   assert.equal((await store.list()).total, 1)
   audioInstances.at(-1).emit('ended')
 
@@ -654,8 +656,25 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
     sessionId: 's1', messageId: 'm-partial', text: '残缺回复', turn: 2,
     settings: regenSettings, apiKeySupported: true, playback, live: stubController, local: stubController,
   }, false)
-  await waitFor(async () => ttsCalls === 4 && (await store.getEntry('s1:m-partial'))?.status === 'complete')
+  await waitFor(() => ttsCalls === 4 && playback.getSnapshot().status === 'playing')
+  assert.equal((await history.lookupReply('s1', 'm-partial'))?.entry.status, 'complete')
   assert.equal((await store.list()).total, 2)
+
+  // Shift-click can also bypass the archive from idle, even before replaying that reply.
+  playback.interrupt()
+  const lookup = t.mock.method(history, 'lookupReply')
+  failSynthesis = true
+  handleReadAloudClick(regenerate, playback.getSnapshot())
+  await waitFor(() => playback.getSnapshot().status === 'error')
+  assert.equal(ttsCalls, 5)
+  assert.equal(lookup.mock.callCount(), 0)
+  assert.equal(remove.mock.callCount(), 0)
+  assert.equal((await store.lookupCompleteReply('s1:m1'))?.text, regenerate.text)
+  playback.interrupt()
+  handleReadAloudClick({ ...regenerate, bypassArchive: false }, playback.getSnapshot())
+  await waitFor(() => playback.getSnapshot().status === 'playing')
+  assert.equal(playback.getSnapshot().fromArchive, true)
+  assert.equal(ttsCalls, 5)
 
   playback.dispose()
   await history.dispose()

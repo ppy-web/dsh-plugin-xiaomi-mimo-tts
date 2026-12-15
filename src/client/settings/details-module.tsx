@@ -8,6 +8,7 @@ import { TTS_LOCAL_SPEECH_MODES, DOUBAO_VOICE_PRESETS, FISH_TTS_MODELS, fishVoic
 import type { Translate } from '../localization.js'
 import { BuiltInVoicePicker } from './controls/built-in-voice-picker.js'
 import { LensSlider } from './controls/lens-slider.js'
+import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { FieldInfo } from './controls/field-info.js'
 import { LocalVoiceModule } from './local-voice-module.js'
 import { DoubaoVoicePicker } from './controls/doubao-voice-picker.js'
@@ -56,7 +57,7 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
   const activeInstruction = provider === 'breeze' ? breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : instruction
   const summaryInstruction = supportsInstruction ? speechInstructionLabel(provider, activeInstruction, t) : null
   const modelField = provider === 'doubao' ? 'doubaoModel' : provider === 'fish' ? 'fishModel' : 'model'; const isClone = doubaoModel === 'seed-icl-2.0'
-  const heading = (label: string, field: EditableSettingField, disabled: boolean, suffix?: ReactElement) => <SettingFieldHeading
+  const heading = (label: string | ReactElement, field: EditableSettingField, disabled: boolean, suffix?: ReactElement) => <SettingFieldHeading
     label={label} suffix={suffix} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
     overridden={fieldOverridden(field)} resettable disabled={disabled} onReset={() => resetField(field)}
   />
@@ -154,12 +155,9 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
             {heading(t('settings.readScope'), 'readScope', !writable)}
             <ReadScopeCards value={readScope} disabled={!writable} t={t} onChange={next => onChange('readScope', next)} />
           </div>
-          <div className="xmimo-tts-format" hidden={hide('savingReplay')}>
-            {heading(t('settings.savingReplay'), 'savingReplay', !writable)}
-            <div className="xmimo-tts-saving-replay-row">
-              <small>{t(savingReplay ? 'settings.savingReplayHint' : 'settings.savingReplayOffHint')}</small>
-              <Switch checked={savingReplay} disabled={!writable} label={t('settings.savingReplay')} onChange={next => onChange('savingReplay', next)} />
-            </div>
+          <div className="xmimo-tts-saving-replay-row" hidden={hide('savingReplay')}>
+            {heading(<SavingReplayLabel enabled={savingReplay} t={t} />, 'savingReplay', !writable)}
+            <Switch checked={savingReplay} disabled={!writable} label={t('settings.savingReplay')} onChange={next => onChange('savingReplay', next)} />
           </div>
           {!minimal || search?.visible.has('localSpeechMode') ? <div className="xmimo-tts-format" hidden={hide('localSpeechMode')}>
             {heading(t('settings.localSpeechMode'), 'localSpeechMode', !writable)}

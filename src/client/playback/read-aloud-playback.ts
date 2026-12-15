@@ -98,22 +98,6 @@ export function playCompletedReply(request: ReadAloudRequest, automatic: boolean
   }) ?? false
 }
 
-export function regenerateCompletedReply(request: ReadAloudRequest): void {
-  const { sessionId, messageId, settings, playback, live, local } = request
-  playback.activateSession?.(sessionId)
-  live.activateSession?.(sessionId)
-  local.activateSession?.(sessionId)
-  if (settings.localSpeechMode !== 'local-first' && engineSupportsRealtime(settings)) live.unlockAudio?.()
-  live.cancelSession(sessionId)
-  local.cancelSession(sessionId)
-  playback.cancelPlayback(sessionId)
-  const isCurrent = playback.beginReplyPreparation(sessionId)
-  void playback.removeReplyArchive(sessionId, messageId).then(() => {
-    if (!isCurrent()) return
-    playCompletedReply({ ...request, bypassArchive: true }, false)
-  })
-}
-
 export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackView): void {
   const { sessionId, messageId, turn, settings, playback, live, local } = request
   const mine = view.sessionId === sessionId && view.messageId === messageId
@@ -131,8 +115,10 @@ export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackVi
     if (view.status === 'paused') { if (view.source === 'live') live.unlockAudio?.(); void controller.resume(sessionId); return }
   }
   if (mine && view.source === 'complete') {
-    if (view.status === 'error' && view.fromArchive) {
+    if (view.fromArchive && (request.bypassArchive || view.status === 'error')) {
       unlockLive()
+      // Release the archived player so toggle starts fresh without deleting the saved audio.
+      playback.cancelPlayback(sessionId)
       playCompletedReply({ ...request, bypassArchive: true }, false)
     } else if (view.status === 'error' && settings.readScope === 'concise') {
       unlockLive()
