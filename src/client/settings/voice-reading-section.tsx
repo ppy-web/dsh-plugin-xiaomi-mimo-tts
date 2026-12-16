@@ -16,7 +16,7 @@ import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { LensSlider } from './controls/lens-slider.js'
 import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
 import { VoiceReadingHeaderActions } from './voice-reading-links.js'
-import { autoPlayWriteOps, buildVoiceReadingVoiceSource, formatVoiceRate, formatVoiceVolume, rateWriteOps, readScopeWriteOps, savingReplayWriteOps, soundWriteOps, voiceCallWriteOps, voiceChoiceWriteOps, volumeWriteOps, VOICE_RATE_RANGE } from './voice-reading-options.js'
+import { autoPlayWriteOps, buildVoiceReadingVoiceSource, formatVoiceRate, formatVoiceVolume, rateWriteOps, readScopeWriteOps, savingReplayWriteOps, soundWriteOps, voiceChoiceWriteOps, volumeWriteOps, VOICE_RATE_RANGE } from './voice-reading-options.js'
 import type { VoiceReadingWriteOp } from './voice-reading-options.js'
 import { resolvedSettingsSnapshot, useSettingsSlice, useSettingsTranslation } from './scope.js'
 import { createVoiceReadingWrites } from './voice-reading-writes.js'
@@ -66,10 +66,10 @@ const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, d
   </>
 })
 function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
-  const { enabled, autoPlay, savingReplay, voiceCallEnabled, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
+  const { enabled, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
     doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
     avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds } = resolvedSettingsSnapshot(snapshot)
-  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, savingReplay, voiceCallEnabled, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
+  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
     doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
 }
 function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSettings, changes = IDLE_PLUGIN_CHANGES }: VoiceReadingPageProps): ReactElement | null {
@@ -161,12 +161,6 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
       <div className="xmimo-voice-reading-row">
         <div className="xmimo-voice-reading-row-title"><SavingReplayLabel enabled={settings.savingReplay} t={t} /></div>
         <Switch checked={settings.savingReplay} disabled={disabled} label={t('settings.savingReplay')} onChange={(next) => { writes.write(savingReplayWriteOps(next)) }} />
-      </div>
-      <div className="xmimo-voice-reading-row">
-        <div className="xmimo-voice-reading-row-title">
-          <ReadingSettingLabel label={t('call.title')} badge={t('call.experimental')} infoLabel={t('settings.voiceCallInfo')} hint={t('call.hint')} />
-        </div>
-        <Switch checked={settings.voiceCallEnabled} disabled={disabled} label={t('call.title')} onChange={next => writes.write(voiceCallWriteOps(next))} />
       </div>
       <div className="xmimo-voice-reading-row">
         <div className="xmimo-voice-reading-copy">

@@ -1,4 +1,5 @@
-import { Button, IconInfoOutlineRegular, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FieldInfo } from './field-info.js'
 
 interface ReadingSettingLabelProps {
   label: string
@@ -11,10 +12,6 @@ export function ReadingSettingLabel({ label, badge, infoLabel, hint }: ReadingSe
   return <span className="xmimo-tts-reading-label">
     {label}
     {badge && <Tag tone="warning">{badge}</Tag>}
-    <Tooltip label={hint} side="top" maxWidth={300} openOnClick portal>
-      <Button variant="ghost" size="sm" aria-label={infoLabel}>
-        <IconInfoOutlineRegular size={14} aria-hidden="true" />
-      </Button>
-    </Tooltip>
+    <FieldInfo label={infoLabel} text={hint} />
   </span>
 }

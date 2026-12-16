@@ -561,6 +561,43 @@
   box-shadow: 0 6px 18px rgba(238, 76, 69, 0.36);
 }
 
+.xmimo-incoming .xmimo-call-header-center { grid-column: 1 / -1; }
+.xmimo-incoming .xmimo-call-header-center svg { color: var(--dsw-alias-state-success-primary); }
+.xmimo-incoming .xmimo-call-meta strong {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 26px;
+}
+.xmimo-incoming .xmimo-call-caption {
+  color: var(--dsw-alias-label-secondary);
+  -webkit-line-clamp: 3;
+}
+.xmimo-incoming .xmimo-call-footer { margin: 26px 0 8px; }
+.xmimo-incoming .xmimo-call-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.xmimo-incoming .xmimo-call-circle { width: 58px; height: 58px; }
+.xmimo-call-answer {
+  color: var(--dsw-alias-label-primary-foreground);
+  background: var(--dsw-alias-button-primary-fill);
+  box-shadow: 0 6px 18px rgba(39, 199, 100, .3);
+}
+.xmimo-call-answer:hover { background: var(--dsw-alias-button-primary-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-answer:not(:disabled) { animation: xmimo-call-pulse 1.8s ease-out infinite; }
+  .xmimo-call-answer:not(:disabled) svg { animation: xmimo-call-ringing 1.8s ease-in-out infinite; }
+}
+@keyframes xmimo-call-pulse {
+  from { box-shadow: 0 0 0 0 rgba(39, 199, 100, .46); }
+  75%, to { box-shadow: 0 0 0 12px rgba(39, 199, 100, 0); }
+}
+@keyframes xmimo-call-ringing {
+  0%, 24%, 100% { rotate: 0deg; }
+  6%, 18% { rotate: -12deg; }
+  12% { rotate: 12deg; }
+}
+
 .xmimo-call-hangup svg {
   rotate: 135deg;
   stroke-width: 1.8;
@@ -710,6 +747,49 @@
   font-size: 12px;
   line-height: 16px;
   color: rgba(232, 239, 252, 0.8);
+}
+
+.xmimo-call-mini-return,
+.xmimo-call-detached-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.xmimo-call-mini-return {
+  margin-top: 6px;
+  max-width: 132px;
+}
+
+.xmimo-call-detached-bar {
+  margin: 6px auto 0;
+  max-width: 248px;
+}
+
+.xmimo-call-return-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .xmimo-call-mini-return:hover:not(:disabled),
+  .xmimo-call-detached-bar:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 @keyframes xmimo-call-ripple {

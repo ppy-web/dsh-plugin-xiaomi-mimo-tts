@@ -7,7 +7,7 @@ registerHooks({
   resolve(specifier, context, next) {
     if (specifier === './studio-worker.js') return next(new URL('../../lib/studio-worker.js', import.meta.url).href, context)
     if (context.parentURL?.startsWith(sourceRoot) && specifier.startsWith('.') && specifier.endsWith('.js')) {
-      return next(specifier.slice(0, -3) + '.ts', context)
+      try { return next(specifier.slice(0, -3) + '.ts', context) } catch { return next(specifier, context) }
     }
     return next(specifier, context)
   },

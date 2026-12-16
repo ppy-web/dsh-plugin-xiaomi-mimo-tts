@@ -27,6 +27,7 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   const registeredRoutes = []
   const disposers = []
   const fakeCtx = {
+    provide(key, service) { this[key] = service },
     on: () => () => {},
     inject: () => {},
     effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
@@ -39,6 +40,13 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
   assert.equal(resolved.voiceCallEnabled, false)
+  assert.equal(resolved.voiceCallKeepOnSwitch, false)
+  assert.equal(resolved.voiceCallIncoming, false)
+  assert.equal(resolved.voiceCallExternal, false)
+  assert.equal(resolved.voiceCallJobs, false)
+  assert.equal(resolved.voiceCallRingtone, 'connecting')
+  assert.throws(() => fakeCtx.voiceCall.invite({ sessionId: 'a', reason: 'test' }), /calls-disabled/)
+  assert.ok(registeredRoutes.some(route => route.path.endsWith('/call-events') && route.auth !== 'anonymous'))
   assert.equal(resolved.voiceCallPause, 'normal')
   assert.equal(resolved.voiceCallSensitivity, 'medium')
   assert.equal(resolved.voiceCallAvatar, 'whale')
@@ -56,6 +64,7 @@ test('director mode delivers the current Studio constraints in its runtime instr
   const sections = new Map()
   const disposers = []
   const ctx = {
+    provide(key, service) { this[key] = service },
     on: () => () => {},
     inject: (services, setup) => {
       if (services.includes('commands')) setup(ctx)
@@ -195,7 +204,7 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     pluginChanges: { bundle: () => ({ subscribe: () => () => {}, getSnapshot: () => false }) },
     slots: {
       inject: (name, register) => {
-        if (['plugins.bundle.config', 'conversation.input.right', 'conversation.input.dock', 'plugins.row.config'].includes(name)) {
+        if (['plugins.bundle.config', 'conversation.input.right', 'conversation.input.dock', 'plugins.row.config', 'shell.overlay'].includes(name)) {
           const result = register()
           if (typeof result === 'function') disposers.push(result)
           else disposers.push(...result)
@@ -206,7 +215,7 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     },
     pluginNavigation: { openBundle: (name) => { openedBundles.push(name) } },
     layout: { selectPanel() {} },
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => [] }, get: () => undefined },
+    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => [] }, get: () => undefined, binding: () => undefined, retainInfo: () => ({ subscribe: () => () => {}, getSnapshot: () => ({ retainedBy: {} }) }) },
     uiConversation: { subscribe: () => () => {}, getSnapshot: () => ({}) },
     remote: {},
     on: () => () => {},
@@ -233,12 +242,18 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
   assert.ok(!registeredSlots.some(slot => slot.key === 'dsh-xiaomi-tts#speech-realtime-call'))
   const dock = registeredSlots.find(slot => slot.id === 'xiaomi-mimo-tts-reading-captions').inject('blank')
   const phone = registeredSlots.find(slot => slot.name === 'conversation.input.right').inject('blank')
+  const activeCallOverlay = registeredSlots.find(slot => slot.id === 'xiaomi-mimo-tts-active-call')?.inject()
+  assert.ok(activeCallOverlay, 'expected the global active call overlay to register')
+  assert.equal(activeCallOverlay.entry, dock.entry)
   assert.equal(dock.settings, scopes.get('xiaomi-mimo-tts'))
   assert.equal(phone.entry, dock.entry)
-  let launches = 0
-  const remove = phone.entry.register('blank', () => launches++)
+  const remove = phone.entry.registerDock('blank')
+  assert.equal(dock.entry.getSnapshot().calling, false)
   dock.entry.getSnapshot().open()
-  assert.equal(launches, 1)
+  assert.equal(dock.entry.getSnapshot().calling, true)
+  assert.equal(dock.entry.getActiveSessionId(), 'blank')
+  dock.entry.getSnapshot().close()
+  assert.equal(dock.entry.getSnapshot().calling, false)
   remove()
   assert.equal(phone.entry.getSnapshot(), null)
   bundleSettings.componentSettings.openPluginSettings()

@@ -1,6 +1,6 @@
 import type { TtsSettings, ResolvedTtsSettings } from '../types/index.js'
 import { AUDIO_RESPONSE_STYLES, READ_ALOUD_WAVE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
-import { CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from '../types/voice-call.js'
+import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from '../types/voice-call.js'
 import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
@@ -24,6 +24,10 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
   return {
     ...resolved, showInSidebar: resolved.showInSidebar === true, showInHostSettings: resolved.showInHostSettings !== false, showFeatureGuide: resolved.showFeatureGuide !== false,
     acceptExternalProviders: resolved.acceptExternalProviders !== false, useExternalProvider: resolved.acceptExternalProviders !== false && resolved.useExternalProvider !== false,
+    voiceCallKeepOnSwitch: resolved.voiceCallKeepOnSwitch === true,
+    voiceCallJobs: resolved.voiceCallJobs === true,
+    voiceCallRingtone: CALL_TONES.includes(resolved.voiceCallRingtone) ? resolved.voiceCallRingtone : DEFAULT_TTS_SETTINGS.voiceCallRingtone,
+    voiceCallIncoming: resolved.voiceCallIncoming === true, voiceCallExternal: resolved.voiceCallExternal === true,
     voiceCallEnabled: resolved.voiceCallEnabled === true,
     voiceCallPause: CALL_PAUSES.includes(resolved.voiceCallPause) ? resolved.voiceCallPause : DEFAULT_TTS_SETTINGS.voiceCallPause,
     voiceCallSensitivity: CALL_SENSITIVITIES.includes(resolved.voiceCallSensitivity) ? resolved.voiceCallSensitivity : DEFAULT_TTS_SETTINGS.voiceCallSensitivity,

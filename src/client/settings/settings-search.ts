@@ -1,10 +1,11 @@
 import type { LocaleKey, Translate } from '../localization.js'
 import type { TtsProvider } from '../../types/providers.js'
-export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'history' | 'footer'
+export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'calls' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'history' | 'footer'
 const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   switches: [], credentials: [], mixer: ['settings.detailedVoiceConfig'], playback: ['settings.detailedVoiceConfig'], local: ['settings.detailedVoiceConfig'],
-  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.integrationTitle', 'settings.hostIntegration'],
-  sources: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.integrationTitle', 'settings.announcementsPlugins'],
+  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.hostAndCallTitle', 'settings.hostIntegration'],
+  calls: ['settings.previewTitle', 'settings.hostAndCallTitle', 'call.title'],
+  sources: ['settings.previewTitle', 'settings.broadcastAndIntegrationTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.broadcastAndIntegrationTitle', 'settings.announcementsPlugins'],
   maintenance: ['settings.previewTitle', 'maintenance.title'], studio: ['studio.title'],
   sound: ['settings.soundEffectsTitle'], portraits: ['settings.personalizationTitle'], history: ['archive.title'], footer: [],
 }
@@ -38,7 +39,12 @@ const ENTRIES = {
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
   'settings.savingReplay': { group: 'host', terms: ['settings.savingReplay', 'settings.experimental', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 节流重播 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
-  'call.title': { group: 'host', terms: ['call.title', 'call.experimental', 'call.hint', 'call.asrFollowsHost', 'call.openHostAsr', 'call.avatar', 'call.position', 'call.waitForReply', 'call.start', 'call.pause', 'call.sensitivity', 'call.veryLow', 'call.smartPause', 'call.bargeIn', 'call.mic'], aliases: '实时双向语音对话 电话 实验性 语音输入 识别器 asr live2d 半身 全身 形象 弹出位置 右 中 左 输入框上方 极低 噪音 办公室 不打断 等待回复 答完再发 voice call experimental beta position noise' },
+  'call.keepOnSwitch': { group: 'calls', terms: ['call.keepOnSwitch', 'call.keepOnSwitchHint'], aliases: '切走 挂起 浮球 独占 后台通话 keep switch exclusive floating orb' },
+  'call.jobs': { group: 'calls', terms: ['call.jobs', 'call.jobsHint'], aliases: '任务完成来电 后台任务 job' },
+  'call.ringtone': { group: 'calls', terms: ['call.ringtone', 'call.ringtoneHint'], aliases: '来电铃声 试听 ringtone' },
+  'call.allowIncoming': { group: 'calls', terms: ['call.allowIncoming', 'call.incomingHint'], aliases: '主动来电 接听 电话 incoming call' },
+  'call.allowExternal': { group: 'calls', terms: ['call.allowExternal', 'call.externalHint'], aliases: '外部来电 电话 open api' },
+  'call.title': { group: 'calls', terms: ['call.title', 'call.experimental', 'call.hint', 'call.asrFollowsHost', 'call.openHostAsr', 'call.avatar', 'call.position', 'call.waitForReply', 'call.start', 'call.pause', 'call.sensitivity', 'call.veryLow', 'call.smartPause', 'call.bargeIn', 'call.mic'], aliases: '实时双向语音对话 电话 实验性 语音输入 识别器 asr live2d 半身 全身 形象 弹出位置 右 中 左 输入框上方 极低 噪音 办公室 不打断 等待回复 答完再发 voice call experimental beta position noise' },
   'settings.directorMode': { group: 'host', terms: ['settings.directorMode', 'settings.directorModeHint'], aliases: '导演 写剧本 director script' },
   'settings.avoidHostReadAloud': { group: 'host', terms: ['settings.avoidHostReadAloud', 'settings.avoidHostReadAloudHint'], aliases: '避让 宿主朗读 read aloud yield' },
   'settings.showInHostSettings': { group: 'host', terms: ['settings.showInHostSettings', 'settings.showInHostSettingsHint'] },

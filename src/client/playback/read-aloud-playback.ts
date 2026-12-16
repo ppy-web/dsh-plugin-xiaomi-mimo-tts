@@ -32,7 +32,7 @@ function fallbackText(text: string, settings: ResolvedTtsSettings): string {
   return externalEngine() ? externalFallbackText(text) : settings.provider === 'breeze' ? stripBreezeAudioTags(text) : settings.provider === 'xiaomi' ? stripXiaomiAudioTags(text, true) : text
 }
 
-function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scopedText: string): boolean {
+export function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scopedText: string): boolean {
   const { sessionId, messageId, settings, apiKeySupported, playback, live, local } = request
   if (settings.readScope === 'concise' && scopedText === '') { if (!automatic) void playback.toggle(sessionId, messageId, '', false); return false }
   live.configure(settings)

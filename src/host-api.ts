@@ -1,3 +1,5 @@
+import type { VoiceCallService } from './types/call-invitation.js'
+export type { VoiceCallService, VoiceCallRequest, VoiceCallReceipt, VoiceCallStatus } from './types/call-invitation.js'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { TtsProvider } from './types/providers.js'
 import type { StudioLine, StudioLineInput, StudioRole, StudioRoleInput, StudioRoleProvider, StudioScript, StudioScriptInput, StudioProgress, StudioSnapshot, StudioTask, StudioTaskLine, StudioTaskStatus } from './types/studio.js'
@@ -102,7 +104,7 @@ export interface SpeechStudioService {
   getTaskAudioFile(taskId: string): Promise<{ path: string; size: number; task: StudioTask }>
 }
 declare module '@deepseek-ai/cordis' {
-  interface Context { speechSynthesis: SpeechSynthesisService; speechStudio: SpeechStudioService }
+  interface Context { voiceCall: VoiceCallService; speechSynthesis: SpeechSynthesisService; speechStudio: SpeechStudioService }
   interface Events {
     'speech/delivered'(payload: { agent: Agent; result: SpeechDeliveryResult; automatic: boolean }): void
     'speech/failed'(payload: { agent: Agent; adapter: string; code: string; automatic: boolean }): void

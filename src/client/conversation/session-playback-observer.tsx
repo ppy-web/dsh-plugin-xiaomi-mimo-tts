@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -6,9 +6,10 @@ import type { TtsSettings } from '../shared.js'
 import type { LiveSpeechController, LocalSpeechController, PlaybackController } from '../playback/index.js'
 import { RealtimeSpeechSession } from '../playback/realtime-speech-session.js'
 import { preloadConciseText } from '../playback/concise-loader.js'
+import { playCompletedReply } from '../playback/read-aloud-playback.js'
 import { resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
 import { selectConversationSettings } from '../settings/conversation-settings.js'
-import { assistantText, automaticAssistantMessageId, finalLiveMessage } from './message-text.js'
+import { assistantText, automaticAssistantMessageId, finalLiveMessage, messageLiveIdentity, messageText, messageTime } from './message-text.js'
 import { automaticReplyMode } from './automatic-reading.js'
 import { latestTurn } from './turn-state.js'
 import type { AutomaticReading } from './automatic-reading.js'
@@ -18,15 +19,22 @@ import { useEngineState } from '../use-engine-state.js'
 import { engineCanRequest, engineSupportsRealtime, externalEngine } from '../engine-state.js'
 import { unrestrictedAudioFocus } from '../playback/tab-audio-focus.js'
 import type { AudioFocus } from '../playback/tab-audio-focus.js'
+import type { SnapshotSource } from '../plugin-activity.js'
 import type { QuestionTitleCollector } from '../announcements/question-titles.js'
 import { useIsMainSessionView, type SessionRetainInfoSelector } from './session-retain-info.js'
 interface SessionPlaybackObserverProps {
   sessionId: string; messageId?: string; useSession: <T>(selector: (snapshot: SessionSnapshot) => T) => T; useSessionRetainInfo?: SessionRetainInfoSelector
   useChat: <T>(selector: (snapshot: ChatSnapshot) => T) => T; playback: PlaybackController; live: LiveSpeechController; local: LocalSpeechController; settings: ConfigForm<TtsSettings>
   audioFocus?: AudioFocus; automaticAudioFocus?: AudioFocus; automaticReading: AutomaticReading; observedTurns: ObservedTurns; questions?: QuestionTitleCollector
+  callSession?: SnapshotSource<string | null> | undefined; callOwner?: boolean | undefined
 }
-export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, questions, automaticReading, observedTurns, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus }: SessionPlaybackObserverProps): null {
-  const isMainSession = useIsMainSessionView(useSessionRetainInfo); useEffect(() => isMainSession ? questions?.activateSession(sessionId) : undefined, [isMainSession, questions, sessionId])
+export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetainInfo, useChat, playback, live, local, settings, questions, automaticReading, observedTurns, audioFocus = unrestrictedAudioFocus, automaticAudioFocus = audioFocus, callSession, callOwner = false }: SessionPlaybackObserverProps): null {
+  const isMainSession = useIsMainSessionView(useSessionRetainInfo)
+  const subscribeCall = useCallback((listener: () => void) => callSession ? callSession.subscribe(listener) : () => {}, [callSession])
+  const getCallSnapshot = useCallback(() => callSession?.getSnapshot() ?? null, [callSession])
+  const activeCallId = useSyncExternalStore(subscribeCall, getCallSnapshot, getCallSnapshot)
+  const owned = callOwner ? activeCallId === sessionId : isMainSession && activeCallId === null
+  useEffect(() => owned && !callOwner ? questions?.activateSession(sessionId) : undefined, [callOwner, owned, questions, sessionId])
   const ownsAudio = useSyncExternalStore(automaticAudioFocus.subscribe, automaticAudioFocus.canPlay, automaticAudioFocus.canPlay)
   const observedTurn = useSyncExternalStore(observedTurns.subscribe, observedTurns.getSnapshot, observedTurns.getSnapshot)
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings); const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot()); const engineView = useEngineState()
@@ -44,13 +52,18 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
   const partial = legacy.partial; const partialText = replyMode === 'final' || partial === null ? '' : assistantText(partial.blocks); const attachedMidRun = useRef(runningSnapshot)
   const resumeCheckpoint = useRef(runningSnapshot ? partial : null); const awaitingOpen = useRef(runningSnapshot && openState !== 'open')
   useEffect(() => {
+    if (!owned) return
     active.current = null; wasRunning.current = runningSnapshot; runArmed.current = true; attachedMidRun.current = runningSnapshot
     resumeCheckpoint.current = runningSnapshot ? partial : null; awaitingOpen.current = runningSnapshot && openState !== 'open'
-    if (isMainSession) { playback.activateSession(sessionId); speech.activate(sessionId) }
-    return () => { active.current = null; automaticReading.release(sessionId); speech.deactivate(sessionId); playback.deactivateSession(sessionId) }
-  }, [automaticReading, isMainSession, playback, sessionId, speech])
+    playback.activateSession(sessionId); speech.activate(sessionId)
+    return () => {
+      active.current = null
+      if (!callOwner && callSession?.getSnapshot() === sessionId) return
+      automaticReading.release(sessionId); speech.deactivate(sessionId); playback.deactivateSession(sessionId)
+    }
+  }, [automaticReading, callOwner, callSession, owned, playback, sessionId, speech])
   useEffect(() => {
-    if (!isMainSession) return
+    if (!owned) return
     if (previousSelection.current !== selectionKey) {
       previousSelection.current = selectionKey; const previousTurn = active.current?.turn ?? (observedTurn.sessionId === sessionId ? observedTurn.turn : null) ?? turn?.turn; speech.cancel()
       playback.resetAutomaticPlayback(); if (previousTurn !== undefined && previousTurn !== null) { live.blockTurn(sessionId, previousTurn); local.blockTurn(sessionId, previousTurn) }
@@ -96,6 +109,35 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       if (final !== null) { speech.finish(sessionId, final); active.current = null } else if (!runningSnapshot) { speech.cancel(); active.current = null }
       // Keep the cursor across a gap between the partial and durable message snapshots.
     }
-  }, [automaticReading, floor, inCall, isMainSession, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  }, [automaticReading, floor, inCall, owned, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  const completedMessage = useMemo(() => {
+    if (!callOwner || latestMessageId === null) return null
+    return {
+      messageId: latestMessageId,
+      text: messageText(legacy, latestMessageId),
+      time: messageTime(legacy, latestMessageId),
+      identity: messageLiveIdentity(legacy, latestMessageId),
+    }
+  }, [callOwner, latestMessageId, legacy])
+  useEffect(() => {
+    if (!callOwner || !owned || !inCall || completedMessage === null) return
+    const { messageId, text, time, identity } = completedMessage
+    if (!engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, identity?.turn, identity?.step) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || live.hasHandled(sessionId, identity) || local.hasHandled(sessionId, identity) || runningSnapshot || time === null || time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== identity?.turn) return
+    let alive = true
+    const cancel = window.setTimeout(() => {
+      const current = resolvedSettingsSnapshot(settings.getSnapshot())
+      playCompletedReply({
+        sessionId, messageId, text, playback, live, local, turn: legacy.partial?.turn ?? identity?.turn,
+        settings: current, apiKeySupported,
+        canStart: () => alive && automaticReading.getCall() === sessionId && resolvedSettingsSnapshot(settings.getSnapshot()).readScope === current.readScope
+          && audioFocus.canPlay() && automaticAudioFocus.canPlay()
+          && !live.hasHandled(sessionId, identity) && !local.hasHandled(sessionId, identity)
+          && automaticReading.allowed(sessionId) && automaticReading.allowsReply(sessionId, identity?.turn, identity?.step)
+          && observedTurns.getSnapshot().sessionId === sessionId && observedTurns.getSnapshot().turn === identity?.turn
+          && playback.claimAutomaticPlayback(sessionId, messageId),
+      }, true, () => automaticReading.markAutomatic())
+    }, 0)
+    return () => { alive = false; window.clearTimeout(cancel) }
+  }, [apiKeySupported, audioFocus, automaticAudioFocus, automaticReading, callOwner, completedMessage, engineView, inCall, legacy.partial?.turn, live, local, observedTurn, observedTurns, owned, ownsAudio, playback, runningSnapshot, sessionId, settings])
   return null
 }

@@ -4,6 +4,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PreviewError, PreviewRecording, PreviewSource, PreviewStatus } from '../playback/preview-player.js'
 import { CollapsibleModule } from './collapsible-module.js'
 import { useSettingsSearch } from './settings-search-context.js'
+import { CallPreferencesPanel, CALL_FIELDS, type CallField } from './call-preferences.js'
 import { AnnouncementSettings, ANNOUNCEMENT_SOURCE_OPTIONS, ANNOUNCEMENT_TOGGLE_FIELDS } from './announcement-settings.js'
 import type { AnnouncementToggle, AnnouncementToggleField } from './announcement-settings.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
@@ -21,18 +22,20 @@ import { PREVIEW_PRESETS } from './preview-presets.js'
 import { HistoryDownloads } from '../history/history-list.js'
 import type { SettingsValues, SettingField } from './types.js'
 import type { Translate } from '../localization.js'
+import type { CallTone } from '../../types/voice-call.js'
 export const BROADCAST_FIELDS = [
-  'announcementSources', 'qqbotEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS,
+  'announcementSources', 'soundEnabled', 'qqbotEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'acceptExternalProviders', ...ANNOUNCEMENT_TOGGLE_FIELDS, ...CALL_FIELDS,
 ] as const satisfies readonly SettingField[]
 export interface PreviewVoiceSummary {
   voiceLabel: string; providerLabel: string; avatar?: { provider: string; id: string; model?: string | undefined } | undefined; instructionLabel?: string | null | undefined
   instructionTitle?: string | undefined; rateLabel?: string | null | undefined
 }
 export interface PreviewModuleProps {
+  onPreviewRingtone: (tone: CallTone) => () => void
   external?: SpeechEngineState | null | undefined; t: Translate; writable: boolean; draft: Pick<SettingsValues, typeof BROADCAST_FIELDS[number]>; overrides: readonly SettingField[]
   enabled: boolean; status: PreviewStatus; source: PreviewSource; error: PreviewError | null; text: string; recording: PreviewRecording | null; onToggle: () => void
   onTextChange: (value: string) => void; open: boolean; onToggleOpen: () => void; audioTagProvider?: 'xiaomi' | 'breeze' | undefined; externalSelection?: ExternalSpeechSelection | undefined
-  onSettingChange: (field: AnnouncementToggleField, value: boolean) => void; resetField: (field: AnnouncementToggleField) => void; onSourcesChange: (sources: AnnouncementSourceId[]) => void
+  onSettingChange: <K extends AnnouncementToggleField | CallField>(field: K, value: SettingsValues[K]) => void; resetField: (field: AnnouncementToggleField | CallField) => void; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; onQqbotChange: (enabled: boolean) => void; onAcceptExternalProvidersChange: (enabled: boolean) => void; onMossEnabledChange: (enabled: boolean) => void
   onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void; openApi: OpenApiSettingsProps; voiceSummary?: PreviewVoiceSummary | undefined
   maintenance?: MaintenanceControlsProps | undefined
@@ -40,7 +43,7 @@ export interface PreviewModuleProps {
   onOpenHostAsrSettings?: (() => void) | undefined
 }
 export function PreviewModule({
-  t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
+  onPreviewRingtone, t, writable, draft, external = null, overrides, enabled, status, source, error, text, recording, onToggle, onTextChange, open, onToggleOpen, audioTagProvider, externalSelection,
   onSettingChange, resetField, onSourcesChange, onSourcesReset, onQqbotChange,
   onAcceptExternalProvidersChange, onMossEnabledChange, onProviderEnabledChange, openApi, maintenance, voiceSummary, onOpenComponentSettings, onOpenHostAsrSettings,
 }: PreviewModuleProps): ReactElement {
@@ -86,7 +89,7 @@ export function PreviewModule({
   return <CollapsibleModule className="xmimo-tts-settings-module xmimo-tts-broadcast"
     title={<span className="xmimo-ui-module-title"><RiRadio2Line size={14} aria-hidden="true" focusable="false" /><span>{t('settings.previewTitle')}</span><span className="xmimo-ui-module-subtitle">{t('settings.broadcastSubtitle')}</span></span>}
     ariaLabel={t('settings.previewTitle')}
-    searchGroups={['preview', 'providers', 'host', 'sources', 'integrations', 'maintenance']}
+    searchGroups={['preview', 'providers', 'host', 'calls', 'sources', 'integrations', 'maintenance']}
     open={open} onToggle={onToggleOpen} interactiveSummary
     summary={<><span className="xmimo-ui-summary">
       <TactileButton
@@ -162,10 +165,12 @@ export function PreviewModule({
         doubaoEnabled={draft.doubaoEnabled} fishEnabled={draft.fishEnabled} breezeEnabled={draft.breezeEnabled}
         mossEnabled={draft.mossEnabled} onMossEnabledChange={onMossEnabledChange} onProviderEnabledChange={onProviderEnabledChange}
         acceptExternalProviders={draft.acceptExternalProviders} onAcceptExternalProvidersChange={onAcceptExternalProvidersChange} />
-      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings} onOpenHostAsrSettings={onOpenHostAsrSettings}
+      <AnnouncementSettings t={t} writable={writable} toggles={toggles} parentOpen={open} onOpenComponentSettings={onOpenComponentSettings}
         sources={draft.announcementSources} sourcesOverridden={overrides.includes('announcementSources')}
         onSourcesChange={onSourcesChange} onSourcesReset={onSourcesReset}
-        qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange} />
+        qqbotEnabled={draft.qqbotEnabled} onQqbotChange={onQqbotChange}>
+        {moreOpen => <CallPreferencesPanel {...{ t, draft, writable, visible: moreOpen, overrides, resetField, onSettingChange, onPreviewRingtone, onOpenHostAsrSettings }} />}
+      </AnnouncementSettings>
       <MaintenanceSettings t={t} parentOpen={open} openApi={openApi} controls={maintenance} />
     </div>
   </CollapsibleModule>

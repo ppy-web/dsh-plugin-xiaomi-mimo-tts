@@ -29,7 +29,7 @@ import { BREEZE_GUIDE } from './breeze-guide.js'
 import { PASSPORT_GUIDE } from './passport-guide.js'
 import { BundleComponents } from './bundle-components.js'
 import { FilterLab } from './filter-lab.js'
-import { useSettingsSnapshot } from '../../src/client/settings/scope.js'
+import { resolvedSettingsSnapshot, useSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { TTS_VERSION } from '../../src/shared.js'
 import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
 import { AudioHistory } from '../../src/client/history/audio-history.js'
@@ -203,7 +203,7 @@ function PreviewApp() {
               : activeView === 'workbench' ? <VoiceSettingsPage {...settingsPageProps} onOpenPluginSettings={() => { window.location.hash = 'detail' }} />
               : activeView === 'voice' ? <div className="preview-voice-surface"><VoiceReadingPreview scope={scope} t={t} onOpenPluginSettings={() => { window.location.hash = 'settings' }} /></div>
               : activeView === 'conversation' ? <ConversationPreview scope={scope} soundEffects={soundEffects} />
-              : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} />
+              : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} soundPreferences={resolvedSettingsSnapshot(savedSettings)} />
               : activeView === 'detail' ? <PluginDetailPreview scope={scope} t={t} settingsProps={settingsPageProps} onOpenWorkbench={openWorkbench}
                 externalTakeover={externalTakeover} externalTakeoverLabel={copy.externalTakeover} />
               : activeView === 'demo' ? <figure className="preview-demo">

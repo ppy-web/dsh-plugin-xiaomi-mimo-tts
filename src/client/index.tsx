@@ -15,6 +15,11 @@ import { AutomaticReading } from './conversation/automatic-reading.js'
 import { ObservedTurns } from './conversation/observed-turns.js'
 import { ReadAloudAction } from './conversation/read-aloud.js'
 import { SessionPlaybackObserver } from './conversation/session-playback-observer.js'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { IncomingCall } from '../types/call-invitation.js'
+import { IncomingOverlay } from './call/incoming-overlay.js'
+import { CallOverlay } from './call/call-overlay.js'
+import { startCompletedReply } from './playback/read-aloud-playback.js'
 import { CallEntry, VoiceCallButton } from './call/call-entry.js'
 import { ReadingCaptionBar } from './conversation/reading-caption-bar.js'
 import { NS, coreEn, coreZh } from './core-localization.js'
@@ -98,7 +103,9 @@ export function apply(ctx: Context): void {
     const offRuntime = lazySound.start(ctx, getSoundSettings); const offSettings = observeSettingsSlice(scope, selectSoundSettings, lazySound.onSettings)
     const offTabAudio = tabAudioFocus.subscribe(() => { if (!tabAudioFocus.canPlay()) void soundEffects.dispose() }); return () => { offRuntime(); offSettings(); offTabAudio() }
   }, 'xiaomi-mimo-tts: sound effects')
-  const entry = new CallEntry()
+  const sessions = (ctx as unknown as { sessions: ISessions }).sessions
+  const entry = new CallEntry(sessions)
+  ctx.effect(() => () => entry.dispose(), 'xiaomi-mimo-tts: active call')
   const history = new AudioHistory(); ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history')
   ctx.effect(() => {
     if (typeof indexedDB === 'undefined' || isArchiveMigrated()) return () => {}
@@ -107,12 +114,13 @@ export function apply(ctx: Context): void {
   }, 'xiaomi-mimo-tts: archive migration')
   const captions = new ReadingCaptions()
   const playback = new PlaybackController(history, captions); const observedTurns = new ObservedTurns()
-  ctx.effect(() => observedTurns.start(ctx), 'xiaomi-mimo-tts: automatic turn observation'); const live = new LiveSpeechController(history, captions)
+  ctx.effect(() => observedTurns.start(ctx, entry.activeSession), 'xiaomi-mimo-tts: automatic turn observation'); const live = new LiveSpeechController(history, captions)
   const local = new LocalSpeechController(captions); const speechActivity = new SpeechActivity()
   speechActivity.register(() => isSpeechBusy(playback.getSnapshot().status), () => { playback.resetAutomaticPlayback(); playback.interrupt() })
   speechActivity.register(live.isBusy, () => live.interrupt()); speechActivity.register(local.isBusy, () => local.interrupt()); let questionPlayback: QuestionTitlePlayback | undefined
   const automaticReading = new AutomaticReading()
-  const pcmService = new XiaomiMimoTtsPcmService(ctx, scope, () => { questionPlayback?.stop(); live.interrupt(); local.interrupt(); playback.interrupt() }, history, () => audioFocus.canPlay() && automaticReading.getCall() === null)
+  const isCallActive = () => automaticReading.getCall() !== null || entry.getActiveSessionId() !== null
+  const pcmService = new XiaomiMimoTtsPcmService(ctx, scope, () => { questionPlayback?.stop(); live.interrupt(); local.interrupt(); playback.interrupt() }, history, () => audioFocus.canPlay() && !isCallActive())
   const automaticAudioFocus = new PluginAudioFocus(audioFocus, pcmService.priorityActivity)
   questionPlayback = new QuestionTitlePlayback(speechActivity, () => resolveTtsSettings(scope.getSnapshot().value), pcmService.isBusy)
   ctx.effect(() => pcmService.priorityActivity.subscribe(() => { playback.resetAutomaticPlayback(); if (pcmService.priorityActivity.getSnapshot()) automaticReading.interruptAutomatic() }), 'xiaomi-mimo-tts: important announcement focus')
@@ -133,13 +141,14 @@ export function apply(ctx: Context): void {
       return { enabled: snapshot.status === 'ready' && enabled, sources: autoPlay ? announcementSources : announcementSources.filter(source => source !== 'question-titles') }
     }
     const update = ({ enabled, sources }: ReturnType<typeof select>) => {
-      const calling = automaticReading.getCall() !== null
+      const calling = isCallActive()
       collectors.update(sources, enabled && audioFocus.canPlay() && !calling)
       if (!enabled || calling) { pcmService.stop(); questionPlayback?.stop() }
     }
     const offSettings = observeSettingsSlice(scope, select, update); const offFocus = audioFocus.subscribe(() => update(select(scope.getSnapshot())))
     const offCall = automaticReading.subscribe(() => update(select(scope.getSnapshot())))
-    return () => { offSettings(); offFocus(); offCall(); collectors.dispose() }
+    const offEntryCall = entry.activeSession.subscribe(() => update(select(scope.getSnapshot())))
+    return () => { offSettings(); offFocus(); offCall(); offEntryCall(); collectors.dispose() }
   }, 'xiaomi-mimo-tts: announcement collectors')
   ctx.effect(() => {
     const off = audioFocus.subscribe(() => {
@@ -195,7 +204,7 @@ export function apply(ctx: Context): void {
   registerSlotContribution(ctx, 'settings.section.icon', () => observeHostSettingsEntry(scope, () => registerVoiceReadingNavIcon(ctx)))
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-session-playback-observer', order: 998,
-    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading, observedTurns }),
+    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading, observedTurns, callSession: entry.activeSession }),
   }, SessionPlaybackObserver))
   registerSlotContribution(ctx, 'conversation.input.right', () => ctx.slots.register({
     name: 'conversation.input.right', id: 'xiaomi-mimo-tts-voice-call', order: 990, locale: NS, inject: () => ({ entry, t }),
@@ -206,12 +215,12 @@ export function apply(ctx: Context): void {
   }
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-reading-captions', order: 997, locale: NS, inject: (_sessionId: string) => ({
-      captions, playback, settings: scope, t, entry, observedTurns, sessions: (ctx as unknown as { sessions: ISessions }).sessions, audioFocus, automaticReading, stopAllPlayback, onSteer: onCallSteer,
+      captions, playback, settings: scope, t, entry,
     }),
   }, ReadingCaptionBar))
   registerSlotContribution(ctx, 'conversation.chat.assistant-actions', () => ctx.slots.register({
     name: 'conversation.chat.assistant-actions', id: 'xiaomi-mimo-tts', order: 20, locale: NS,
-    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, t, audioFocus, automaticAudioFocus, automaticReading, observedTurns }),
+    inject: (_sessionId: string) => ({ playback, live, local, settings: scope, t, audioFocus, automaticAudioFocus, automaticReading, observedTurns, callSession: entry.activeSession }),
   }, ReadAloudAction))
   registerSlotContribution(ctx, 'plugins.detail.actions', () => ctx.slots.register({
     name: 'plugins.detail.actions', id: 'xiaomi-mimo-tts.manual', locale: NS,
@@ -235,6 +244,34 @@ export function apply(ctx: Context): void {
   }))
   registerSlotContribution(ctx, 'plugins.row.config', () => [registerQqbotSpeechSettings(ctx, t, changes, localeRevision), registerPassportSettings(ctx, t, changes, localeRevision)])
   ctx.effect(featureGuide.start, 'xiaomi-mimo-tts: feature guide')
+  const navigate = (sessionId: string) => {
+    const workspace = ctx.get('uiWorkspace' as never) as { openSession(target: SessionId): void } | undefined
+    if (workspace) workspace.openSession(sessionId as SessionId)
+    else if (entry.getSnapshot()?.sessionId !== sessionId) throw new Error('workspace-unavailable')
+  }
+  const greet = (call: IncomingCall, text: string) => {
+    playback.activateSession(call.sessionId)
+    live.activateSession(call.sessionId)
+    local.activateSession(call.sessionId)
+    const settings = resolvedSettingsSnapshot(scope.getSnapshot())
+    const status = apiKeyStatusStore.getSnapshot(settings.provider)
+    startCompletedReply({
+      sessionId: call.sessionId, messageId: 'voice-call-' + call.callId, text, turn: undefined, settings,
+      apiKeySupported: externalEngine() || status === 'recognized' ? true : status === 'missing' ? false : null,
+      playback, live, local,
+    }, false, text)
+  }
+  registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'xiaomi-mimo-tts-active-call', locale: NS,
+    inject: () => ({
+      entry, scope, t, sessions, uiConversation: ctx.uiConversation, captions, playback, live, local,
+      audioFocus, automaticAudioFocus, automaticReading, observedTurns, stopAllPlayback, onSteer: onCallSteer, navigate,
+    }),
+  }, CallOverlay))
+  registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'xiaomi-mimo-tts-incoming-call', locale: NS,
+    inject: () => ({ entry, scope, t, captions, soundEffects, sessions, navigate, greet }),
+  }, IncomingOverlay))
   registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'xiaomi-mimo-tts-feature-guide', locale: NS,
     inject: () => ({ t, scope, changes, localeRevision, guide: featureGuide, onOpenWorkbench: () => openVoiceWorkbench(ctx, scope) }),

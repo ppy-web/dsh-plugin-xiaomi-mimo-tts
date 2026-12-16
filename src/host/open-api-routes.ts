@@ -16,7 +16,7 @@ const ALLOWED_STUDIO_FIELDS = new Set([
 ])
 const str = (input: Record<string, unknown>, key: string): string => (typeof input[key] === 'string' ? input[key] : '')
 const optStr = (input: Record<string, unknown>, key: string): Record<string, string> => (typeof input[key] === 'string' ? { [key]: input[key] } : {})
-function authorize(req: IncomingMessage, res: ServerResponse, token: string): boolean {
+export function authorize(req: IncomingMessage, res: ServerResponse, token: string): boolean {
   const origin = req.headers.origin
   if (origin !== undefined) {
     let ok = false; try { const parsed = new URL(origin); ok = ['http:', 'https:'].includes(parsed.protocol) && parsed.host === req.headers.host } catch {}

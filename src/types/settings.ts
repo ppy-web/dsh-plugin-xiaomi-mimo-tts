@@ -1,3 +1,4 @@
+import { DEFAULT_CALL_PREFERENCES, type CallPreferences } from './voice-call.js'
 import type { TtsFormat, TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel, TtsReadScope, TtsVoiceDesignPlaybackMode } from './models.js'
 import type { SoundPack } from './sound.js'
 import type { DoubaoTtsModel, FishTtsModel, TtsProvider } from './providers.js'
@@ -14,8 +15,8 @@ export const AUDIO_RESPONSE_STYLES = ['aura-field', 'siri-wave-line', 'siri-shee
 export type AudioResponseStyle = typeof AUDIO_RESPONSE_STYLES[number]
 export const READ_ALOUD_WAVE_STYLES = ['default', 'stagger', 'dots', 'wave'] as const
 export type ReadAloudWaveStyle = typeof READ_ALOUD_WAVE_STYLES[number]
-export interface TtsSettings extends Partial<CallSettings> {
-  voiceCallEnabled?: boolean
+export interface TtsSettings extends Partial<CallSettings>, Partial<CallPreferences> {
+  voiceCallEnabled?: boolean; voiceCallIncoming?: boolean; voiceCallExternal?: boolean
   showInSidebar?: boolean; showInHostSettings?: boolean; showFeatureGuide?: boolean; acceptExternalProviders?: boolean; useExternalProvider?: boolean; avoidHostReadAloud?: boolean
   directorModeEnabled?: boolean; voiceRecognitionService?: boolean; voiceSynthesisService?: boolean; qqbotEnabled?: boolean; qqbotMaxAutoCharacters?: number; qqbotMaxDurationSeconds?: number
   qqbotVoices?: QqbotVoice[]; announcementSources?: AnnouncementSourceId[]; provider?: TtsProvider; doubaoEnabled?: boolean; doubaoApiKey?: string; doubaoModel?: DoubaoTtsModel
@@ -29,8 +30,8 @@ export interface TtsSettings extends Partial<CallSettings> {
   importantAnnouncementsFirst?: boolean; instruction?: string; maxTextLength?: number; requestTimeoutMs?: number; maxMp3AudioBytes?: number; maxWavAudioBytes?: number
   maxPausedPcmBytes?: number; voiceVolume?: number; voiceRate?: number; soundEnabled?: boolean; soundVolume?: number; soundPack?: SoundPack; taskSounds?: boolean; clickSounds?: boolean
 }
-export interface ResolvedTtsSettings extends CallSettings {
-  voiceCallEnabled: boolean
+export interface ResolvedTtsSettings extends CallSettings, CallPreferences {
+  voiceCallEnabled: boolean; voiceCallIncoming: boolean; voiceCallExternal: boolean
   showInSidebar: boolean; showInHostSettings: boolean; showFeatureGuide: boolean; acceptExternalProviders: boolean; useExternalProvider: boolean; avoidHostReadAloud: boolean
   directorModeEnabled: boolean; voiceRecognitionService: boolean; voiceSynthesisService: boolean; qqbotEnabled: boolean; qqbotMaxAutoCharacters: number; qqbotMaxDurationSeconds: number
   qqbotVoices: QqbotVoice[]; announcementSources: AnnouncementSourceId[]; provider: TtsProvider; doubaoEnabled: boolean; doubaoApiKey: string; doubaoModel: DoubaoTtsModel
@@ -44,7 +45,7 @@ export interface ResolvedTtsSettings extends CallSettings {
   voiceVolume: number; voiceRate: number; soundEnabled: boolean; soundVolume: number; soundPack: SoundPack; taskSounds: boolean; clickSounds: boolean
 }
 export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
-  ...DEFAULT_CALL_SETTINGS, voiceCallEnabled: false,
+  ...DEFAULT_CALL_SETTINGS, ...DEFAULT_CALL_PREFERENCES, voiceCallEnabled: false, voiceCallIncoming: false, voiceCallExternal: false,
   showInSidebar: false, showInHostSettings: true, showFeatureGuide: true, acceptExternalProviders: true, useExternalProvider: true, avoidHostReadAloud: true, directorModeEnabled: true,
   voiceRecognitionService: true, voiceSynthesisService: true, qqbotEnabled: false, qqbotMaxAutoCharacters: 0, qqbotMaxDurationSeconds: 0, qqbotVoices: [],
   announcementSources: ['question-titles'], provider: 'xiaomi', doubaoEnabled: true, doubaoApiKey: '', doubaoModel: 'seed-tts-2.0', doubaoVoice: 'zh_female_vv_uranus_bigtts',

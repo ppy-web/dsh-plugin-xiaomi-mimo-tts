@@ -6,13 +6,14 @@
 
 | 调用方 | 接口 | 音频如何交付 |
 | --- | --- | --- |
+| 主动来电 | `voice_call`、`ctx.voiceCall`、HTTP `/calls` | 用户接听后在指定 DSH 主会话内通话 |
 | DSH Agent | `synthesize_speech`、`speak`、`speech_mode` | 宿主文件或会话交付适配器 |
 | DSH 宿主插件 | `ctx.speechSynthesis`，类型入口 `dsh-xiaomi-tts/host-api` | Buffer、托管文件或自定义交付渠道 |
 | DSH 插件编排录音棚 | 宿主 `/director --request-id` 和 `ctx.speechStudio.getDirectorRequest()` | 通过任务 ID 读取录音棚成品 WAV |
 | DSH 浏览器插件 | `ctx.xiaomiMimoTts`，类型入口 `dsh-xiaomi-tts/client-api` | 在当前浏览器播放 |
 | 独立程序、手机或硬件 | HTTP 能力查询、导出接口与限时下载 URL | 下载 MP3 / WAV / SILK 文件 |
 
-默认入口 `dsh-xiaomi-tts` 提供宿主服务与 Web 路由。无 Web 的 profile 可使用 `dsh-xiaomi-tts/host`，只提供宿主服务；两种入口在同一服务作用域二选一。Agent 工具需要在预设中另行挂载 `dsh-xiaomi-tts/speech-agent`。
+默认入口 `dsh-xiaomi-tts` 提供宿主服务与 Web 路由。无 Web 的 profile 可使用 `dsh-xiaomi-tts/host`，只提供宿主服务；两种入口在同一服务作用域二选一。合成与语音交付类 Agent 工具需要在预设中另行挂载 `dsh-xiaomi-tts/speech-agent`。
 
 ## 宿主插件接口
 
@@ -269,6 +270,52 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 | `GET /studio/events?progress=1&instance=…&revision=…` | 用 `/studio/state` 的 `instanceId` 和 `revision` 订阅增量。初始版本一致时 `progress` 为 `null`。同一任务的进度事件携带 `instanceId`、`revision`、`storageBytes` 和 `progress`，其中任务的 `lines` 只含状态、错误和时间字段，按原下标合并。跨任务、剧本变更或实例更换时发送完整快照。 |
 | `POST /studio/preview` | 接受 `roleId`、`text` 和可选的 `speechInstruction`，按指定角色的配置生成试听 WAV。 |
 | `GET/POST /open-studio`（需 Bearer 令牌） | 沿用 `openApiToken` 鉴权的录音棚开放管理接口，支持查询状态、任务和导演请求回执，以及 `save-role`、`save-script`、`import-script`、`start-task`、`pause-task`、`resume-task`、`cancel-task`、`delete-task` 与 `export-task-audio`（生成受控下载 URL）。 |
+
+## 主动来电
+
+默认 Web 入口提供来电能力。请先配置宿主语音输入，再到音色工坊「导播台 → 宿主与通话 → 实时通话」打开总开关和所需授权并保存。Agent 和宿主插件共用「允许 Agent 主动来电」开关。HTTP 独立使用「允许外部 API 来电」和 `openApiToken`。两项授权均默认关闭。接听和拒绝仅在 DSH 客户端提供。
+
+### Agent 和宿主插件
+
+启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制。参数为 `{ reason, opening?, timeout? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。工具等待接通、拒接、超时或失败后返回，不等待整段通话结束。接通后客户端已负责播放开场白，Agent 无需再复述。
+
+```ts
+import type { Context } from '@deepseek-ai/cordis'
+import type {} from 'dsh-xiaomi-tts/host-api'
+
+export const inject = ['voiceCall']
+
+export async function notify(ctx: Context, sessionId: string) {
+  const call = ctx.voiceCall.invite({ sessionId, reason: '构建已完成', opening: '构建通过了，要听一下测试结果吗？' })
+  return ctx.voiceCall.waitForAnswer(call.callId)
+}
+```
+
+`get(callId)` 查询当前状态，`cancel(callId)` 仅能撤销响铃中的来电。`waitForAnswer(callId, signal?)` 返回接通时或接通前结束时的回执。等待中取消信号会撤销仍在响铃的来电。
+
+### HTTP 调用
+
+所有请求沿用上文的部署前缀、Bearer 鉴权与同源限制。请将示例中的会话 ID 换成用户可访问的已有 DSH 主会话 ID。
+
+```http
+POST /plugins/xiaomi-mimo-tts/calls
+Authorization: Bearer <openApiToken>
+Content-Type: application/json
+
+{
+  "sessionId": "<session-id>",
+  "reason": "项目构建完成",
+  "opening": "构建通过了，要听一下测试结果吗？",
+  "timeout": 30,
+  "requestId": "build-2026-12-16-01"
+}
+```
+
+- `sessionId` 和 `reason` 必填，分别最多 256 和 120 个字符。`opening` 最多 500 个字符，省略时朗读事由。开场白不会作为用户消息写入会话，调用方无法获取麦克风音频或转写。
+- `timeout` 是响铃秒数，取 5 到 60 的整数，默认 30。接听后另有最多 30 秒的连接时间。
+- 可选 `requestId` 最多 128 个字符。同一来源和会话的相同请求 ID 复用原来电。用于查状态和去重的最近 100 条回执只保存在内存，重启后清空。
+- 创建成功返回 HTTP 202 和 `{ "callId": "...", "status": "ringing", "expiresAt": 1797388830000 }`。`expiresAt` 是响铃截止时间，单位为 Unix 毫秒。用 `GET /plugins/xiaomi-mimo-tts/calls/<callId>` 查询，用 `DELETE` 撤销尚未接听的 HTTP 来电。查询和撤销成功返回 HTTP 200 和同样结构的回执。
+- 状态依次为 `ringing`、`connecting`、`connected`、`ended`。提前结束可能为 `declined`、`missed`、`cancelled` 或 `failed`。没有在线客户端时返回 503 `offline`，识别器未就绪返回 503 `unavailable`，忙线返回 409 `busy`，未授权来电返回 403 `calls-disabled`。不可访问的会话不会在其他会话接通。
 
 ## Agent 工具
 

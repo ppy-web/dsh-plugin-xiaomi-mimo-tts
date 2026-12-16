@@ -466,7 +466,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onVoiceRateChange={actions.changeVoiceRate} onVoiceRateInteractionEnd={actions.endVoiceRate}
             onVoiceDesignPromptChange={actions.changeVoiceDesignPrompt} onMossVoiceChange={actions.changeMossVoice}
           />
-          <SettingsBroadcast
+          <SettingsBroadcast onPreviewRingtone={controller.playRingtone}
             external={external} t={t} writable={writable} draft={pickSettings(draft, BROADCAST_FIELDS)} externalSelection={externalDraft.value}
             overrides={BROADCAST_FIELDS.filter(fieldOverridden)} onSettingChange={actions.update} resetField={actions.resetField}
             enabled={!changing} open={openPanel === 'broadcast'} onToggleOpen={actions.toggleBroadcast}

@@ -3,8 +3,9 @@ import type { SoundEffectsController, SoundEffectsPlayOptions, SoundEffectsSetti
 import { classifyClick } from './click-classifier.js'
 import { DEFAULT_SOUND_SETTINGS } from '../../types/sound.js'
 import type { Context } from '@deepseek-ai/cordis'
-const VALID_CUES = new Set<SoundCue>(['hover', 'start', 'complete', 'success', 'error', 'notification', 'press', 'select', 'toggle-on', 'toggle-off', 'send', 'close', 'delete', 'open', 'stop', 'queued', 'processing'])
+const VALID_CUES = new Set<SoundCue>(['hover', 'start', 'complete', 'success', 'error', 'notification', 'press', 'select', 'toggle-on', 'toggle-off', 'send', 'close', 'delete', 'open', 'stop', 'queued', 'processing', 'connecting', 'loading', 'streaming', 'recording'])
 const BACKGROUND_TASK_CUES = new Set<SoundCue>(['start', 'complete', 'error', 'stop', 'queued', 'processing'])
+const RINGTONE_VOLUME = 0.26
 function createSoundAudioContext(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined
   const AudioContextConstructor = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AudioContextConstructor) return undefined
@@ -14,6 +15,7 @@ export function createSoundEffectsController(canPlay: () => boolean = () => true
   let settings: SoundEffectsSettings = { enabled: true, volume: DEFAULT_SOUND_SETTINGS.soundVolume, pack: DEFAULT_SOUND_SETTINGS.soundPack, taskSounds: true, clickSounds: true }
   let player: ReturnType<typeof createUISFX> | null = null; let ownedContext: AudioContext | undefined; const desiredLoops = new Set<SoundCue>()
   const activeLoops = new Map<SoundCue, { stop(): void }>()
+  let activeRingtone: { stop(): void } | null = null
   const getPlayer = (): ReturnType<typeof createUISFX> => {
     if (player === null) {
       ownedContext ??= createSoundAudioContext()
@@ -46,6 +48,19 @@ export function createSoundEffectsController(canPlay: () => boolean = () => true
   return {
     play(cue, options) { if (canPlay()) play(cue, options, false) },
     playMicrophoneCue(recording) { if (settings.clickSounds && canPlayMicrophoneCue()) play(recording ? 'toggle-on' : 'toggle-off', undefined, true) },
+    playRingtone(cue) {
+      activeRingtone?.stop(); activeRingtone = null
+      if (!settings.enabled || !canPlay() || !VALID_CUES.has(cue)) return () => {}
+      try {
+        const handle = getPlayer().play(cue, { loop: true, volume: RINGTONE_VOLUME, retrigger: 'restart' })
+        if (!handle) return () => {}
+        const entry = { stop() { if (activeRingtone === entry) activeRingtone = null; handle.stop() } }
+        activeRingtone = entry
+        return () => entry.stop()
+      } catch {
+        return () => {}
+      }
+    },
     preview(cue) { if (canPlay()) play(cue, undefined, true) },
     setLoop(cue, active) { if (!VALID_CUES.has(cue)) return; if (active) desiredLoops.add(cue); else desiredLoops.delete(cue); syncLoops() },
     setVolume(value) {
@@ -64,6 +79,7 @@ export function createSoundEffectsController(canPlay: () => boolean = () => true
       syncLoops()
     },
     async dispose() {
+      activeRingtone?.stop(); activeRingtone = null
       desiredLoops.clear(); for (const cue of [...activeLoops.keys()]) stopLoopHandle(cue); const current = player; const context = ownedContext; player = null; ownedContext = undefined
       if (current !== null) await current.destroy(); if (context && context.state !== 'closed') { try { await context.close() } catch { /* Best-effort AudioContext cleanup. */ } }
     },

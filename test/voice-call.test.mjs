@@ -39,34 +39,87 @@ test('saving a director draft preserves newer in-call preferences and inherits t
   }
 })
 
-test('voice reading toggles only voiceCallEnabled, inherits the default and rolls back failed saves', async () => {
-  const { voiceCallWriteOps } = await import('../src/client/settings/voice-reading-options.ts')
-  const { createVoiceReadingWrites } = await import('../src/client/settings/voice-reading-writes.ts')
-  const base = { voiceCallEnabled: false }
-  const path = ['voiceCallEnabled']
-  const mutations = []
-  let value = { ...base, voiceCallPause: 'longPause', savingReplay: true }
-  let accept = true
-  const writes = createVoiceReadingWrites({
-    getSnapshot: () => ({ base, value }),
-    mutate: async ops => {
-      mutations.push(ops)
-      if (accept) value = { ...value, voiceCallEnabled: ops[0].op === 'set' ? ops[0].value : base.voiceCallEnabled }
-      return accept
-    },
-  }, () => true)
-  writes.write(voiceCallWriteOps(true))
-  assert.deepEqual(writes.getSnapshot().patch, { voiceCallEnabled: true })
-  await tick()
-  assert.deepEqual(mutations[0], [{ op: 'set', path, value: true }])
-  writes.write(voiceCallWriteOps(false))
-  await tick()
-  assert.deepEqual(mutations[1], [{ op: 'unset', path }])
-  accept = false
-  writes.write(voiceCallWriteOps(true))
-  await tick()
-  assert.deepEqual(writes.getSnapshot(), { patch: {}, failed: true })
-  assert.equal(value.voiceCallEnabled, false)
+test('the workbench saves job calls and ringtone in one draft', async () => {
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  const { editDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
+  const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
+  const base = resolveTtsSettings(undefined)
+  const changes = {
+    voiceCallJobs: true, voiceCallRingtone: 'loading',
+  }
+  const draft = editDraft(EMPTY_DRAFT, changes, 'set', { accepted: field => base[field], overridden: () => false })
+  const writes = []
+  const scope = {
+    getSnapshot: () => ({ value: base, base, user: {}, revision: 1 }),
+    mutate: async ops => { writes.push(...ops); return true },
+  }
+  await saveSettingsDraft(scope, { ...base, ...draft.values }, draft.changes, draft.keys)
+  assert.ok(writes.every(op => op.op === 'set'))
+  assert.deepEqual(Object.fromEntries(writes.map(op => [op.path[0], op.value])), changes)
+})
+
+test('call ringtones use seamless uisfx loop cues and stop cleanly on switch or hangup', async t => {
+  const { CALL_TONES, DEFAULT_CALL_PREFERENCES } = await import('../src/types/voice-call.ts')
+  const { getCue, getPlaybackMode } = await import('../src/client/sound-effects/runtime.js')
+  const { createSoundEffectsController } = await import('../src/client/sound-effects/index.ts')
+  assert.equal(DEFAULT_CALL_PREFERENCES.voiceCallRingtone, 'connecting')
+  for (const tone of CALL_TONES) {
+    assert.equal(getPlaybackMode(tone), 'loop', `${tone} must be a loop cue`)
+    assert.equal(getCue(tone).loop, true)
+  }
+  const sources = []
+  class FakeGain {
+    gain = { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} }
+    connect() {}
+    disconnect() {}
+  }
+  class FakeAudioContext {
+    sampleRate = 24000
+    currentTime = 0
+    state = 'running'
+    destination = {}
+    createGain() { return new FakeGain() }
+    createBuffer(channels, length) {
+      const data = Array.from({ length: channels }, () => new Float32Array(length))
+      return { getChannelData: i => data[i] }
+    }
+    createBufferSource() {
+      const listeners = new Map()
+      const node = {
+        buffer: null,
+        loop: false,
+        playbackRate: { value: 1 },
+        started: false,
+        stopped: false,
+        connect() {},
+        disconnect() {},
+        addEventListener(type, fn) { listeners.set(type, fn) },
+        start() { this.started = true },
+        stop() { this.stopped = true; listeners.get('ended')?.() },
+      }
+      sources.push(node)
+      return node
+    }
+    async close() { this.state = 'closed' }
+  }
+  const prevWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { AudioContext: FakeAudioContext } })
+  t.after(() => prevWindow ? Object.defineProperty(globalThis, 'window', prevWindow) : Reflect.deleteProperty(globalThis, 'window'))
+  const controller = createSoundEffectsController()
+  t.after(() => controller.dispose())
+  const stopFirst = controller.playRingtone('connecting')
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].started, true)
+  assert.equal(sources[0].loop, true)
+  const stopSecond = controller.playRingtone('loading')
+  assert.equal(sources.length, 2)
+  assert.equal(sources[0].stopped, true)
+  assert.equal(sources[1].started, true)
+  assert.equal(sources[1].loop, true)
+  stopFirst()
+  assert.equal(sources[1].stopped, false)
+  stopSecond()
+  assert.equal(sources[1].stopped, true)
 })
 
 test('the saved host toggle controls call routes without remounting on preference updates', () => {
@@ -194,7 +247,7 @@ test('call route enforces origin, readiness and PCM bounds before handing a WAV 
   assert.equal(recordings[0].readInt16LE(44), 1234)
 })
 
-function mockCall(t) {
+function mockCall(t, incoming, extra = {}) {
   const track = { getSettings: () => ({ deviceId: 'default' }), enabled: true, stop() { this.stopped = true }, addEventListener() {} }
   const port = { close() { this.closed = true } }
   const requests = []
@@ -206,6 +259,8 @@ function mockCall(t) {
   let caption = { sessionId: null }
   let focused = true
   let running = false
+  let removed = false
+  let allowed = true
   let onSwitch
   const sessionListeners = new Set()
   const notifySession = () => { for (const listener of sessionListeners) listener() }
@@ -233,12 +288,16 @@ function mockCall(t) {
     t.after(() => descriptor ? Object.defineProperty(globalThis, name, descriptor) : Reflect.deleteProperty(globalThis, name))
   }
   const binding = { session: {
-    getSnapshot: () => ({ openState: 'open', running }),
+    getSnapshot: () => ({ openState: 'open', running, removed }),
     subscribe(listener) { sessionListeners.add(listener); return () => sessionListeners.delete(listener) },
     async cancel() { cancelled++; running = false; notifySession(); return { ok: true } },
     async prompt(content, mode) { prompts.push({ content, mode }); running = true; notifySession(); return { ok: true } },
   } }
   const call = new CallSession({
+    incoming,
+    keepOnSwitch: extra.keepOnSwitch,
+    ready: extra.ready,
+    canPrompt: () => allowed,
     sessions: { binding: () => binding, retainInfo: () => ({
       subscribe(listener) { onSwitch = listener; return () => {} },
       getSnapshot: () => ({ retainedBy: { mainView: focused ? 1 : 0 } }),
@@ -257,8 +316,52 @@ function mockCall(t) {
     requests[index].resolve(Response.json({ text }))
     await tick()
   }
-  return { call, say, speak, cancelled: () => cancelled, steered: () => steered, setRunning(value) { running = value; notifySession() }, setCaption(text) { caption = { sessionId: 'a', text, paused: false } }, track, port, prompts, requests, views, automaticReading, interrupts: () => interrupted, switchAway() { focused = false; onSwitch() } }
+  return {
+    call, say, speak, cancelled: () => cancelled, steered: () => steered,
+    setRunning(value) { running = value; notifySession() },
+    setRemoved(value) { removed = value; notifySession() },
+    setAllowed(value) { allowed = value; call.syncCanPrompt(value) },
+    setCaption(text) { caption = { sessionId: 'a', text, paused: false } },
+    track, port, prompts, requests, views, automaticReading, interrupts: () => interrupted,
+    switchAway() { focused = false; onSwitch() },
+    switchBack() { focused = true; onSwitch() },
+  }
 }
+
+test('incoming calls greet only after the microphone and Host are ready and end exactly once', async t => {
+  const events = []
+  const ready = Promise.withResolvers()
+  const { call, track, prompts, views } = mockCall(t, {
+    connected: () => { events.push('connecting'); return ready.promise },
+    greet: () => events.push('greet'),
+    end: () => events.push('end'),
+  })
+  const started = call.start()
+  await tick()
+  assert.deepEqual(events, ['connecting'])
+  assert.equal(views.at(-1).since, 0)
+  ready.resolve()
+  await started
+  assert.deepEqual(events, ['connecting', 'greet'])
+  assert.ok(views.at(-1).since)
+  assert.equal(prompts.length, 0)
+  call.close()
+  call.close()
+  assert.deepEqual(events, ['connecting', 'greet', 'end'])
+  assert.ok(track.stopped)
+})
+
+test('an expired invitation releases the mic and never plays the greeting', async t => {
+  let ended = false
+  const { call, track, views } = mockCall(t, {
+    connected: async () => { throw new Error('expired') },
+    greet: () => assert.fail('unexpected greeting'),
+    end: () => { ended = true },
+  })
+  await call.start()
+  assert.equal(views.at(-1).error, 'unavailable')
+  assert.ok(ended && track.stopped)
+})
 
 test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
   const { call, say, prompts, requests, views, automaticReading, interrupts } = mockCall(t)
@@ -734,5 +837,175 @@ test('call window stays below the desktop window-control band and re-reads late 
   } finally {
     if (OriginalMutationObserver === undefined) delete globalThis.MutationObserver
     else globalThis.MutationObserver = OriginalMutationObserver
+  }
+})
+
+test('CallEntry enforces a single exclusive call, retains the session up front, and guards stale end ids', async () => {
+  const { CallEntry } = await import('../src/client/call/call-manager.ts')
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  assert.equal(resolveTtsSettings(undefined).voiceCallKeepOnSwitch, false)
+  assert.equal(resolveTtsSettings({ voiceCallKeepOnSwitch: true }).voiceCallKeepOnSwitch, true)
+
+  const retained = []
+  let released = 0
+  const sessions = {
+    retain(id, options) {
+      retained.push({ id, options })
+      return {
+        sessionId: id,
+        binding: { sessionId: id },
+        ready: Promise.resolve(),
+        release() { released += 1 },
+      }
+    },
+  }
+  const entry = new CallEntry(sessions)
+  const activeHistory = []
+  const offActive = entry.activeSession.subscribe(() => activeHistory.push(entry.activeSession.getSnapshot()))
+  const undockA = entry.registerDock('a')
+  assert.equal(entry.getSnapshot()?.sessionId, 'a')
+  assert.equal(entry.getSnapshot()?.calling, false)
+
+  assert.equal(entry.start('a'), true)
+  const firstId = entry.getActiveCall().id
+  assert.equal(retained.length, 1)
+  assert.deepEqual(retained[0], { id: 'a', options: { source: 'voiceCall', connection: true, facets: { conversation: true } } })
+  assert.equal(entry.getActiveSessionId(), 'a')
+  assert.equal(entry.getSnapshot()?.calling, true)
+
+  // Exclusive lock: switching the visible dock to chat B keeps snapshot locked on chat A and rejects a second call.
+  undockA()
+  const undockB = entry.registerDock('b')
+  assert.equal(entry.getSnapshot()?.sessionId, 'a')
+  assert.equal(entry.getSnapshot()?.calling, true)
+  assert.equal(entry.start('b'), false)
+  assert.equal(retained.length, 1)
+
+  // Stale id cannot close a newer call; matching id releases retention and restores docked chat B.
+  entry.end(firstId + 999)
+  assert.equal(entry.getActiveSessionId(), 'a')
+  assert.equal(released, 0)
+  entry.end(firstId)
+  assert.equal(released, 1)
+  assert.equal(entry.getActiveSessionId(), null)
+  assert.equal(entry.getSnapshot()?.sessionId, 'b')
+  assert.equal(entry.getSnapshot()?.calling, false)
+  assert.deepEqual(activeHistory, ['a', null])
+
+  undockB()
+  offActive()
+  assert.equal(entry.getSnapshot(), null)
+})
+
+test('keepOnSwitch preserves the active call across chat switches and aborts cleanly on disable, removal, or revoked permission', async t => {
+  const { call, speak, say, prompts, requests, views, switchAway, switchBack, track } = mockCall(t, undefined, { keepOnSwitch: true })
+  await call.start()
+  switchAway()
+  assert.equal(views.at(-1).error, undefined)
+  await speak('切走后继续说。')
+  assert.deepEqual(prompts, [{ content: [{ type: 'text', text: '切走后继续说。' }], mode: 'queue' }])
+
+  // Disabling keepOnSwitch while detached aborts in-flight recognition and ends the call immediately.
+  say()
+  assert.equal(requests.length, 2)
+  call.setKeepOnSwitch(false)
+  assert.equal(requests[1].signal.aborted, true)
+  assert.equal(views.at(-1).error, 'focus')
+  assert.equal(track.stopped, true)
+  switchBack()
+
+  // Removing the background session or losing prompt permission also aborts in-flight ASR cleanly.
+  const removedCase = mockCall(t, undefined, { keepOnSwitch: true })
+  await removedCase.call.start()
+  removedCase.switchAway()
+  removedCase.say()
+  removedCase.setRemoved(true)
+  assert.equal(removedCase.requests[0].signal.aborted, true)
+  assert.equal(removedCase.views.at(-1).error, 'focus')
+
+  const deniedCase = mockCall(t, undefined, { keepOnSwitch: true })
+  await deniedCase.call.start()
+  deniedCase.switchAway()
+  deniedCase.say()
+  deniedCase.setAllowed(false)
+  assert.equal(deniedCase.requests[0].signal.aborted, true)
+  assert.equal(deniedCase.views.at(-1).error, 'focus')
+})
+
+test('ObservedTurns stays locked on the active call session while mainView switches to another chat', async () => {
+  const { ObservedTurns } = await import('../src/client/conversation/observed-turns.ts')
+  let mainId = 'a'
+  let lockedId = null
+  const listListeners = new Set()
+  const lockListeners = new Set()
+  const turnListeners = new Map([['a', new Set()], ['b', new Set()]])
+  const turns = new Map([['a', 1], ['b', 10]])
+  const bindings = {
+    a: { session: { getSnapshot: () => ({ openState: 'open', running: true }), subscribe: () => () => {} } },
+    b: { session: { getSnapshot: () => ({ openState: 'open', running: true }), subscribe: () => () => {} } },
+  }
+  const retainInfo = id => ({
+    getSnapshot: () => ({
+      retainedBy: { ...(mainId === id ? { mainView: 1 } : {}), ...(lockedId === id ? { voiceCall: 1 } : {}) },
+      retainedFacets: { conversation: (mainId === id ? 1 : 0) + (lockedId === id ? 1 : 0) },
+    }),
+    subscribe: () => () => {},
+  })
+  const ctx = {
+    sessions: {
+      list: {
+        getSnapshot: () => ({
+          phase: 'ready',
+          byId: {
+            a: { id: 'a', retainedBy: retainInfo('a').getSnapshot().retainedBy },
+            b: { id: 'b', retainedBy: retainInfo('b').getSnapshot().retainedBy },
+          },
+        }),
+        subscribe: fn => { listListeners.add(fn); return () => listListeners.delete(fn) },
+      },
+      binding: id => bindings[id],
+      retainInfo,
+    },
+    uiConversation: {
+      binding: b => {
+        const id = b === bindings.a ? 'a' : 'b'
+        return {
+          openTurn: {
+            getSnapshot: () => turns.get(id),
+            subscribe: fn => { turnListeners.get(id).add(fn); return () => turnListeners.get(id).delete(fn) },
+          },
+        }
+      },
+    },
+  }
+  const lockSource = {
+    getSnapshot: () => lockedId,
+    subscribe: fn => { lockListeners.add(fn); return () => lockListeners.delete(fn) },
+  }
+  const observed = new ObservedTurns()
+  const stop = observed.start(ctx, lockSource)
+  try {
+    lockedId = 'a'
+    for (const fn of lockListeners) fn()
+    mainId = 'b'
+    for (const fn of listListeners) fn()
+
+    // While call is locked on A, turns on B are ignored and new turns on A are observed.
+    turns.set('b', 11)
+    for (const fn of turnListeners.get('b')) fn()
+    assert.equal(observed.getSnapshot().sessionId, 'a')
+
+    turns.set('a', 2)
+    for (const fn of turnListeners.get('a')) fn()
+    assert.deepEqual(observed.getSnapshot(), { sessionId: 'a', turn: 2, duringRun: true })
+
+    // Releasing the call lock returns turn tracking to mainView (B).
+    lockedId = null
+    for (const fn of lockListeners) fn()
+    turns.set('b', 12)
+    for (const fn of turnListeners.get('b')) fn()
+    assert.deepEqual(observed.getSnapshot(), { sessionId: 'b', turn: 12, duringRun: true })
+  } finally {
+    stop()
   }
 })

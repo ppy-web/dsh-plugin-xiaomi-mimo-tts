@@ -11,7 +11,7 @@ export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStat
 export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
 export interface VoiceReadingChoice { value: string; label: string; gender?: VoiceGender | undefined; avatarId?: string }
 type VoiceReadingWriteField = VoiceReadingField | 'voiceDesignCustomPrompt' | 'provider' | 'useExternalProvider' | 'enabled' | 'autoPlay' | 'savingReplay'
-  | 'voiceCallEnabled' | 'readScope' | 'voiceVolume' | 'voiceRate' | 'soundEnabled' | 'taskSounds' | 'clickSounds'
+  | 'readScope' | 'voiceVolume' | 'voiceRate' | 'soundEnabled' | 'taskSounds' | 'clickSounds'
 export type VoiceReadingWriteOp = { op: 'set'; path: [VoiceReadingWriteField]; value: string | number | boolean }
 export interface VoiceReadingVoiceSource { field: VoiceReadingField; value: string; choices: readonly VoiceReadingChoice[]; hintKey: LocaleKey }
 const DOUBAO_CLONED_MODEL = 'seed-icl-2.0'
@@ -76,7 +76,6 @@ export function autoPlayWriteOps(next: boolean, current: ResolvedTtsSettings): V
   if (!current.enabled) { ops.push({ op: 'set', path: ['enabled'], value: true }) } ops.push({ op: 'set', path: ['autoPlay'], value: true }); return ops
 }
 export function savingReplayWriteOps(next: boolean): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['savingReplay'], value: next }] }
-export function voiceCallWriteOps(next: boolean): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['voiceCallEnabled'], value: next }] }
 const READ_SCOPE_LABELS: Record<TtsReadScope, LocaleKey> = { smart: 'settings.readScopeSmart', full: 'settings.readScopeFull', concise: 'settings.readScopeConcise' }
 const READ_SCOPE_HINTS: Record<TtsReadScope, LocaleKey> = { smart: 'settings.readScopeSmartHint', full: 'settings.readScopeFullHint', concise: 'settings.readScopeConciseHint' }
 export function readScopeLabelKey(scope: TtsReadScope): LocaleKey { return READ_SCOPE_LABELS[scope] }

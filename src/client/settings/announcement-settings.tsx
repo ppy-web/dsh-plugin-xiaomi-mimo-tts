@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { RiArrowDownSLine, RiSettings3Line } from '../icons.js'
+import { RiArrowDownSLine, RiPlugLine, RiSettings3Line } from '../icons.js'
 import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/settings.js'
 import type { Translate } from '../localization.js'
 import { SettingFieldHeading } from './field-heading.js'
@@ -8,13 +8,12 @@ import { FieldInfo } from './controls/field-info.js'
 import { useNestedDisclosure } from './use-nested-disclosure.js'
 import { useSettingsSearch } from './settings-search-context.js'
 import type { ComponentSettingsId } from './component-settings-types.js'
-export type AnnouncementToggleField = 'voiceRecognitionService' | 'savingReplay' | 'voiceCallEnabled' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
+export type AnnouncementToggleField = 'voiceRecognitionService' | 'savingReplay' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
 export interface AnnouncementToggle { value: boolean; overridden: boolean; onChange: (value: boolean) => void; onReset: () => void }
 export interface AnnouncementSettingsProps {
-  children?: ReactNode; t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
+  children?: ReactNode | ((open: boolean) => ReactNode); t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; qqbotEnabled: boolean; onQqbotChange: (enabled: boolean) => void; toggles: Record<AnnouncementToggleField, AnnouncementToggle>
   onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
-  onOpenHostAsrSettings?: (() => void) | undefined
 }
 const HOST_SOURCE_OPTIONS = [
   { id: 'question-titles', label: 'settings.announcementsQuestions', hint: 'settings.announcementsQuestionsHint', href: null },
@@ -30,7 +29,6 @@ const SOURCE_GROUPS = [
 ] as const
 const HOST_TOGGLE_ROWS = [
   { field: 'savingReplay', label: 'settings.savingReplay', hint: 'settings.savingReplayHint', offHint: 'settings.savingReplayOffHint', badge: 'settings.experimental' },
-  { field: 'voiceCallEnabled', label: 'call.title', hint: 'call.hint', badge: 'call.experimental' },
   { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
   { field: 'directorModeEnabled', label: 'settings.directorMode', hint: 'settings.directorModeHint' },
   { field: 'avoidHostReadAloud', label: 'settings.avoidHostReadAloud', hint: 'settings.avoidHostReadAloudHint' },
@@ -39,90 +37,96 @@ const HOST_TOGGLE_ROWS = [
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
 ] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, offHint?: string, badge?: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
-export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, onOpenHostAsrSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
-  const { result: search, hide } = useSettingsSearch(); const showMore = search !== null && (search.groups.has('host') || search.groups.has('sources') || search.groups.has('integrations'))
-  const moreSettings = useNestedDisclosure(parentOpen, showMore); const hostOptions = HOST_TOGGLE_ROWS.map(row => ({ ...row, ...toggles[row.field] }))
-  return <details {...moreSettings} className="xmimo-tts-more-settings" hidden={search !== null && !showMore}>
-    <summary className="xmimo-tts-more-settings-trigger" hidden={showMore}>
-      <RiSettings3Line className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />
-      <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.integrationTitle')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.announcementsMoreHint')}</span> </span>
-      <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" focusable="false" />
-    </summary>
-    <div className="xmimo-tts-more-settings-body">
-      {children}
-      <section className="xmimo-tts-format xmimo-tts-switch-grid" aria-label={t('settings.hostIntegration')} hidden={search !== null && !search.groups.has('host')}>
-        <SettingFieldHeading label={t('settings.hostIntegration')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
-          overridden={hostOptions.some(option => option.overridden)} resettable disabled={!writable}
-          onReset={() => { for (const option of hostOptions) if (option.overridden) option.onReset() }} />
-        {hostOptions.map(option => <div key={option.label} className="xmimo-tts-announcement-source" hidden={hide(option.label)}>
-          <div>
-            {'badge' in option ? <div className="xmimo-tts-announcement-heading">
+export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
+  const { result: search, hide } = useSettingsSearch()
+  const showHostCall = search !== null && (search.groups.has('host') || search.groups.has('calls'))
+  const showSourceIntegration = search !== null && (search.groups.has('sources') || search.groups.has('integrations'))
+  const hostCallDisclosure = useNestedDisclosure(parentOpen, showHostCall)
+  const sourceIntegrationDisclosure = useNestedDisclosure(parentOpen, showSourceIntegration)
+  const hostOptions = HOST_TOGGLE_ROWS.map(row => ({ ...row, ...toggles[row.field] }))
+  return <>
+    <details {...hostCallDisclosure} className="xmimo-tts-more-settings" hidden={search !== null && !showHostCall}>
+      <summary className="xmimo-tts-more-settings-trigger" hidden={showHostCall}>
+        <RiSettings3Line className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />
+        <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.hostAndCallTitle')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.hostAndCallHint')}</span> </span>
+        <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" focusable="false" />
+      </summary>
+      <div className="xmimo-tts-more-settings-body">
+        <section className="xmimo-tts-format xmimo-tts-switch-grid" aria-label={t('settings.hostIntegration')} hidden={search !== null && !search.groups.has('host')}>
+          <SettingFieldHeading label={t('settings.hostIntegration')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+            overridden={hostOptions.some(option => option.overridden)} resettable disabled={!writable}
+            onReset={() => { for (const option of hostOptions) if (option.overridden) option.onReset() }} />
+          {hostOptions.map(option => <div key={option.label} className="xmimo-tts-announcement-source" hidden={hide(option.label)}>
+            <span className="xmimo-tts-announcement-heading">
               <span>{t(option.label)}</span>
-              <Tag tone="warning">{t(option.badge)}</Tag>
-              {option.field === 'voiceCallEnabled' && onOpenHostAsrSettings ? <button type="button" className="xmimo-tts-component-link" title={t('call.openHostAsr')} aria-label={t('call.openHostAsr')} onClick={onOpenHostAsrSettings}>
-                <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('call.openHostAsr')}</span>
-              </button> : null}
-            </div> : <span>{t(option.label)}</span>}
-            <small>{t('offHint' in option && !option.value ? option.offHint : option.hint)}</small>
-          </div>
-          <Switch checked={option.value} disabled={!writable} label={t(option.label)} onChange={option.onChange} />
-        </div>)}
-      </section>
-      {SOURCE_GROUPS.map((group, index) => <section key={group.label} className="xmimo-tts-format xmimo-tts-switch-grid" aria-label={t(group.label)} hidden={search !== null && !search.groups.has(index === 0 ? 'sources' : 'integrations')}>
-        <SettingFieldHeading label={t(group.label)}
-          suffix={<FieldInfo label={t(group.label)} text={t(group.hint)} />}
-          overriddenLabel={t('settings.overridden')}
-          resetLabel={t('settings.reset')} overridden={index === 0 && sourcesOverridden} resettable disabled={!writable} onReset={onSourcesReset} />
-        {group.options.map(option => <div key={option.id} className="xmimo-tts-announcement-source" hidden={hide(option.id)}>
-          <div>
-            {option.href ? <a href={option.href} target="_blank" rel="noopener noreferrer">{t(option.label)} ↗</a> : <span>{t(option.label)}</span>}
-            <small>{t(option.hint)}</small>
-          </div>
-          <Switch checked={sources.includes(option.id)} disabled={!writable} label={t(option.label)}
-            onChange={checked => onSourcesChange(ANNOUNCEMENT_SOURCES.filter(id => id === option.id ? checked : sources.includes(id)))} />
-        </div>)}
-        {index === 1 ? <><div className="xmimo-tts-announcement-source" hidden={hide('qqbot')}>
-          <div>
-            <div className="xmimo-tts-announcement-heading">
+              {'badge' in option ? <Tag tone="warning">{t(option.badge)}</Tag> : null}
+              <FieldInfo label={t(option.label)} text={t('offHint' in option && !option.value ? option.offHint : option.hint)} />
+            </span>
+            <Switch checked={option.value} disabled={!writable} label={t(option.label)} onChange={option.onChange} />
+          </div>)}
+        </section>
+        {typeof children === 'function' ? children(hostCallDisclosure.open) : children}
+      </div>
+    </details>
+    <details {...sourceIntegrationDisclosure} className="xmimo-tts-more-settings" hidden={search !== null && !showSourceIntegration}>
+      <summary className="xmimo-tts-more-settings-trigger" hidden={showSourceIntegration}>
+        <RiPlugLine className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />
+        <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.broadcastAndIntegrationTitle')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.broadcastAndIntegrationHint')}</span> </span>
+        <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" focusable="false" />
+      </summary>
+      <div className="xmimo-tts-more-settings-body">
+        {SOURCE_GROUPS.map((group, index) => <section key={group.label} className="xmimo-tts-format xmimo-tts-switch-grid" aria-label={t(group.label)} hidden={search !== null && !search.groups.has(index === 0 ? 'sources' : 'integrations')}>
+          <SettingFieldHeading label={t(group.label)}
+            suffix={<FieldInfo label={t(group.label)} text={t(group.hint)} />}
+            overriddenLabel={t('settings.overridden')}
+            resetLabel={t('settings.reset')} overridden={index === 0 && sourcesOverridden} resettable disabled={!writable} onReset={onSourcesReset} />
+          {group.options.map(option => <div key={option.id} className="xmimo-tts-announcement-source" hidden={hide(option.id)}>
+            <span className="xmimo-tts-announcement-heading">
+              {option.href ? <a href={option.href} target="_blank" rel="noopener noreferrer">{t(option.label)} ↗</a> : <span>{t(option.label)}</span>}
+              <FieldInfo label={t(option.label)} text={t(option.hint)} />
+            </span>
+            <Switch checked={sources.includes(option.id)} disabled={!writable} label={t(option.label)}
+              onChange={checked => onSourcesChange(ANNOUNCEMENT_SOURCES.filter(id => id === option.id ? checked : sources.includes(id)))} />
+          </div>)}
+          {index === 1 ? <><div className="xmimo-tts-announcement-source" hidden={hide('qqbot')}>
+            <span className="xmimo-tts-announcement-heading">
               <a href="https://github.com/tencent-connect/dsh-qqbot" target="_blank" rel="noopener noreferrer">{t('settings.qqbotIntegration')} ↗</a>
+              <FieldInfo label={t('settings.qqbotIntegration')} text={t('settings.qqbotIntegrationHint')} />
               {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openQqbotComponent')} aria-label={t('settings.openQqbotComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('qqbot')}>
                 <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.qqbotComponent')}</span>
               </button> : null}
-            </div>
-            <small>{t('settings.qqbotIntegrationHint')}</small>
+            </span>
+            <Switch checked={qqbotEnabled} disabled={!writable} label={t('settings.qqbotIntegration')} onChange={onQqbotChange} />
           </div>
-          <Switch checked={qqbotEnabled} disabled={!writable} label={t('settings.qqbotIntegration')} onChange={onQqbotChange} />
-        </div>
-        <div className="xmimo-tts-announcement-source" hidden={hide('dsh-whale-musume')}>
-          <div>
-            <a href="https://github.com/Sutera-Diffusus/dsh-whale-musume" target="_blank" rel="noopener noreferrer">{t('settings.announcementsWhale')} ↗</a>
-            <small>{t('settings.announcementsWhaleHint')}</small>
+          <div className="xmimo-tts-announcement-source" hidden={hide('dsh-whale-musume')}>
+            <span className="xmimo-tts-announcement-heading">
+              <a href="https://github.com/Sutera-Diffusus/dsh-whale-musume" target="_blank" rel="noopener noreferrer">{t('settings.announcementsWhale')} ↗</a>
+              <FieldInfo label={t('settings.announcementsWhale')} text={t('settings.announcementsWhaleHint')} />
+            </span>
           </div>
-        </div>
-        <div className="xmimo-tts-announcement-source" hidden={hide('passport')}>
-          <div>
-            <div className="xmimo-tts-announcement-heading">
+          <div className="xmimo-tts-announcement-source" hidden={hide('passport')}>
+            <span className="xmimo-tts-announcement-heading">
               <a href="https://github.com/ppy-web/whaletalk-passport#readme" target="_blank" rel="noopener noreferrer">{t('settings.passportIntegration')} ↗</a>
+              <FieldInfo label={t('settings.passportIntegration')} text={t('settings.passportIntegrationHint')} />
               {onOpenComponentSettings ? <button type="button" className="xmimo-tts-component-link" title={t('settings.openPassportComponent')} aria-label={t('settings.openPassportComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('passport')}>
                 <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.passportComponent')}</span>
               </button> : null}
-            </div>
-            <small>{t('settings.passportIntegrationHint')}</small>
+            </span>
           </div>
-        </div>
-        <div className="xmimo-tts-announcement-source" hidden={hide('novel')}>
-          <div>
-            <a href="https://github.com/xrn1997/dsh-novel#readme" target="_blank" rel="noopener noreferrer">{t('settings.novelIntegration')} ↗</a>
-            <small>{t('settings.novelIntegrationHint')}</small>
+          <div className="xmimo-tts-announcement-source" hidden={hide('novel')}>
+            <span className="xmimo-tts-announcement-heading">
+              <a href="https://github.com/xrn1997/dsh-novel#readme" target="_blank" rel="noopener noreferrer">{t('settings.novelIntegration')} ↗</a>
+              <FieldInfo label={t('settings.novelIntegration')} text={t('settings.novelIntegrationHint')} />
+            </span>
           </div>
-        </div>
-        <div className="xmimo-tts-announcement-source" hidden={hide('audio-reactive')}>
-          <div>
-            <a href="https://github.com/ppy-web/dsh-audio-reactive" target="_blank" rel="noopener noreferrer">{t('settings.audioReactiveIntegration')} ↗</a>
-            <small>{t('settings.audioReactiveIntegrationHint')}</small>
-          </div>
-        </div></> : null}
-      </section>)}
-    </div>
-  </details>
+          <div className="xmimo-tts-announcement-source" hidden={hide('audio-reactive')}>
+            <span className="xmimo-tts-announcement-heading">
+              <a href="https://github.com/ppy-web/dsh-audio-reactive" target="_blank" rel="noopener noreferrer">{t('settings.audioReactiveIntegration')} ↗</a>
+              <FieldInfo label={t('settings.audioReactiveIntegration')} text={t('settings.audioReactiveIntegrationHint')} />
+            </span>
+          </div></> : null}
+        </section>)}
+      </div>
+    </details>
+  </>
 }

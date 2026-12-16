@@ -1,3 +1,16 @@
+export const CALL_TONES = ['connecting', 'loading', 'streaming', 'recording'] as const
+export type CallTone = typeof CALL_TONES[number]
+
+export interface CallPreferences {
+  voiceCallKeepOnSwitch: boolean
+  voiceCallJobs: boolean
+  voiceCallRingtone: CallTone
+}
+export const DEFAULT_CALL_PREFERENCES: CallPreferences = {
+  voiceCallKeepOnSwitch: false,
+  voiceCallJobs: false,
+  voiceCallRingtone: 'connecting',
+}
 export const CALL_PAUSES = ['short', 'normal', 'longPause'] as const
 export const CALL_SENSITIVITIES = ['veryLow', 'low', 'medium', 'high'] as const
 export const CALL_AVATARS = ['whale', 'live2d-bust', 'live2d-full'] as const

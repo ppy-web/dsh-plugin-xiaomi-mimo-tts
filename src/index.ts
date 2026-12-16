@@ -2,7 +2,8 @@ import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
-import { CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from './types/voice-call.js'
+import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from './types/voice-call.js'
+import { registerVoiceCalls } from './host/voice-call-routes.js'
 import { registerCallRoutes } from './host/call-recognition.js'
 import {
   TTS_SETTINGS_NAMESPACE,
@@ -64,6 +65,11 @@ export const Config = z.object({
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
   useExternalProvider: z.boolean().default(DEFAULT_TTS_SETTINGS.useExternalProvider).volatile(), avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
+  voiceCallKeepOnSwitch: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallKeepOnSwitch).volatile(),
+  voiceCallJobs: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallJobs).volatile(),
+  voiceCallRingtone: z.union(CALL_TONES).default(DEFAULT_TTS_SETTINGS.voiceCallRingtone).volatile(),
+  voiceCallIncoming: z.boolean().default(false).volatile(),
+  voiceCallExternal: z.boolean().default(false).volatile(),
   voiceCallEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallEnabled).volatile(),
   voiceCallPause: z.union(CALL_PAUSES).default(DEFAULT_TTS_SETTINGS.voiceCallPause).volatile(),
   voiceCallSensitivity: z.union(CALL_SENSITIVITIES).default(DEFAULT_TTS_SETTINGS.voiceCallSensitivity).volatile(),
@@ -156,6 +162,10 @@ export function activateExternalProvider(ctx: Context, config: Config): void {
 }
 export function apply(ctx: Context, config: Config): void {
   const current = () => readConfig(config); const subscribeEngineUpdates = (listener: () => void) => ctx.on('loader/volatile-update', listener)
+  registerVoiceCalls(ctx, source => config.voiceCallEnabled.get() && (source === 'http'
+    ? config.voiceCallExternal.get() && !!config.openApiToken.get().trim()
+    : source === 'job' ? config.voiceCallJobs.get()
+    : config.voiceCallIncoming.get()), () => config.openApiToken.get(), subscribeEngineUpdates)
   registerCallRoutes(
     ctx,
     () => config.voiceCallEnabled.get(),

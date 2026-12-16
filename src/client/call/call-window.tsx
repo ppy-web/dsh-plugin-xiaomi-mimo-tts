@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { createPortal } from 'react-dom'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { LuArrowLeft, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuPhone } from 'react-icons/lu'
+import { LuArrowLeft, LuCornerUpLeft, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuPhone } from 'react-icons/lu'
 import { LuAudioLines, LuSettings } from '../icons.js'
 import { observeSettingsSlice, resolvedSettingsSnapshot } from '../settings/scope.js'
 import { CallOptionsPanel } from './call-options.js'
@@ -21,7 +21,7 @@ import { CallSession, INITIAL, type CallOptions, type CallView } from './call-se
 import { CallStage } from './call-stage.js'
 import { clampCallWindowPosition, observeCallFrameChrome, readCallViewport, resolveCallWindowPosition } from './call-window-position.js'
 import style from './call.css?raw'
-const CallLive2dStage = lazy(() => import('./call-live2d-stage.js').then(module => ({ default: module.CallLive2dStage })))
+export const CallLive2dStage = lazy(() => import('./call-live2d-stage.js').then(module => ({ default: module.CallLive2dStage })))
 export type { CallServices } from './call-session.js'
 
 const WAVE_REST_HEIGHTS = [.32, .62, .92, .56, .34] as const
@@ -31,6 +31,11 @@ export interface CallWindowProps extends CallOptions {
   anchor?: HTMLElement | null | undefined
   scope: ConfigForm<TtsSettings>
   canCancel: boolean
+  canPromptAccess?: boolean | undefined
+  keepOnSwitch?: boolean | undefined
+  detached?: boolean | undefined
+  sessionTitle?: string | undefined
+  onReturn?: (() => void) | undefined
   variant: AudioResponseStyle
   running: boolean
   captions: ReadingCaptions
@@ -62,7 +67,7 @@ function toRectBox(node: HTMLElement | null): { left: number; top: number; width
   return rect.width > 0 && rect.height > 0 ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null
 }
 
-function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | null) {
+export function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | null, layoutKey?: string) {
   const panel = useRef<HTMLElement>(null)
   const grab = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null)
   const dragged = useRef(false)
@@ -99,7 +104,7 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
     positionRef.current = position
     if (changed) dragged.current = false
     align()
-  }, [position, anchor])
+  }, [position, anchor, layoutKey])
   useLayoutEffect(() => {
     const el = panel.current!
     const sync = () => align()
@@ -264,13 +269,16 @@ function CallStatusWave({ state, readLevel }: { state: OrbState; readLevel: () =
 
 export function CallWindow(props: CallWindowProps) {
   useClientStyle('call', style)
-  const { t, onBack, sessionId, launch, anchor, scope, canCancel, observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer } = props
+  const {
+    t, onBack, sessionId, incoming, ready, launch, anchor, scope, canCancel, canPromptAccess = true,
+    keepOnSwitch = false, detached = false, sessionTitle, onReturn,
+    observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer,
+  } = props
   const [windowPosition, setWindowPosition] = useState<CallWindowPosition>(() => {
     const snap = scope.getSnapshot()
     return snap.status === 'ready' ? resolvedSettingsSnapshot(snap).voiceCallPosition : 'right'
   })
-  const { panel, handle } = useFloatingWindow(windowPosition, anchor)
-  const [collapsed, setCollapsed] = useState<object | null>(null)
+  const [collapsed, setCollapsed] = useState<object | null>(() => detached ? launch : null)
   const [options, setOptions] = useState(false)
   const [showCaption, setShowCaption] = useState(true)
   const [retry, restart] = useState(0)
@@ -281,12 +289,22 @@ export function CallWindow(props: CallWindowProps) {
   })
   const [switchingAvatar, setSwitchingAvatar] = useState(false)
   const shownAvatarRef = useRef<CallAvatarMode>(avatarMode)
+  const keepOnSwitchRef = useRef(keepOnSwitch)
+  keepOnSwitchRef.current = keepOnSwitch
+  const canPromptRef = useRef(canPromptAccess)
+  canPromptRef.current = canPromptAccess
+  const wasDetachedRef = useRef(detached)
+  const autoCollapsedRef = useRef(detached)
   const call = useRef<CallSession | null>(null)
   const readCallLevel = useCallback(() => call.current?.level() ?? 0, [])
   const audio = useSyncExternalStore(playback.subscribe, playback.getSnapshot)
   const words = useSyncExternalStore(captions.subscribe, captions.getSnapshot)
   useEffect(() => {
-    const session = new CallSession({ sessions, sessionId, audioFocus, automaticReading, playback, captions, observedTurns, stopAllPlayback, ...(onSteer ? { onSteer } : {}) }, setView)
+    const session = new CallSession({
+      sessions, sessionId, incoming: retry ? undefined : incoming, ready,
+      keepOnSwitch: keepOnSwitchRef.current, canPrompt: () => canPromptRef.current,
+      audioFocus, automaticReading, playback, captions, observedTurns, stopAllPlayback, ...(onSteer ? { onSteer } : {}),
+    }, setView)
     call.current = session
     const unsubscribe = observeSettingsSlice(scope, snapshot => {
       if (snapshot.status !== 'ready' || !snapshot.value?.voiceCallEnabled) return null
@@ -302,8 +320,24 @@ export function CallWindow(props: CallWindowProps) {
     const snapshot = scope.getSnapshot()
     if (snapshot.status === 'ready' && snapshot.value?.voiceCallEnabled) void session.start()
     return () => { unsubscribe(); session.close(); call.current = null }
-  }, [scope, sessions, sessionId, audioFocus, automaticReading, playback, captions, observedTurns, stopAllPlayback, onSteer, retry])
+  }, [scope, sessions, sessionId, ready, audioFocus, automaticReading, playback, captions, observedTurns, stopAllPlayback, onSteer, incoming, retry])
   useEffect(() => { call.current?.syncRunning(running) }, [running])
+  useEffect(() => { call.current?.setKeepOnSwitch(keepOnSwitch) }, [keepOnSwitch])
+  useEffect(() => { call.current?.syncCanPrompt(canPromptAccess) }, [canPromptAccess])
+  useEffect(() => {
+    const previous = wasDetachedRef.current
+    wasDetachedRef.current = detached
+    if (detached && !previous) {
+      if (collapsed !== launch) {
+        setOptions(false)
+        setCollapsed(launch)
+        autoCollapsedRef.current = true
+      }
+    } else if (!detached && previous && autoCollapsedRef.current) {
+      setCollapsed(null)
+      autoCollapsedRef.current = false
+    }
+  }, [detached, collapsed, launch])
   // A live reply has captions before it has a durable message id in PlaybackController.
   const speaking = words.sessionId === sessionId && !words.paused && !!words.text
   const status = speaking ? 'playing' : audio.sessionId === sessionId ? audio.status : 'idle'
@@ -322,6 +356,7 @@ export function CallWindow(props: CallWindowProps) {
   const captionBadge = t(showCaption ? 'call.captionsOn' : 'call.captionsOff')
   const configuring = options && !view.error
   const compact = collapsed === launch && !view.error
+  const { panel, handle } = useFloatingWindow(windowPosition, anchor, `${compact}:${detached}`)
   const hasActiveCaption = Boolean(caption)
   const displayCaption = caption || t(view.holding ? 'call.holdHint' : 'call.auto')
   useEffect(() => {
@@ -333,10 +368,11 @@ export function CallWindow(props: CallWindowProps) {
     const timer = window.setTimeout(() => setSwitchingAvatar(false), 340)
     return () => { window.clearTimeout(timer); setSwitchingAvatar(false) }
   }, [avatarMode, configuring, compact, state])
-  const orb = <CaptionVisual variant={variant} control={compact ? { label: t('call.expand'), onClick: () => setCollapsed(null) } : undefined} captions={captions} state={state} readRecordingLevel={call.current?.level} />
-  function minimize() { setOptions(false); setCollapsed(launch) }
+  const orb = <CaptionVisual variant={variant} control={compact ? { label: t('call.expand'), onClick: () => { autoCollapsedRef.current = false; setCollapsed(null) } } : undefined} captions={captions} state={state} readRecordingLevel={call.current?.level} />
+  function minimize() { autoCollapsedRef.current = false; setOptions(false); setCollapsed(launch) }
   function end() { call.current?.close(); onBack() }
-  return createPortal(<aside className="xmimo-call" ref={panel} aria-label={t('call.title')} data-mini={compact} data-state={state} data-configuring={configuring}
+  const returnTitle = sessionTitle?.trim() || t('call.returnChat')
+  return createPortal(<aside className="xmimo-call" ref={panel} aria-label={t('call.title')} data-mini={compact} data-detached={detached} data-state={state} data-configuring={configuring}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { if (configuring) setOptions(false); else minimize() } }}>
     {compact ? <>
       <header className="xmimo-call-mini-header" {...handle}>
@@ -344,6 +380,13 @@ export function CallWindow(props: CallWindowProps) {
       </header>
       <div className="xmimo-call-mini-orb">{orb}</div>
       <small className="xmimo-call-mini-label">{view.muted ? t('call.muted') : label}</small>
+      {detached && onReturn && <Tooltip label={t('call.returnChat')} side="top" portal>
+        <Button type="button" variant="ghost" size="sm" className="xmimo-call-mini-return" aria-label={t('call.returnChat')}
+          data-xmimo-call-cue="open" onClick={onReturn}>
+          <LuCornerUpLeft size={13} aria-hidden="true" />
+          <span className="xmimo-call-return-title">{returnTitle}</span>
+        </Button>
+      </Tooltip>}
     </> : <>
       <header className="xmimo-call-header" {...handle}>
         <div className="xmimo-call-header-slot xmimo-call-header-left">
@@ -375,6 +418,13 @@ export function CallWindow(props: CallWindowProps) {
           </Tooltip>}
         </div>
       </header>
+      {detached && onReturn && <Tooltip label={t('call.returnChat')} side="top" portal>
+        <Button type="button" variant="ghost" size="sm" className="xmimo-call-detached-bar" aria-label={t('call.returnChat')}
+          data-xmimo-call-cue="open" onClick={onReturn}>
+          <LuCornerUpLeft size={13} aria-hidden="true" />
+          <span className="xmimo-call-return-title">{returnTitle}</span>
+        </Button>
+      </Tooltip>}
       {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} canCancel={running && canCancel} /> : <>
         {avatarMode === 'whale'
           ? (state === 'connecting' || switchingAvatar

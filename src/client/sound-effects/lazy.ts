@@ -39,6 +39,16 @@ export function createLazySoundEffects(
     play(cue: SoundCue, options?: SoundEffectsPlayOptions): void {
       if (real !== null) { real.play(cue, options); return } if (!latestSettings.enabled) return; void loadRuntime().then(() => real?.play(cue, options)).catch(() => {})
     },
+    playRingtone(cue) {
+      if (real !== null) return real.playRingtone(cue)
+      if (!latestSettings.enabled) return () => {}
+      let cancelled = false
+      let stop: (() => void) | undefined
+      void loadRuntime().then(() => {
+        if (!cancelled) stop = real?.playRingtone(cue)
+      }).catch(() => {})
+      return () => { cancelled = true; stop?.() }
+    },
     preview(cue: SoundCue): void { if (real !== null) { real.preview(cue); return } void loadRuntime().then(() => real?.preview(cue)).catch(() => {}) },
     setLoop(cue: SoundCue, active: boolean): void {
       if (real !== null) { real.setLoop?.(cue, active); return } if (!active) { pendingLoops.delete(cue); return } pendingLoops.set(cue, true); if (latestSettings.enabled) ensureLoaded()

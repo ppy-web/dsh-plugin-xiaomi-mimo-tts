@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { Button, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IncomingWindow } from '../../src/client/call/incoming-window.js'
 import { CallEntry, VoiceCallButton } from '../../src/client/call/call-entry.js'
+import { CallOverlay } from '../../src/client/call/call-overlay.js'
 import { CallLive2dStage } from '../../src/client/call/call-live2d-stage.js'
 import { CallLoadingStage } from '../../src/client/call/call-loading-stage.js'
 import { CallStage } from '../../src/client/call/call-stage.js'
@@ -18,12 +20,13 @@ import { resolvedSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { installClickSounds } from '../../src/client/sound-effects/index.js'
 import type { SoundEffectsController } from '../../src/client/sound-effects/types.js'
 import { useClientStyle } from '../../src/client/style/inject.js'
-import { DEFAULT_SOUND_SETTINGS } from '../../src/types/sound.js'
+import type { ResolvedTtsSettings } from '../../src/types/settings.js'
 import { CALL_AVATARS, type CallAvatarMode } from '../../src/types/voice-call.js'
 import { PreviewSettingsScope } from './mock-settings.js'
 import type { PreviewLocale } from './preview-copy.js'
 
 const SESSION_ID = 'preview-call'
+const OTHER_SESSION_ID = 'preview-other'
 const STAGE_STATES: readonly OrbState[] = ['connecting', 'idle', 'listening', 'thinking', 'speaking', 'disabled', 'error']
 const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLive2dBust' | 'call.avatarLive2dFull'> = {
   whale: 'call.avatarWhale',
@@ -35,6 +38,8 @@ const CALL_PREVIEW_COPY = {
   zh: {
     notice: '仅使用浏览器合成信号模拟麦克风与转写，不会申请真实麦克风权限或连接外部语音服务。',
     phraseLabel: '模拟转写文本',
+    incomingReason: '今日计划提醒',
+    greeting: '早上好，今天的计划已经整理好了，想听听吗？',
     defaultPhrase: '说说今天的计划。',
     replyText: '先把今天最重要的一件事定下来，再安排下午的时间。你想从哪里开始呢？',
     talk: '模拟说话',
@@ -42,15 +47,19 @@ const CALL_PREVIEW_COPY = {
     asrOff: '识别器：不可用 (503)',
     clickSounds: '点击音效',
     blankChat: '新对话态',
+    keepOnSwitch: '切走保持通话（独占）',
+    chatA: '会话 A（日报任务）',
+    chatB: '会话 B（其他对话）',
     composerNew: '新对话 · 点右侧电话图标或响应球即可发起模拟通话',
     composerActive: '发送消息 · 点右侧电话图标或上方响应球发起模拟通话',
+    composerLocked: '当前正在「会话 A」独占通话中，本会话朗读与通话入口已禁用',
     stageTitle: '通话形象舞台 · 全状态预览',
-    stageHint: '点击鲸鱼娘或 Live2D 人物可触发轻触互动；在通话弹窗设置中切换形象会同步更新这里。',
+    stageHint: '点击鲸鱼娘或 Live2D 人物可触发轻触互动。这里和通话弹窗设置中的形象会同步更新。',
     micLevel: '模拟收音音量',
     cues: '音效触发',
     events: '模拟发送记录',
     clear: '清空',
-    emptyEvents: '点击右侧电话图标接通后，再点「模拟说话」即可体验完整语音对话流程。',
+    emptyEvents: '点「模拟来电」后接听，或点电话图标拨打。接通后点「模拟说话」体验对话。',
     mockMicA: '模拟麦克风 A',
     mockMicB: '模拟麦克风 B',
     states: {
@@ -73,15 +82,21 @@ const CALL_PREVIEW_COPY = {
     asrOff: 'Recognizer: unavailable (503)',
     clickSounds: 'Click sounds',
     blankChat: 'Blank chat',
+    keepOnSwitch: 'Keep across chats (exclusive)',
+    chatA: 'Chat A (Daily brief)',
+    chatB: 'Chat B (Other chat)',
     composerNew: 'New chat · Click the phone icon on the right to start a simulated call',
     composerActive: 'Send a message · Click the phone icon or orb above to start a simulated call',
+    composerLocked: 'Exclusive call active in Chat A — call and playback controls are disabled here',
     stageTitle: 'Call avatar stage · All states',
-    stageHint: 'Click Whale Girl or the Live2D character to poke/interact. Switching avatar in Call Settings stays synced here.',
+    stageHint: 'Click Whale Girl or the Live2D character to poke/interact. The avatar here and the avatar in Call Settings stay in sync.',
     micLevel: 'Simulated mic level',
     cues: 'UISFX cues',
     events: 'Simulated turns',
     clear: 'Clear',
-    emptyEvents: 'Click the phone icon in the composer below, then click "Simulate speech" to test a full turn.',
+    incomingReason: 'Daily planning reminder',
+    greeting: 'Good morning! Your plan for today is ready. Shall we go over it?',
+    emptyEvents: 'Answer a simulated call or click the phone icon, then select "Simulate speech" to test a full turn.',
     mockMicA: 'Mock Microphone A',
     mockMicB: 'Mock Microphone B',
     states: {
@@ -100,15 +115,19 @@ interface CallPreviewProps {
   locale: PreviewLocale
   t: Translate
   soundEffects: SoundEffectsController
+  soundPreferences: Pick<ResolvedTtsSettings, 'soundEnabled' | 'soundPack' | 'soundVolume' | 'voiceCallRingtone'>
 }
 
-export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
+export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallPreviewProps) {
   useClientStyle('call', callStyle)
   const copy = CALL_PREVIEW_COPY[locale]
+  const { soundEnabled, soundPack, soundVolume, voiceCallRingtone } = soundPreferences
   const [phrase, setPhrase] = useState<string>(copy.defaultPhrase)
+  const [ringing, setRinging] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const [clickSoundsEnabled, setClickSoundsEnabled] = useState(true)
   const [blankChat, setBlankChat] = useState(false)
+  const [currentChat, setCurrentChat] = useState<string>(SESSION_ID)
   const [demoLevel, setDemoLevel] = useState(.65)
   const [cues, setCues] = useState<string[]>([])
   const [events, setEvents] = useState<string[]>([])
@@ -130,7 +149,6 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
   }, [copy.defaultPhrase])
 
   const runtime = useMemo(() => {
-    const entry = new CallEntry()
     const captions = new ReadingCaptions()
     const playback = new PlaybackController(undefined, captions)
     const automaticReading = new AutomaticReading()
@@ -147,8 +165,18 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
     void settings.set('showAudioResponse', true)
 
     const sessionListeners = new Set<() => void>()
+    const retainListeners = new Map<string, Set<() => void>>()
+    const chatListeners = new Set<() => void>()
+    const listListeners = new Set<() => void>()
+    let activeViewId = SESSION_ID
     const notifySession = () => { for (const listener of sessionListeners) listener() }
+    const notifyChat = () => { for (const listener of chatListeners) listener() }
+    const notifyRetain = (id: string) => {
+      for (const listener of retainListeners.get(id) ?? []) listener()
+      for (const listener of listListeners) listener()
+    }
     const status = { openState: 'open', running: false, blank: false, removed: false, subagent: null }
+    const otherStatus = { openState: 'open', running: false, blank: false, removed: false, subagent: null }
     let turn = 0
     let partial: unknown = null
     let observed = { sessionId: SESSION_ID, turn: 0, duringRun: false }
@@ -181,6 +209,7 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
     }
 
     const binding = {
+      sessionId: SESSION_ID,
       session: {
         getSnapshot: () => status,
         subscribe(listener: () => void) {
@@ -193,6 +222,7 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
           status.running = false
           partial = null
           notifySession()
+          notifyChat()
           redrawHandler()
           logHandler('cancel')
           return { ok: true }
@@ -205,21 +235,127 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
           partial = null
           observed = { sessionId: SESSION_ID, turn: ++turn, duringRun: true }
           notifySession()
+          notifyChat()
           redrawHandler()
           logHandler(`${mode} · ${content[0]?.text ?? ''}`)
           speakTimer = window.setTimeout(() => {
             partial = { turn, step: 0, blocks: [{ kind: 'text', text: replyTextRef.current }] }
+            notifyChat()
             redrawHandler()
             doneTimer = window.setTimeout(() => {
               status.running = false
               partial = null
               notifySession()
+              notifyChat()
               redrawHandler()
             }, 5500)
           }, 1200)
           return { ok: true }
         },
       },
+    }
+
+    const otherBinding = {
+      sessionId: OTHER_SESSION_ID,
+      session: {
+        getSnapshot: () => otherStatus,
+        subscribe: () => () => {},
+        async cancel() { return { ok: true } },
+        async prompt() { return { ok: true } },
+      },
+    }
+
+    const retainCounts = new Map<string, number>()
+    const retainSourceCache = new Map<string, { subscribe: (listener: () => void) => () => void; getSnapshot: () => { retainedBy: Record<string, number>; retainedFacets?: { conversation: number } } }>()
+    const getRetainSource = (id: string) => {
+      let source = retainSourceCache.get(id)
+      if (!source) {
+        const listeners = new Set<() => void>()
+        retainListeners.set(id, listeners)
+        source = {
+          subscribe(listener: () => void) {
+            listeners.add(listener)
+            return () => { listeners.delete(listener) }
+          },
+          getSnapshot: () => {
+            const voiceCall = retainCounts.get(id) ?? 0
+            const mainView = activeViewId === id ? 1 : 0
+            return {
+              retainedBy: { ...(mainView ? { mainView } : {}), ...(voiceCall ? { voiceCall } : {}) },
+              ...(mainView || voiceCall ? { retainedFacets: { conversation: mainView + voiceCall } } : {}),
+            }
+          },
+        }
+        retainSourceCache.set(id, source)
+      }
+      return source
+    }
+
+    const sessions = {
+      binding: (id: string) => id === SESSION_ID ? binding : id === OTHER_SESSION_ID ? otherBinding : undefined,
+      retainInfo: (id: string) => getRetainSource(id),
+      retain(id: string) {
+        retainCounts.set(id, (retainCounts.get(id) ?? 0) + 1)
+        notifyRetain(id)
+        const target = id === SESSION_ID ? binding : otherBinding
+        return {
+          sessionId: id,
+          binding: target,
+          ready: Promise.resolve(target),
+          release() {
+            const next = Math.max(0, (retainCounts.get(id) ?? 0) - 1)
+            if (next === 0) retainCounts.delete(id)
+            else retainCounts.set(id, next)
+            notifyRetain(id)
+          },
+          [Symbol.dispose]() { this.release() },
+        }
+      },
+      list: {
+        subscribe(listener: () => void) {
+          listListeners.add(listener)
+          return () => { listListeners.delete(listener) }
+        },
+        getSnapshot: () => ({
+          phase: 'ready',
+          ids: [SESSION_ID, OTHER_SESSION_ID],
+          byId: {
+            [SESSION_ID]: { id: SESSION_ID, displayTitle: CALL_PREVIEW_COPY[localeRef.current].chatA, running: status.running, blank: status.blank, updatedAt: 0, retainedBy: getRetainSource(SESSION_ID).getSnapshot().retainedBy },
+            [OTHER_SESSION_ID]: { id: OTHER_SESSION_ID, displayTitle: CALL_PREVIEW_COPY[localeRef.current].chatB, running: false, blank: false, updatedAt: 0, retainedBy: getRetainSource(OTHER_SESSION_ID).getSnapshot().retainedBy },
+          },
+          projectionsBySession: {},
+        }),
+      },
+    }
+
+    const makeChat = () => ({
+      order: [],
+      nodes: { get: () => undefined, values: () => [] },
+      locations: { getTurn: () => [], getStep: () => [] },
+      timeline: { turnOrder: [], turns: new Map() },
+      legacy: { partial, nodes: [], turnTimings: new Map(), turnEnds: new Map(), runningCalls: [] },
+    })
+    let latestChat = makeChat()
+    const chatSource = {
+      subscribe(listener: () => void) {
+        chatListeners.add(listener)
+        return () => { chatListeners.delete(listener) }
+      },
+      getSnapshot: () => latestChat,
+    }
+    chatListeners.add(() => { latestChat = makeChat() })
+    const uiConversation = {
+      binding: () => ({ target: () => chatSource }),
+    }
+
+    const entry = new CallEntry(sessions as unknown as ConstructorParameters<typeof CallEntry>[0])
+
+    const setActiveView = (nextId: string) => {
+      if (activeViewId === nextId) return
+      const previous = activeViewId
+      activeViewId = nextId
+      notifyRetain(previous)
+      notifyRetain(nextId)
     }
 
     const talk = () => {
@@ -241,6 +377,7 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
     const dispose = () => {
       window.clearTimeout(speakTimer)
       window.clearTimeout(doneTimer)
+      entry.dispose()
       stopAllPlayback()
       if (inputContext) {
         void inputContext.close().catch(() => {})
@@ -258,10 +395,14 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
       live,
       settings,
       status,
+      otherStatus,
       binding,
+      sessions,
+      uiConversation,
       stopAllPlayback,
       onSteer,
       ensureAudioGraph,
+      setActiveView,
       talk,
       setBlank,
       dispose,
@@ -286,7 +427,11 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
   }, [blankChat, runtime])
 
   useEffect(() => {
-    const soundSettings = { enabled: true, clickSounds: true, taskSounds: true, volume: .25, pack: DEFAULT_SOUND_SETTINGS.soundPack }
+    runtime.setActiveView(currentChat)
+  }, [currentChat, runtime])
+
+  useEffect(() => {
+    const soundSettings = { enabled: true, clickSounds: true, taskSounds: true, volume: soundVolume, pack: soundPack }
     soundEffects.update(soundSettings)
     const removeClickSounds = installClickSounds(
       {} as Parameters<typeof installClickSounds>[0],
@@ -386,7 +531,7 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
       if (prevUtterance) Object.defineProperty(window, 'SpeechSynthesisUtterance', prevUtterance)
       runtime.dispose()
     }
-  }, [runtime, soundEffects])
+  }, [runtime, soundEffects, soundPack, soundVolume])
 
   const settingsSnapshot = useSyncExternalStore(
     listener => runtime.settings.subscribe(listener),
@@ -395,38 +540,65 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
   )
   const resolved = resolvedSettingsSnapshot(settingsSnapshot)
   const callEnabled = resolved.voiceCallEnabled
+  const keepOnSwitch = resolved.voiceCallKeepOnSwitch
+  const active = useSyncExternalStore(runtime.entry.subscribe, runtime.entry.getSnapshot, runtime.entry.getSnapshot)
+  const activeCallId = useSyncExternalStore(runtime.entry.activeSession.subscribe, runtime.entry.activeSession.getSnapshot, runtime.entry.activeSession.getSnapshot)
+  useEffect(() => {
+    if (!ringing) return
+    if (!callEnabled || active?.calling) { setRinging(false); return }
+    const timer = setTimeout(() => setRinging(false), 30000)
+    return () => clearTimeout(timer)
+  }, [ringing, callEnabled, active?.calling])
   const avatarMode = resolved.voiceCallAvatar
   const subscribeNoop = () => () => {}
-  const observed = runtime.getObserved()
+  // Keep device and turn services stable when a preview control updates the event log.
   const partial = runtime.getPartial()
-  const chat = { timeline: { turnOrder: [] }, legacy: { partial, nodes: [] } }
+  const chat = { timeline: { turnOrder: [], turns: new Map() }, legacy: { partial: currentChat === SESSION_ID ? partial : null, nodes: [] } }
+  const currentStatus = currentChat === SESSION_ID ? runtime.status : runtime.otherStatus
 
-  const barProps = {
+  const barProps = useMemo(() => ({
     entry: runtime.entry,
-    sessionId: SESSION_ID,
-    observedTurns: { subscribe: subscribeNoop, getSnapshot: () => observed },
-    sessions: {
-      binding: () => runtime.binding,
-      retainInfo: () => ({ subscribe: subscribeNoop, getSnapshot: () => ({ retainedBy: { mainView: 1 } }) }),
-    },
-    audioFocus: unrestrictedAudioFocus,
-    automaticReading: runtime.automaticReading,
+    sessionId: currentChat,
     captions: runtime.captions,
     playback: runtime.playback,
-    stopAllPlayback: runtime.stopAllPlayback,
-    onSteer: runtime.onSteer,
     t,
     settings: runtime.settings,
     useAccess: () => true,
-    useSession: (select: (value: typeof runtime.status) => unknown) => select(runtime.status),
-  } as unknown as ComponentProps<typeof ReadingCaptionBar>
+    useSession: (select: (value: typeof runtime.status) => unknown) => select(currentStatus),
+  }) as unknown as ComponentProps<typeof ReadingCaptionBar>, [runtime, currentChat, currentStatus, t])
 
   const observerProps = {
-    ...barProps,
+    sessionId: currentChat,
+    observedTurns: { subscribe: subscribeNoop, getSnapshot: runtime.getObserved },
+    audioFocus: unrestrictedAudioFocus,
+    automaticReading: runtime.automaticReading,
+    playback: runtime.playback,
     local: runtime.local,
     live: runtime.live,
+    settings: runtime.settings,
+    callSession: runtime.entry.activeSession,
+    useSession: (select: (value: typeof runtime.status) => unknown) => select(currentStatus),
     useChat: (select: (value: typeof chat) => unknown) => select(chat),
   } as unknown as ComponentProps<typeof SessionPlaybackObserver>
+
+  const overlayProps = useMemo(() => ({
+    entry: runtime.entry,
+    scope: runtime.settings,
+    t,
+    sessions: runtime.sessions,
+    uiConversation: runtime.uiConversation,
+    captions: runtime.captions,
+    playback: runtime.playback,
+    live: runtime.live,
+    local: runtime.local,
+    audioFocus: unrestrictedAudioFocus,
+    automaticAudioFocus: unrestrictedAudioFocus,
+    automaticReading: runtime.automaticReading,
+    observedTurns: { subscribe: subscribeNoop, getSnapshot: runtime.getObserved },
+    stopAllPlayback: runtime.stopAllPlayback,
+    onSteer: runtime.onSteer,
+    navigate: (id: string) => setCurrentChat(id),
+  }) as unknown as ComponentProps<typeof CallOverlay>, [runtime, t])
 
   return <div className="preview-call-page">
     <section className="preview-call-card">
@@ -442,10 +614,33 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
         <Switch checked={callEnabled} label={t('call.title')} onChange={checked => { void runtime.settings.set('voiceCallEnabled', checked) }} />
       </div>
 
+      <CallOverlay {...overlayProps} />
+      {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode} position={resolved.voiceCallPosition}
+        call={{ callId: 'preview', sessionId: SESSION_ID, reason: copy.incomingReason, source: 'agent', expiresAt: Date.now() + 30000, status: 'ringing' }}
+        soundEffects={soundEffects} soundEnabled={soundEnabled} tone={voiceCallRingtone} captions={runtime.captions}
+        answer={accept => {
+          setRinging(false)
+          if (accept) {
+            setCurrentChat(SESSION_ID)
+            runtime.entry.start(SESSION_ID, null, {
+              connected: async () => {}, end: () => {},
+              greet: () => {
+                runtime.playback.activateSession(SESSION_ID)
+                runtime.local.activateSession(SESSION_ID)
+                runtime.local.playCompleted(SESSION_ID, 'preview-greeting', copy.greeting)
+              },
+            })
+          }
+        }} />}
       <div className="preview-call-controls">
-        <input className="preview-call-input" aria-label={copy.phraseLabel} value={phrase} onChange={event => setPhrase(event.target.value)} />
+        <Button variant="outline" size="sm" disabled={!active || active.calling || ringing} onClick={() => setRinging(true)}>{t('call.simulate')}</Button>
         <Button variant="primary" size="sm" onClick={() => runtime.talk()}>{copy.talk}</Button>
+        <input className="preview-call-input" aria-label={copy.phraseLabel} value={phrase} onChange={event => setPhrase(event.target.value)} />
         <Button variant="outline" size="sm" onClick={() => setUnavailable(value => !value)}>{unavailable ? copy.asrOff : copy.asrOn}</Button>
+        <label className="preview-call-check">
+          <input type="checkbox" checked={keepOnSwitch} onChange={event => { void runtime.settings.set('voiceCallKeepOnSwitch', event.target.checked) }} />
+          <span>{copy.keepOnSwitch}</span>
+        </label>
         <label className="preview-call-check">
           <input type="checkbox" checked={clickSoundsEnabled} onChange={event => setClickSoundsEnabled(event.target.checked)} />
           <span>{copy.clickSounds}</span>
@@ -455,8 +650,13 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
           <span>{copy.blankChat}</span>
         </label>
       </div>
+      <div className="preview-call-controls">
+        <SegmentedControl id="preview-call-chat-switch" label="Preview chat" value={currentChat}
+          options={[{ value: SESSION_ID, label: copy.chatA }, { value: OTHER_SESSION_ID, label: copy.chatB }]}
+          onChange={value => setCurrentChat(value)} />
+      </div>
 
-      <div className="preview-call-composer-shell" data-content-phase={runtime.status.blank ? 'hero' : 'active'}>
+      <div className="preview-call-composer-shell" data-content-phase={currentStatus.blank ? 'hero' : 'active'}>
         <div data-conversation-scroll="">
           <div data-slot="conversation.session"><div data-chat-following-tail="" /></div>
           <div data-composer-seat="">
@@ -465,9 +665,9 @@ export function CallPreview({ locale, t, soundEffects }: CallPreviewProps) {
               <div data-slot-item=""><ReadingCaptionBar {...barProps} /></div>
             </div>
             <div className="preview-call-composer-box" data-composer-card="">
-              <span className="preview-call-composer-placeholder">{runtime.status.blank ? copy.composerNew : copy.composerActive}</span>
+              <span className="preview-call-composer-placeholder">{activeCallId && activeCallId !== currentChat ? copy.composerLocked : currentStatus.blank ? copy.composerNew : copy.composerActive}</span>
               <div className="preview-call-composer-footer">
-                <VoiceCallButton entry={runtime.entry} t={t} sessionId={SESSION_ID} />
+                <VoiceCallButton entry={runtime.entry} t={t} sessionId={currentChat} />
                 <span>deepseek-flash · routing group High</span>
               </div>
             </div>

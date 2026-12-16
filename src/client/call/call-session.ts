@@ -20,8 +20,17 @@ export interface CallServices {
   stopAllPlayback: () => void
   onSteer?: (sessionId: string) => void
 }
+export interface AnsweredCall {
+  connected(signal: AbortSignal): Promise<void>
+  greet(): void
+  end(): void
+}
 export interface CallOptions extends CallServices {
+  incoming?: AnsweredCall | undefined
   sessionId: string
+  keepOnSwitch?: boolean | undefined
+  ready?: Promise<unknown> | undefined
+  canPrompt?: (() => boolean) | undefined
   captions: Pick<ReadingCaptions, 'getSnapshot'>
   playback: Pick<PlaybackController, 'getSnapshot'>
 }
@@ -55,10 +64,12 @@ export class CallSession {
   private mic?: Microphone
   private pending: AbortController | undefined
   private view = INITIAL
+  private keepOnSwitch: boolean
   private readonly id: SessionSnapshot['sessionId']
-  private readonly binding
+  private binding
   constructor(private readonly options: CallOptions, private readonly publish: (view: CallView) => void) {
     this.id = options.sessionId as SessionSnapshot['sessionId']
+    this.keepOnSwitch = options.keepOnSwitch === true
     this.binding = options.sessions.binding(this.id)
   }
   level = () => this.gate.level
@@ -67,23 +78,47 @@ export class CallSession {
     this.publish(this.view)
   }
   private current() {
-    const { sessions, audioFocus } = this.options
+    const { sessions, audioFocus, canPrompt } = this.options
     const snapshot = this.binding?.session.getSnapshot()
     const info: SessionRetainCounts | undefined = sessions.retainInfo(this.id).getSnapshot()
-    return !this.life.signal.aborted && audioFocus.canPlay() && sessions.binding(this.id) === this.binding
-      && snapshot?.openState === 'open' && !snapshot.removed && (info?.retainedBy.mainView ?? 0) > 0
+    const inView = this.keepOnSwitch || (info?.retainedBy.mainView ?? 0) > 0
+    return !this.life.signal.aborted && audioFocus.canPlay() && (canPrompt ? canPrompt() : true)
+      && sessions.binding(this.id) === this.binding
+      && snapshot?.openState === 'open' && !snapshot.removed && inView
+  }
+  setKeepOnSwitch(value: boolean) {
+    if (this.keepOnSwitch === value) return
+    this.keepOnSwitch = value
+    if (!this.current()) this.fail('focus')
+  }
+  syncCanPrompt(allowed: boolean) {
+    if (!allowed && !this.life.signal.aborted) this.fail('focus')
   }
   async start() {
     const { signal } = this.life
-    const { audioFocus, sessions, automaticReading, stopAllPlayback } = this.options
+    const { audioFocus, sessions, automaticReading, stopAllPlayback, ready } = this.options
     this.publish(INITIAL)
     audioFocus.claim()
+    if (ready) {
+      try {
+        await Promise.race([
+          ready,
+          new Promise<never>((_, reject) => {
+            if (signal.aborted) reject(signal.reason)
+            else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          }),
+        ])
+      } catch {
+        return this.fail('focus')
+      }
+      this.binding = sessions.binding(this.id)
+    }
     if (!this.current() || automaticReading.getCall()) return this.fail('focus')
     const check = () => { if (!this.current()) this.fail('focus') }
     window.addEventListener('pagehide', () => this.fail('focus'), { signal })
     const offFocus = audioFocus.subscribe(check)
     const offView = sessions.retainInfo(this.id).subscribe(check)
-    const offSession = this.binding?.session.subscribe?.(() => this.onSessionChange())
+    const offSession = this.binding?.session.subscribe?.(() => { check(); this.onSessionChange() })
     signal.addEventListener('abort', () => { offFocus(); offView(); offSession?.() }, { once: true })
     try {
       const response = await fetch(hostRoute(CALL_ASR_ROUTE), { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]), cache: 'no-store' })
@@ -94,9 +129,14 @@ export class CallSession {
       this.mic = await captureMicrophone(signal, this.frame, () => this.fail('micError'))
     } catch { return this.fail('micError') }
     if (!this.current() || automaticReading.getCall()) return this.fail('focus')
+    if (this.options.incoming) {
+      try { await this.options.incoming.connected(signal) } catch { return this.fail('unavailable') }
+      if (!this.current() || automaticReading.getCall()) return this.fail('focus')
+    }
     stopAllPlayback()
     automaticReading.setCall(this.id)
     this.update({ phase: 'idle', since: Date.now(), deviceId: this.mic.deviceId() })
+    this.options.incoming?.greet()
   }
   configure(settings: CallSettings) {
     this.settings = settings
@@ -316,6 +356,7 @@ export class CallSession {
   close() {
     if (this.life.signal.aborted) return
     this.life.abort()
+    this.options.incoming?.end()
     this.resetInput()
     const { automaticReading, stopAllPlayback } = this.options
     if (this.view.since && automaticReading.getCall() === this.id) {

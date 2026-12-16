@@ -3,6 +3,7 @@ import { mkdir, mkdtempDisposable, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { setImmediate as tick } from 'node:timers/promises'
 import { jsonHeaders, serveRoutes } from './support/host-fixtures.mjs'
 
 const {
@@ -193,6 +194,35 @@ test('savingReplay defaults to false across host schema, readConfig, resolveTtsS
     assert.ok(hit.visible.has('settings.savingReplay'), `expected search "${query}" to match savingReplay`)
     assert.ok(hit.groups.has('host'))
   }
+})
+
+test('voice reading writes toggle savingReplay, inherit defaults via unset, and roll back failed saves', async () => {
+  const { createVoiceReadingWrites } = await import('../src/client/settings/voice-reading-writes.ts')
+  const base = { savingReplay: false }
+  const path = ['savingReplay']
+  const mutations = []
+  let value = { ...base, autoPlay: true }
+  let accept = true
+  const writes = createVoiceReadingWrites({
+    getSnapshot: () => ({ base, value }),
+    mutate: async ops => {
+      mutations.push(ops)
+      if (accept) value = { ...value, savingReplay: ops[0].op === 'set' ? ops[0].value : base.savingReplay }
+      return accept
+    },
+  }, () => true)
+  writes.write(savingReplayWriteOps(true))
+  assert.deepEqual(writes.getSnapshot().patch, { savingReplay: true })
+  await tick()
+  assert.deepEqual(mutations[0], [{ op: 'set', path, value: true }])
+  writes.write(savingReplayWriteOps(false))
+  await tick()
+  assert.deepEqual(mutations[1], [{ op: 'unset', path }])
+  accept = false
+  writes.write(savingReplayWriteOps(true))
+  await tick()
+  assert.deepEqual(writes.getSnapshot(), { patch: {}, failed: true })
+  assert.equal(value.savingReplay, false)
 })
 
 test('ArchiveDiskStore keeps the previous complete audio when a regeneration is interrupted or oversized', async () => {
