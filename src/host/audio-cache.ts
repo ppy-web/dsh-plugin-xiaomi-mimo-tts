@@ -7,7 +7,6 @@ const DEFAULT_MAX_ENTRIES = 256
 const DEFAULT_MAX_ENTRY_BYTES = 8 * 1024 * 1024
 const DEFAULT_TTL_MS = 15 * 60 * 1000
 export function buildAudioCacheKey(parts: Record<string, string | number | boolean | undefined>): string { return createHash('sha256').update(JSON.stringify(parts)).digest('hex') }
-export function credentialFingerprint(secret: string | undefined): string { if (!secret) return ''; return createHash('sha256').update(secret).digest('hex').slice(0, 12) }
 export class AudioCache {
   private readonly entries = new Map<string, CacheEntry>(); private totalBytes = 0; private readonly maxBytes: number; private readonly maxEntries: number
   private readonly maxEntryBytes: number; private readonly ttlMs: number

@@ -26,7 +26,7 @@ import type { QqbotVoice } from '../types/qqbot-voice.js'
 import { isSupportedTtsApiKey } from '../types/settings.js'
 import { markSynthesisBeforeDelivery } from './delivery-error.js'
 import { AudioRequests } from './audio-requests.js'
-import { describeExternalSynthesis, prepareBuiltinSynthesis } from './synthesis-config.js'
+import { BuiltinSynthesisConfig, describeExternalSynthesis } from './synthesis-config.js'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number; voices: readonly QqbotVoice[]; providers?: Partial<Record<TtsProvider, boolean>> } }
@@ -46,6 +46,7 @@ export class HostSpeechService implements SpeechSynthesisService {
   private readonly disabledDeliveries = new Set<string>(); private readonly deliveryJobs = new Map<string, Set<AbortController>>(); private readonly automaticDeliveries = new Set<string>()
   private readonly automaticJobs = new Map<string, Set<AbortController>>(); private disposed = false; private readonly external = new ExternalProviders()
   private readonly audioRequests = new AudioRequests(); private readonly defaultJobs = new Set<AbortController>(); private engineConfig: ReturnType<typeof engineSettings>
+  private readonly builtinSynthesis = new BuiltinSynthesisConfig()
   private useExternal: boolean; private activeKey: string
   constructor(private readonly current: () => ResolvedTtsSettings, private readonly runtime: SynthesisRuntime = {}, private readonly onExternalActivated?: () => void) {
     const settings = current(); this.engineConfig = engineSettings(settings); this.useExternal = resolveTtsSettings(settings).useExternalProvider
@@ -109,7 +110,7 @@ export class HostSpeechService implements SpeechSynthesisService {
     const provider = this.resolveProviderOf(options, settings)
     const request = { ...options, provider }
     if (provider.startsWith('external:')) return describeExternalSynthesis(this.external.prepare(request, settings), request.format)
-    const prepared = prepareBuiltinSynthesis(settings, request, this.external.revision)
+    const prepared = this.builtinSynthesis.prepare(settings, request, this.external.revision)
     validateSynthesisSettings(prepared.settings)
     return prepared.snapshot
   }
@@ -209,7 +210,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       this.checkDurationLimit(request, audio.durationMs)
       return audio
     }
-    const { settings, snapshot } = prepareBuiltinSynthesis(current, selectedRequest, this.external.revision)
+    const { settings, snapshot } = this.builtinSynthesis.prepare(current, selectedRequest, this.external.revision)
     checkSynthesisFingerprint(request, snapshot)
     const text = prepareSpeechText(settings, request.text)
     validateSynthesisSettings(settings)
@@ -344,6 +345,7 @@ export class HostSpeechService implements SpeechSynthesisService {
   }
   async dispose(): Promise<void> {
     this.disposed = true; this.audioRequests.clear(); for (const controller of this.controllers) controller.abort(new TtsProviderError('speech-service-disposed', undefined, 503))
+    this.builtinSynthesis.clear()
     this.external.dispose(); this.adapters.clear(); await Promise.allSettled(this.pending)
   }
 }

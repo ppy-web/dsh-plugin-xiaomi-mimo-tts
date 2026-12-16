@@ -22,7 +22,7 @@ function createService(t, initial = {}) {
   return { speech, update: patch => { settings = resolveTtsSettings({ ...settings, ...patch }) } }
 }
 
-test('MiMo shares cached audio across ignored rates and rejects a stale voice before synthesis', async t => {
+test('MiMo shares cached audio across ignored rates and rejects stale voices and credentials', async t => {
   const previousDispatcher = getGlobalDispatcher()
   const dispatcher = new MockAgent()
   dispatcher.disableNetConnect()
@@ -52,15 +52,23 @@ test('MiMo shares cached audio across ignored rates and rejects a stale voice be
   assert.deepEqual(faster.data, firstAudio.data)
   assert.deepEqual(upstreamVoices, ['冰糖'])
 
-  update({ voice: '茉莉' })
-  const changed = speech.prepareSynthesis()
-  assert.equal(changed.engineRevision, first.engineRevision)
-  assert.notEqual(changed.configFingerprint, first.configFingerprint)
+  update({ apiKey: 'sk-rotated-snapshot-test' })
+  const rotated = speech.prepareSynthesis()
+  assert.notEqual(rotated.configFingerprint, first.configFingerprint)
   await assert.rejects(speech.synthesize(request), { code: 'speech-engine-changed', status: 409 })
   assert.deepEqual(upstreamVoices, ['冰糖'])
+  await speech.synthesize({ ...request, expectedConfigFingerprint: rotated.configFingerprint })
+  assert.deepEqual(upstreamVoices, ['冰糖', '冰糖'])
+
+  update({ voice: '茉莉' })
+  const changed = speech.prepareSynthesis()
+  assert.equal(changed.engineRevision, rotated.engineRevision)
+  assert.notEqual(changed.configFingerprint, rotated.configFingerprint)
+  await assert.rejects(speech.synthesize({ ...request, expectedConfigFingerprint: rotated.configFingerprint }), { code: 'speech-engine-changed', status: 409 })
+  assert.deepEqual(upstreamVoices, ['冰糖', '冰糖'])
   const changedAudio = await speech.synthesize({ ...request, expectedConfigFingerprint: changed.configFingerprint })
   assert.notDeepEqual(changedAudio.data, firstAudio.data)
-  assert.deepEqual(upstreamVoices, ['冰糖', '茉莉'])
+  assert.deepEqual(upstreamVoices, ['冰糖', '冰糖', '茉莉'])
 
   update({ presetStylePrompt: '轻声朗读' })
   assert.notEqual(speech.prepareSynthesis().configFingerprint, changed.configFingerprint)
@@ -81,6 +89,13 @@ test('Breeze fingerprints the normalized provider speed and exposes catalog lang
   assert.deepEqual(breeze.models[0].voices.find(voice => voice.name === '玲子'), {
     id: 'voc_6tdsy3xy38pz', name: '玲子', language: 'ja', gender: 'female', ageGroup: 'adult',
   })
+})
+
+test('built-in synthesis fingerprints are scoped to the service instance', t => {
+  const settings = { apiKey: 'sk-snapshot-test' }
+  const first = createService(t, settings).speech.prepareSynthesis()
+  const other = createService(t, settings).speech.prepareSynthesis()
+  assert.notEqual(first.configFingerprint, other.configFingerprint)
 })
 
 test('external voice metadata is optional and configuration changes invalidate the fingerprint', async t => {

@@ -58,7 +58,7 @@ export interface PreparedSpeechSynthesis {
   voice?: string
   format: SpeechFormat
   engineRevision: number
-  /** Opaque configuration identity. External provider fingerprints are scoped to the service instance. */
+  /** Opaque configuration identity for comparisons within this synthesis service's lifetime. */
   configFingerprint: string
 }
 export interface SpeechRequest extends SpeechSynthesisOptions {
