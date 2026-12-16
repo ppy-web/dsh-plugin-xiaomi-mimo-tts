@@ -934,6 +934,23 @@
 .xmimo-call-options .xmimo-voice-reading-chevron { flex: none; }
 .xmimo-call-options p { margin-block: 6px 3px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }
 
+.xmimo-call-avatar-install-row, .xmimo-call-model-actions { display: flex; align-items: center; gap: 6px; }
+.xmimo-call-model-select-row { display: flex; align-items: center; gap: 4px; }
+.xmimo-call-model-select { flex: 1 1 0; min-width: 0; }
+.xmimo-call-model-select > span { display: flex; width: 100%; min-width: 0; }
+.xmimo-call-model-select .xmimo-voice-reading-button-selector { width: 100%; min-width: 0; max-width: 100%; justify-content: space-between; }
+.xmimo-call-model-controls { display: flex; flex: none; align-items: center; }
+.xmimo-call-model-controls button { padding-inline: 6px; }
+.xmimo-call-model-failure { margin: 0 8px; font-size: 11px; text-align: center; color: var(--dsw-alias-label-secondary); }
+.xmimo-call-avatar-install-row > :last-child { flex: 1; min-width: 0; }
+.xmimo-call-model-install { margin-block: 6px; padding: 8px; border-radius: 8px; background: var(--dsw-alias-bg-secondary, rgba(127, 127, 127, .1)); }
+.xmimo-call-model-install a, .xmimo-call-model-path, .xmimo-call-model-qq { color: var(--dsw-alias-label-primary); text-decoration: underline; text-underline-offset: 2px; }
+.xmimo-call-model-qq { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.xmimo-call-model-path { display: block; max-width: 100%; padding: 0; border: 0; background: none; overflow-wrap: anywhere; text-align: start; font: 11px/17px monospace; cursor: pointer; }
+.xmimo-call-model-path:focus-visible, .xmimo-call-model-qq:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.xmimo-call-model-path:disabled { opacity: .6; cursor: wait; }
+.xmimo-call-model-actions { justify-content: space-between; margin-top: 8px; }
+
 .xmimo-call-setting-row {
   display: flex;
   align-items: center;
@@ -965,6 +982,7 @@
 }
 
 .xmimo-call-info svg { width: 14px; height: 14px; }
+.xmimo-call-model-gallery { color: var(--dsw-alias-label-secondary); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
 
 .xmimo-call-options small,
 .xmimo-call-options p[role="status"] {

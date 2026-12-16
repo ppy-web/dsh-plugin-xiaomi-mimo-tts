@@ -178,7 +178,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     const status = { openState: 'open', running: false, blank: false, removed: false, subagent: null }
     const otherStatus = { openState: 'open', running: false, blank: false, removed: false, subagent: null }
     let turn = 0
-    let partial: unknown = null
+    let partial: { turn: number; step: number; blocks: { kind: string; text: string }[] } | null = null
     let observed = { sessionId: SESSION_ID, turn: 0, duringRun: false }
     let speakTimer = 0
     let doneTimer = 0
@@ -328,13 +328,15 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
       },
     }
 
-    const makeChat = () => ({
-      order: [],
-      nodes: { get: () => undefined, values: () => [] },
-      locations: { getTurn: () => [], getStep: () => [] },
-      timeline: { turnOrder: [], turns: new Map() },
-      legacy: { partial, nodes: [], turnTimings: new Map(), turnEnds: new Map(), runningCalls: [] },
-    })
+    const makeChat = () => {
+      const nodes = partial ? [{ kind: 'assistant-step', anchorSeq: 1, data: { ...partial, status: 'running' } }] : []
+      return {
+        order: [],
+        nodes: { get: () => undefined, values: () => nodes },
+        locations: { getTurn: () => [], getStep: () => [] },
+        timeline: { turnOrder: [], turns: new Map() },
+      }
+    }
     let latestChat = makeChat()
     const chatSource = {
       subscribe(listener: () => void) {
@@ -553,7 +555,8 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
   const subscribeNoop = () => () => {}
   // Keep device and turn services stable when a preview control updates the event log.
   const partial = runtime.getPartial()
-  const chat = { timeline: { turnOrder: [], turns: new Map() }, legacy: { partial: currentChat === SESSION_ID ? partial : null, nodes: [] } }
+  const previewNodes = currentChat === SESSION_ID && partial ? [{ kind: 'assistant-step', anchorSeq: 1, data: { ...partial, status: 'running' } }] : []
+  const chat = { timeline: { turnOrder: [], turns: new Map() }, nodes: { values: () => previewNodes } }
   const currentStatus = currentChat === SESSION_ID ? runtime.status : runtime.otherStatus
 
   const barProps = useMemo(() => ({
@@ -615,7 +618,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
       </div>
 
       <CallOverlay {...overlayProps} />
-      {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode} position={resolved.voiceCallPosition}
+      {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode} modelName={resolved.voiceCallModel} position={resolved.voiceCallPosition}
         call={{ callId: 'preview', sessionId: SESSION_ID, reason: copy.incomingReason, source: 'agent', expiresAt: Date.now() + 30000, status: 'ringing' }}
         soundEffects={soundEffects} soundEnabled={soundEnabled} tone={voiceCallRingtone} captions={runtime.captions}
         answer={accept => {
@@ -715,7 +718,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
             ? <CallLoadingStage avatarMode={avatarMode} />
             : avatarMode === 'whale'
               ? <CallStage state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />
-              : <CallLive2dStage mode={avatarMode} state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />}
+              : <CallLive2dStage key={resolved.voiceCallModel} t={t} mode={avatarMode} modelName={resolved.voiceCallModel} state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />}
           <small>{copy.states[stageState]}</small>
         </div>)}
       </div>

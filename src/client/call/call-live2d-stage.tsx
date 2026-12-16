@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Player } from '@livliv-dev/player'
 import { CALL_LIVE2D_MODEL_ROUTE } from '../../constants.js'
 import type { CallAvatarMode } from '../../types/voice-call.js'
+import type { Translate } from '../localization.js'
 import type { OrbState } from '../conversation/voiceorbs/lib/orb-state.js'
 import { observeActivity } from '../conversation/voiceorbs/lib/use-in-view.js'
 import { prefersReducedMotion, subscribeReducedMotion } from '../conversation/voiceorbs/lib/use-reduced-motion.js'
@@ -14,7 +15,9 @@ import { SpeechLipSync } from './speech-lip-sync.js'
 export type Live2dAvatarMode = Exclude<CallAvatarMode, 'whale'>
 
 export interface CallLive2dStageProps {
+  t: Translate
   mode: Live2dAvatarMode
+  modelName: string
   state: OrbState
   captions: ReadingCaptions
   readLevel?: (() => number) | undefined
@@ -77,7 +80,7 @@ function applyMood(player: Player, state: OrbState, previous?: OrbState) {
   player.lookAt(null)
 }
 
-export function CallLive2dStage({ mode, state, captions, readLevel, switching = false }: CallLive2dStageProps) {
+export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel, switching = false }: CallLive2dStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
@@ -89,6 +92,7 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [ready, setReady] = useState(false)
   const [fallback, setFallback] = useState(() => !Player.isSupported())
+  const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => { captionsRef.current = captions }, [captions])
   useEffect(() => { readLevelRef.current = readLevel }, [readLevel])
@@ -247,7 +251,8 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
     })
 
     const abort = new AbortController()
-    void player.load(hostRoute(CALL_LIVE2D_MODEL_ROUTE), { signal: abort.signal }).then(() => {
+    const modelUrl = hostRoute(CALL_LIVE2D_MODEL_ROUTE) + (modelName ? `?${new URLSearchParams({ name: modelName })}` : '')
+    void player.load(modelUrl, { signal: abort.signal }).then(() => {
       if (disposed) return
       applyView(player, modeRef.current)
       applyMood(player, stateRef.current)
@@ -256,6 +261,7 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
     }).catch((error: unknown) => {
       if (disposed) return
       if (error instanceof Error && error.name === 'AbortError') return
+      setLoadFailed(true)
       setFallback(true)
     })
 
@@ -269,12 +275,13 @@ export function CallLive2dStage({ mode, state, captions, readLevel, switching = 
       playerRef.current = null
       player.dispose({ release: true })
     }
-  }, [fallback])
+  }, [fallback, modelName])
 
   if (fallback) {
-    return state === 'connecting' || switching
+    return <>{state === 'connecting' || switching
       ? <CallLoadingStage avatarMode="whale" />
-      : <CallStage state={state} captions={captions} readLevel={readLevel} />
+      : <CallStage state={state} captions={captions} readLevel={readLevel} />}
+      {loadFailed && <p className="xmimo-call-model-failure" role="status">{t('call.modelLoadFailed')}</p>}</>
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {

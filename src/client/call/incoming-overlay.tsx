@@ -27,11 +27,11 @@ export function IncomingOverlay({ t, scope, entry, sessions, soundEffects, capti
   const [call, display] = useState<IncomingCall | null>(null)
   const [warn, toast] = useWarningToast()
   const listener = useRef<ReturnType<typeof listenForCalls> | null>(null)
-  const { enabled, avatar, position, soundEnabled, tone } = useSettingsSlice(scope, snapshot => {
+  const { enabled, avatar, modelName, position, soundEnabled, tone } = useSettingsSlice(scope, snapshot => {
     const s = resolvedSettingsSnapshot(snapshot)
     return {
       enabled: snapshot.status === 'ready' && s.voiceCallEnabled,
-      avatar: s.voiceCallAvatar, position: s.voiceCallPosition, tone: s.voiceCallRingtone,
+      avatar: s.voiceCallAvatar, modelName: s.voiceCallModel, position: s.voiceCallPosition, tone: s.voiceCallRingtone,
       soundEnabled: s.soundEnabled,
     }
   })
@@ -50,7 +50,7 @@ export function IncomingOverlay({ t, scope, entry, sessions, soundEffects, capti
     {toast}
     {enabled && activeCallId === null && call && row?.origin !== 'subagent' && (row || entry.getSnapshot()?.sessionId === call.sessionId) && <Suspense fallback={null}>
       <IncomingWindow call={call} title={row?.title || t('call.avatarWhale')} t={t} captions={captions}
-        avatar={avatar} position={position} soundEffects={soundEffects} soundEnabled={soundEnabled} tone={tone} answer={accept => void listener.current?.answer(call, accept)} />
+        avatar={avatar} modelName={modelName} position={position} soundEffects={soundEffects} soundEnabled={soundEnabled} tone={tone} answer={accept => void listener.current?.answer(call, accept)} />
     </Suspense>}
   </>
 }

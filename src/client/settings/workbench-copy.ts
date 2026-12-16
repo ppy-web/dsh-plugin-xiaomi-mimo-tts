@@ -11,7 +11,7 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["maintenance.clearData", "清除本地数据", "Clear local data"],
   ["maintenance.confirmReset", "清除当前配置档的插件覆盖值，包括已保存的 API Key、开放接口令牌、配对码和自定义设置。当前工坊的未保存修改也会丢弃。", "Remove this profile’s plugin overrides, including saved API keys, API tokens, pairing codes, and custom settings. Unsaved Voice Studio edits will be discarded."],
   ["maintenance.confirmResetButton", "确认恢复", "Restore defaults"],
-  ["maintenance.confirmData", "完全退出所有 DSH 实例后重新启动，系统将永久删除 ~/.dsh-xiaomi-tts，包括录音棚作品、资料馆归档音频、QQ 记忆、会话朗读偏好、临时音频和 Passport 默认工作区内的文件。", "Completely quit all DSH instances, then relaunch. This permanently deletes ~/.dsh-xiaomi-tts, including studio projects, archived audio, QQ memories, session reading preferences, temporary audio, and files in the default Passport workspace."],
+  ["maintenance.confirmData", "完全退出所有 DSH 实例后重新启动，系统将永久删除 ~/.dsh-xiaomi-tts，包括录音棚作品、资料馆归档音频、QQ 记忆、会话朗读偏好、Live2D 模型、临时音频和 Passport 默认工作区内的文件。", "Completely quit all DSH instances, then relaunch. This permanently deletes ~/.dsh-xiaomi-tts, including studio projects, archived audio, QQ memories, session reading preferences, the Live2D model, temporary audio, and files in the default Passport workspace."],
   ["maintenance.archiveTitle", "资料馆归档", "Audio archive"],
   ["maintenance.archiveHint", "音频归档保存在宿主磁盘，由同一用户的所有 DSH 配置档共享。", "Archived audio is stored on the host disk and shared across this user’s DSH profiles."],
   ["maintenance.archiveStats", "{count} / {maxEntries} 条 · {used} / {max}", "{count} / {maxEntries} clips · {used} / {max}"],

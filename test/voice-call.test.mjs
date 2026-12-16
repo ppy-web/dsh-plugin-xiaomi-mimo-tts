@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { serveRoutes, jsonHeaders } from './support/host-fixtures.mjs'
 
 const { VoiceGate } = await import('../src/client/call/voice-gate.ts')
@@ -8,11 +14,13 @@ const { CallSession } = await import('../src/client/call/call-session.ts')
 const { faceTransitionDuration, pickWhaleFace } = await import('../src/client/call/whale-face.ts')
 const { AutomaticReading } = await import('../src/client/conversation/automatic-reading.ts')
 const { PlaybackController } = await import('../src/client/playback/playback-controller.ts')
-const { registerCallRoutes } = await import('../src/host/call-recognition.ts')
-const { CALL_ASR_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_WHALE_ROUTE } = await import('../src/constants.ts')
+const { createCallModelDirectoryHandler, registerCallRoutes } = await import('../src/host/call-recognition.ts')
+const { buildStoreZip } = await import('../src/host/qqbot-meme-zip.ts')
+const { CALL_ASR_ROUTE, CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE, CALL_WHALE_ROUTE } = await import('../src/constants.ts')
 const { CallTurns, matchesPlayback } = await import('../src/client/call/call-turns.ts')
 const { CALL_PAUSE_MS, DEFAULT_CALL_SETTINGS } = await import('../src/types/voice-call.ts')
 const whale = new URL('../assets/ui/call-whale.webp', import.meta.url)
+const live2d = new URL('../assets/live2d/kujira.livliv', import.meta.url)
 
 const frame = value => new Int16Array(320).fill(value)
 test('saving a director draft preserves newer in-call preferences and inherits the default when switched off', async () => {
@@ -137,7 +145,8 @@ test('the saved host toggle controls call routes without remounting on preferenc
   assert.equal(routes.size, 0)
   enabled = true
   update()
-  assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE, CALL_LIVE2D_MODEL_ROUTE]))
+  assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE, CALL_LIVE2D_DIRECTORY_ROUTE]))
+  assert.equal(routes.get(CALL_LIVE2D_DIRECTORY_ROUTE).auth, 'required')
   const asr = routes.get(CALL_ASR_ROUTE)
   update()
   assert.equal(routes.get(CALL_ASR_ROUTE), asr)
@@ -146,7 +155,7 @@ test('the saved host toggle controls call routes without remounting on preferenc
   assert.equal(routes.size, 0)
   enabled = true
   update()
-  assert.equal(routes.size, 3)
+  assert.equal(routes.size, 5)
   dispose()
   assert.equal(routes.size, 0)
   assert.equal(update, null)
@@ -226,7 +235,7 @@ test('call route enforces origin, readiness and PCM bounds before handing a WAV 
     resolve: input => input,
     async transcribe({ audio }) { recordings.push(audio); return { text: '  听到了  ' } },
   }
-  const baseUrl = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => true, () => () => {}, whale))
+  const baseUrl = await serveRoutes(t, null, ctx => registerCallRoutes({ ...ctx, get: () => host }, () => true, () => () => {}, whale, live2d))
   const url = baseUrl + CALL_ASR_ROUTE
   const modelRes = await fetch(baseUrl + CALL_LIVE2D_MODEL_ROUTE)
   assert.equal(modelRes.status, 200)
@@ -245,6 +254,95 @@ test('call route enforces origin, readiness and PCM bounds before handing a WAV 
   assert.equal(recordings.length, 1)
   assert.equal(recordings[0].readUInt32LE(24), 16000)
   assert.equal(recordings[0].readInt16LE(44), 1234)
+})
+
+test('manual Live2D model is detected and reloaded without restarting', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-call-model-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dir = join(root, 'livliv')
+  await mkdir(dir)
+  await writeFile(join(root, 'outside.livliv'), 'ignored outside the model directory')
+  const path = join(dir, 'kujira.livliv')
+  const base = await serveRoutes(t, null, ctx => registerCallRoutes(ctx, () => true, () => () => {}, whale, pathToFileURL(path)))
+  const url = base + CALL_LIVE2D_MODEL_ROUTE
+  const listUrl = base + CALL_LIVE2D_MODELS_ROUTE
+  const head = () => fetch(url, { method: 'HEAD' })
+  assert.deepEqual(await (await fetch(listUrl)).json(), { directory: dir, models: [] })
+  const missing = await head()
+  assert.equal(missing.status, 404)
+  assert.equal(decodeURIComponent(missing.headers.get('x-dsh-model-directory')), dir)
+  await writeFile(path, 'invalid model')
+  assert.equal((await head()).status, 422)
+  assert.equal((await fetch(url)).status, 422)
+  const model = await readFile(live2d)
+  await writeFile(path, model)
+  const ready = await head()
+  assert.equal(ready.status, 200)
+  assert.equal(ready.headers.get('cache-control'), 'no-store')
+  assert.equal(Number(ready.headers.get('content-length')), model.length)
+  assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), model)
+  // A different ZIP package larger than the old 2 MiB limit is accepted and streamed.
+  const custom = buildStoreZip([{ name: 'model.json', data: '{}' }, { name: 'textures/image.webp', data: Buffer.alloc(2 * 1024 * 1024) }])
+  const otherName = '鲸鱼 #1.LIVLIV'
+  await writeFile(join(dir, otherName), custom)
+  await writeFile(join(dir, 'notes.txt'), 'ignored')
+  await mkdir(join(dir, 'folder.livliv'))
+  assert.deepEqual(await (await fetch(listUrl)).json(), { directory: dir, models: ['kujira.livliv', otherName] })
+  const otherUrl = url + '?' + new URLSearchParams({ name: otherName })
+  assert.deepEqual(Buffer.from(await (await fetch(otherUrl)).arrayBuffer()), custom)
+  assert.equal((await fetch(url + '?' + new URLSearchParams({ name: '../notes.txt' }))).status, 400)
+  assert.equal((await fetch(url + '?' + new URLSearchParams({ name: 'missing.livliv' }))).status, 404)
+  assert.equal((await fetch(url + '?name=kujira.livliv&name=other.livliv')).status, 400)
+  await writeFile(path, custom)
+  assert.equal((await head()).status, 200)
+  assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), custom)
+  const withComment = Buffer.concat([custom, Buffer.from([0x50, 0x4b, 0x05, 0x06])])
+  withComment.writeUInt16LE(4, custom.length - 2)
+  await writeFile(path, withComment)
+  assert.equal((await head()).status, 200)
+  await writeFile(path, custom.subarray(0, custom.length - 10))
+  assert.equal((await head()).status, 422)
+  await writeFile(path, 'replacement')
+  assert.equal((await head()).status, 422)
+  await rm(path)
+  assert.equal((await head()).status, 200)
+  assert.deepEqual(Buffer.from(await (await fetch(url)).arrayBuffer()), custom)
+  await rm(join(dir, otherName))
+  assert.equal((await head()).status, 404)
+  assert.equal((await fetch(url, { headers: { origin: 'https://example.com' } })).status, 403)
+})
+
+test('the default Live2D route scans the livliv subdirectory', async t => {
+  const base = await serveRoutes(t, null, ctx => registerCallRoutes(ctx, () => true, () => () => {}, whale))
+  const response = await fetch(base + CALL_LIVE2D_MODELS_ROUTE)
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).directory, join(homedir(), '.dsh-xiaomi-tts', 'livliv'))
+})
+
+test('opening the model directory is owner-only and creates only the fixed directory', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-call-open-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = join(root, 'model directory')
+  const opened = []
+  let principal = 'owner'
+  let fail = false
+  const handler = createCallModelDirectoryHandler({ directory, prepare: async () => {}, launch: async path => { if (fail) throw new Error('no desktop'); opened.push(path) } })
+  const server = createServer((req, res) => void handler(req, res, { principal: { kind: principal } }))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
+  const url = `http://127.0.0.1:${server.address().port}/`
+  assert.equal((await fetch(url)).status, 405)
+  principal = 'guest'
+  assert.equal((await fetch(url, { method: 'POST', headers: jsonHeaders })).status, 403)
+  principal = 'owner'
+  assert.equal((await fetch(url, { method: 'POST', headers: { ...jsonHeaders, origin: 'https://example.com' } })).status, 403)
+  assert.equal(opened.length, 0)
+  assert.equal((await fetch(url, { method: 'POST', headers: jsonHeaders, body: JSON.stringify({ path: root }) })).status, 200)
+  assert.equal((await stat(directory)).isDirectory(), true)
+  assert.deepEqual(opened, [directory])
+  fail = true
+  assert.equal((await fetch(url, { method: 'POST', headers: jsonHeaders })).status, 500)
 })
 
 function mockCall(t, incoming, extra = {}) {

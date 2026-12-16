@@ -287,6 +287,10 @@ export function CallWindow(props: CallWindowProps) {
     const snap = scope.getSnapshot()
     return snap.status === 'ready' ? resolvedSettingsSnapshot(snap).voiceCallAvatar : 'whale'
   })
+  const [modelName, setModelName] = useState(() => {
+    const snap = scope.getSnapshot()
+    return snap.status === 'ready' ? resolvedSettingsSnapshot(snap).voiceCallModel : ''
+  })
   const [switchingAvatar, setSwitchingAvatar] = useState(false)
   const shownAvatarRef = useRef<CallAvatarMode>(avatarMode)
   const keepOnSwitchRef = useRef(keepOnSwitch)
@@ -308,11 +312,12 @@ export function CallWindow(props: CallWindowProps) {
     call.current = session
     const unsubscribe = observeSettingsSlice(scope, snapshot => {
       if (snapshot.status !== 'ready' || !snapshot.value?.voiceCallEnabled) return null
-      const { voiceCallPause, voiceCallSensitivity, voiceCallAvatar, voiceCallPosition, voiceCallSmartPause, voiceCallBargeIn, voiceCallWaitForReply } = resolvedSettingsSnapshot(snapshot)
-      return { voiceCallPause, voiceCallSensitivity, voiceCallAvatar, voiceCallPosition, voiceCallSmartPause, voiceCallBargeIn, voiceCallWaitForReply }
+      const { voiceCallPause, voiceCallSensitivity, voiceCallAvatar, voiceCallModel, voiceCallPosition, voiceCallSmartPause, voiceCallBargeIn, voiceCallWaitForReply } = resolvedSettingsSnapshot(snapshot)
+      return { voiceCallPause, voiceCallSensitivity, voiceCallAvatar, voiceCallModel, voiceCallPosition, voiceCallSmartPause, voiceCallBargeIn, voiceCallWaitForReply }
     }, preferences => {
       if (preferences) {
         setAvatarMode(preferences.voiceCallAvatar)
+        setModelName(preferences.voiceCallModel)
         setWindowPosition(preferences.voiceCallPosition)
         session.configure(preferences)
       } else session.close()
@@ -429,7 +434,7 @@ export function CallWindow(props: CallWindowProps) {
             ? <CallLoadingStage avatarMode="whale" />
             : <CallStage state={state} captions={captions} readLevel={readCallLevel} />)
           : <Suspense fallback={<CallLoadingStage avatarMode={avatarMode} />}>
-              <CallLive2dStage mode={avatarMode} state={state} captions={captions} readLevel={readCallLevel}
+              <CallLive2dStage key={modelName} t={t} mode={avatarMode} modelName={modelName} state={state} captions={captions} readLevel={readCallLevel}
                 switching={state === 'connecting' || switchingAvatar} />
             </Suspense>}
         <div className="xmimo-call-meta">

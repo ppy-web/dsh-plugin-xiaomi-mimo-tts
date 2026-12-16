@@ -1,9 +1,12 @@
 import { cp, mkdir, readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
+import type {} from '@deepseek-ai/dsh-host-webserver'
+import { CALL_LIVE2D_DIRECTORY, createCallModelDirectoryHandler, createCallModelHandler, createCallModelsHandler } from '../../src/host/call-recognition.js'
+import { CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE } from '../../src/constants.js'
 
 const require = createRequire(import.meta.url)
 const uiPrimitivesEntry = require.resolve('@deepseek-ai/dsh-client-ui-primitives/src/client/index.ts')
@@ -69,10 +72,20 @@ function contentType(filename: string): string {
 }
 
 function previewAssets(): Plugin {
+  const openModelDirectory = createCallModelDirectoryHandler()
+  const modelStatus = createCallModelHandler(pathToFileURL(path.join(CALL_LIVE2D_DIRECTORY, 'kujira.livliv')))
+  const listModels = createCallModelsHandler(CALL_LIVE2D_DIRECTORY)
   return {
     name: 'xiaomi-mimo-preview-assets',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
+        const pathname = request.url?.split('?', 1)[0]
+        if (pathname === CALL_LIVE2D_DIRECTORY_ROUTE || pathname === CALL_LIVE2D_MODELS_ROUTE || (pathname === CALL_LIVE2D_MODEL_ROUTE && (request.method === 'HEAD' || request.method === 'GET'))) {
+          const remote = request.socket.remoteAddress ?? ''
+          if (remote !== '::1' && !/^127\./u.test(remote) && !/^::ffff:127\./u.test(remote)) { response.statusCode = 403; response.end(); return }
+          void (pathname === CALL_LIVE2D_DIRECTORY_ROUTE ? openModelDirectory(request, response, { principal: { kind: 'owner' } }) : pathname === CALL_LIVE2D_MODELS_ROUTE ? listModels(request, response) : modelStatus(request, response))
+          return
+        }
         const filename = resolvePreviewAsset(request.url)
         if (filename === undefined) return next()
         void readFile(filename).then((body) => {

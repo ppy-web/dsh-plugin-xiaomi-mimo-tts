@@ -21,12 +21,13 @@ export type CallSettings = {
   voiceCallPause: typeof CALL_PAUSES[number]
   voiceCallSensitivity: typeof CALL_SENSITIVITIES[number]
   voiceCallAvatar: CallAvatarMode
+  voiceCallModel: string
   voiceCallPosition: CallWindowPosition
   voiceCallSmartPause: boolean
   voiceCallBargeIn: boolean
   voiceCallWaitForReply: boolean
 }
 export const DEFAULT_CALL_SETTINGS: CallSettings = {
-  voiceCallPause: 'normal', voiceCallSensitivity: 'medium', voiceCallAvatar: 'whale', voiceCallPosition: 'right', voiceCallSmartPause: true, voiceCallBargeIn: true, voiceCallWaitForReply: false,
+  voiceCallPause: 'normal', voiceCallSensitivity: 'medium', voiceCallAvatar: 'whale', voiceCallModel: '', voiceCallPosition: 'right', voiceCallSmartPause: true, voiceCallBargeIn: true, voiceCallWaitForReply: false,
 }
 export const CALL_PAUSE_MS = { short: 500, normal: 800, longPause: 1200 } as const

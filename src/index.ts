@@ -74,6 +74,7 @@ export const Config = z.object({
   voiceCallPause: z.union(CALL_PAUSES).default(DEFAULT_TTS_SETTINGS.voiceCallPause).volatile(),
   voiceCallSensitivity: z.union(CALL_SENSITIVITIES).default(DEFAULT_TTS_SETTINGS.voiceCallSensitivity).volatile(),
   voiceCallAvatar: z.union(CALL_AVATARS).default(DEFAULT_TTS_SETTINGS.voiceCallAvatar).volatile(),
+  voiceCallModel: z.string().default(DEFAULT_TTS_SETTINGS.voiceCallModel).volatile(),
   voiceCallPosition: z.union(CALL_POSITIONS).default(DEFAULT_TTS_SETTINGS.voiceCallPosition).volatile(),
   voiceCallSmartPause: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallSmartPause).volatile(),
   voiceCallBargeIn: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallBargeIn).volatile(),
@@ -171,7 +172,6 @@ export function apply(ctx: Context, config: Config): void {
     () => config.voiceCallEnabled.get(),
     subscribeEngineUpdates,
     new URL('../assets/ui/call-whale.webp', import.meta.url),
-    new URL('../assets/live2d/kujira.livliv', import.meta.url),
   )
   ctx.inject(['webServer'], host => { host.plugin(SpeechHost, { current, updates: subscribeEngineUpdates, onExternalActivated: () => activateExternalProvider(ctx, config) }) })
   ctx.inject(['speechSynthesis'], host => {

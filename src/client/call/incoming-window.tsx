@@ -18,6 +18,7 @@ export interface IncomingWindowProps {
   call: IncomingCall
   title: string
   avatar: CallAvatarMode
+  modelName: string
   position: CallWindowPosition
   captions: ReadingCaptions
   soundEffects: Pick<SoundEffectsController, 'playRingtone'>
@@ -26,7 +27,7 @@ export interface IncomingWindowProps {
   answer(accept: boolean): void
 }
 
-export function IncomingWindow({ t, call, title, avatar, position, captions, soundEffects, soundEnabled, tone, answer }: IncomingWindowProps) {
+export function IncomingWindow({ t, call, title, avatar, modelName, position, captions, soundEffects, soundEnabled, tone, answer }: IncomingWindowProps) {
   useClientStyle('call', style)
   const { panel, handle } = useFloatingWindow(position)
   const connecting = call.status === 'connecting'
@@ -43,7 +44,7 @@ export function IncomingWindow({ t, call, title, avatar, position, captions, sou
     </header>
     {avatar === 'whale' ? <CallStage state="idle" captions={captions} /> :
       <Suspense fallback={<CallLoadingStage avatarMode={avatar} />}>
-        <CallLive2dStage mode={avatar} state="idle" captions={captions} />
+        <CallLive2dStage key={modelName} t={t} mode={avatar} modelName={modelName} state="idle" captions={captions} />
       </Suspense>}
     <div className="xmimo-call-meta" role="alert">
       <strong title={title}>{title}</strong>

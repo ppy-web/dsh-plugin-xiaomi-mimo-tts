@@ -43,6 +43,9 @@ whale-maid-atlas.png character sheet, based on the project-provided reference.
 LivLiv Player (@livliv-dev/player): https://github.com/livliv-dev/player
 Licensed under the Apache License 2.0.
 
+DSH native command (@deepseek-ai/dsh-native-command): https://github.com/deepseek-ai/deepseek-harness
+Copyright (c) 2026 DeepSeek. Licensed under MIT; see assets/licenses/dsh-native-command-MIT.txt.
+
 Kujira Live2D call model (assets/live2d/kujira.livliv):
 Based on community character 鲸鱼娘 — original character 溟月 by 上善无形,
 maid design by ZipZipPipe, layered and rigged model adapted with AI by LivLiv.

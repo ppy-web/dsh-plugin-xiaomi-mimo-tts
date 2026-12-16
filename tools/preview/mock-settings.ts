@@ -27,6 +27,7 @@ import {
   TTS_ENGINE_SELECTION_ROUTE,
   TTS_QQ_MEME_PACKS_ROUTE,
   TTS_QQ_STATUS_ROUTE,
+  CALL_LIVE2D_MODELS_ROUTE,
   TTS_STUDIO_PREVIEW_ROUTE,
 } from '../../src/constants.js'
 import type { ArchiveRecord } from '../../src/types/archive.js'
@@ -341,6 +342,9 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
     const url = new URL(rawUrl, window.location.href)
     const pathname = url.pathname
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
+    if (!import.meta.env.DEV && pathname.endsWith(CALL_LIVE2D_MODELS_ROUTE) && method === 'GET') {
+      return jsonResponse({ directory: '~/.dsh-xiaomi-tts/livliv', models: ['kujira.livliv'] })
+    }
     if (pathname === TTS_ARCHIVE_LIST_ROUTE && method === 'GET') {
       const entries = [...previewArchive.values()].map(item => item.record).sort((a, b) => b.createdAt - a.createdAt)
       return jsonResponse({ entries, total: entries.length, bytes: entries.reduce((sum, item) => sum + item.bytes, 0) })
