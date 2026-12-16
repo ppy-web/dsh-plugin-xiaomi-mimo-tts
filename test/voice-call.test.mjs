@@ -670,3 +670,69 @@ test('call window defaults right of composer and adapts left/center/right to ava
   assert.deepEqual(resolveCallWindowPosition('right', panel, laptopViewport, null, null), { left: 1132, top: 394 })
   assert.deepEqual(clampCallWindowPosition({ left: -40, top: 999 }, panel, laptopViewport), { left: 8, top: 522 })
 })
+
+test('call window stays below the desktop window-control band and re-reads late chrome markers', async () => {
+  const {
+    clampCallWindowPosition, clampTopInset, frameTopInsetOf, observeCallFrameChrome, readCallViewport, resolveCallWindowPosition,
+  } = await import('../src/client/call/call-window-position.ts')
+
+  const element = (attributes, inline = '', computed = {}) => ({
+    hasAttribute: name => attributes.includes(name),
+    style: { getPropertyValue: name => name === '--dsh-windows-titlebar-height' ? inline : '' },
+    ownerDocument: { defaultView: { getComputedStyle: () => ({ getPropertyValue: name => computed[name] ?? '' }) } },
+  })
+
+  assert.equal(clampTopInset(undefined), 0)
+  assert.equal(clampTopInset(-3), 0)
+  assert.equal(frameTopInsetOf(element(['data-windows-titlebar'], '40px')), 40)
+  assert.equal(frameTopInsetOf(element([], '40px')), 0, 'no titlebar marker in a plain browser stays 0')
+  assert.equal(frameTopInsetOf(element(['data-windows-titlebar', 'data-fullscreen'], '40px')), 0, 'fullscreen has no titlebar band')
+  assert.equal(frameTopInsetOf(element(['data-windows-titlebar'], '', { '--dsh-frame-chrome-top': '48px' })), 48)
+  assert.equal(frameTopInsetOf(element(['data-windows-titlebar'], '', { '--dsh-windows-titlebar-height': '36px' })), 36)
+  assert.equal(frameTopInsetOf(null), 0)
+
+  const panel = { width: 296, height: 370 }
+  const laptopViewport = { width: 1440, height: 900 }
+  const chromeViewport = { ...laptopViewport, chromeTopInset: 40 }
+  assert.deepEqual(clampCallWindowPosition({ left: 10, top: 0 }, panel, laptopViewport), { left: 10, top: 8 })
+  assert.deepEqual(clampCallWindowPosition({ left: 10, top: 0 }, panel, chromeViewport), { left: 10, top: 40 })
+  assert.deepEqual(clampCallWindowPosition({ left: -40, top: 0 }, panel, chromeViewport), { left: 8, top: 40 })
+  const laptopPane = { left: 260, top: 0, width: 1180, height: 900 }
+  assert.deepEqual(
+    resolveCallWindowPosition('composer', { width: 296, height: 500 }, chromeViewport,
+      { left: 480, top: 320, width: 740, height: 112 }, laptopPane),
+    { left: 702, top: 40 },
+  )
+
+  const titler = element(['data-windows-titlebar'], '40px')
+  assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: { documentElement: titler } }),
+    { width: 1440, height: 900, chromeTopInset: 40 })
+  assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: { documentElement: null } }),
+    { width: 1440, height: 900, chromeTopInset: 0 })
+
+  const OriginalMutationObserver = globalThis.MutationObserver
+  let observed
+  class FakeMutationObserver {
+    constructor(callback) { this.callback = callback; observed = this }
+    observe(target, options) { this.target = target; this.options = options }
+    disconnect() { this.disconnected = true }
+  }
+  globalThis.MutationObserver = FakeMutationObserver
+  try {
+    let calls = 0
+    const stop = observeCallFrameChrome(() => { calls += 1 }, { nodeType: 1 })
+    assert.equal(observed.target.nodeType, 1)
+    assert.deepEqual(observed.options.attributeFilter, ['data-windows-titlebar', 'data-fullscreen', 'style'])
+    observed.callback([{ attributeName: 'class' }])
+    assert.equal(calls, 0)
+    observed.callback([{ attributeName: 'data-windows-titlebar' }])
+    observed.callback([{ attributeName: 'data-fullscreen' }])
+    observed.callback([{ attributeName: 'style' }])
+    assert.equal(calls, 3)
+    stop()
+    assert.equal(observed.disconnected, true)
+  } finally {
+    if (OriginalMutationObserver === undefined) delete globalThis.MutationObserver
+    else globalThis.MutationObserver = OriginalMutationObserver
+  }
+})

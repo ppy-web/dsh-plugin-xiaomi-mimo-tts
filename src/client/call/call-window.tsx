@@ -19,7 +19,7 @@ import { useClientStyle } from '../style/inject.js'
 import { CallLoadingStage } from './call-loading-stage.js'
 import { CallSession, INITIAL, type CallOptions, type CallView } from './call-session.js'
 import { CallStage } from './call-stage.js'
-import { clampCallWindowPosition, resolveCallWindowPosition } from './call-window-position.js'
+import { clampCallWindowPosition, observeCallFrameChrome, readCallViewport, resolveCallWindowPosition } from './call-window-position.js'
 import style from './call.css?raw'
 const CallLive2dStage = lazy(() => import('./call-live2d-stage.js').then(module => ({ default: module.CallLive2dStage })))
 export type { CallServices } from './call-session.js'
@@ -72,7 +72,7 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
   function move(x: number, y: number) {
     const el = panel.current
     if (!el) return
-    const clamped = clampCallWindowPosition({ left: x, top: y }, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight })
+    const clamped = clampCallWindowPosition({ left: x, top: y }, { width: el.offsetWidth, height: el.offsetHeight }, readCallViewport())
     el.style.left = clamped.left + 'px'
     el.style.top = clamped.top + 'px'
   }
@@ -87,7 +87,7 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
     const next = resolveCallWindowPosition(
       positionRef.current,
       { width: el.offsetWidth, height: el.offsetHeight },
-      { width: innerWidth, height: innerHeight },
+      readCallViewport(),
       toRectBox(card),
       toRectBox(pane),
     )
@@ -113,11 +113,13 @@ function useFloatingWindow(position: CallWindowPosition, anchor?: HTMLElement | 
     const mutations = phaseRoot ? new MutationObserver(() => { window.requestAnimationFrame(sync) }) : null
     if (phaseRoot && mutations) mutations.observe(phaseRoot, { attributes: true, attributeFilter: ['data-content-phase'] })
     window.addEventListener('resize', sync)
+    const stopChromeWatch = observeCallFrameChrome(sync)
     sync()
     return () => {
       observer.disconnect()
       mutations?.disconnect()
       window.removeEventListener('resize', sync)
+      stopChromeWatch()
     }
   }, [anchor])
   const handle = {
