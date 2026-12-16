@@ -108,6 +108,7 @@ export function parseArgs(argv) {
   const options = { from: undefined, to: 'HEAD', json: false, check: undefined, help: false }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
+    if (arg === '--') continue
     if (arg === '--from' || arg === '--to' || arg === '--check') {
       const value = argv[index + 1]
       if (!value || value.startsWith('--')) throw new Error(`${arg} 需要一个值。\n${USAGE}`)

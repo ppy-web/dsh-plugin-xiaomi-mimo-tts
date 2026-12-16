@@ -115,6 +115,7 @@ test('collectReleaseRange reads every commit in the requested git range', () => 
 
 test('release-copy CLI arguments require a previous tag', () => {
   assert.equal(parseArgs(['--from', 'v1.0.0']).from, 'v1.0.0')
+  assert.equal(parseArgs(['--', '--from', 'v1.0.0']).from, 'v1.0.0')
   assert.throws(() => parseArgs(['--from']), /需要一个值/)
   assert.throws(() => parseArgs(['--bogus']), /未知参数/)
 })
