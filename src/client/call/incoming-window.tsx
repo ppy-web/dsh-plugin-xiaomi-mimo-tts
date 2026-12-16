@@ -37,7 +37,7 @@ export function IncomingWindow({ t, call, title, avatar, position, captions, sou
   return createPortal(<aside ref={panel} className="xmimo-call xmimo-incoming" role="dialog" aria-label={t('call.incoming')}>
     <header className="xmimo-call-header" {...handle}>
       <div className="xmimo-call-header-center">
-        <LuPhoneIncoming size={16} aria-hidden="true" />
+        <LuPhoneIncoming size={14} aria-hidden="true" />
         <span className="xmimo-call-status-text">{connecting ? t('call.connecting') : t(`call.${call.source}`)}</span>
       </div>
     </header>
@@ -56,7 +56,7 @@ export function IncomingWindow({ t, call, title, avatar, position, captions, sou
           return <div key={label} className="xmimo-call-action">
             <Button className={`xmimo-call-circle ${accept ? 'xmimo-call-answer' : 'xmimo-call-hangup'}`}
               disabled={connecting} aria-label={label} data-xmimo-call-cue={accept ? 'open' : 'close'} onClick={() => answer(accept)}>
-              <LuPhone size={23} fill="currentColor" aria-hidden="true" />
+              <LuPhone size={19} fill="currentColor" aria-hidden="true" />
             </Button>
             <span className="xmimo-call-action-label">{label}</span>
           </div>

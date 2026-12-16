@@ -351,9 +351,7 @@ export function CallWindow(props: CallWindowProps) {
   const canSend = view.phase === 'idle' || view.phase === 'waiting' || view.phase === 'queued'
   const split = view.holding || ((view.phase === 'waiting' || view.phase === 'queued') && !!view.transcript)
   const micActionLabel = t(view.muted ? 'call.unmute' : 'call.mute')
-  const micCaption = t(view.muted ? 'call.micOff' : 'call.micOn')
   const captionActionLabel = t(showCaption ? 'call.hideCaptions' : 'call.showCaptions')
-  const captionBadge = t(showCaption ? 'call.captionsOn' : 'call.captionsOff')
   const configuring = options && !view.error
   const compact = collapsed === launch && !view.error
   const { panel, handle } = useFloatingWindow(windowPosition, anchor, `${compact}:${detached}`)
@@ -392,7 +390,7 @@ export function CallWindow(props: CallWindowProps) {
         <div className="xmimo-call-header-slot xmimo-call-header-left">
           <Tooltip label={t('call.collapse')} portal>
             <Button size="sm" className="xmimo-call-top-btn" data-xmimo-call-cue="close" aria-label={t('call.collapse')} disabled={!!view.error} onClick={minimize}>
-              <LuMinimize2 size={17} aria-hidden="true" />
+              <LuMinimize2 size={14} aria-hidden="true" />
             </Button>
           </Tooltip>
         </div>
@@ -413,7 +411,7 @@ export function CallWindow(props: CallWindowProps) {
           {!view.error && <Tooltip label={t(configuring ? 'call.back' : 'call.options')} portal>
             <Button size="sm" className="xmimo-call-top-btn" disabled={!view.since} aria-label={t(configuring ? 'call.back' : 'call.options')} aria-expanded={configuring} data-xmimo-call-cue={configuring ? 'close' : 'open'}
               onClick={() => setOptions(!configuring)}>
-              {configuring ? <LuArrowLeft size={17} aria-hidden="true" /> : <LuSettings size={17} aria-hidden="true" />}
+              {configuring ? <LuArrowLeft size={14} aria-hidden="true" /> : <LuSettings size={14} aria-hidden="true" />}
             </Button>
           </Tooltip>}
         </div>
@@ -443,42 +441,33 @@ export function CallWindow(props: CallWindowProps) {
       </>}
       <footer className="xmimo-call-footer">
         <div className="xmimo-call-actions">
-          <div className="xmimo-call-action">
-            <Tooltip label={micActionLabel} portal>
-              <Button className="xmimo-call-circle xmimo-call-mic" disabled={!view.since || !!view.error} aria-label={micActionLabel}
-                data-xmimo-call-cue={view.muted ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted} data-active={!view.muted}
-                onClick={() => call.current?.mute(!view.muted)}>
-                {view.muted ? <LuMicOff size={21} aria-hidden="true" /> : <LuMic size={21} aria-hidden="true" />}
-              </Button>
-            </Tooltip>
-            <span className="xmimo-call-action-label">{micCaption}</span>
-          </div>
-          <div className="xmimo-call-action">
-            <Tooltip label={t('call.end')} portal>
-              <Button className="xmimo-call-circle xmimo-call-hangup" aria-label={t('call.end')} data-xmimo-call-cue="close" onClick={end}>
-                <LuPhone size={21} fill="currentColor" aria-hidden="true" />
-              </Button>
-            </Tooltip>
-            <span className="xmimo-call-action-label">{t('call.end')}</span>
-          </div>
-          <div className="xmimo-call-action">
-            <Tooltip label={captionActionLabel} portal>
-              <Button className="xmimo-call-circle xmimo-call-captions-toggle" disabled={!!view.error} aria-label={captionActionLabel}
-                data-xmimo-call-cue={showCaption ? 'toggle-off' : 'toggle-on'} aria-pressed={showCaption} data-active={showCaption}
-                onClick={() => setShowCaption(value => !value)}>
-                {showCaption ? <LuMessageSquareText size={20} aria-hidden="true" /> : <LuMessageSquareOff size={20} aria-hidden="true" />}
-              </Button>
-            </Tooltip>
-            <span className="xmimo-call-action-label">{captionBadge}</span>
-          </div>
+          <Tooltip label={micActionLabel} portal>
+            <Button className="xmimo-call-circle xmimo-call-mic" disabled={!view.since || !!view.error} aria-label={micActionLabel}
+              data-xmimo-call-cue={view.muted ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted} data-active={!view.muted}
+              onClick={() => call.current?.mute(!view.muted)}>
+              {view.muted ? <LuMicOff size={17} aria-hidden="true" /> : <LuMic size={17} aria-hidden="true" />}
+            </Button>
+          </Tooltip>
+          <Tooltip label={t('call.end')} portal>
+            <Button className="xmimo-call-circle xmimo-call-hangup" aria-label={t('call.end')} data-xmimo-call-cue="close" onClick={end}>
+              <LuPhone size={17} fill="currentColor" aria-hidden="true" />
+            </Button>
+          </Tooltip>
+          <Tooltip label={captionActionLabel} portal>
+            <Button className="xmimo-call-circle xmimo-call-captions-toggle" disabled={!!view.error} aria-label={captionActionLabel}
+              data-xmimo-call-cue={showCaption ? 'toggle-off' : 'toggle-on'} aria-pressed={showCaption} data-active={showCaption}
+              onClick={() => setShowCaption(value => !value)}>
+              {showCaption ? <LuMessageSquareText size={16} aria-hidden="true" /> : <LuMessageSquareOff size={16} aria-hidden="true" />}
+            </Button>
+          </Tooltip>
         </div>
         {!configuring && <div className="xmimo-call-bottom" data-split={split && !view.error}>
-          {view.error ? <Button variant="primary" className="xmimo-call-retry-btn" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
+          {view.error ? <Button variant="primary" size="sm" className="xmimo-call-retry-btn" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
             : split ? <>
-              <Button className="xmimo-call-discard-btn" data-xmimo-call-cue="delete" onClick={() => { setOptions(false); call.current?.discard() }}>{t('call.discard')}</Button>
-              <Button variant="primary" className="xmimo-call-send-btn" data-xmimo-call-cue="send" disabled={!canSend || !view.transcript} onClick={() => { setOptions(false); call.current?.send(view.phase === 'queued') }}>{t(view.phase === 'queued' ? 'call.sendNow' : 'call.send')}</Button>
-            </> : <Button className="xmimo-call-hold-btn" data-xmimo-call-cue="open" disabled={!view.since || view.muted || view.phase === 'sending'}
-              icon={<LuAudioLines size={16} aria-hidden="true" />}
+              <Button size="sm" className="xmimo-call-discard-btn" data-xmimo-call-cue="delete" onClick={() => { setOptions(false); call.current?.discard() }}>{t('call.discard')}</Button>
+              <Button variant="primary" size="sm" className="xmimo-call-send-btn" data-xmimo-call-cue="send" disabled={!canSend || !view.transcript} onClick={() => { setOptions(false); call.current?.send(view.phase === 'queued') }}>{t(view.phase === 'queued' ? 'call.sendNow' : 'call.send')}</Button>
+            </> : <Button size="sm" className="xmimo-call-hold-btn" data-xmimo-call-cue="open" disabled={!view.since || view.muted || view.phase === 'sending'}
+              icon={<LuAudioLines size={13} aria-hidden="true" />}
               onClick={() => { setOptions(false); call.current?.hold() }}>{t('call.hold')}</Button>}
         </div>}
       </footer>

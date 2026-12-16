@@ -40,7 +40,7 @@ export interface CallView {
   holding: boolean
   switching: boolean
   deviceId: string
-  note: 'deviceFailed' | 'cancelFailed' | 'echo' | 'interrupted' | 'discarded' | null
+  note: 'deviceFailed' | 'cancelFailed' | 'echo' | 'interrupted' | null
   error?: CallError
   muted: boolean
   transcript: string
@@ -249,7 +249,7 @@ export class CallSession {
   discard() {
     if (this.view.phase === 'sending') return
     this.resetInput()
-    this.update({ holding: false, phase: 'idle', transcript: '', note: 'discarded' })
+    this.update({ holding: false, phase: 'idle', transcript: '', note: null })
   }
   // Recognition is serialized. Keep accepting microphone frames while the host processes a phrase.
   private async process(phrase?: Phrase, forceSend = false) {
@@ -281,7 +281,7 @@ export class CallSession {
         if (decision === 'discard') {
           this.turns.reset()
           this.queued = ''
-          this.update({ holding: false, transcript: '', note: 'discarded' })
+          this.update({ holding: false, transcript: '', note: null })
           return
         }
         this.update({ transcript: this.combinedTranscript(), holding: this.turns.holding })
