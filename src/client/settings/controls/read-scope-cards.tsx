@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { useId } from 'react'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_READ_SCOPES } from '../../shared.js'
 import type { TtsReadScope } from '../../shared.js'
 import type { Translate } from '../../localization.js'
@@ -15,24 +16,28 @@ export function ReadScopeCards({ value, disabled, t, onChange }: ReadScopeCardsP
       <div className="xmimo-read-scope-options">
         {TTS_READ_SCOPES.map(scope => {
           const paragraphs = PREVIEW_PARAGRAPHS[scope]
-          return <label className="xmimo-read-scope-option" key={scope} data-xmimo-select-option="true">
-            <input type="radio" name={id} value={scope} checked={scope === value} disabled={disabled} aria-labelledby={`${id}-${scope}-title`}
-              aria-describedby={scope === value ? `${id}-hint` : undefined} onChange={() => { onChange(scope) }} />
-            <span className="xmimo-read-scope-card">
-              <span className="xmimo-read-scope-heading">
-                <span id={`${id}-${scope}-title`}>{t(readScopeLabelKey(scope))}</span>
-                <span className="xmimo-read-scope-radio" aria-hidden="true" />
+          const hint = t(readScopeHintKey(scope))
+          return <Tooltip key={scope} label={hint} side="top" maxWidth={300} openOnClick portal>
+            <label className="xmimo-read-scope-option" data-xmimo-select-option="true">
+              {/* Label activation also clicks the input; avoid toggling the tooltip twice. */}
+              <input type="radio" name={id} value={scope} checked={scope === value} disabled={disabled} aria-labelledby={`${id}-${scope}-title`}
+                aria-describedby={`${id}-${scope}-hint`} onClick={event => { event.stopPropagation() }} onChange={() => { onChange(scope) }} />
+              <span className="xmimo-read-scope-card">
+                <span className="xmimo-read-scope-heading">
+                  <span id={`${id}-${scope}-title`}>{t(readScopeLabelKey(scope))}</span>
+                  <span className="xmimo-read-scope-radio" aria-hidden="true" />
+                </span>
+                <span className="xmimo-read-scope-sample" aria-hidden="true">
+                  {SAMPLE_PARAGRAPH_LINES.map((lineCount, index) => <span key={index} className="xmimo-read-scope-paragraph" data-spoken={paragraphs.includes(index)}>
+                    {Array.from({ length: lineCount }, (_, line) => <span key={line} className="xmimo-read-scope-skeleton-line" />)}
+                  </span>)}
+                </span>
               </span>
-              <span className="xmimo-read-scope-sample" aria-hidden="true">
-                {SAMPLE_PARAGRAPH_LINES.map((lineCount, index) => <span key={index} className="xmimo-read-scope-paragraph" data-spoken={paragraphs.includes(index)}>
-                  {Array.from({ length: lineCount }, (_, line) => <span key={line} className="xmimo-read-scope-skeleton-line" />)}
-                </span>)}
-              </span>
-            </span>
-          </label>
+              <span className="xmimo-read-scope-sr-only" id={`${id}-${scope}-hint`}>{hint}</span>
+            </label>
+          </Tooltip>
         })}
       </div>
     </fieldset>
-    <p className="xmimo-read-scope-hint" id={`${id}-hint`} aria-live="polite">{t(readScopeHintKey(value))}</p>
   </div>
 }

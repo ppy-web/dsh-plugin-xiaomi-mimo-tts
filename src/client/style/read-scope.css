@@ -21,7 +21,6 @@
 .xmimo-read-scope-skeleton-line:last-child { width: 62%; }
 .xmimo-read-scope-paragraph:nth-child(2) > .xmimo-read-scope-skeleton-line:last-child { width: 82%; }
 .xmimo-read-scope-paragraph[data-spoken="true"] > .xmimo-read-scope-skeleton-line { background: color-mix(in srgb, var(--xmimo-scope-accent) 60%, transparent); }
-.xmimo-read-scope-hint { margin: 6px 0 0; padding-inline: 2px; color: var(--dsw-alias-label-secondary, #5f6875); font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
 .xmimo-voice-reading-row.xmimo-voice-reading-scope-row { flex-direction: column; align-items: stretch; gap: 6px; }
 @container (max-width: 420px) {
   .xmimo-read-scope-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
