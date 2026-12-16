@@ -1,18 +1,32 @@
-import type { ChatSnapshot, AssistantBlock, TurnTailChatData } from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { ChatSnapshot, ChatConversationViewNode, AssistantChatData, AssistantBlock, TurnTailChatData } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { LiveMessageIdentity } from '../playback/types.js'
 import type { FoldedReplies } from './automatic-reading.js'
 import { latestTurn } from './turn-state.js'
-type ChatLegacy = ChatSnapshot['legacy']
-type ChatNode = ChatLegacy['nodes'][number]
-const assistantNodeCache = new WeakMap<ChatLegacy['nodes'], { length: number; byId: Map<string, ChatNode> }>()
-function findAssistantNode(legacy: ChatLegacy, messageId: string): ChatNode | undefined {
-  let cached = assistantNodeCache.get(legacy.nodes)
-  if (!cached || cached.length !== legacy.nodes.length) {
-    const byId = new Map<string, ChatNode>()
-    for (const node of legacy.nodes) { if (node.kind === 'assistant' && node.messageId !== undefined && !byId.has(node.messageId)) { byId.set(node.messageId, node) } }
-    cached = { length: legacy.nodes.length, byId }; assistantNodeCache.set(legacy.nodes, cached)
+
+type ChatNodes = readonly ChatConversationViewNode[]
+function assistantData(node: ChatConversationViewNode): AssistantChatData | null {
+  return node.kind === 'assistant-step' ? node.data as AssistantChatData : null
+}
+const assistantNodeCache = new WeakMap<ChatNodes, Map<string, NonNullable<AssistantChatData['finalNode']>>>()
+function findAssistantNode(nodes: ChatNodes, messageId: string): AssistantChatData['finalNode'] {
+  let byId = assistantNodeCache.get(nodes)
+  if (!byId) {
+    byId = new Map()
+    for (const node of nodes) {
+      const final = assistantData(node)?.finalNode
+      if (final?.messageId !== undefined && !byId.has(final.messageId)) byId.set(final.messageId, final)
+    }
+    assistantNodeCache.set(nodes, byId)
   }
-  return cached.byId.get(messageId)
+  return byId.get(messageId)
+}
+export function runningAssistant(nodes: ChatNodes): AssistantChatData | null {
+  let latest: ChatConversationViewNode | undefined
+  for (const node of nodes) {
+    const data = assistantData(node)
+    if (data?.status === 'running' && (!latest || node.anchorSeq > latest.anchorSeq)) latest = node
+  }
+  return latest ? assistantData(latest) : null
 }
 export function finalAssistantMessageId(chat: ChatSnapshot): string | null {
   const turn = latestTurn(chat); if (turn?.end?.data.reason.kind !== 'completed') return null
@@ -22,29 +36,31 @@ export function finalAssistantMessageId(chat: ChatSnapshot): string | null {
   }
   return null
 }
-export function messageText(legacy: ChatLegacy, messageId: string): string {
-  const node = findAssistantNode(legacy, messageId); return node?.kind === 'assistant' ? assistantText(node.blocks as readonly AssistantBlock[]) : ''
+export function messageText(nodes: ChatNodes, messageId: string): string {
+  const node = findAssistantNode(nodes, messageId); return node ? assistantText(node.blocks) : ''
 }
-export function messageTime(legacy: ChatLegacy, messageId: string): number | null { const node = findAssistantNode(legacy, messageId); return node?.kind === 'assistant' ? node.time : null }
+export function messageTime(nodes: ChatNodes, messageId: string): number | null { return findAssistantNode(nodes, messageId)?.time ?? null }
 export function automaticAssistantMessageId(chat: ChatSnapshot, mode: FoldedReplies): string | null {
   const turn = latestTurn(chat); if (turn?.end?.data.reason.kind !== 'completed') return null; if (mode === 'final') return finalAssistantMessageId(chat)
-  for (let index = chat.legacy.nodes.length - 1; index >= 0; index--) {
-    const node = chat.legacy.nodes[index]; if (node?.kind === 'assistant' && node.turn === turn.turn && !node.interrupted) return node.messageId ?? null
+  let latest: AssistantChatData['finalNode']
+  for (const step of turn.steps) {
+    const final = step.data.get('assistant-step')?.finalNode
+    if (final && !final.interrupted && (!latest || final.seq > latest.seq)) latest = final
   }
-  return null
+  return latest?.messageId ?? null
 }
 export function assistantText(blocks: readonly AssistantBlock[]): string {
-  return blocks .filter((block): block is { kind: 'text'; text: string } => block.kind === 'text' && typeof block.text === 'string') .map((block) => block.text) .join('\n\n')
+  return blocks.filter((block): block is { kind: 'text'; text: string } => block.kind === 'text' && typeof block.text === 'string').map(block => block.text).join('\n\n')
 }
-export function finalLiveMessage(legacy: ChatLegacy, turn: number, step: number): LiveMessageIdentity | null {
-  for (let index = legacy.nodes.length - 1; index >= 0; index -= 1) {
-    const node = legacy.nodes[index]
-    if (node?.kind === 'assistant' && node.messageId !== undefined && node.turn === turn && node.step === step) {
-      return { messageId: node.messageId, turn: node.turn, step: node.step, text: assistantText(node.blocks), interrupted: node.interrupted === true }
+export function finalLiveMessage(nodes: ChatNodes, turn: number, step: number): LiveMessageIdentity | null {
+  for (const node of nodes) {
+    const final = assistantData(node)?.finalNode
+    if (final?.messageId !== undefined && final.turn === turn && final.step === step) {
+      return { messageId: final.messageId, turn: final.turn, step: final.step, text: assistantText(final.blocks), interrupted: final.interrupted === true }
     }
   }
   return null
 }
-export function messageLiveIdentity(legacy: ChatLegacy, messageId: string): Pick<LiveMessageIdentity, 'turn' | 'step'> | null {
-  const node = findAssistantNode(legacy, messageId); return node?.kind === 'assistant' ? { turn: node.turn, step: node.step } : null
+export function messageLiveIdentity(nodes: ChatNodes, messageId: string): Pick<LiveMessageIdentity, 'turn' | 'step'> | null {
+  const node = findAssistantNode(nodes, messageId); return node ? { turn: node.turn, step: node.step } : null
 }

@@ -25,7 +25,6 @@ const EMPTY_CHAT = {
   nodes: { get: () => undefined, values: () => [] },
   locations: { getTurn: () => [], getStep: () => [] },
   timeline: { turnOrder: [], turns: new Map() },
-  legacy: { nodes: [], turnTimings: new Map(), turnEnds: new Map(), partial: null, runningCalls: [] },
 } as unknown as ChatSnapshot
 
 const EMPTY_SESSION = {

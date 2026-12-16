@@ -9,7 +9,7 @@ import { preloadConciseText } from '../playback/concise-loader.js'
 import { playCompletedReply } from '../playback/read-aloud-playback.js'
 import { resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
 import { selectConversationSettings } from '../settings/conversation-settings.js'
-import { assistantText, automaticAssistantMessageId, finalLiveMessage, messageLiveIdentity, messageText, messageTime } from './message-text.js'
+import { assistantText, automaticAssistantMessageId, runningAssistant, finalLiveMessage, messageLiveIdentity, messageText, messageTime } from './message-text.js'
 import { automaticReplyMode } from './automatic-reading.js'
 import { latestTurn } from './turn-state.js'
 import type { AutomaticReading } from './automatic-reading.js'
@@ -40,7 +40,7 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings); const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot()); const engineView = useEngineState()
   const builtinKeySupported = useApiKeySupported(ownsAudio && !externalEngine() && resolvedSettings.localSpeechMode !== 'disabled', resolvedSettings.provider)
   const apiKeySupported = externalEngine() ? engineView.engine?.ready ?? false : builtinKeySupported; const runningSnapshot = useSession(snapshot => snapshot.running)
-  const openState = useSession(snapshot => snapshot.openState); const legacy = useChat(chat => chat.legacy)
+  const openState = useSession(snapshot => snapshot.openState); const nodes = useChat(chat => chat.nodes.values()); const partial = runningAssistant(nodes)
   const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
   const floor = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCallFloor, automaticReading.getCallFloor)
   const inCall = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCall, automaticReading.getCall) === sessionId
@@ -49,7 +49,7 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
   const selectionKey = useMemo(() => JSON.stringify([settingsSlice.selection, engineView, concise]), [settingsSlice.selection, engineView, concise])
   const previousSelection = useRef(selectionKey); const active = useRef<{ turn: number; step: number } | null>(null); const wasRunning = useRef(runningSnapshot)
   const runArmed = useRef(true); const latestMessageId = useChat(chat => automaticAssistantMessageId(chat, replyMode)); const turn = useChat(chat => latestTurn(chat))
-  const partial = legacy.partial; const partialText = replyMode === 'final' || partial === null ? '' : assistantText(partial.blocks); const attachedMidRun = useRef(runningSnapshot)
+  const partialText = replyMode === 'final' || partial === null ? '' : assistantText(partial.blocks); const attachedMidRun = useRef(runningSnapshot)
   const resumeCheckpoint = useRef(runningSnapshot ? partial : null); const awaitingOpen = useRef(runningSnapshot && openState !== 'open')
   useEffect(() => {
     if (!owned) return
@@ -98,27 +98,27 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     if (awaitingOpen.current) { if (openState !== 'open') return; resumeCheckpoint.current = partial; awaitingOpen.current = false }
     if (partial !== null) {
       if (active.current !== null && (active.current.turn !== partial.turn || active.current.step !== partial.step)) {
-        const previous = finalLiveMessage(legacy, active.current.turn, active.current.step); if (previous !== null) { speech.finish(sessionId, previous) }
+        const previous = finalLiveMessage(nodes, active.current.turn, active.current.step); if (previous !== null) { speech.finish(sessionId, previous) }
       }
       active.current = { turn: partial.turn, step: partial.step }
       const prime = resumeCheckpoint.current !== null && resumeCheckpoint.current.turn === partial.turn && resumeCheckpoint.current.step === partial.step; resumeCheckpoint.current = null
       automaticReading.markAutomatic(); speech.observe(sessionId, partial.turn, partial.step, partialText, prime); return
     }
     if (active.current !== null) {
-      const final = finalLiveMessage(legacy, active.current.turn, active.current.step)
+      const final = finalLiveMessage(nodes, active.current.turn, active.current.step)
       if (final !== null) { speech.finish(sessionId, final); active.current = null } else if (!runningSnapshot) { speech.cancel(); active.current = null }
       // Keep the cursor across a gap between the partial and durable message snapshots.
     }
-  }, [automaticReading, floor, inCall, owned, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, legacy, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  }, [automaticReading, floor, inCall, owned, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, nodes, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
   const completedMessage = useMemo(() => {
     if (!callOwner || latestMessageId === null) return null
     return {
       messageId: latestMessageId,
-      text: messageText(legacy, latestMessageId),
-      time: messageTime(legacy, latestMessageId),
-      identity: messageLiveIdentity(legacy, latestMessageId),
+      text: messageText(nodes, latestMessageId),
+      time: messageTime(nodes, latestMessageId),
+      identity: messageLiveIdentity(nodes, latestMessageId),
     }
-  }, [callOwner, latestMessageId, legacy])
+  }, [callOwner, latestMessageId, nodes])
   useEffect(() => {
     if (!callOwner || !owned || !inCall || completedMessage === null) return
     const { messageId, text, time, identity } = completedMessage
@@ -127,7 +127,7 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
     const cancel = window.setTimeout(() => {
       const current = resolvedSettingsSnapshot(settings.getSnapshot())
       playCompletedReply({
-        sessionId, messageId, text, playback, live, local, turn: legacy.partial?.turn ?? identity?.turn,
+        sessionId, messageId, text, playback, live, local, turn: partial?.turn ?? identity?.turn,
         settings: current, apiKeySupported,
         canStart: () => alive && automaticReading.getCall() === sessionId && resolvedSettingsSnapshot(settings.getSnapshot()).readScope === current.readScope
           && audioFocus.canPlay() && automaticAudioFocus.canPlay()
@@ -138,6 +138,6 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       }, true, () => automaticReading.markAutomatic())
     }, 0)
     return () => { alive = false; window.clearTimeout(cancel) }
-  }, [apiKeySupported, audioFocus, automaticAudioFocus, automaticReading, callOwner, completedMessage, engineView, inCall, legacy.partial?.turn, live, local, observedTurn, observedTurns, owned, ownsAudio, playback, runningSnapshot, sessionId, settings])
+  }, [apiKeySupported, audioFocus, automaticAudioFocus, automaticReading, callOwner, completedMessage, engineView, inCall, partial?.turn, live, local, observedTurn, observedTurns, owned, ownsAudio, playback, runningSnapshot, sessionId, settings])
   return null
 }

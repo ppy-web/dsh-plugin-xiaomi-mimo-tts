@@ -12,7 +12,7 @@ import type { LiveSpeechController, LocalSpeechController, PlaybackController } 
 import { resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
 import { selectConversationSettings, selectReadAloudWaveSettings } from '../settings/conversation-settings.js'
 import { AnimatedAudioLines } from './animated-audio-lines.js'
-import { automaticAssistantMessageId, messageText, messageTime, messageLiveIdentity } from './message-text.js'
+import { automaticAssistantMessageId, runningAssistant, messageText, messageTime, messageLiveIdentity } from './message-text.js'
 import { automaticReplyMode } from './automatic-reading.js'
 import { useApiKeySupported } from './api-key-status.js'
 import { useEngineState } from '../use-engine-state.js'
@@ -46,17 +46,17 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const activeCallId = useSyncExternalStore(subscribeCall, getCallSnapshot, getCallSnapshot)
   const ownsAudio = useSyncExternalStore(automaticAudioFocus.subscribe, automaticAudioFocus.canPlay, automaticAudioFocus.canPlay)
   const observedTurn = useSyncExternalStore(observedTurns.subscribe, observedTurns.getSnapshot, observedTurns.getSnapshot); const sessionSnapshot = useSession(snapshot => snapshot)
-  const legacy = useChat(chat => chat.legacy); const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
+  const nodes = useChat(chat => chat.nodes.values()); const partial = runningAssistant(nodes); const foldedReplies = useSyncExternalStore(automaticReading.subscribe, automaticReading.getSnapshot, automaticReading.getSnapshot)
   const settingsSlice = useSettingsSlice(settings, selectConversationSettings); const resolvedSettings = resolvedSettingsSnapshot(settings.getSnapshot())
   const waveSettings = useSettingsSlice(settings, selectReadAloudWaveSettings)
   const replyMode = automaticReplyMode(foldedReplies, resolvedSettings.readScope); const latestMessageId = useChat(chat => automaticAssistantMessageId(chat, replyMode))
   const inCall = useSyncExternalStore(automaticReading.subscribe, automaticReading.getCall, automaticReading.getCall) === sessionId
   const running = sessionSnapshot.running
-  const message = useMemo(() => ({ text: messageText(legacy, messageId), time: messageTime(legacy, messageId), identity: messageLiveIdentity(legacy, messageId) }), [legacy, messageId])
+  const message = useMemo(() => ({ text: messageText(nodes, messageId), time: messageTime(nodes, messageId), identity: messageLiveIdentity(nodes, messageId) }), [nodes, messageId])
   const text = message.text; const engineView = useEngineState()
   const apiKeySupported = useApiKeySupported(ownsAudio && resolvedSettings.localSpeechMode !== 'disabled', externalEngine() ? 'external' : resolvedSettings.provider)
   const view = useSyncExternalStore(playback.subscribe, playback.getSnapshot, playback.getSnapshot)
-  const request = { sessionId, messageId, text, playback, live, local, turn: legacy.partial?.turn ?? message.identity?.turn, settings: resolvedSettings, apiKeySupported }
+  const request = { sessionId, messageId, text, playback, live, local, turn: partial?.turn ?? message.identity?.turn, settings: resolvedSettings, apiKeySupported }
   const latestRequest = () => {
     const current = resolvedSettingsSnapshot(settings.getSnapshot())
     return { ...request, settings: current, canStart: () => {
