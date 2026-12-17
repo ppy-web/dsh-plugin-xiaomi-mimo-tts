@@ -9,8 +9,11 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
   }
 }
 
+export type CallMode = 'call' | 'companion'
+
 export interface ActiveCall {
   readonly id: number
+  readonly mode: CallMode
   readonly sessionId: string
   readonly seat: HTMLElement | null
   readonly incoming?: AnsweredCall | undefined
@@ -20,11 +23,13 @@ export interface ActiveCall {
 export interface CallEntrySnapshot {
   readonly sessionId: string
   readonly calling: boolean
+  readonly companion: boolean
   open: (anchor?: HTMLElement | null, incoming?: AnsweredCall) => void
+  openCompanion: (anchor?: HTMLElement | null) => void
   close: () => void
 }
 
-// Global singleton state machine for the single exclusive voice call.
+// Global singleton state machine for the single exclusive voice call and non-exclusive companion widget.
 export class CallEntry {
   private readonly listeners = new Set<() => void>()
   private readonly activeSessionListeners = new Set<() => void>()
@@ -57,15 +62,44 @@ export class CallEntry {
     for (const listener of this.listeners) listener()
   }
 
+  private retainSession(sessionId: string): { ok: true; reference: SessionReference | undefined } | { ok: false } {
+    if (typeof this.sessions?.retain !== 'function') return { ok: true, reference: undefined }
+    try {
+      const reference = this.sessions.retain(sessionId as SessionId, {
+        source: 'voiceCall',
+        connection: true,
+        facets: { conversation: true },
+      })
+      return { ok: true, reference }
+    } catch {
+      return { ok: false }
+    }
+  }
+
   private rebuild() {
     const previousSessionId = this.activeSessionId
-    if (this.activeCall !== null) {
+    if (this.activeCall !== null && this.activeCall.mode === 'call') {
       const call = this.activeCall
       this.activeSessionId = call.sessionId
       this.snapshot = {
         sessionId: call.sessionId,
         calling: true,
+        companion: false,
         open: () => {},
+        openCompanion: anchor => { this.setMode('companion', call.id, anchor) },
+        close: () => this.end(call.id),
+      }
+    } else if (this.activeCall !== null && this.activeCall.mode === 'companion') {
+      const call = this.activeCall
+      const targetSessionId = this.docked?.sessionId ?? call.sessionId
+      // 陪伴模式不占用独占通话锁，保持各会话自动播报、朗读按钮与主动来电正常可用。
+      this.activeSessionId = null
+      this.snapshot = {
+        sessionId: targetSessionId,
+        calling: false,
+        companion: true,
+        open: (anchor, incoming) => { this.start(targetSessionId, anchor ?? call.seat, incoming, 'call') },
+        openCompanion: () => {},
         close: () => this.end(call.id),
       }
     } else if (this.docked !== null) {
@@ -74,7 +108,9 @@ export class CallEntry {
       this.snapshot = {
         sessionId,
         calling: false,
-        open: (anchor, incoming) => { this.start(sessionId, anchor ?? null, incoming) },
+        companion: false,
+        open: (anchor, incoming) => { this.start(sessionId, anchor ?? null, incoming, 'call') },
+        openCompanion: anchor => { this.start(sessionId, anchor ?? null, undefined, 'companion') },
         close: () => this.end(),
       }
     } else {
@@ -90,6 +126,10 @@ export class CallEntry {
   registerDock(sessionId: string): () => void {
     const entry = { sessionId }
     this.docked = entry
+    if (this.activeCall?.mode === 'companion' && this.activeCall.sessionId !== sessionId) {
+      // 陪伴模式跟随当前主会话切换，复用同一实例 id 以保留拖动位置与已加载模型。
+      this.activeCall = { ...this.activeCall, sessionId }
+    }
     this.rebuild()
     return () => {
       if (this.docked !== entry) return
@@ -98,22 +138,42 @@ export class CallEntry {
     }
   }
 
-  start(sessionId: string, seat: HTMLElement | null = null, incoming?: AnsweredCall): boolean {
-    if (this.activeCall !== null) return false
-    let reference: SessionReference | undefined
-    if (typeof this.sessions?.retain === 'function') {
-      try {
-        reference = this.sessions.retain(sessionId as SessionId, {
-          source: 'voiceCall',
-          connection: true,
-          facets: { conversation: true },
-        })
-      } catch {
-        return false
-      }
+  start(sessionId: string, seat: HTMLElement | null = null, incoming?: AnsweredCall, mode: CallMode = 'call'): boolean {
+    if (this.activeCall !== null) {
+      if (this.activeCall.mode === 'call' || mode === 'companion') return false
+      const retained = this.retainSession(sessionId)
+      if (!retained.ok) return false
+      this.activeCall = { id: this.activeCall.id, mode: 'call', sessionId, seat: seat ?? this.activeCall.seat, incoming, reference: retained.reference }
+      this.rebuild()
+      return true
     }
-    this.activeCall = { id: ++this.nextId, sessionId, seat, incoming, reference }
+    if (mode === 'call') {
+      const retained = this.retainSession(sessionId)
+      if (!retained.ok) return false
+      this.activeCall = { id: ++this.nextId, mode: 'call', sessionId, seat, incoming, reference: retained.reference }
+    } else {
+      this.activeCall = { id: ++this.nextId, mode: 'companion', sessionId, seat }
+    }
     this.rebuild()
+    return true
+  }
+
+  setMode(mode: CallMode, id?: number, seat?: HTMLElement | null): boolean {
+    const current = this.activeCall
+    if (current === null || (id !== undefined && current.id !== id)) return false
+    if (current.mode === mode) return true
+    const targetSessionId = this.docked?.sessionId ?? current.sessionId
+    if (mode === 'call') {
+      const retained = this.retainSession(targetSessionId)
+      if (!retained.ok) return false
+      this.activeCall = { id: current.id, mode: 'call', sessionId: targetSessionId, seat: seat ?? current.seat, reference: retained.reference }
+      this.rebuild()
+      return true
+    }
+    const previousRef = current.reference
+    this.activeCall = { id: current.id, mode: 'companion', sessionId: targetSessionId, seat: seat ?? current.seat }
+    this.rebuild()
+    try { previousRef?.release() } catch {}
     return true
   }
 

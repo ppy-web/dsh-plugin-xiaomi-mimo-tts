@@ -75,7 +75,9 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
     audioFocus, automaticAudioFocus, automaticReading, observedTurns, stopAllPlayback, onSteer, navigate,
     useSessionAccess = ALLOW_ACCESS,
   } = props
-  const { id, sessionId, seat, incoming, reference } = active
+  const { id, mode, sessionId, seat, incoming, reference } = active
+  const companion = mode === 'companion'
+  const launch = useMemo(() => ({ id }), [id])
   const { enabled, keepOnSwitch, audioResponseStyle } = useSettingsSlice(scope, selectOverlaySettings)
   const targetId = sessionId as SessionId
   const binding: SessionBinding | undefined = reference?.binding ?? sessions.binding(targetId)
@@ -121,7 +123,8 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   const canPrompt = useSessionAccess(targetId, 'session/prompt')
   const canCancel = useSessionAccess(targetId, 'session/cancel')
 
-  const unavailable = !enabled || !binding || sessionSnapshot.removed || (!keepOnSwitch && detached)
+  const canStartCall = Boolean(binding && inMainView && canPrompt && !sessionSnapshot.removed)
+  const unavailable = !enabled || (!companion && (!binding || sessionSnapshot.removed || (!keepOnSwitch && detached)))
   useEffect(() => {
     if (unavailable) entry.end(id)
   }, [entry, id, unavailable])
@@ -129,7 +132,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   if (unavailable) return null
 
   return <>
-    <SessionPlaybackObserver
+    {!companion && <SessionPlaybackObserver
       callOwner
       callSession={entry.activeSession}
       sessionId={sessionId}
@@ -143,10 +146,13 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       automaticAudioFocus={automaticAudioFocus}
       automaticReading={automaticReading}
       observedTurns={observedTurns}
-    />
+    />}
     <CallWindow
       key={id}
-      launch={active}
+      launch={launch}
+      mode={mode}
+      canStartCall={canStartCall}
+      onModeChange={next => { entry.setMode(next, id) }}
       sessionId={sessionId}
       incoming={incoming}
       ready={reference?.ready}
@@ -155,7 +161,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       canCancel={canCancel}
       canPromptAccess={canPrompt}
       keepOnSwitch={keepOnSwitch}
-      detached={detached}
+      detached={companion ? false : detached}
       sessionTitle={sessionTitle}
       onReturn={() => { try { navigate(sessionId) } catch {} }}
       variant={audioResponseStyle}

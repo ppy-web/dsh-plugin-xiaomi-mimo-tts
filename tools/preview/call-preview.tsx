@@ -17,6 +17,7 @@ import { PlaybackController } from '../../src/client/playback/playback-controlle
 import { ReadingCaptions } from '../../src/client/playback/reading-captions.js'
 import { unrestrictedAudioFocus } from '../../src/client/playback/tab-audio-focus.js'
 import { resolvedSettingsSnapshot } from '../../src/client/settings/scope.js'
+import { getCallSettingsWrites } from '../../src/client/settings/call-settings-writes.js'
 import { installClickSounds } from '../../src/client/sound-effects/index.js'
 import type { SoundEffectsController } from '../../src/client/sound-effects/types.js'
 import { useClientStyle } from '../../src/client/style/inject.js'
@@ -43,6 +44,8 @@ const CALL_PREVIEW_COPY = {
     defaultPhrase: '说说今天的计划。',
     replyText: '先把今天最重要的一件事定下来，再安排下午的时间。你想从哪里开始呢？',
     talk: '模拟说话',
+    reply: '模拟回复',
+    autoPlay: '自动播报',
     asrOn: '识别器：可用',
     asrOff: '识别器：不可用 (503)',
     clickSounds: '点击音效',
@@ -78,6 +81,8 @@ const CALL_PREVIEW_COPY = {
     defaultPhrase: 'Let us plan today.',
     replyText: 'Let us pick the single most important task first, then schedule the afternoon. Where would you like to start?',
     talk: 'Simulate speech',
+    reply: 'Simulate reply',
+    autoPlay: 'Auto-play',
     asrOn: 'Recognizer: ready',
     asrOff: 'Recognizer: unavailable (503)',
     clickSounds: 'Click sounds',
@@ -540,9 +545,14 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     () => runtime.settings.getSnapshot(),
     () => runtime.settings.getSnapshot(),
   )
+  const callWrites = useMemo(() => getCallSettingsWrites(runtime.settings), [runtime.settings])
+  const callWriteState = useSyncExternalStore(callWrites.subscribe, callWrites.getSnapshot, callWrites.getSnapshot)
+  useEffect(() => () => { void callWrites.flush() }, [callWrites])
   const resolved = resolvedSettingsSnapshot(settingsSnapshot)
   const callEnabled = resolved.voiceCallEnabled
+  const autoPlayEnabled = resolved.autoPlay
   const keepOnSwitch = resolved.voiceCallKeepOnSwitch
+  const immersiveCall = callWriteState.patch.voiceCallImmersive ?? resolved.voiceCallImmersive
   const active = useSyncExternalStore(runtime.entry.subscribe, runtime.entry.getSnapshot, runtime.entry.getSnapshot)
   const activeCallId = useSyncExternalStore(runtime.entry.activeSession.subscribe, runtime.entry.activeSession.getSnapshot, runtime.entry.activeSession.getSnapshot)
   useEffect(() => {
@@ -551,7 +561,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     const timer = setTimeout(() => setRinging(false), 30000)
     return () => clearTimeout(timer)
   }, [ringing, callEnabled, active?.calling])
-  const avatarMode = resolved.voiceCallAvatar
+  const avatarMode = callWriteState.patch.voiceCallAvatar ?? resolved.voiceCallAvatar
   const subscribeNoop = () => () => {}
   // Keep device and turn services stable when a preview control updates the event log.
   const partial = runtime.getPartial()
@@ -618,7 +628,9 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
       </div>
 
       <CallOverlay {...overlayProps} />
-      {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode} modelName={resolved.voiceCallModel} position={resolved.voiceCallPosition}
+      {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode}
+        modelName={callWriteState.patch.voiceCallModel ?? resolved.voiceCallModel}
+        position={callWriteState.patch.voiceCallPosition ?? resolved.voiceCallPosition}
         call={{ callId: 'preview', sessionId: SESSION_ID, reason: copy.incomingReason, source: 'agent', expiresAt: Date.now() + 30000, status: 'ringing' }}
         soundEffects={soundEffects} soundEnabled={soundEnabled} tone={voiceCallRingtone} captions={runtime.captions}
         answer={accept => {
@@ -638,11 +650,20 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
       <div className="preview-call-controls">
         <Button variant="outline" size="sm" disabled={!active || active.calling || ringing} onClick={() => setRinging(true)}>{t('call.simulate')}</Button>
         <Button variant="primary" size="sm" onClick={() => runtime.talk()}>{copy.talk}</Button>
+        <Button variant="outline" size="sm" onClick={() => { void runtime.binding.session.prompt([{ text: phraseRef.current }], 'queue') }}>{copy.reply}</Button>
         <input className="preview-call-input" aria-label={copy.phraseLabel} value={phrase} onChange={event => setPhrase(event.target.value)} />
         <Button variant="outline" size="sm" onClick={() => setUnavailable(value => !value)}>{unavailable ? copy.asrOff : copy.asrOn}</Button>
         <label className="preview-call-check">
+          <input type="checkbox" checked={autoPlayEnabled} onChange={event => { void runtime.settings.set('autoPlay', event.target.checked) }} />
+          <span>{copy.autoPlay}</span>
+        </label>
+        <label className="preview-call-check">
           <input type="checkbox" checked={keepOnSwitch} onChange={event => { void runtime.settings.set('voiceCallKeepOnSwitch', event.target.checked) }} />
           <span>{copy.keepOnSwitch}</span>
+        </label>
+        <label className="preview-call-check">
+          <input type="checkbox" checked={immersiveCall} onChange={event => { callWrites.set('voiceCallImmersive', event.target.checked) }} />
+          <span>{t('call.immersive')}</span>
         </label>
         <label className="preview-call-check">
           <input type="checkbox" checked={clickSoundsEnabled} onChange={event => setClickSoundsEnabled(event.target.checked)} />
@@ -703,7 +724,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
         <div className="preview-call-gallery-controls">
           <SegmentedControl id="preview-call-avatar" label={t('call.avatar')} value={avatarMode}
             options={CALL_AVATARS.map(mode => ({ value: mode, label: t(AVATAR_LABELS[mode]) }))}
-            onChange={next => { void runtime.settings.set('voiceCallAvatar', next) }} />
+            onChange={next => { callWrites.set('voiceCallAvatar', next) }} />
           <label className="preview-call-slider">
             <span>{copy.micLevel}</span>
             <input type="range" min={0} max={1} step={.05} value={demoLevel} onChange={event => setDemoLevel(Number(event.target.value))} />

@@ -31,6 +31,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const isMainSession = useIsMainSessionView(useSessionRetainInfo); const { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled } = useSettingsSlice(settings, selectCaptionSettings)
   const subscribe = useCallback((listener: () => void) => showReadingCaptions ? captions.subscribe(listener) : () => {}, [captions, showReadingCaptions])
   const view = useSyncExternalStore(subscribe, captions.getSnapshot, captions.getSnapshot); const running = useSession(snapshot => snapshot.running)
+  const activeCall = useSyncExternalStore(entry.subscribe, entry.getActiveCall, entry.getActiveCall)
   const activeCallId = useSyncExternalStore(entry.activeSession.subscribe, entry.activeSession.getSnapshot, entry.activeSession.getSnapshot)
   const available = useSession(snapshot => snapshot.openState === 'open' && !snapshot.removed && !snapshot.subagent)
   const blank = useSession(snapshot => snapshot.blank)
@@ -41,7 +42,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
     const fallback = anchor.current?.closest('[data-composer-seat]')
     entry.start(sessionId, seat ?? (fallback instanceof HTMLElement ? fallback : null))
   }, [entry, sessionId, settings])
-  const calling = activeCallId === sessionId
+  const calling = activeCall?.sessionId === sessionId
   const lockedByOtherCall = activeCallId !== null && activeCallId !== sessionId
   useEffect(() => {
     if (canCall) return entry.registerDock(sessionId)

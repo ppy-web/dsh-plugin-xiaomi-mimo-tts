@@ -20,13 +20,13 @@ export function InputLevel({ call, t }: { call: RefObject<CallSession | null>; t
   return <div ref={meter} className="xmimo-call-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-label={t('call.level')} />
 }
 
-export function CallOptionsPanel({ call, view, scope, t, canCancel }: {
-  call: RefObject<CallSession | null>; view: CallView; scope: ConfigForm<TtsSettings>; t: Translate; canCancel: boolean
+export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = false }: {
+  call: RefObject<CallSession | null>; view: CallView; scope: ConfigForm<TtsSettings>; t: Translate; canCancel: boolean; companion?: boolean | undefined
 }) {
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
   const [stopping, setStopping] = useState(false)
   useEffect(() => {
-    if (!view.since || !navigator.mediaDevices) return
+    if (companion || !view.since || !navigator.mediaDevices) return
     let active = true
     async function refresh() {
       try {
@@ -37,19 +37,21 @@ export function CallOptionsPanel({ call, view, scope, t, canCancel }: {
     void refresh()
     navigator.mediaDevices.addEventListener('devicechange', refresh)
     return () => { active = false; navigator.mediaDevices.removeEventListener('devicechange', refresh) }
-  }, [view.since])
+  }, [companion, view.since])
   return <div className="xmimo-call-options">
-    <div className="xmimo-call-mic-row">
-      <span className="xmimo-call-setting-label">{t('call.mic')}</span>
-      <div className="xmimo-call-mic-select">
-        <VoiceReadingSelect label={t('call.mic')} value={view.deviceId} buttonVariant="outline" align="start"
-          fallbackLabel={t('call.defaultMic')} options={inputs.map((d, i) => ({ id: d.deviceId, label: d.label || t('call.mic') + ' ' + (i + 1) }))}
-          disabled={!inputs.length || view.switching || view.phase === 'listening'} onSelect={id => void call.current?.selectMicrophone(id)} />
+    {!companion && <>
+      <div className="xmimo-call-mic-row">
+        <span className="xmimo-call-setting-label">{t('call.mic')}</span>
+        <div className="xmimo-call-mic-select">
+          <VoiceReadingSelect label={t('call.mic')} value={view.deviceId} buttonVariant="outline" align="start"
+            fallbackLabel={t('call.defaultMic')} options={inputs.map((d, i) => ({ id: d.deviceId, label: d.label || t('call.mic') + ' ' + (i + 1) }))}
+            disabled={!inputs.length || view.switching || view.phase === 'listening'} onSelect={id => void call.current?.selectMicrophone(id)} />
+        </div>
       </div>
-    </div>
-    <InputLevel call={call} t={t} />
-    {view.switching || view.note === 'deviceFailed' ? <small role="status">{t(view.switching ? 'call.switching' : 'call.deviceFailed')}</small> : null}
-    <CallSettingsPanel scope={scope} t={t} />
+      <InputLevel call={call} t={t} />
+      {view.switching || view.note === 'deviceFailed' ? <small role="status">{t(view.switching ? 'call.switching' : 'call.deviceFailed')}</small> : null}
+    </>}
+    <CallSettingsPanel scope={scope} t={t} companion={companion} />
     {canCancel && <Tooltip label={t('call.taskHint')} portal>
       <Button variant="outline" size="sm" disabled={stopping} data-xmimo-call-cue="stop" onClick={async () => {
         setStopping(true)

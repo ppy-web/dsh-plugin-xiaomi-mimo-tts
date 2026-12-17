@@ -53,7 +53,13 @@ test('the workbench saves job calls and ringtone in one draft', async () => {
   const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
   const base = resolveTtsSettings(undefined)
   const changes = {
-    voiceCallJobs: true, voiceCallRingtone: 'loading',
+    voiceCallJobs: true,
+    voiceCallRingtone: 'loading',
+    voiceCallPosition: 'left',
+    voiceCallPause: 'longPause',
+    voiceCallSmartPause: false,
+    voiceCallShowHoldButton: true,
+    voiceCallImmersive: true,
   }
   const draft = editDraft(EMPTY_DRAFT, changes, 'set', { accepted: field => base[field], overridden: () => false })
   const writes = []
@@ -836,6 +842,33 @@ test('switching mic is transactional, preserves mute, and stops late media after
 test('call window defaults right of composer and adapts left/center/right to available space', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { clampCallWindowPosition, resolveCallWindowPosition } = await import('../src/client/call/call-window-position.ts')
+  const {
+    IMMERSIVE_HIDE_DELAY_MS, IMMERSIVE_INITIAL_DELAY_MS, IMMERSIVE_TOUCH_HIDE_MS,
+    isImmersiveChromePinned, isImmersiveSurface, resolveImmersiveHideDelay, resolveImmersiveIdle,
+  } = await import('../src/client/call/call-immersive.ts')
+  assert.equal(resolveTtsSettings(undefined).voiceCallShowHoldButton, false)
+  assert.equal(resolveTtsSettings({ voiceCallShowHoldButton: true }).voiceCallShowHoldButton, true)
+  assert.equal(resolveTtsSettings(undefined).voiceCallImmersive, false)
+  assert.equal(resolveTtsSettings({ voiceCallImmersive: true }).voiceCallImmersive, true)
+  const baseImmersive = {
+    immersive: true, compact: false, configuring: false, hasError: false,
+    connecting: false, split: false, hovered: false, keyboardFocused: false, dragging: false,
+  }
+  assert.equal(isImmersiveSurface(baseImmersive), true)
+  assert.equal(isImmersiveSurface({ ...baseImmersive, immersive: false }), false)
+  assert.equal(isImmersiveSurface({ ...baseImmersive, compact: true }), false)
+  assert.equal(isImmersiveSurface({ ...baseImmersive, configuring: true }), false)
+  assert.equal(isImmersiveSurface({ ...baseImmersive, hasError: true }), false)
+  assert.equal(isImmersiveChromePinned(baseImmersive), false)
+  for (const key of ['connecting', 'split', 'hovered', 'keyboardFocused', 'dragging']) {
+    assert.equal(isImmersiveChromePinned({ ...baseImmersive, [key]: true }), true)
+    assert.equal(resolveImmersiveIdle({ ...baseImmersive, [key]: true }, false), false)
+  }
+  assert.equal(resolveImmersiveIdle(baseImmersive, true), false)
+  assert.equal(resolveImmersiveIdle(baseImmersive, false), true)
+  assert.equal(resolveImmersiveHideDelay({ touchRevealed: false, initialReveal: false }), IMMERSIVE_HIDE_DELAY_MS)
+  assert.equal(resolveImmersiveHideDelay({ touchRevealed: false, initialReveal: true }), IMMERSIVE_INITIAL_DELAY_MS)
+  assert.equal(resolveImmersiveHideDelay({ touchRevealed: true, initialReveal: true }), IMMERSIVE_TOUCH_HIDE_MS)
   assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'right')
   assert.equal(resolveTtsSettings({ voiceCallPosition: 'left' }).voiceCallPosition, 'left')
   assert.equal(resolveTtsSettings({ voiceCallPosition: 'composer' }).voiceCallPosition, 'composer')
@@ -1106,4 +1139,252 @@ test('ObservedTurns stays locked on the active call session while mainView switc
   } finally {
     stop()
   }
+})
+
+test('call window drag threshold and target filter separate taps from drags cleanly', async () => {
+  const { CALL_DRAG_THRESHOLD_PX, exceedsCallDragThreshold, isDraggableCallTarget } = await import('../src/client/call/call-window-position.ts')
+  assert.equal(exceedsCallDragThreshold(10, 10, 10, 10), false)
+  assert.equal(exceedsCallDragThreshold(10, 10, 13, 13), false)
+  assert.equal(exceedsCallDragThreshold(10, 10, 10 + CALL_DRAG_THRESHOLD_PX, 10), true)
+  assert.equal(exceedsCallDragThreshold(0, 0, 3, 4), true)
+  assert.equal(isDraggableCallTarget(null), true)
+  const OriginalElement = globalThis.Element
+  class FakeElement {
+    constructor(blocked) { this.blocked = blocked }
+    closest() { return this.blocked ? this : null }
+  }
+  globalThis.Element = FakeElement
+  try {
+    assert.equal(isDraggableCallTarget(new FakeElement(false)), true)
+    assert.equal(isDraggableCallTarget(new FakeElement(true)), false)
+  } finally {
+    if (OriginalElement === undefined) delete globalThis.Element
+    else globalThis.Element = OriginalElement
+  }
+})
+
+test('call settings writes apply optimistically, coalesce rapid edits, skip no-ops, follow in-flight updates, and roll back on failure', async () => {
+  const { createCallSettingsWrites, getCallSettingsWrites } = await import('../src/client/settings/call-settings-writes.ts')
+  const base = { ...DEFAULT_CALL_SETTINGS }
+  let value = { ...base }
+  let writable = true
+  const mutations = []
+  let nextResolver = null
+  let nextResult = 'accept'
+  const applyOps = ops => {
+    const next = { ...value }
+    for (const op of ops) {
+      const key = op.path[0]
+      next[key] = op.op === 'set' ? op.value : base[key]
+    }
+    value = next
+  }
+  const scope = {
+    getSnapshot: () => ({ status: 'ready', writable, base, value }),
+    mutate: ops => new Promise((resolve, reject) => {
+      mutations.push(ops)
+      const finish = () => {
+        if (nextResult === 'throw') { reject(new Error('boom')); return }
+        if (nextResult === 'accept') { applyOps(ops); resolve(true); return }
+        resolve(false)
+      }
+      if (nextResolver === 'hold') nextResolver = finish
+      else queueMicrotask(finish)
+    }),
+  }
+  const writes = createCallSettingsWrites(scope, 20)
+  const notifications = []
+  const off = writes.subscribe(() => notifications.push(writes.getSnapshot()))
+  try {
+    // 1. Rapid edits coalesce into one mutate and immediately reflect in optimistic patch.
+    writes.set('voiceCallImmersive', true)
+    writes.set('voiceCallPosition', 'left')
+    writes.set('voiceCallSmartPause', false)
+    assert.deepEqual(writes.getSnapshot(), {
+      patch: { voiceCallImmersive: true, voiceCallPosition: 'left', voiceCallSmartPause: false },
+      pending: true,
+      failed: false,
+    })
+    assert.equal(mutations.length, 0)
+
+    // 2. Reverting one key back to the host value drops it before flushing.
+    writes.set('voiceCallSmartPause', true)
+    assert.deepEqual(writes.getSnapshot().patch, { voiceCallImmersive: true, voiceCallPosition: 'left' })
+    await new Promise(resolve => setTimeout(resolve, 40))
+    assert.equal(mutations.length, 1)
+    assert.deepEqual(mutations[0], [
+      { op: 'set', path: ['voiceCallImmersive'], value: true },
+      { op: 'set', path: ['voiceCallPosition'], value: 'left' },
+    ])
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: false })
+
+    // 3. Toggling a key away and back before debounce clears pending with zero mutate calls.
+    writes.set('voiceCallBargeIn', false)
+    writes.set('voiceCallBargeIn', true)
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: false })
+    await new Promise(resolve => setTimeout(resolve, 35))
+    assert.equal(mutations.length, 1)
+
+    // 4. Changing back to base value emits unset via inheritDefault; immediate flush skips timer.
+    writes.set('voiceCallImmersive', false)
+    await writes.flush()
+    assert.equal(mutations.length, 2)
+    assert.deepEqual(mutations[1], [{ op: 'unset', path: ['voiceCallImmersive'] }])
+
+    // 5. Flipping the same key while in-flight keeps the latest value and flushes a follow-up batch.
+    nextResolver = 'hold'
+    writes.set('voiceCallImmersive', true, 0)
+    assert.equal(mutations.length, 3)
+    const releaseFirst = nextResolver
+    nextResolver = null
+    writes.set('voiceCallImmersive', false, 0)
+    assert.deepEqual(writes.getSnapshot(), { patch: { voiceCallImmersive: false }, pending: true, failed: false })
+    assert.equal(mutations.length, 3)
+    releaseFirst()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(mutations.length, 4)
+    assert.deepEqual(mutations[3], [{ op: 'unset', path: ['voiceCallImmersive'] }])
+    assert.equal(value.voiceCallImmersive, false)
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: false })
+
+    // 6. Rejected and thrown mutations clear patch (roll back) and surface failed until next edit.
+    nextResult = 'reject'
+    writes.set('voiceCallImmersive', true, 0)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: true })
+    assert.equal(value.voiceCallImmersive, false)
+
+    nextResult = 'throw'
+    writes.set('voiceCallPosition', 'composer', 0)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: true })
+    assert.equal(value.voiceCallPosition, 'left')
+
+    // 7. Read-only scopes ignore new writes and drop queued writes as failed on flush.
+    nextResult = 'accept'
+    writes.set('voiceCallPosition', 'right')
+    writable = false
+    await writes.flush()
+    assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: true })
+    assert.equal(value.voiceCallPosition, 'left')
+    writes.set('voiceCallWaitForReply', true)
+    assert.deepEqual(writes.getSnapshot().patch, {})
+
+    // 8. getCallSettingsWrites shares one queue per scope.
+    assert.equal(getCallSettingsWrites(scope), getCallSettingsWrites(scope))
+    assert.notEqual(getCallSettingsWrites(scope), getCallSettingsWrites({ ...scope }))
+    assert.ok(notifications.length > 0)
+  } finally {
+    off()
+  }
+})
+
+test('single-line call caption marquee skips non-overflow and scales ping-pong timing gently', async () => {
+  const {
+    CAPTION_MARQUEE_END_HOLD_MS,
+    CAPTION_MARQUEE_MIN_TRAVEL_MS,
+    CAPTION_MARQUEE_START_HOLD_MS,
+    computeCaptionMarquee,
+    normalizeSingleLineCaption,
+  } = await import('../src/client/call/call-caption-marquee.ts')
+  assert.equal(computeCaptionMarquee(120, 188), null)
+  assert.equal(computeCaptionMarquee(188, 188), null)
+  assert.equal(computeCaptionMarquee(189, 188), null)
+  assert.equal(computeCaptionMarquee(0, 188), null)
+  assert.equal(computeCaptionMarquee(188, 0), null)
+  assert.equal(computeCaptionMarquee(Number.NaN, 188), null)
+
+  const tiny = computeCaptionMarquee(201.2, 188)
+  assert.ok(tiny)
+  assert.equal(tiny.distance, 14)
+  assert.equal(tiny.durationMs, CAPTION_MARQUEE_START_HOLD_MS + CAPTION_MARQUEE_MIN_TRAVEL_MS * 2 + CAPTION_MARQUEE_END_HOLD_MS)
+  assert.ok(tiny.startHoldEnd > 0 && tiny.startHoldEnd < tiny.forwardEnd && tiny.forwardEnd < tiny.endHoldEnd && tiny.endHoldEnd < 1)
+
+  const wide = computeCaptionMarquee(318, 188)
+  assert.ok(wide)
+  assert.equal(wide.distance, 130)
+  assert.equal(wide.durationMs, CAPTION_MARQUEE_START_HOLD_MS + 5000 * 2 + CAPTION_MARQUEE_END_HOLD_MS)
+  assert.ok(Math.abs(wide.startHoldEnd * wide.durationMs - CAPTION_MARQUEE_START_HOLD_MS) < 1e-6)
+  assert.ok(Math.abs((wide.endHoldEnd - wide.forwardEnd) * wide.durationMs - CAPTION_MARQUEE_END_HOLD_MS) < 1e-6)
+
+  assert.equal(normalizeSingleLineCaption('  哈哈哈哈哈，\n\t本来想让你听个   '), '哈哈哈哈哈， 本来想让你听个')
+  assert.equal(normalizeSingleLineCaption(' \n\t '), '')
+})
+
+test('CallEntry companion mode stays non-exclusive, follows the active dock, and switches in place with voice call', async () => {
+  const { CallEntry } = await import('../src/client/call/call-manager.ts')
+  const retained = []
+  let released = 0
+  let failRetain = false
+  const sessions = {
+    retain(id, options) {
+      if (failRetain) throw new Error('retain-failed')
+      retained.push({ id, options })
+      return { sessionId: id, binding: { sessionId: id }, ready: Promise.resolve(), release() { released += 1 } }
+    },
+  }
+  const entry = new CallEntry(sessions)
+  const activeHistory = []
+  const off = entry.activeSession.subscribe(() => activeHistory.push(entry.activeSession.getSnapshot()))
+  const undockA = entry.registerDock('a')
+  assert.equal(entry.getSnapshot()?.companion, false)
+
+  // Start companion: no retention, no exclusive activeSession, calling remains false.
+  entry.getSnapshot().openCompanion()
+  const first = entry.getActiveCall()
+  assert.ok(first)
+  assert.equal(first.mode, 'companion')
+  assert.equal(first.sessionId, 'a')
+  assert.equal(retained.length, 0)
+  assert.equal(entry.getActiveSessionId(), null)
+  assert.equal(entry.getSnapshot()?.calling, false)
+  assert.equal(entry.getSnapshot()?.companion, true)
+
+  // Switching the visible dock moves companion to chat B while keeping the same instance id.
+  undockA()
+  assert.equal(entry.getActiveCall()?.id, first.id)
+  const undockB = entry.registerDock('b')
+  assert.equal(entry.getActiveCall()?.id, first.id)
+  assert.equal(entry.getActiveCall()?.sessionId, 'b')
+  assert.equal(entry.getSnapshot()?.sessionId, 'b')
+  assert.equal(entry.getActiveSessionId(), null)
+
+  // Failed retain keeps companion undisturbed; stale id cannot switch modes.
+  failRetain = true
+  assert.equal(entry.setMode('call', first.id), false)
+  assert.equal(entry.getActiveCall()?.mode, 'companion')
+  failRetain = false
+  assert.equal(entry.setMode('call', first.id + 42), false)
+  assert.equal(entry.getActiveCall()?.mode, 'companion')
+
+  // Upgrading companion -> call (including incoming handoff via start) retains session and keeps the same id.
+  const incoming = { async connected() {}, greet() {}, end() {} }
+  assert.equal(entry.start('b', null, incoming, 'call'), true)
+  assert.equal(entry.getActiveCall()?.id, first.id)
+  assert.equal(entry.getActiveCall()?.mode, 'call')
+  assert.equal(entry.getActiveCall()?.incoming, incoming)
+  assert.equal(entry.getActiveSessionId(), 'b')
+  assert.equal(entry.getSnapshot()?.calling, true)
+  assert.equal(entry.getSnapshot()?.companion, false)
+  assert.equal(retained.length, 1)
+  assert.equal(entry.start('b', null, undefined, 'companion'), false)
+
+  // Stepping down call -> companion while docked on chat C follows C, releases retention, and clears activeSession.
+  undockB()
+  const undockC = entry.registerDock('c')
+  assert.equal(entry.getActiveCall()?.sessionId, 'b')
+  entry.getSnapshot().openCompanion()
+  assert.equal(entry.getActiveCall()?.id, first.id)
+  assert.equal(entry.getActiveCall()?.mode, 'companion')
+  assert.equal(entry.getActiveCall()?.sessionId, 'c')
+  assert.equal(entry.getActiveCall()?.incoming, undefined)
+  assert.equal(released, 1)
+  assert.equal(entry.getActiveSessionId(), null)
+  assert.equal(entry.getSnapshot()?.companion, true)
+  assert.deepEqual(activeHistory, ['b', null])
+
+  entry.getSnapshot().close()
+  assert.equal(entry.getActiveCall(), null)
+  undockC()
+  off()
 })
