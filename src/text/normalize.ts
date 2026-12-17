@@ -1,4 +1,5 @@
 import { findFencedCodeRegions, removeFencedCode, removeIndentedCode } from './fenced-code.js'
+import { removeExtensionIds, removeExtensionNotes } from './extension-id.js'
 import { isKnownXiaomiAudioTag, stripXiaomiAudioTags, XIAOMI_AUDIO_TAG_PATTERN } from './xiaomi-audio-tags.js'
 import { findSpeechMarkup, removeCitationMarkup, removeEmoteMarkup } from './markup.js'
 import type { SpeechTag } from './markup.js'
@@ -62,11 +63,12 @@ function projectMarkup(value: string, isTag?: SpeechTag, decode = true): string 
 }
 function removeTtsMarkup(value: string, protect?: (text: string) => string, isTag?: SpeechTag): string {
   const source = removeIndentedCode(removeFencedCode(value)).replace(MARKDOWN_REFERENCE_DEFINITION_RE, '$1')
-  let text = projectMarkup(removeEmoteMarkup(source), isTag) .replace(MARKDOWN_BLOCKQUOTE_RE, '$1') .replace(MARKDOWN_RULE_RE, '$1') .replace(MARKDOWN_HEADING_RE, '$1')
+  let text = projectMarkup(removeEmoteMarkup(removeExtensionNotes(source)), isTag) .replace(MARKDOWN_BLOCKQUOTE_RE, '$1') .replace(MARKDOWN_RULE_RE, '$1') .replace(MARKDOWN_HEADING_RE, '$1')
     .replace(MARKDOWN_LIST_RE, '$1')
     .replace(MARKDOWN_TASK_MARKER_RE, '$1')
     .replace(MARKDOWN_TABLE_DELIMITER_RE, '$1')
-  text = removeCitationMarkup(removeEmoteMarkup(text)); return stripMarkdownInlineFormat(removeAddresses(protect?.(text) ?? text)).replace(MARKDOWN_TABLE_SEP_RE, ' ')
+  text = removeCitationMarkup(removeEmoteMarkup(text))
+  return removeExtensionIds(stripMarkdownInlineFormat(removeAddresses(protect?.(text) ?? text))).replace(MARKDOWN_TABLE_SEP_RE, ' ')
 }
 function removeTtsSymbols(value: string): string {
   return value .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F​-‏‪-‮⁠-⁤⁦-⁯﻿]/g, ' ')

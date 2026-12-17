@@ -1,4 +1,5 @@
 import { findFencedCodeRegions } from './fenced-code.js'
+import { removeExtensionNotes } from './extension-id.js'
 import { findSpeechMarkup, removeCitationMarkup, removeEmoteMarkup } from './markup.js'
 import { maskCode, prepareTtsText } from './normalize.js'
 type InlineNode = | { type: 'text'; value: string } | { type: 'inlineCode'; value: string } | { type: 'link'; text: string }
@@ -259,7 +260,7 @@ function readMarkdown(markdown: string): { blocks: Sentence[][]; table: string; 
   return { blocks: blocks.map(block => block.filter(sentence => !sentence.unsafe)).filter(block => block.length > 0), table, headings }
 }
 export function prepareConciseTtsText(markdown: string): string {
-  const { blocks, table, headings } = readMarkdown(markdown); const fits = (text: string): boolean => text.length <= MAX_CHARACTERS * 2 && [...text].length <= MAX_CHARACTERS
+  const { blocks, table, headings } = readMarkdown(removeExtensionNotes(markdown)); const fits = (text: string): boolean => text.length <= MAX_CHARACTERS * 2 && [...text].length <= MAX_CHARACTERS
   const heading = headings.findLast(fits) ?? ''; if (blocks.length === 0) return table && fits(table) ? table : heading; const all = blocks.flat(); let fullUnits = 0
   if (all.every(sentence => (fullUnits += sentence.text.length) <= MAX_CHARACTERS * 2)) { const full = joinSpeech(all.map(sentence => sentence.text)); if (fits(full)) return full }
   const blockPositions = new Map(blocks.flatMap((block, blockIndex) => block.map(sentence => [sentence, blockIndex] as const)))
