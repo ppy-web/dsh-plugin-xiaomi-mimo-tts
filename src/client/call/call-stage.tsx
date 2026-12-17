@@ -6,6 +6,7 @@ import { prefersReducedMotion, subscribeReducedMotion } from '../conversation/vo
 import { hostRoute } from '../host-route.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
 import { SpeechLipSync } from './speech-lip-sync.js'
+import { exceedsCallDragThreshold } from './call-window-position.js'
 import { faceTransitionDuration, pickWhaleFace, WHALE_FACES, type WhaleFace } from './whale-face.js'
 
 const MAX_DT = .05
@@ -158,6 +159,7 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
   const readLevelRef = useRef(readLevel)
   const captionsRef = useRef(captions)
   const pointerTarget = useRef({ x: 0, y: 0 })
+  const tapStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const joyUntilRef = useRef(0)
   const errorAtRef = useRef(-10)
   const wakeRef = useRef<() => void>(() => {})
@@ -361,6 +363,10 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
   }, [])
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const tap = tapStartRef.current
+    if (tap && tap.pointerId === event.pointerId && exceedsCallDragThreshold(tap.x, tap.y, event.clientX, event.clientY)) {
+      tapStartRef.current = null
+    }
     if (event.pointerType !== 'mouse' || !stageRef.current) return
     const rect = stageRef.current.getBoundingClientRect()
     if (!rect.width || !rect.height) return
@@ -372,19 +378,33 @@ export function CallStage({ state, captions, readLevel }: CallStageProps) {
 
   function onPointerLeave() {
     pointerTarget.current = { x: 0, y: 0 }
+    tapStartRef.current = null
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button) return
     if (stateRef.current === 'error' || stateRef.current === 'disabled') return
+    tapStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const tap = tapStartRef.current
+    if (!tap || tap.pointerId !== event.pointerId) return
+    tapStartRef.current = null
+    if (exceedsCallDragThreshold(tap.x, tap.y, event.clientX, event.clientY)) return
+    if (stateRef.current === 'error' || stateRef.current === 'disabled') return
     joyUntilRef.current = performance.now() / 1000 + TAP_JOY_SECONDS
     wakeRef.current()
+  }
+
+  function onPointerCancel(event: PointerEvent<HTMLDivElement>) {
+    if (tapStartRef.current?.pointerId === event.pointerId) tapStartRef.current = null
   }
 
   const figureStyle = { '--whale-image': `url("${hostRoute(CALL_WHALE_ROUTE)}")` } as CSSProperties
 
   return <div ref={stageRef} className="xmimo-call-stage" data-state={state} aria-hidden="true"
-    onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onPointerDown={onPointerDown}>
+    onPointerMove={onPointerMove} onPointerLeave={onPointerLeave} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
     <div ref={auraRef} className="xmimo-call-aura">
       <span className="xmimo-call-glow" />
       <span className="xmimo-call-ring xmimo-call-ring-inner" />

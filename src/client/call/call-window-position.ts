@@ -27,6 +27,36 @@ const SIDE_GAP = 16
 const NARROW_CENTER_EXTRA = 120
 const FALLBACK_BOTTOM_OFFSET = 136
 
+/** 区分“轻点人物互动”与“拖动通话窗”的最小位移阈值（像素）。 */
+export const CALL_DRAG_THRESHOLD_PX = 5
+
+const NON_DRAGGABLE_CALL_SELECTOR = [
+  'button',
+  'a',
+  'input',
+  'select',
+  'textarea',
+  'label',
+  '[contenteditable="true"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="slider"]',
+  '[role="menuitem"]',
+  '.xmimo-call-options',
+  '.xmimo-call-caption[data-draft="true"]',
+].join(', ')
+
+/** 判断按下的元素是否允许触发浮窗拖拽（跳过按钮、链接、表单、设置区与可滚动草稿字幕）。 */
+export function isDraggableCallTarget(target: EventTarget | null): boolean {
+  if (typeof Element === 'undefined' || !(target instanceof Element)) return true
+  return target.closest(NON_DRAGGABLE_CALL_SELECTOR) === null
+}
+
+/** 判断指针相对按下起点是否已超过拖拽阈值。 */
+export function exceedsCallDragThreshold(startX: number, startY: number, x: number, y: number): boolean {
+  return Math.hypot(x - startX, y - startY) >= CALL_DRAG_THRESHOLD_PX
+}
+
 export function clampCallWindowPosition(point: WindowPoint, panel: RectSize, viewport: CallViewport): WindowPoint {
   const topFloor = Math.max(EDGE_MARGIN, clampTopInset(viewport.chromeTopInset))
   const maxLeft = Math.max(EDGE_MARGIN, viewport.width - panel.width - EDGE_MARGIN)

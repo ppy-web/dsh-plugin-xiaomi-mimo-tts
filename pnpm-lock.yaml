@@ -136,8 +136,8 @@ importers:
         specifier: 10.7.0
         version: 10.7.0
       '@livliv-dev/player':
-        specifier: ^0.3.0
-        version: 0.3.0(@mediapipe/tasks-vision@1.1.1)
+        specifier: 0.7.2
+        version: 0.7.2(@mediapipe/tasks-vision@1.1.1)
       '@mediapipe/tasks-vision':
         specifier: 1.1.1
         version: 1.1.1
@@ -930,8 +930,8 @@ packages:
     resolution: {integrity: sha512-hloP58zRVCRSpgDxmqCWJNlizAlUgJFqG2ypq79DCvyv9tHjRYMDOcPFjzfl/A1/YxDvRCZz8wvZvmapQnKwFQ==}
     engines: {node: '>=12'}
 
-  '@livliv-dev/player@0.3.0':
-    resolution: {integrity: sha512-4IRlS2R3pL7DTWdm/atfUP2cBPF64WzbT+wfSTOOKWEToY+3Oh8L06B6P8S4V00PX6eVTeaaZT5rQMSVqH1vjA==}
+  '@livliv-dev/player@0.7.2':
+    resolution: {integrity: sha512-ncL2PhVljoxlA5nmqugVPv0PwuyvzEtW8XNY7Ki5Sm1uRIcDQ0OcjdLgvVudjiyP9MIMJsJbMun1fUDKIYqtIg==}
     peerDependencies:
       '@mediapipe/tasks-vision': 1.1.1
       '@pixiv/three-vrm': ^3.5.5
@@ -3104,7 +3104,7 @@ snapshots:
     dependencies:
       jsbi: 4.3.2
 
-  '@livliv-dev/player@0.3.0(@mediapipe/tasks-vision@1.1.1)':
+  '@livliv-dev/player@0.7.2(@mediapipe/tasks-vision@1.1.1)':
     optionalDependencies:
       '@mediapipe/tasks-vision': 1.1.1
 

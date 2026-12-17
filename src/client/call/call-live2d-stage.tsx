@@ -11,6 +11,9 @@ import type { ReadingCaptions } from '../playback/reading-captions.js'
 import { CallLoadingStage } from './call-loading-stage.js'
 import { CallStage } from './call-stage.js'
 import { SpeechLipSync } from './speech-lip-sync.js'
+import { exceedsCallDragThreshold } from './call-window-position.js'
+import { stateReaction, tapReaction, transitionAction, type Live2dEmotion } from './live2d-reactions.js'
+import { bustFitOffset, bustFitZoom } from './live2d-framing.js'
 
 export type Live2dAvatarMode = Exclude<CallAvatarMode, 'whale'>
 
@@ -22,17 +25,29 @@ export interface CallLive2dStageProps {
   captions: ReadingCaptions
   readLevel?: (() => number) | undefined
   switching?: boolean | undefined
+  emotion?: Live2dEmotion | undefined
 }
 
 const ATTACK_RATE = 14
 const RELEASE_RATE = 7
-const TAP_LAUGH_MS = 1500
+const TAP_REACTION_MS = 1500
+const STATE_ACTION_COOLDOWN_MS = 1800
 
 function approach(current: number, target: number, rate: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-rate * dt))
 }
 
 function applyView(player: Player, mode: Live2dAvatarMode) {
+  if (player.model?.fullBody) {
+    player.view.head = false
+    player.view.fit = mode === 'live2d-full' ? 'whole' : 'frame'
+    player.view.x = 0
+    player.view.y = 0
+    player.view.zoom = .95
+    player.resize()
+    return
+  }
+  player.view.fit = 'frame'
   if (mode === 'live2d-bust') {
     player.view.head = true
     player.view.x = 0
@@ -45,9 +60,24 @@ function applyView(player: Player, mode: Live2dAvatarMode) {
     player.view.zoom = .95
   }
   player.resize()
+  if (mode === 'live2d-bust') {
+    const { clientWidth: width, clientHeight: height } = player.canvas
+    if (!width || !height) return
+    let top = player.canvasToModel(0, 0)[1]
+    let bottom = player.canvasToModel(0, height)[1]
+    const zoom = bustFitZoom(top, bottom, player.view.zoom)
+    if (zoom < player.view.zoom) {
+      player.view.zoom = zoom
+      player.resize()
+      top = player.canvasToModel(0, 0)[1]
+      bottom = player.canvasToModel(0, height)[1]
+      player.view.y -= bustFitOffset(top, bottom)
+      player.resize()
+    }
+  }
 }
 
-function applyMood(player: Player, state: OrbState, previous?: OrbState) {
+function applyMood(player: Player, state: OrbState, emotion?: Live2dEmotion) {
   if (state === 'disabled') {
     player.setExpression(null)
     player.lookAt(null)
@@ -55,42 +85,43 @@ function applyMood(player: Player, state: OrbState, previous?: OrbState) {
     return
   }
   player.setAway(false)
+  const reaction = stateReaction(state, emotion)
+  if (!player.setExpression(reaction.expression, reaction.weight)) player.setExpression(null)
   if (state === 'error') {
-    player.setExpression('sad', .9)
     player.lookAt(0, -.12)
-    if (previous !== 'error') player.act('shake')
     return
   }
   if (state === 'listening') {
-    player.setExpression(null)
     player.lookAt(0, .06)
     return
   }
   if (state === 'thinking') {
-    player.setExpression(null)
     player.lookAt(.35, .28)
     return
   }
   if (state === 'speaking') {
-    player.setExpression('smile', .24)
     player.lookAt(null)
     return
   }
-  player.setExpression('smile', state === 'connecting' ? .2 : .32)
   player.lookAt(null)
 }
 
-export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel, switching = false }: CallLive2dStageProps) {
+export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel, switching = false, emotion }: CallLive2dStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
   const stateRef = useRef(state)
+  const emotionRef = useRef(emotion)
+  const tapCountRef = useRef(0)
+  const lastActionRef = useRef(0)
   const modeRef = useRef(mode)
   const captionsRef = useRef(captions)
   const readLevelRef = useRef(readLevel)
   const tapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const tapStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const [ready, setReady] = useState(false)
+  const [fullBody, setFullBody] = useState(false)
   const [fallback, setFallback] = useState(() => !Player.isSupported())
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -105,12 +136,22 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
   useEffect(() => {
     const previous = stateRef.current
     stateRef.current = state
+    emotionRef.current = emotion
     const player = playerRef.current
     if (player && ready) {
-      clearTimeout(tapTimerRef.current)
-      applyMood(player, state, previous)
+      if (previous !== state || !tapTimerRef.current) {
+        clearTimeout(tapTimerRef.current)
+        tapTimerRef.current = undefined
+        applyMood(player, state, emotion)
+      }
+      const action = transitionAction(previous, state)
+      const now = Date.now()
+      if (action && !prefersReducedMotion() && (state === 'error' || now - lastActionRef.current >= STATE_ACTION_COOLDOWN_MS)) {
+        player.act(action)
+        lastActionRef.current = now
+      }
     }
-  }, [state, ready])
+  }, [state, ready, emotion])
 
   useEffect(() => {
     if (fallback) return
@@ -143,6 +184,10 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
     }
 
     playerRef.current = player
+    const resizeView = new ResizeObserver(() => {
+      if (!disposed && player.model) applyView(player, modeRef.current)
+    })
+    resizeView.observe(canvas)
     player.onContextLost = () => {
       if (!disposed) setFallback(true)
     }
@@ -252,10 +297,11 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
 
     const abort = new AbortController()
     const modelUrl = hostRoute(CALL_LIVE2D_MODEL_ROUTE) + (modelName ? `?${new URLSearchParams({ name: modelName })}` : '')
-    void player.load(modelUrl, { signal: abort.signal }).then(() => {
+    void player.load(modelUrl, { signal: abort.signal }).then(model => {
       if (disposed) return
+      setFullBody(model.fullBody)
       applyView(player, modeRef.current)
-      applyMood(player, stateRef.current)
+      applyMood(player, stateRef.current, emotionRef.current)
       syncPlayback()
       setReady(true)
     }).catch((error: unknown) => {
@@ -269,6 +315,7 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
       disposed = true
       clearTimeout(tapTimerRef.current)
       abort.abort()
+      resizeView.disconnect()
       removeDriver()
       unobserve()
       unsubReduced()
@@ -284,25 +331,69 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
       {loadFailed && <p className="xmimo-call-model-failure" role="status">{t('call.modelLoadFailed')}</p>}</>
   }
 
-  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.button) return
+  function reactToTap(point?: { x: number; y: number }) {
     const player = playerRef.current
     const canvas = canvasRef.current
-    if (!player || !canvas || !ready) return
+    if (!player || !canvas || !ready || switching) return
     if (stateRef.current === 'error' || stateRef.current === 'disabled') return
-    const rect = canvas.getBoundingClientRect()
-    const [mx, my] = player.canvasToModel(event.clientX - rect.left, event.clientY - rect.top)
-    player.poke(mx, my, 1.15)
-    player.act('hop')
-    player.setExpression('laugh', .85)
+    const reduced = prefersReducedMotion()
+    if (point && !reduced) {
+      const rect = canvas.getBoundingClientRect()
+      const [mx, my] = player.canvasToModel(point.x - rect.left, point.y - rect.top)
+      player.poke(mx, my, 1.15)
+    }
+    const reaction = tapReaction(player.expressions, tapCountRef.current++)
+    if (reaction.action && !reduced) player.act(reaction.action)
+    if (!player.setExpression(reaction.expression, reaction.weight)) player.setExpression(null)
+    if (reduced) player.resize()
     clearTimeout(tapTimerRef.current)
     tapTimerRef.current = setTimeout(() => {
-      if (playerRef.current === player) applyMood(player, stateRef.current)
-    }, TAP_LAUGH_MS)
+      tapTimerRef.current = undefined
+      if (playerRef.current === player) {
+        applyMood(player, stateRef.current, emotionRef.current)
+        if (prefersReducedMotion()) player.resize()
+      }
+    }, TAP_REACTION_MS)
   }
 
-  return <div ref={stageRef} className="xmimo-call-stage xmimo-call-stage-live2d" data-state={state} data-avatar={mode} aria-hidden="true"
-    onPointerDown={onPointerDown}>
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button) return
+    tapStartRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const tap = tapStartRef.current
+    if (tap && tap.pointerId === event.pointerId && exceedsCallDragThreshold(tap.x, tap.y, event.clientX, event.clientY)) {
+      tapStartRef.current = null
+    }
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const tap = tapStartRef.current
+    if (!tap || tap.pointerId !== event.pointerId) return
+    tapStartRef.current = null
+    if (exceedsCallDragThreshold(tap.x, tap.y, event.clientX, event.clientY)) return
+    reactToTap({ x: event.clientX, y: event.clientY })
+  }
+
+  function onPointerCancel(event: PointerEvent<HTMLDivElement>) {
+    if (tapStartRef.current?.pointerId === event.pointerId) tapStartRef.current = null
+  }
+
+  function onPointerLeave() {
+    tapStartRef.current = null
+  }
+
+  const canInteract = ready && !switching && state !== 'error' && state !== 'disabled'
+  return <div ref={stageRef} className="xmimo-call-stage xmimo-call-stage-live2d" data-state={state} data-avatar={mode} data-model-body={fullBody ? 'full' : undefined}
+    role="button" aria-label={t('call.avatarInteract')} aria-disabled={!canInteract} tabIndex={canInteract ? 0 : -1} data-xmimo-call-cue="press"
+    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave}
+    onClick={event => { if (event.detail === 0) reactToTap() }} onKeyDown={event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        if (!event.repeat) reactToTap()
+      }
+    }}>
     <div className="xmimo-call-aura">
       <span className="xmimo-call-glow" />
       <span className="xmimo-call-ring xmimo-call-ring-inner" />

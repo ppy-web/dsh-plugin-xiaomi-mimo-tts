@@ -98,7 +98,7 @@ export function installClickSounds(_ctx: Context, controller: SoundEffectsContro
     if (!control || control.matches(':disabled, [aria-disabled="true"]')) return
     const { enabled, clickSounds } = getSettings()
     const cue = control.dataset.xmimoCallCue
-    if (enabled && clickSounds && (cue === 'open' || cue === 'close' || cue === 'toggle-on' || cue === 'toggle-off' || cue === 'send' || cue === 'stop' || cue === 'delete')) controller.play(cue)
+    if (enabled && clickSounds && (cue === 'press' || cue === 'open' || cue === 'close' || cue === 'toggle-on' || cue === 'toggle-off' || cue === 'send' || cue === 'stop' || cue === 'delete')) controller.play(cue)
   }
   const onPointerOver = (event: PointerEvent): void => {
     if (event.pointerType === 'touch') return; const settings = getSettings(); if (!settings.enabled || !settings.clickSounds) return; if (!(event.target instanceof Element)) return

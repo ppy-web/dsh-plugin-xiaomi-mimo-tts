@@ -35,8 +35,8 @@ export function IncomingWindow({ t, call, title, avatar, modelName, position, ca
     if (connecting || !soundEnabled) return
     return soundEffects.playRingtone(tone)
   }, [soundEffects, soundEnabled, tone, call.callId, connecting])
-  return createPortal(<aside ref={panel} className="xmimo-call xmimo-incoming" role="dialog" aria-label={t('call.incoming')}>
-    <header className="xmimo-call-header" {...handle}>
+  return createPortal(<aside ref={panel} className="xmimo-call xmimo-incoming" role="dialog" aria-label={t('call.incoming')} {...handle}>
+    <header className="xmimo-call-header">
       <div className="xmimo-call-header-center">
         <LuPhoneIncoming size={14} aria-hidden="true" />
         <span className="xmimo-call-status-text">{connecting ? t('call.connecting') : t(`call.${call.source}`)}</span>
