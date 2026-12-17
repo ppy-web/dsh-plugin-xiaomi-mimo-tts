@@ -407,7 +407,6 @@ export function CallWindow(props: CallWindowProps) {
   const [showCaption, setShowCaption] = useState(true)
   const [retry, restart] = useState(0)
   const [view, setView] = useState<CallView>(INITIAL)
-  const [companionSince, setCompanionSince] = useState(Date.now)
   const [switchingAvatar, setSwitchingAvatar] = useState(false)
   const shownAvatarRef = useRef<CallAvatarMode>(avatarMode)
   const keepOnSwitchRef = useRef(keepOnSwitch)
@@ -422,7 +421,6 @@ export function CallWindow(props: CallWindowProps) {
   const words = useSyncExternalStore(captions.subscribe, captions.getSnapshot)
   useEffect(() => {
     if (!companion) return
-    setCompanionSince(Date.now())
     restart(0)
     if (autoCollapsedRef.current) {
       setCollapsed(null)
@@ -494,7 +492,6 @@ export function CallWindow(props: CallWindowProps) {
   const configuring = options && !hasCallError
   const compact = collapsed === launch && !hasCallError
   const readyControls = companion || Boolean(view.since)
-  const activeSince = companion ? companionSince : view.since
   const { panel, handle } = useFloatingWindow(windowPosition, anchor, `${compact}:${detached}`, setDragging)
   const hasError = hasCallError || state === 'error'
   const connecting = !companion && state === 'connecting'
@@ -640,9 +637,9 @@ export function CallWindow(props: CallWindowProps) {
     onPointerDownCapture={onPanelPointerDownCapture} onFocusCapture={onPanelFocusCapture} onBlurCapture={onPanelBlurCapture}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { if (configuring) setOptions(false); else minimize() } }}>
     {compact ? <>
-      <header className="xmimo-call-mini-header">
-        <Duration since={activeSince} />
-      </header>
+      {!companion && <header className="xmimo-call-mini-header">
+        <Duration since={view.since} />
+      </header>}
       <div className="xmimo-call-mini-orb">{orb}</div>
       {!companion && view.muted ? <Tooltip label={t('call.muted')} side="top" portal>
         <span className="xmimo-call-mini-muted" role="status" aria-label={t('call.muted')}>
@@ -727,7 +724,8 @@ export function CallWindow(props: CallWindowProps) {
               {showingCaption ? isDraft
                 ? <div className="xmimo-call-caption" data-active={hasActiveCaption} data-draft="true" title={displayCaption}>{displayCaption}</div>
                 : <CallCaption text={displayCaption} active={hasActiveCaption} immersive={immersiveSurface} />
-                : <div className="xmimo-call-timer"><Duration since={activeSince} /></div>}
+                : companion ? null
+                : <div className="xmimo-call-timer"><Duration since={view.since} /></div>}
             </div>}
         </div>
       </>}
