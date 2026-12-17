@@ -1,12 +1,13 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 import { Button, IconFolderOpenOutlineRegular, IconInfoOutlineRegular, IconRefreshOutlineRegular, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES, type CallAvatarMode, type CallSettings, type CallWindowPosition } from '../../types/voice-call.js'
+import { CALL_AVATARS, CALL_SENSITIVITIES, type CallAvatarMode, type CallSettings } from '../../types/voice-call.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODELS_ROUTE, TTS_DESKTOP_WRITE_HEADER, TTS_QQ_GROUP_NUMBER } from '../../constants.js'
-import { inheritDefault, resolvedSettingsSnapshot, useSettingsSnapshot } from './scope.js'
+import { resolvedSettingsSnapshot, useSettingsSnapshot } from './scope.js'
+import { getCallSettingsWrites } from './call-settings-writes.js'
 import { VoiceReadingSelect } from './voice-reading-select.js'
 
 const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLive2dBust' | 'call.avatarLive2dFull'> = {
@@ -18,12 +19,6 @@ const MODEL_DOWNLOAD_URL = 'https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tt
 const MODEL_GALLERY_URL = 'https://github.com/livliv-dev/player#meet-the-cast'
 type ModelStatus = 'checking' | 'ready' | 'missing' | 'error'
 
-const POSITION_LABELS: Record<CallWindowPosition, 'call.positionRight' | 'call.positionComposer' | 'call.positionLeft'> = {
-  right: 'call.positionRight',
-  composer: 'call.positionComposer',
-  left: 'call.positionLeft',
-}
-
 function SettingHint({ label, hint }: { label: string; hint: string }) {
   return <Tooltip label={hint} side="top" maxWidth={228} portal openOnClick>
     <Button variant="ghost" size="sm" className="xmimo-call-info" aria-label={label}>
@@ -32,10 +27,11 @@ function SettingHint({ label, hint }: { label: string; hint: string }) {
   </Tooltip>
 }
 
-export function CallSettingsPanel({ scope, t }: { scope: ConfigForm<TtsSettings>; t: Translate }) {
+export function CallSettingsPanel({ scope, t, companion = false }: { scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined }) {
   const snapshot = useSettingsSnapshot(scope)
-  const [saving, setSaving] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const writes = useMemo(() => getCallSettingsWrites(scope), [scope])
+  const writeState = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
+  const writable = snapshot.status === 'ready' && snapshot.writable
   const [modelStatus, setModelStatus] = useState<ModelStatus>('checking')
   const [models, setModels] = useState<string[]>([])
   const [modelDirectory, setModelDirectory] = useState('~/.dsh-xiaomi-tts/livliv/')
@@ -44,6 +40,8 @@ export function CallSettingsPanel({ scope, t }: { scope: ConfigForm<TtsSettings>
   const [openingDirectory, setOpeningDirectory] = useState(false)
   const [directoryFailed, setDirectoryFailed] = useState(false)
   const id = useId()
+  useEffect(() => () => { void writes.flush() }, [writes])
+  useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
   useEffect(() => {
     const controller = new AbortController()
     setModelStatus('checking')
@@ -60,17 +58,12 @@ export function CallSettingsPanel({ scope, t }: { scope: ConfigForm<TtsSettings>
     return () => controller.abort()
   }, [checkingRevision])
   if (snapshot.status !== 'ready' || !snapshot.value?.voiceCallEnabled) return null
-  const value = resolvedSettingsSnapshot(snapshot)
-  const disabled = !snapshot.writable || saving
+  const value = { ...resolvedSettingsSnapshot(snapshot), ...writeState.patch }
+  const disabled = !writable
   const selectedModel = value.voiceCallModel || models[0] || ''
   const modelMissing = !!value.voiceCallModel && !models.includes(value.voiceCallModel)
-  async function save<K extends keyof CallSettings>(key: K, next: CallSettings[K]) {
-    setSaving(true)
-    try {
-      const change = inheritDefault(snapshot.base, { op: 'set', path: [key], value: next })
-      const saved = await scope.mutate([change], snapshot.revision)
-      setFailed(!saved)
-    } catch { setFailed(true) } finally { setSaving(false) }
+  function save<K extends keyof CallSettings>(key: K, next: CallSettings[K]) {
+    writes.set(key, next)
   }
   async function openDirectory() {
     setOpeningDirectory(true)
@@ -134,29 +127,22 @@ export function CallSettingsPanel({ scope, t }: { scope: ConfigForm<TtsSettings>
       {modelMissing && <p role="status">{t('call.modelMissing')}</p>}
     </>}
     {directoryFailed && <p role="status">{t('call.modelOpenDirectoryFailed')}</p>}
-    <p>{t('call.position')}</p>
-    <SegmentedControl id={id + '-position'} label={t('call.position')} value={value.voiceCallPosition}
-      options={CALL_POSITIONS.map(item => ({ value: item, label: t(POSITION_LABELS[item]) }))}
-      disabled={disabled} onChange={next => save('voiceCallPosition', next)} />
-    <p>{t('call.pause')}</p>
-    <SegmentedControl id={id} label={t('call.pause')} value={value.voiceCallPause}
-      options={CALL_PAUSES.map(item => ({ value: item, label: t(`call.${item}`) }))}
-      disabled={disabled} onChange={next => save('voiceCallPause', next)} />
-    <p>{t('call.sensitivity')}</p>
-    <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
-      options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
-      disabled={disabled} onChange={next => save('voiceCallSensitivity', next)} />
-    {([
-      ['voiceCallSmartPause', 'call.smartPause', 'call.pauseHint'],
-      ['voiceCallBargeIn', 'call.bargeIn', 'call.bargeHint'],
-      ['voiceCallWaitForReply', 'call.waitForReply', 'call.waitForReplyHint'],
-    ] as const).map(([key, label, hint]) => <div key={key} className="xmimo-call-setting-row">
-      <span className="xmimo-call-setting-label">
-        <span>{t(label)}</span>
-        <SettingHint label={t(label)} hint={t(hint)} />
-      </span>
-      <Switch label={t(label)} checked={value[key]} disabled={disabled} onChange={next => void save(key, next)} />
-    </div>)}
-    <p role="status" className="xmimo-call-settings-status">{t(!snapshot.writable ? 'settings.readOnly' : saving ? 'settings.saving' : failed ? 'settings.failed' : 'call.savedHint')}</p>
+    {!companion && <>
+      <p>{t('call.sensitivity')}</p>
+      <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
+        options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
+        disabled={disabled} onChange={next => save('voiceCallSensitivity', next)} />
+      {([
+        ['voiceCallBargeIn', 'call.bargeIn', 'call.bargeHint'],
+        ['voiceCallWaitForReply', 'call.waitForReply', 'call.waitForReplyHint'],
+      ] as const).map(([key, label, hint]) => <div key={key} className="xmimo-call-setting-row">
+        <span className="xmimo-call-setting-label">
+          <span>{t(label)}</span>
+          <SettingHint label={t(label)} hint={t(hint)} />
+        </span>
+        <Switch label={t(label)} checked={value[key]} disabled={disabled} onChange={next => void save(key, next)} />
+      </div>)}
+    </>}
+    <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : writeState.failed ? 'settings.failed' : companion ? 'call.companionSavedHint' : 'call.savedHint')}</p>
   </section>
 }

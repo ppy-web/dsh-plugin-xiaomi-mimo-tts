@@ -34,6 +34,8 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     voiceCallAvatar: CALL_AVATARS.includes(resolved.voiceCallAvatar) ? resolved.voiceCallAvatar : DEFAULT_TTS_SETTINGS.voiceCallAvatar,
     voiceCallModel: typeof resolved.voiceCallModel === 'string' ? resolved.voiceCallModel : DEFAULT_TTS_SETTINGS.voiceCallModel,
     voiceCallPosition: CALL_POSITIONS.includes(resolved.voiceCallPosition) ? resolved.voiceCallPosition : DEFAULT_TTS_SETTINGS.voiceCallPosition,
+    voiceCallShowHoldButton: resolved.voiceCallShowHoldButton === true,
+    voiceCallImmersive: resolved.voiceCallImmersive === true,
     voiceCallSmartPause: resolved.voiceCallSmartPause !== false, voiceCallBargeIn: resolved.voiceCallBargeIn !== false,
     voiceCallWaitForReply: resolved.voiceCallWaitForReply === true,
     directorModeEnabled: resolved.directorModeEnabled !== false, voiceRecognitionService: resolved.voiceRecognitionService !== false,

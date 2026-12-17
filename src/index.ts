@@ -76,6 +76,8 @@ export const Config = z.object({
   voiceCallAvatar: z.union(CALL_AVATARS).default(DEFAULT_TTS_SETTINGS.voiceCallAvatar).volatile(),
   voiceCallModel: z.string().default(DEFAULT_TTS_SETTINGS.voiceCallModel).volatile(),
   voiceCallPosition: z.union(CALL_POSITIONS).default(DEFAULT_TTS_SETTINGS.voiceCallPosition).volatile(),
+  voiceCallShowHoldButton: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallShowHoldButton).volatile(),
+  voiceCallImmersive: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallImmersive).volatile(),
   voiceCallSmartPause: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallSmartPause).volatile(),
   voiceCallBargeIn: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallBargeIn).volatile(),
   voiceCallWaitForReply: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallWaitForReply).volatile(),

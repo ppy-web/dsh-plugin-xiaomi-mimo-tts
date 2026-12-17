@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CALL_TONES, type CallTone } from '../../types/voice-call.js'
+import { CALL_PAUSES, CALL_POSITIONS, CALL_TONES, type CallTone, type CallWindowPosition } from '../../types/voice-call.js'
 import { RiSettings3Line } from '../icons.js'
 import type { Translate } from '../localization.js'
 import { FieldInfo } from './controls/field-info.js'
@@ -9,14 +9,22 @@ import { useSettingsSearch } from './settings-search-context.js'
 import type { SettingsValues, SettingField } from './types.js'
 
 const RINGTONE_PREVIEW_MS = 4500
+const POSITION_LABELS: Record<CallWindowPosition, 'call.positionRight' | 'call.positionComposer' | 'call.positionLeft'> = {
+  right: 'call.positionRight',
+  composer: 'call.positionComposer',
+  left: 'call.positionLeft',
+}
 const toggles = [
   ['voiceCallEnabled', 'call.switch', 'call.hint'],
   ['voiceCallKeepOnSwitch', 'call.keepOnSwitch', 'call.keepOnSwitchHint'],
   ['voiceCallJobs', 'call.jobs', 'call.jobsHint'],
   ['voiceCallIncoming', 'call.allowIncoming', 'call.incomingHint'],
   ['voiceCallExternal', 'call.allowExternal', 'call.externalHint'],
+  ['voiceCallImmersive', 'call.immersive', 'call.immersiveHint'],
+  ['voiceCallSmartPause', 'call.smartPause', 'call.pauseHint'],
+  ['voiceCallShowHoldButton', 'call.showHoldButton', 'call.showHoldButtonHint'],
 ] as const
-export const CALL_FIELDS = [...toggles.map(([key]) => key), 'voiceCallRingtone'] as const satisfies readonly SettingField[]
+export const CALL_FIELDS = [...toggles.map(([key]) => key), 'voiceCallPosition', 'voiceCallPause', 'voiceCallRingtone'] as const satisfies readonly SettingField[]
 export type CallField = typeof CALL_FIELDS[number]
 interface Props {
   draft: Pick<SettingsValues, CallField | 'soundEnabled'>
@@ -69,6 +77,22 @@ export function CallPreferencesPanel({ t, draft, writable, visible = true, onPre
       </span>
       <Switch label={t(label)} checked={draft[key]} disabled={!writable} onChange={next => change(key, next)} />
     </div>)}
+    <div className="xmimo-call-segment">
+      <div className="xmimo-tts-announcement-source">
+        <span className="xmimo-tts-announcement-heading">{t('call.position')}</span>
+      </div>
+      <SegmentedControl id={id + '-position'} label={t('call.position')} value={draft.voiceCallPosition} disabled={!writable}
+        options={CALL_POSITIONS.map(value => ({ value, label: t(POSITION_LABELS[value]) }))}
+        onChange={value => { change('voiceCallPosition', value) }} />
+    </div>
+    <div className="xmimo-call-segment">
+      <div className="xmimo-tts-announcement-source">
+        <span className="xmimo-tts-announcement-heading">{t('call.pause')}</span>
+      </div>
+      <SegmentedControl id={id + '-pause'} label={t('call.pause')} value={draft.voiceCallPause} disabled={!writable}
+        options={CALL_PAUSES.map(value => ({ value, label: t(`call.${value}`) }))}
+        onChange={value => { change('voiceCallPause', value) }} />
+    </div>
     <div className="xmimo-call-ringtone">
       <div className="xmimo-tts-announcement-source">
         <span className="xmimo-tts-announcement-heading">
