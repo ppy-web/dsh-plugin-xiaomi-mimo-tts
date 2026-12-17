@@ -277,7 +277,7 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 
 ### Agent 和宿主插件
 
-启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制。参数为 `{ reason, opening?, timeout? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。工具等待接通、拒接、超时或失败后返回，不等待整段通话结束。接通后客户端已负责播放开场白，Agent 无需再复述。
+启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制；QQ 语音助手预设只在 QQ 会话的回合套用 QQ 工具白名单，在 DSH 桌面新建的普通会话中直接使用该预设时按宿主权限可用。参数为 `{ reason, opening?, timeout? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。工具等待接通、拒接、超时或失败后返回，不等待整段通话结束。接通后客户端已负责播放开场白，Agent 无需再复述。
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'

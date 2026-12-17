@@ -6,24 +6,28 @@ import Tools from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import * as qqPreset from '../lib/qqbot-agent.js'
 
-function guardForQq({ restrictionFails = false } = {}) {
+function guardForQq({ qqTurns = [], parents = new Map(), qqSessions = [] } = {}) {
   let guard
-  let denied
+  const turns = new WeakSet(qqTurns)
+  const sessions = new Set(qqSessions)
   const ctx = {
     tools: {
-      restrict({ deny }) {
-        denied = deny
-        if (restrictionFails) throw new Error('no active scope')
-      },
+      restrict() { throw new Error('the QQ preset must not restrict inherited tools for every turn') },
       guard(callback) { guard = callback },
+    },
+    get(name) {
+      if (name === 'qqbotSpeech') return { isQqTurn: agent => turns.has(agent) }
+      if (name === 'qqbotCompanion') return { identity: { inspectSync: id => ({ kind: sessions.has(id) ? 'qqbot' : 'dsh' }) } }
+      if (name === 'agents') return { get: id => parents.get(id) }
+      return undefined
     },
     inject() {},
   }
   qqPreset.apply(ctx)
-  return { guard, denied }
+  return guard
 }
 
-test('QQ restrictions work without dsh-meme and hide late desktop registrations only in QQ', async () => {
+test('QQ preset does not hide inherited desktop tools at the preset scope', async () => {
   const ctx = new Context()
   ctx.provide('systemPrompt', { tools() {} })
   const tools = await ctx.plugin(Tools).await()
@@ -32,43 +36,60 @@ test('QQ restrictions work without dsh-meme and hide late desktop registrations 
   try {
     ctx.tools.setRoot(new NativeToolRegistry())
     await scope.ctx.plugin(qqPreset).await()
-    assert.equal(ctx.get('dshMeme'), undefined)
-    assert.deepEqual(ctx.tools.getAll(agent), [])
-    const remove = ctx.tools.register({
-      name: 'send_meme', description: 'Desktop meme tool',
-      parameters: { type: 'object' },
-      output: { schema: { type: 'object' }, render: () => [] },
-      execute: () => ({}),
-    })
-    assert.equal(ctx.tools.get('send_meme')?.name, 'send_meme')
-    assert.equal(ctx.tools.get('send_meme', agent), undefined)
-    remove()
-    assert.deepEqual(ctx.tools.getAll(agent), [])
+    const definitions = ['voice_call', 'terminal_open', 'timeline_tree', 'send_meme']
+    for (const name of definitions) {
+      ctx.tools.register({
+        name, description: 'Desktop tool',
+        parameters: { type: 'object' },
+        output: { schema: { type: 'object' }, render: () => [] },
+        execute: () => ({}),
+      })
+      assert.equal(ctx.tools.get(name, agent)?.name, name)
+    }
   } finally {
     await scope.dispose()
     await tools.dispose()
   }
 })
 
-test('QQ preset permits web and QQ tools while blocking desktop tools and non-QQ agents', () => {
-  const { guard, denied } = guardForQq()
-  const agent = { session: { header: { origin: 'user' } } }
-  for (const name of ['web_search', 'web_fetch', 'ask_user_question', 'speak', 'qqbot_send_meme', 'qqbot_search_meme']) {
-    assert.equal(guard({ name, agent }), undefined, name)
+test('QQ turns keep the whitelist while desktop turns get the full host toolset', () => {
+  const agent = { id: 'desktop-session', session: { header: { origin: 'user' } } }
+  const desktop = guardForQq()
+  for (const name of ['voice_call', 'terminal_open', 'timeline_tree', 'send_meme', 'read', 'write']) {
+    assert.equal(desktop({ name, agent }), undefined, name)
   }
-  assert.ok(!denied.includes('qqbot_send_meme'))
-  for (const name of ['terminal_open', 'enter_worktree', 'timeline_reply', 'send_meme', 'learn_meme', 'meme_list', 'meme_update']) {
-    assert.ok(denied.includes(name), name)
-    assert.equal(guard({ name, agent }), 'Desktop workspace tools are unavailable in QQ.', name)
+  const qq = guardForQq({ qqTurns: [agent] })
+  for (const name of ['web_search', 'web_fetch', 'ask_user_question', 'speak', 'synthesize_speech', 'qqbot_send_meme', 'qqbot_search_meme']) {
+    assert.equal(qq({ name, agent }), undefined, name)
   }
-  assert.equal(guard({ name: 'web_search' }), 'A QQ conversation is required.')
-  assert.equal(guard({ name: 'web_search', agent: { session: { header: { origin: 'subagent' } } } }), 'A QQ conversation is required.')
-  assert.equal(guard({ name: 'run_code', agent, callId: 'not-a-qq-delivery' }), 'Desktop workspace tools are unavailable in QQ.')
+  for (const name of ['voice_call', 'terminal_open', 'enter_worktree', 'timeline_reply', 'send_meme', 'learn_meme', 'meme_list', 'meme_update']) {
+    assert.equal(qq({ name, agent }), 'Desktop workspace tools are unavailable in QQ.', name)
+  }
+  assert.equal(qq({ name: 'web_search' }), 'A QQ conversation is required.')
+  assert.equal(qq({ name: 'run_code', agent, callId: 'not-a-qq-delivery' }), 'Desktop workspace tools are unavailable in QQ.')
 })
 
-test('QQ tool guard remains active when the scoped restriction cannot be installed', () => {
-  const { guard } = guardForQq({ restrictionFails: true })
-  const agent = { session: { header: { origin: 'user' } } }
+test('QQ-bound sessions stay restricted on turns that are not verified QQ user input', () => {
+  const agent = { id: 'qq-session', session: { header: { origin: 'user' } } }
+  const guard = guardForQq({ qqSessions: ['qq-session'] })
   assert.equal(guard({ name: 'terminal_open', agent }), 'Desktop workspace tools are unavailable in QQ.')
   assert.equal(guard({ name: 'web_search', agent }), undefined)
+})
+
+test('subagents follow the channel of the turn that created them', () => {
+  const parent = { id: 'parent', session: { header: { origin: 'user' } } }
+  const child = { session: { header: { origin: 'subagent', parentSession: 'parent' } } }
+  const parents = new Map([['parent', parent]])
+  const qq = guardForQq({ parents, qqSessions: ['parent'] })
+  assert.equal(qq({ name: 'terminal_open', agent: child }), 'Desktop workspace tools are unavailable in QQ.')
+  assert.equal(qq({ name: 'web_search', agent: child }), undefined)
+  const desktop = guardForQq({ parents })
+  assert.equal(desktop({ name: 'terminal_open', agent: child }), undefined)
+  const orphan = guardForQq()
+  assert.equal(orphan({ name: 'terminal_open', agent: child }), 'Desktop workspace tools are unavailable in QQ.')
+  const mid = { id: 'mid', session: { header: { origin: 'subagent', parentSession: 'parent' } } }
+  const leaf = { session: { header: { origin: 'subagent', parentSession: 'mid' } } }
+  const nestedParents = new Map([['parent', parent], ['mid', mid]])
+  assert.equal(guardForQq({ parents: nestedParents, qqSessions: ['parent'] })({ name: 'terminal_open', agent: leaf }), 'Desktop workspace tools are unavailable in QQ.')
+  assert.equal(guardForQq({ parents: nestedParents })({ name: 'terminal_open', agent: leaf }), undefined)
 })

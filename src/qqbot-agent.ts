@@ -14,20 +14,34 @@ import type {} from './qqbot.js'
 export { buildQqbotPersona, cleanupQqbotMemes } from './host/qqbot-media.js'
 export const name = 'qqbot-whale-memes'
 export const inject = ['tools']
-/** 隐藏 QQ 不支持的继承工具，避免模型选到会被执行守卫拒绝的工具。 */
-const UNSUPPORTED_TOOLS = [
-  'send_meme', 'learn_meme', 'meme_list', 'meme_update',
-  'enter_worktree', 'exit_worktree',
-  'terminal_open', 'terminal_close', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_list',
-  'user_terminal_list', 'user_terminal_read',
-  'timeline_tree', 'timeline_tasks', 'timeline_pull', 'timeline_read', 'timeline_reply',
-]
+const QQ_TURN_ALLOWED_TOOLS = new Set(['speak', 'synthesize_speech', 'web_search', 'web_fetch', 'ask_user_question'])
+/** 只有 QQ 会话的回合才受 QQ 工具白名单限制；同一预设直接在 DSH 桌面会话使用时按宿主原有权限。 */
+function isQqScopedTurn(ctx: Context, agent: Agent | undefined): boolean {
+  if (!agent) return false
+  const bridge = ctx.get('qqbotSpeech')
+  if (bridge?.isQqTurn(agent)) return true
+  const identity = ctx.get('qqbotCompanion')?.identity
+  if (identity?.inspectSync(agent.id).kind === 'qqbot') return true
+  if (agent.session.header.origin !== 'subagent') return false
+  const seen = new Set<string>()
+  let parentId = agent.session.header.parentSession
+  while (parentId !== undefined && !seen.has(parentId)) {
+    seen.add(parentId)
+    if (identity?.inspectSync(parentId).kind === 'qqbot') return true
+    const parent = ctx.get('agents')?.get(parentId)
+    if (!parent) return true
+    if (bridge?.isQqTurn(parent)) return true
+    if (parent.session.header.origin !== 'subagent') return false
+    parentId = parent.session.header.parentSession
+  }
+  return true
+}
 export function apply(ctx: Context): void {
-  const allowed = new Set(['speak', 'synthesize_speech', 'web_search', 'web_fetch', 'ask_user_question'])
-  try { ctx.tools.restrict({ deny: UNSUPPORTED_TOOLS }) } catch { /* 非作用域上下文时忽略；下方 guard 仍会拦截 */ }
-  ctx.tools.guard(exec => !exec.agent || exec.agent.session.header.origin === 'subagent'
-    ? 'A QQ conversation is required.'
-    : allowed.has(exec.name) || exec.name.startsWith('qqbot_') || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.')
+  ctx.tools.guard(exec => {
+    if (!exec.agent) return 'A QQ conversation is required.'
+    if (!isQqScopedTurn(ctx, exec.agent)) return undefined
+    return QQ_TURN_ALLOWED_TOOLS.has(exec.name) || exec.name.startsWith('qqbot_') || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.'
+  })
   ctx.inject(['systemPrompt', 'qqbotMemes', 'qqbotCompanion', 'qqbotSettings'], registerQqbotFeatures)
 }
 function registerQqbotFeatures(ctx: Context): void {

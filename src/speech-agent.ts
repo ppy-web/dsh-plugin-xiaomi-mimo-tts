@@ -106,7 +106,10 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
   registerSpeak(ctx, async (input, exec) => {
-    const agent = speechOwner(exec); const bridge = ctx.get('qqbotSpeech'); if (bridge && (qq || bridge.admitted(agent))) return bridge.say(agent, input)
+    const agent = speechOwner(exec); const bridge = ctx.get('qqbotSpeech')
+    if (bridge && (qq ? bridge.isQqTurn(agent) : bridge.admitted(agent))) return bridge.say(agent, input)
+    // QQ 预设直接用于 DSH 桌面会话时没有 QQ 投递路由：按通用语音工具导出 WAV，而不是报无 QQ 语音路由。
+    if (qq) return ctx.speechSynthesis.deliver({ ...input, format: 'wav' }, 'file', { agent, signal: input.signal ?? exec.signal })
     return sessionSpeech.say(agent, input)
   }, qq)
   if (qq) return
