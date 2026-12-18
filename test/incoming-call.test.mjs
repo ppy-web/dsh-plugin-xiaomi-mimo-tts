@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { jsonHeaders } from './support/host-fixtures.mjs'
 
-const { notifyJob } = await import('../src/host/job-calls.ts')
+const { notifyJob, registerJobCalls } = await import('../src/host/job-calls.ts')
 const { VoiceCalls } = await import('../src/host/voice-call-service.ts')
 const { registerCallTool, registerInvitationRoutes } = await import('../src/host/voice-call-routes.ts')
 const { CALL_EVENTS_ROUTE, CALL_API_ROUTE, CALL_CONTROL_ROUTE } = await import('../src/constants.ts')
@@ -225,4 +225,32 @@ test('only settled producer jobs ring their owner without reading raw commands',
     [{ sessionId: 'a', requestId: 'J1', reason: '后台命令已完成' }, 'job'],
     [{ sessionId: 'a', requestId: 'J2', reason: '后台命令执行失败' }, 'job'],
   ])
+})
+
+test('jobs owned by a subagent session do not ring', () => {
+  const events = []
+  const calls = { enabled: source => source === 'job', invite: (...args) => events.push(args) }
+  const event = { type: 'settled', cause: 'producer', job: { id: 'J3', owner: 'child', kind: 'bash', status: 'completed' } }
+  notifyJob(calls, event, owner => owner === 'child')
+  assert.deepEqual(events, [])
+  notifyJob(calls, { ...event, job: { ...event.job, owner: 'root' } }, owner => owner === 'child')
+  assert.equal(events.length, 1)
+})
+
+test('registerJobCalls skips subagent owners and keeps regular session jobs', () => {
+  let listener
+  const events = []
+  const calls = { enabled: source => source === 'job', invite: (...args) => events.push(args) }
+  const sessions = new Map([['child', { header: { origin: 'subagent' } }], ['side', { header: { origin: 'side' } }], ['root', { header: {} }]])
+  registerJobCalls({
+    inject(_deps, callback) {
+      callback({ jobs: { events: { subscribe: (_filter, next) => { listener = next; return () => {} } } }, sessions: { get: id => sessions.get(id) } })
+    },
+  }, calls)
+  const event = owner => ({ type: 'settled', cause: 'producer', job: { id: 'J-' + owner, owner, kind: 'bash', status: 'completed' } })
+  listener(event('child'))
+  assert.deepEqual(events, [])
+  listener(event('root'))
+  listener(event('side'))
+  assert.deepEqual(events.map(([input]) => input.sessionId), ['root', 'side'])
 })

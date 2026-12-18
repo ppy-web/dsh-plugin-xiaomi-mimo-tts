@@ -9,7 +9,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.job", "任务来电", "Job call"],
   ["call.jobs", "任务完成后来电", "Call when jobs finish"],
-  ["call.jobsHint", "DSH 后台任务完成或失败时，来电通知并回到任务所属会话。", "Ring on completion or failure of a DSH background job in its original chat."],
+  ["call.jobsHint", "DSH 后台任务完成或失败时，来电通知并回到任务所属会话；子任务不会来电。", "Ring on completion or failure of a DSH background job in its original chat. Subtasks do not ring."],
   ["call.switch", "启用实时通话", "Enable voice calls"],
   ["call.keepOnSwitch", "通话独占", "Keep call across chats (exclusive)"],
   ["call.keepOnSwitchHint", "开启后，切到其他会话或页面时通话自动收起为挂起浮球，继续与原任务语音对话。通话期间将独占插件的语音播报与通话能力，其他会话的朗读与来电会暂时禁用。", "When enabled, switching to another chat or page minimizes the call into a floating orb and keeps talking to the original task. During the call, this chat exclusively owns speech playback and call controls; other chats and incoming calls are disabled."],
