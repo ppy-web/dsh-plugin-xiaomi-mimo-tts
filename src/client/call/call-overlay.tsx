@@ -13,10 +13,16 @@ import type { Translate } from '../localization.js'
 import type { LiveSpeechController, LocalSpeechController, PlaybackController } from '../playback/index.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
 import type { AudioFocus } from '../playback/tab-audio-focus.js'
+import type { SoundEffectsController } from '../sound-effects/types.js'
 import { resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
 import type { TtsSettings } from '../shared.js'
 import type { ActiveCall, CallEntry } from './call-entry.js'
 import type { CallWindowProps } from './call-window.js'
+import type { CallServices } from './call-session.js'
+import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
+import { pendingCallInteraction } from './pending-call-interaction.js'
+import { PreviewPlayer } from '../playback/preview-player.js'
+import { renderVoiceQuestionPrompt } from './voice-question-answers.js'
 
 const CallWindow = lazyPanel<CallWindowProps>(() => import('./call-views.js').then(module => module.CallWindow), { silentLoading: true })
 
@@ -36,7 +42,7 @@ const EMPTY_SESSION = {
 } as unknown as SessionSnapshot
 
 const NOOP_SUBSCRIBE = () => () => {}
-const ALLOW_ACCESS = () => true
+const DENY_ACCESS = () => false
 
 function selectOverlaySettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
   const resolved = resolvedSettingsSnapshot(snapshot)
@@ -58,12 +64,19 @@ export interface CallOverlayProps {
   live: LiveSpeechController
   local: LocalSpeechController
   audioFocus: AudioFocus
+  soundEffects: Pick<SoundEffectsController, 'playRingtone'>
   automaticAudioFocus: AudioFocus
   automaticReading: AutomaticReading
   observedTurns: ObservedTurns
   stopAllPlayback: () => void
   onSteer: (sessionId: string) => void
   navigate: (sessionId: string) => void
+  onOpenCallSettings?: (() => void) | undefined
+  checkSubmission?: CallServices['checkSubmission']
+  connectPresence?: CallServices['connectPresence']
+  appendDraft?: CallServices['appendDraft']
+  nativeQuestions?(sessionId: string): NonNullable<CallServices['questionSource']>
+  pendingInteractions?: { subscribe(listener: () => void): () => void; getSnapshot(): ReadonlyMap<SessionId, SessionPendingInteraction> }
   useSessions?: UseSessions | undefined
   useSessionRetainInfo?: UseSessionRetainInfo | undefined
   useSessionAccess?: ((sessionId: SessionId, action: 'session/prompt' | 'session/cancel') => boolean) | undefined
@@ -73,13 +86,18 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   const {
     active, entry, scope, t, sessions, uiConversation, captions, playback, live, local,
     audioFocus, automaticAudioFocus, automaticReading, observedTurns, stopAllPlayback, onSteer, navigate,
-    useSessionAccess = ALLOW_ACCESS,
+    useSessionAccess = DENY_ACCESS,
   } = props
-  const { id, mode, sessionId, seat, incoming, reference } = active
+  const { id, mode, sessionId, incoming, reference } = active
   const companion = mode === 'companion'
   const launch = useMemo(() => ({ id }), [id])
   const { enabled, keepOnSwitch, audioResponseStyle } = useSettingsSlice(scope, selectOverlaySettings)
   const targetId = sessionId as SessionId
+  const interactionSource = props.pendingInteractions
+  const waiting = useSyncExternalStore(
+    useCallback(listener => interactionSource?.subscribe(listener) ?? (() => {}), [interactionSource]),
+    () => pendingCallInteraction(interactionSource?.getSnapshot().get(targetId)),
+  )
   const binding: SessionBinding | undefined = reference?.binding ?? sessions.binding(targetId)
   const sessionSource = binding?.session
   const subscribeSession = useCallback((listener: () => void) => sessionSource ? sessionSource.subscribe(listener) : () => {}, [sessionSource])
@@ -122,6 +140,16 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   )
   const canPrompt = useSessionAccess(targetId, 'session/prompt')
   const canCancel = useSessionAccess(targetId, 'session/cancel')
+  const nativeQuestions = props.nativeQuestions
+  const questionSource = useMemo(() => nativeQuestions?.(sessionId), [nativeQuestions, sessionId])
+  const speakQuestion = useCallback<NonNullable<CallServices['speakQuestion']>>(async (prompt, signal) => {
+    if (signal.aborted || !audioFocus.canPlay()) return
+    const player = new PreviewPlayer(() => {})
+    const stop = () => player.stop()
+    signal.addEventListener('abort', stop, { once: true })
+    try { await player.play(renderVoiceQuestionPrompt(prompt, t('call.start') === '语音通话'), resolvedSettingsSnapshot(scope.getSnapshot())) }
+    finally { signal.removeEventListener('abort', stop); await player.dispose() }
+  }, [audioFocus, scope, t])
 
   const canStartCall = Boolean(binding && inMainView && canPrompt && !sessionSnapshot.removed)
   const unavailable = !enabled || (!companion && (!binding || sessionSnapshot.removed || (!keepOnSwitch && detached)))
@@ -156,13 +184,14 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       sessionId={sessionId}
       incoming={incoming}
       ready={reference?.ready}
-      anchor={seat}
       scope={scope}
       canCancel={canCancel}
       canPromptAccess={canPrompt}
       keepOnSwitch={keepOnSwitch}
       detached={companion ? false : detached}
       sessionTitle={sessionTitle}
+      waiting={waiting}
+      onOpenCallSettings={props.onOpenCallSettings}
       onReturn={() => { try { navigate(sessionId) } catch {} }}
       variant={audioResponseStyle}
       running={sessionSnapshot.running}
@@ -170,10 +199,15 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       playback={playback}
       sessions={sessions}
       audioFocus={audioFocus}
+      soundEffects={props.soundEffects}
       automaticReading={automaticReading}
       observedTurns={observedTurns}
       stopAllPlayback={stopAllPlayback}
       onSteer={onSteer}
+      {...(props.connectPresence ? { connectPresence: props.connectPresence } : {})}
+      {...(props.appendDraft ? { appendDraft: props.appendDraft } : {})}
+      {...(props.checkSubmission ? { checkSubmission: props.checkSubmission } : {})}
+      {...(questionSource ? { questionSource, speakQuestion } : {})}
       t={t}
       onBack={() => entry.end(id)}
     />

@@ -15,7 +15,6 @@ export interface ActiveCall {
   readonly id: number
   readonly mode: CallMode
   readonly sessionId: string
-  readonly seat: HTMLElement | null
   readonly incoming?: AnsweredCall | undefined
   readonly reference?: SessionReference | undefined
 }
@@ -24,8 +23,8 @@ export interface CallEntrySnapshot {
   readonly sessionId: string
   readonly calling: boolean
   readonly companion: boolean
-  open: (anchor?: HTMLElement | null, incoming?: AnsweredCall) => void
-  openCompanion: (anchor?: HTMLElement | null) => void
+  open: (incoming?: AnsweredCall) => void
+  openCompanion: () => void
   close: () => void
 }
 
@@ -86,7 +85,7 @@ export class CallEntry {
         calling: true,
         companion: false,
         open: () => {},
-        openCompanion: anchor => { this.setMode('companion', call.id, anchor) },
+        openCompanion: () => { this.setMode('companion', call.id) },
         close: () => this.end(call.id),
       }
     } else if (this.activeCall !== null && this.activeCall.mode === 'companion') {
@@ -98,7 +97,7 @@ export class CallEntry {
         sessionId: targetSessionId,
         calling: false,
         companion: true,
-        open: (anchor, incoming) => { this.start(targetSessionId, anchor ?? call.seat, incoming, 'call') },
+        open: incoming => { this.start(targetSessionId, incoming) },
         openCompanion: () => {},
         close: () => this.end(call.id),
       }
@@ -109,8 +108,8 @@ export class CallEntry {
         sessionId,
         calling: false,
         companion: false,
-        open: (anchor, incoming) => { this.start(sessionId, anchor ?? null, incoming, 'call') },
-        openCompanion: anchor => { this.start(sessionId, anchor ?? null, undefined, 'companion') },
+        open: incoming => { this.start(sessionId, incoming) },
+        openCompanion: () => { this.start(sessionId, undefined, 'companion') },
         close: () => this.end(),
       }
     } else {
@@ -138,27 +137,27 @@ export class CallEntry {
     }
   }
 
-  start(sessionId: string, seat: HTMLElement | null = null, incoming?: AnsweredCall, mode: CallMode = 'call'): boolean {
+  start(sessionId: string, incoming?: AnsweredCall, mode: CallMode = 'call'): boolean {
     if (this.activeCall !== null) {
       if (this.activeCall.mode === 'call' || mode === 'companion') return false
       const retained = this.retainSession(sessionId)
       if (!retained.ok) return false
-      this.activeCall = { id: this.activeCall.id, mode: 'call', sessionId, seat: seat ?? this.activeCall.seat, incoming, reference: retained.reference }
+      this.activeCall = { id: this.activeCall.id, mode: 'call', sessionId, incoming, reference: retained.reference }
       this.rebuild()
       return true
     }
     if (mode === 'call') {
       const retained = this.retainSession(sessionId)
       if (!retained.ok) return false
-      this.activeCall = { id: ++this.nextId, mode: 'call', sessionId, seat, incoming, reference: retained.reference }
+      this.activeCall = { id: ++this.nextId, mode: 'call', sessionId, incoming, reference: retained.reference }
     } else {
-      this.activeCall = { id: ++this.nextId, mode: 'companion', sessionId, seat }
+      this.activeCall = { id: ++this.nextId, mode: 'companion', sessionId }
     }
     this.rebuild()
     return true
   }
 
-  setMode(mode: CallMode, id?: number, seat?: HTMLElement | null): boolean {
+  setMode(mode: CallMode, id?: number): boolean {
     const current = this.activeCall
     if (current === null || (id !== undefined && current.id !== id)) return false
     if (current.mode === mode) return true
@@ -166,12 +165,12 @@ export class CallEntry {
     if (mode === 'call') {
       const retained = this.retainSession(targetSessionId)
       if (!retained.ok) return false
-      this.activeCall = { id: current.id, mode: 'call', sessionId: targetSessionId, seat: seat ?? current.seat, reference: retained.reference }
+      this.activeCall = { id: current.id, mode: 'call', sessionId: targetSessionId, reference: retained.reference }
       this.rebuild()
       return true
     }
     const previousRef = current.reference
-    this.activeCall = { id: current.id, mode: 'companion', sessionId: targetSessionId, seat: seat ?? current.seat }
+    this.activeCall = { id: current.id, mode: 'companion', sessionId: targetSessionId }
     this.rebuild()
     try { previousRef?.release() } catch {}
     return true

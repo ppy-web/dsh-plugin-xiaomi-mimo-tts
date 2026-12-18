@@ -16,7 +16,7 @@ interface ReadingCaptionBarProps {
   sessionId: string; useSession: <T>(selector: (snapshot: SessionSnapshot) => T) => T; useSessionRetainInfo?: SessionRetainInfoSelector; playback: PlaybackController
   captions: ReadingCaptions; settings: ConfigForm<TtsSettings>; t: Translate
 }
-function callsEnabled(snapshot: ConfigFormSnapshot<TtsSettings>) { return snapshot.status === 'ready' && snapshot.value?.voiceCallEnabled === true }
+function callsEnabled(snapshot: ConfigFormSnapshot<TtsSettings>) { return snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).voiceCallEnabled }
 function selectCaptionSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
   const { showReadingCaptions, showAudioResponse, audioResponseStyle } = resolvedSettingsSnapshot(snapshot)
   return { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled: callsEnabled(snapshot) }
@@ -37,10 +37,9 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const blank = useSession(snapshot => snapshot.blank)
   const canCall = useAccess('session/prompt') && isMainSession && available && enabled
   const anchor = useRef<HTMLDivElement>(null)
-  const open = useCallback((seat?: HTMLElement | null) => {
+  const open = useCallback(() => {
     if (!callsEnabled(settings.getSnapshot())) return
-    const fallback = anchor.current?.closest('[data-composer-seat]')
-    entry.start(sessionId, seat ?? (fallback instanceof HTMLElement ? fallback : null))
+    entry.start(sessionId)
   }, [entry, sessionId, settings])
   const calling = activeCall?.sessionId === sessionId
   const lockedByOtherCall = activeCallId !== null && activeCallId !== sessionId
@@ -60,7 +59,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   }, [showAudioResponse, sessionId, calling, blank])
   const playbackView = useSyncExternalStore(playback.subscribe, playback.getSnapshot, playback.getSnapshot)
   const status = phase === 'transcribing' ? 'thinking' : phase === 'requesting' || phase === 'recording' ? 'listening' : playbackView.sessionId === sessionId && playbackView.status === 'playing' ? 'speaking' : playbackView.sessionId === sessionId && playbackView.status === 'loading' ? 'connecting' : playbackView.sessionId === sessionId && playbackView.status === 'error' ? 'error' : running ? 'thinking' : 'idle'
-  const control = canCall && !lockedByOtherCall ? { label: t('call.start'), onClick: () => open() } : undefined
+  const control = canCall && !lockedByOtherCall ? { label: t('call.start'), onClick: open } : undefined
   const showText = !lockedByOtherCall && showReadingCaptions && view.sessionId === sessionId && !view.paused && !!view.text
   const [retained, setRetained] = useState<{ sessionId: string; text: string; previousText: string } | null>(null)
   useEffect(() => {

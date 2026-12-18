@@ -3,6 +3,8 @@ import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
 import type { Translate } from '../localization.js'
+import type { AudioFocus } from '../playback/tab-audio-focus.js'
+import type { SoundEffectsController } from '../sound-effects/types.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
 import { CallSettingsPanel } from '../settings/call-settings.js'
 import type { CallSession, CallView } from './call-session.js'
@@ -20,8 +22,10 @@ export function InputLevel({ call, t }: { call: RefObject<CallSession | null>; t
   return <div ref={meter} className="xmimo-call-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-label={t('call.level')} />
 }
 
-export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = false }: {
+export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = false, audioFocus, soundEffects, onOpenCallSettings }: {
   call: RefObject<CallSession | null>; view: CallView; scope: ConfigForm<TtsSettings>; t: Translate; canCancel: boolean; companion?: boolean | undefined
+  audioFocus: AudioFocus; soundEffects: Pick<SoundEffectsController, 'playRingtone'>
+  onOpenCallSettings?: (() => void) | undefined
 }) {
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
   const [stopping, setStopping] = useState(false)
@@ -51,13 +55,16 @@ export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = 
       <InputLevel call={call} t={t} />
       {view.switching || view.note === 'deviceFailed' ? <small role="status">{t(view.switching ? 'call.switching' : 'call.deviceFailed')}</small> : null}
     </>}
-    <CallSettingsPanel scope={scope} t={t} companion={companion} />
-    {canCancel && <Tooltip label={t('call.taskHint')} portal>
-      <Button variant="outline" size="sm" disabled={stopping} data-xmimo-call-cue="stop" onClick={async () => {
-        setStopping(true)
-        try { await call.current?.cancelTask() } finally { setStopping(false) }
-      }}>{t('call.stopTask')}</Button>
-    </Tooltip>}
+    <CallSettingsPanel scope={scope} t={t} companion={companion} audioFocus={audioFocus} onPreviewRingtone={soundEffects.playRingtone} />
+    {(onOpenCallSettings || canCancel) && <div className="xmimo-call-options-actions">
+      {onOpenCallSettings ? <Button type="button" variant="outline" size="sm" onClick={onOpenCallSettings}>{t('call.moreSettings')}</Button> : null}
+      {canCancel && <Tooltip label={t('call.taskHint')} portal>
+        <Button variant="outline" size="sm" disabled={stopping} data-xmimo-call-cue="stop" onClick={async () => {
+          setStopping(true)
+          try { await call.current?.cancelTask() } finally { setStopping(false) }
+        }}>{t('call.stopTask')}</Button>
+      </Tooltip>}
+    </div>}
     {view.note === 'cancelFailed' && <p role="alert">{t('call.cancelFailed')}</p>}
   </div>
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { IncomingCall } from '../../types/call-invitation.js'
@@ -30,20 +30,24 @@ export function IncomingOverlay({ t, scope, entry, sessions, soundEffects, capti
   const listener = useRef<ReturnType<typeof listenForCalls> | null>(null)
   const writes = useMemo(() => getCallSettingsWrites(scope), [scope])
   const { patch } = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
-  const { enabled, avatar, modelName, position, soundEnabled, tone } = useSettingsSlice(scope, snapshot => {
+  const { enabled, avatar, modelName, soundEnabled, tone } = useSettingsSlice(scope, snapshot => {
     const s = resolvedSettingsSnapshot(snapshot)
     return {
       enabled: snapshot.status === 'ready' && s.voiceCallEnabled,
-      avatar: s.voiceCallAvatar, modelName: s.voiceCallModel, position: s.voiceCallPosition, tone: s.voiceCallRingtone,
+      avatar: s.voiceCallAvatar, modelName: s.voiceCallModel, tone: s.voiceCallRingtone,
       soundEnabled: s.soundEnabled,
     }
   })
   useEffect(() => {
     if (!enabled) return
-    const calls = listenForCalls({ entry, display, navigate, greet, failed: () => warn(t('call.answerFailed')) })
+    const calls = listenForCalls({ entry, display, navigate, greet, eligible: () => {
+      const snapshot = scope.getSnapshot()
+      return snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).voiceCallEnabled
+    }, failed: () => warn(t('call.answerFailed')) })
     listener.current = calls
     return () => { calls.dispose(); listener.current = null }
-  }, [enabled, entry, navigate, greet, t, warn])
+  }, [enabled, entry, navigate, greet, scope, t, warn])
+  const onPresented = useCallback((item: IncomingCall) => { void listener.current?.presented(item) }, [])
   const row = useSyncExternalStore(
     listener => call ? sessions.list.subscribe(listener) : () => {},
     () => call ? sessions.list.getSnapshot().byId[call.sessionId as SessionId] : undefined,
@@ -52,8 +56,8 @@ export function IncomingOverlay({ t, scope, entry, sessions, soundEffects, capti
   return <>
     {toast}
     {enabled && activeCallId === null && call && row?.origin !== 'subagent' && (row || entry.getSnapshot()?.sessionId === call.sessionId) && <Suspense fallback={null}>
-      <IncomingWindow call={call} title={row?.title || t('call.avatarWhale')} t={t} captions={captions}
-        avatar={patch.voiceCallAvatar ?? avatar} modelName={patch.voiceCallModel ?? modelName} position={patch.voiceCallPosition ?? position} soundEffects={soundEffects} soundEnabled={soundEnabled} tone={tone} answer={accept => void listener.current?.answer(call, accept)} />
+      <IncomingWindow key={call.callId} call={call} title={row?.title || t('call.avatarWhale')} t={t} captions={captions} onPresented={onPresented}
+        avatar={patch.voiceCallAvatar ?? avatar} modelName={patch.voiceCallModel ?? modelName} soundEffects={soundEffects} soundEnabled={soundEnabled} tone={patch.voiceCallRingtone ?? tone} answer={accept => void listener.current?.answer(call, accept)} />
     </Suspense>}
   </>
 }

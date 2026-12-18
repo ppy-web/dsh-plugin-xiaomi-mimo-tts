@@ -2,7 +2,7 @@ import { Suspense, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { LuPhone, LuPhoneIncoming } from 'react-icons/lu'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { CallAvatarMode, CallWindowPosition, CallTone } from '../../types/voice-call.js'
+import type { CallAvatarMode, CallTone } from '../../types/voice-call.js'
 import type { IncomingCall } from '../../types/call-invitation.js'
 import type { Translate } from '../localization.js'
 import type { ReadingCaptions } from '../playback/reading-captions.js'
@@ -19,22 +19,24 @@ export interface IncomingWindowProps {
   title: string
   avatar: CallAvatarMode
   modelName: string
-  position: CallWindowPosition
   captions: ReadingCaptions
   soundEffects: Pick<SoundEffectsController, 'playRingtone'>
   soundEnabled: boolean
   tone: CallTone
   answer(accept: boolean): void
+  onPresented?(call: IncomingCall): void
 }
 
-export function IncomingWindow({ t, call, title, avatar, modelName, position, captions, soundEffects, soundEnabled, tone, answer }: IncomingWindowProps) {
+export function IncomingWindow({ t, call, title, avatar, modelName, captions, soundEffects, soundEnabled, tone, answer, onPresented }: IncomingWindowProps) {
   useClientStyle('call', style)
-  const { panel, handle } = useFloatingWindow(position)
+  const { panel, handle } = useFloatingWindow()
   const connecting = call.status === 'connecting'
+  const notification = call.delivery === 'notify'
   useEffect(() => {
-    if (connecting || !soundEnabled) return
+    if (connecting || notification || !soundEnabled) return
     return soundEffects.playRingtone(tone)
-  }, [soundEffects, soundEnabled, tone, call.callId, connecting])
+  }, [soundEffects, soundEnabled, tone, call.callId, connecting, notification])
+  useEffect(() => { if (!connecting) onPresented?.(call) }, [call, connecting, onPresented])
   return createPortal(<aside ref={panel} className="xmimo-call xmimo-incoming" role="dialog" aria-label={t('call.incoming')} {...handle}>
     <header className="xmimo-call-header">
       <div className="xmimo-call-header-center">
@@ -53,10 +55,10 @@ export function IncomingWindow({ t, call, title, avatar, modelName, position, ca
     <footer className="xmimo-call-footer">
       <div className="xmimo-call-actions">
         {([false, true] as const).map(accept => {
-          const label = t(accept ? 'call.accept' : 'call.decline')
+           const label = t(accept ? notification ? 'call.openCall' : 'call.accept' : notification ? 'call.dismissNotice' : 'call.decline')
           return <div key={label} className="xmimo-call-action">
             <Button className={`xmimo-call-circle ${accept ? 'xmimo-call-answer' : 'xmimo-call-hangup'}`}
-              disabled={connecting} aria-label={label} data-xmimo-call-cue={accept ? 'open' : 'close'} onClick={() => answer(accept)}>
+               disabled={connecting} aria-label={label} data-xmimo-call-cue={notification ? undefined : accept ? 'open' : 'close'} onClick={() => answer(accept)}>
               <LuPhone size={19} fill="currentColor" aria-hidden="true" />
             </Button>
             <span className="xmimo-call-action-label">{label}</span>

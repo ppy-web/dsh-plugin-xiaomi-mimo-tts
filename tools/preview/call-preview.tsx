@@ -121,9 +121,10 @@ interface CallPreviewProps {
   t: Translate
   soundEffects: SoundEffectsController
   soundPreferences: Pick<ResolvedTtsSettings, 'soundEnabled' | 'soundPack' | 'soundVolume' | 'voiceCallRingtone'>
+  onOpenCallSettings: () => void
 }
 
-export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallPreviewProps) {
+export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenCallSettings }: CallPreviewProps) {
   useClientStyle('call', callStyle)
   const copy = CALL_PREVIEW_COPY[locale]
   const { soundEnabled, soundPack, soundVolume, voiceCallRingtone } = soundPreferences
@@ -163,7 +164,6 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     playback.activateSession(SESSION_ID)
 
     const settings = new PreviewSettingsScope()
-    void settings.set('enabled', true)
     void settings.set('voiceCallEnabled', true)
     void settings.set('autoPlay', false)
     void settings.set('localSpeechMode', 'local-first')
@@ -540,6 +540,11 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     }
   }, [runtime, soundEffects, soundPack, soundVolume])
 
+  useEffect(() => {
+    void runtime.settings.set('soundEnabled', soundEnabled)
+    void runtime.settings.set('voiceCallRingtone', voiceCallRingtone)
+  }, [runtime, soundEnabled, voiceCallRingtone])
+
   const settingsSnapshot = useSyncExternalStore(
     listener => runtime.settings.subscribe(listener),
     () => runtime.settings.getSnapshot(),
@@ -605,13 +610,16 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
     live: runtime.live,
     local: runtime.local,
     audioFocus: unrestrictedAudioFocus,
+    soundEffects,
     automaticAudioFocus: unrestrictedAudioFocus,
     automaticReading: runtime.automaticReading,
     observedTurns: { subscribe: subscribeNoop, getSnapshot: runtime.getObserved },
     stopAllPlayback: runtime.stopAllPlayback,
     onSteer: runtime.onSteer,
     navigate: (id: string) => setCurrentChat(id),
-  }) as unknown as ComponentProps<typeof CallOverlay>, [runtime, t])
+    onOpenCallSettings,
+    useSessionAccess: barProps.useAccess,
+  }) as unknown as ComponentProps<typeof CallOverlay>, [runtime, t, onOpenCallSettings, soundEffects, barProps.useAccess])
 
   return <div className="preview-call-page">
     <section className="preview-call-card">
@@ -630,14 +638,13 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
       <CallOverlay {...overlayProps} />
       {ringing && callEnabled && activeCallId === null && <IncomingWindow t={t} title={t('call.avatarWhale')} avatar={avatarMode}
         modelName={callWriteState.patch.voiceCallModel ?? resolved.voiceCallModel}
-        position={callWriteState.patch.voiceCallPosition ?? resolved.voiceCallPosition}
         call={{ callId: 'preview', sessionId: SESSION_ID, reason: copy.incomingReason, source: 'agent', expiresAt: Date.now() + 30000, status: 'ringing' }}
-        soundEffects={soundEffects} soundEnabled={soundEnabled} tone={voiceCallRingtone} captions={runtime.captions}
+        soundEffects={soundEffects} soundEnabled={soundEnabled} tone={callWriteState.patch.voiceCallRingtone ?? resolved.voiceCallRingtone} captions={runtime.captions}
         answer={accept => {
           setRinging(false)
           if (accept) {
             setCurrentChat(SESSION_ID)
-            runtime.entry.start(SESSION_ID, null, {
+            runtime.entry.start(SESSION_ID, {
               connected: async () => {}, end: () => {},
               greet: () => {
                 runtime.playback.activateSession(SESSION_ID)
@@ -680,7 +687,8 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
           onChange={value => setCurrentChat(value)} />
       </div>
 
-      <div className="preview-call-composer-shell" data-content-phase={currentStatus.blank ? 'hero' : 'active'}>
+      <div className="preview-call-composer-shell" data-conversation-variant="main" data-conversation-session={currentChat}
+        data-content-phase={currentStatus.blank ? 'hero' : 'active'}>
         <div data-conversation-scroll="">
           <div data-slot="conversation.session"><div data-chat-following-tail="" /></div>
           <div data-composer-seat="">
@@ -691,7 +699,7 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences }: CallP
             <div className="preview-call-composer-box" data-composer-card="">
               <span className="preview-call-composer-placeholder">{activeCallId && activeCallId !== currentChat ? copy.composerLocked : currentStatus.blank ? copy.composerNew : copy.composerActive}</span>
               <div className="preview-call-composer-footer">
-                <VoiceCallButton entry={runtime.entry} t={t} sessionId={currentChat} />
+                <VoiceCallButton entry={runtime.entry} t={t} sessionId={currentChat} useAccess={barProps.useAccess} />
                 <span>deepseek-flash · routing group High</span>
               </div>
             </div>

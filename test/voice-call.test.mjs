@@ -23,19 +23,19 @@ const whale = new URL('../assets/ui/call-whale.webp', import.meta.url)
 const live2d = new URL('../assets/live2d/kujira.livliv', import.meta.url)
 
 const frame = value => new Int16Array(320).fill(value)
-test('saving a director draft preserves newer in-call preferences and inherits the default when switched off', async () => {
+test('saving a director draft preserves newer in-call preferences and inherits the default when switched on', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { editDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
   const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
   const base = resolveTtsSettings(undefined)
-  assert.equal(base.voiceCallEnabled, false)
+  assert.equal(base.voiceCallEnabled, true)
   const preferences = { voiceCallPause: 'longPause', voiceCallSensitivity: 'high', voiceCallSmartPause: false, voiceCallBargeIn: false }
   for (const enabled of [true, false]) {
     const value = { ...base, voiceCallEnabled: !enabled }
     const draft = editDraft(EMPTY_DRAFT, { voiceCallEnabled: enabled }, 'set', {
-      accepted: field => value[field], overridden: field => field === 'voiceCallEnabled' && !enabled,
+      accepted: field => value[field], overridden: field => field === 'voiceCallEnabled' && enabled,
     })
-    const user = enabled ? preferences : { ...preferences, voiceCallEnabled: true }
+    const user = enabled ? { ...preferences, voiceCallEnabled: false } : preferences
     const writes = []
     const scope = {
       getSnapshot: () => ({ value: { ...value, ...preferences }, base, user, revision: 2 }),
@@ -43,23 +43,20 @@ test('saving a director draft preserves newer in-call preferences and inherits t
     }
     await saveSettingsDraft(scope, { ...value, ...draft.values }, draft.changes, draft.keys, false, draft.openApiToken)
     const path = ['voiceCallEnabled']
-    assert.deepEqual(writes, [{ ops: [enabled ? { op: 'set', path, value: true } : { op: 'unset', path }], revision: 2 }])
+    assert.deepEqual(writes, [{ ops: [enabled ? { op: 'unset', path } : { op: 'set', path, value: false }], revision: 2 }])
   }
 })
 
-test('the workbench saves job calls and ringtone in one draft', async () => {
+test('the workbench saves incoming-call and input switches in one draft', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { editDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
   const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
   const base = resolveTtsSettings(undefined)
   const changes = {
-    voiceCallJobs: true,
-    voiceCallRingtone: 'loading',
-    voiceCallPosition: 'left',
-    voiceCallPause: 'longPause',
+    voiceCallIncoming: false,
     voiceCallSmartPause: false,
     voiceCallShowHoldButton: true,
-    voiceCallImmersive: true,
+    voiceCallKeepOnSwitch: true,
   }
   const draft = editDraft(EMPTY_DRAFT, changes, 'set', { accepted: field => base[field], overridden: () => false })
   const writes = []
@@ -395,12 +392,18 @@ function mockCall(t, incoming, extra = {}) {
     getSnapshot: () => ({ openState: 'open', running, removed }),
     subscribe(listener) { sessionListeners.add(listener); return () => sessionListeners.delete(listener) },
     async cancel() { cancelled++; running = false; notifySession(); return { ok: true } },
-    async prompt(content, mode) { prompts.push({ content, mode }); running = true; notifySession(); return { ok: true } },
+    async prompt(content, mode, signal, id) {
+      prompts.push({ content, mode, ...(id ? { id } : {}) }); running = true; notifySession()
+      return extra.submit ? extra.submit(id, signal) : { ok: true }
+    },
+    ...(extra.submit ? { beginSubmission: () => ({ requestId: 'call-test-request', abandon() {} }) } : {}),
   } }
   const call = new CallSession({
     incoming,
     keepOnSwitch: extra.keepOnSwitch,
     ready: extra.ready,
+    appendDraft: extra.appendDraft,
+    checkSubmission: extra.checkSubmission,
     canPrompt: () => allowed,
     sessions: { binding: () => binding, retainInfo: () => ({
       subscribe(listener) { onSwitch = listener; return () => {} },
@@ -477,6 +480,7 @@ test('a freshly answered call holds automatic reply speech until the user speaks
 
 test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
   const { call, say, prompts, requests, views, automaticReading, interrupts } = mockCall(t)
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallWaitForReply: false })
   await call.start()
   assert.equal(automaticReading.getCall(), 'a')
   say()
@@ -548,8 +552,8 @@ test('quiet speakers and noisy rooms can use different voice thresholds', async 
   assert.equal(Array.from({ length: 10 }, () => veryLowGate.push(frame(1400), false)).filter(v => v === 'start').length, 1)
 })
 
-test('dictation holds multiple utterances without submitting commands or sending on mute', async t => {
-  const { call, speak, prompts, views, automaticReading } = mockCall(t)
+test('dictation holds utterances across mute and requires an explicit send', async t => {
+  const { call, speak, prompts, views, automaticReading, setRunning } = mockCall(t)
   await call.start()
   await speak('先听我说完。')
   await speak('第一件事。')
@@ -561,22 +565,77 @@ test('dictation holds multiple utterances without submitting commands or sending
   await speak('我说完了！')
   assert.deepEqual(prompts.map(p => p.content[0].text), ['第一件事。第二件事。'])
   call.hold()
-  await speak('丢弃我')
+  await speak('这段仍保留')
   call.mute(true)
   call.mute(false)
-  call.send()
   assert.equal(prompts.length, 1)
-  assert.equal(views.at(-1).holding, false)
+  assert.equal(views.at(-1).transcript, '这段仍保留')
+  assert.equal(views.at(-1).holding, true)
+  setRunning(false)
+  call.send()
+  await tick()
+  assert.deepEqual(prompts.map(p => p.content[0].text), ['第一件事。第二件事。', '这段仍保留'])
 })
 
+test('draft transfer keeps a blocked copy, applies only once, and does not send it', async t => {
+  let allowed = false
+  const seen = []
+  const { call, speak, views, prompts } = mockCall(t, undefined, { appendDraft(binding, text) {
+    seen.push({ binding, text }); return allowed ? 'applied' : 'blocked'
+  } })
+  await call.start(); call.hold(); await speak('原会话草稿')
+  call.transferDraft()
+  assert.equal(views.at(-1).transcript, '原会话草稿')
+  allowed = true; call.transferDraft(); call.transferDraft()
+  assert.equal(seen.length, 2)
+  assert.equal(seen[0].binding, seen[1].binding)
+  assert.equal(views.at(-1).transcript, '')
+  assert.equal(prompts.length, 0)
+})
+
+for (const outcome of ['rejected', 'accepted', 'composer-blocked']) {
+  test(`failed call submission settles silently (${outcome})`, async t => {
+    const drafts = []
+    const checks = []
+    let sends = 0
+    const { call, speak, views, prompts, setRunning } = mockCall(t, undefined, {
+      submit: async () => {
+        if (++sends > 1) return { ok: true }
+        if (outcome === 'accepted') throw new Error('lost response')
+        return { ok: false }
+      },
+      checkSubmission: async (sessionId, requestId) => {
+        checks.push([sessionId, requestId])
+        return outcome === 'accepted'
+      },
+      appendDraft: (_binding, text) => {
+        drafts.push(text)
+        return outcome === 'composer-blocked' ? 'blocked' : 'applied'
+      },
+    })
+    await call.start()
+    await speak('这条送达不明。')
+    assert.deepEqual(checks, [['a', 'call-test-request']])
+    assert.deepEqual(drafts, outcome === 'accepted' ? [] : ['这条送达不明。'])
+    assert.equal(prompts.length, 1)
+    assert.equal(views.at(-1).error, undefined)
+    assert.equal(views.at(-1).transcript, '')
+    assert.equal(views.at(-1).phase, 'idle')
+    setRunning(false)
+    await speak('下一句。')
+    assert.deepEqual(prompts.map(prompt => prompt.content[0].text), ['这条送达不明。', '下一句。'])
+  })
+}
+
 test('incomplete speech stays pending, merges with its continuation and respects disabled smart pause', async t => {
-  const { call, speak, prompts, views } = mockCall(t)
+  const { call, speak, prompts, views, setRunning } = mockCall(t)
   await call.start()
   await speak('我觉得可以，因为…')
   assert.equal(prompts.length, 0)
   assert.equal(views.at(-1).phase, 'waiting')
   await speak('今天正好有空。')
   assert.equal(prompts[0].content[0].text, '我觉得可以，因为…今天正好有空。')
+  setRunning(false)
   await speak('那个，让我想想。')
   assert.equal(views.at(-1).phase, 'waiting')
   call.discard()
@@ -637,7 +696,7 @@ test('barge-in can be disabled, filters caption echoes, allows same-turn steer r
   call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallBargeIn: false })
   say()
   assert.equal(requests.length, 1)
-  call.configure(DEFAULT_CALL_SETTINGS)
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallWaitForReply: false })
   setCaption('这是正在播报的文字。')
   await speak('这是正在播报的文字')
   assert.equal(views.at(-1).note, 'echo')
@@ -696,10 +755,9 @@ test('rearmCallSteer lets a completed steer reply re-enter automatic playback tr
   assert.equal(playback.claimAutomaticPlayback('a', 'msg-2'), true)
 })
 
-test('waitForReply queues transcripts without steering until the running turn finishes', async t => {
+test('calls queue transcripts by default without steering until the running turn finishes', async t => {
   const { call, speak, prompts, views, setRunning, automaticReading } = mockCall(t)
   await call.start()
-  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallWaitForReply: true })
   setRunning(true)
   await speak('先记下第一点。')
   assert.equal(prompts.length, 0)
@@ -847,7 +905,7 @@ test('switching mic is transactional, preserves mute, and stops late media after
   assert.equal(late.stopped, true)
 })
 
-test('call window defaults right of composer and adapts left/center/right to available space', async () => {
+test('call window opens above the composer and respects immersive control states', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { clampCallWindowPosition, resolveCallWindowPosition } = await import('../src/client/call/call-window-position.ts')
   const {
@@ -877,39 +935,13 @@ test('call window defaults right of composer and adapts left/center/right to ava
   assert.equal(resolveImmersiveHideDelay({ touchRevealed: false, initialReveal: false }), IMMERSIVE_HIDE_DELAY_MS)
   assert.equal(resolveImmersiveHideDelay({ touchRevealed: false, initialReveal: true }), IMMERSIVE_INITIAL_DELAY_MS)
   assert.equal(resolveImmersiveHideDelay({ touchRevealed: true, initialReveal: true }), IMMERSIVE_TOUCH_HIDE_MS)
-  assert.equal(resolveTtsSettings(undefined).voiceCallPosition, 'right')
-  assert.equal(resolveTtsSettings({ voiceCallPosition: 'left' }).voiceCallPosition, 'left')
-  assert.equal(resolveTtsSettings({ voiceCallPosition: 'composer' }).voiceCallPosition, 'composer')
-  assert.equal(resolveTtsSettings({ voiceCallPosition: 'invalid' }).voiceCallPosition, 'right')
-
   const panel = { width: 296, height: 370 }
-
-  // Wide desktop with sidebar: plenty of left/right gutter beside composer card -> sits cleanly outside composer
-  const wideViewport = { width: 1920, height: 1080 }
-  const widePane = { left: 260, top: 0, width: 1660, height: 1080 }
-  const wideComposer = { left: 720, top: 920, width: 740, height: 112 }
-  assert.deepEqual(resolveCallWindowPosition('right', panel, wideViewport, wideComposer, widePane), { left: 1476, top: 538 })
-  assert.deepEqual(resolveCallWindowPosition('composer', panel, wideViewport, wideComposer, widePane), { left: 942, top: 538 })
-  assert.deepEqual(resolveCallWindowPosition('left', panel, wideViewport, wideComposer, widePane), { left: 408, top: 538 })
-
-  // Tighter laptop with sidebar: gutters < panel width -> tucks smoothly inside pane bounds without covering sidebar
   const laptopViewport = { width: 1440, height: 900 }
-  const laptopPane = { left: 260, top: 0, width: 1180, height: 900 }
-  const laptopComposer = { left: 480, top: 760, width: 740, height: 112 }
-  assert.deepEqual(resolveCallWindowPosition('right', panel, laptopViewport, laptopComposer, laptopPane), { left: 1132, top: 378 })
-  assert.deepEqual(resolveCallWindowPosition('left', panel, laptopViewport, laptopComposer, laptopPane), { left: 272, top: 378 })
-  assert.deepEqual(resolveCallWindowPosition('composer', panel, laptopViewport, laptopComposer, laptopPane), { left: 702, top: 378 })
-
-  // Narrow / mobile pane: available width < panel + 120 -> auto-centers above composer
-  const narrowViewport = { width: 410, height: 840 }
-  const narrowPane = { left: 0, top: 0, width: 410, height: 840 }
-  const narrowComposer = { left: 16, top: 700, width: 378, height: 112 }
-  assert.deepEqual(resolveCallWindowPosition('right', panel, narrowViewport, narrowComposer, narrowPane), { left: 57, top: 318 })
-  assert.deepEqual(resolveCallWindowPosition('left', panel, narrowViewport, narrowComposer, narrowPane), { left: 57, top: 318 })
-
-  // Vertical clamping & fallback without composer
-  assert.deepEqual(resolveCallWindowPosition('composer', { width: 296, height: 500 }, laptopViewport, { left: 480, top: 320, width: 740, height: 112 }, laptopPane), { left: 702, top: 8 })
-  assert.deepEqual(resolveCallWindowPosition('right', panel, laptopViewport, null, null), { left: 1132, top: 394 })
+  assert.deepEqual(resolveCallWindowPosition(panel, laptopViewport), { left: 572, top: 265 })
+  assert.deepEqual(resolveCallWindowPosition(panel, laptopViewport, { left: 410, top: 720, width: 780, height: 140 }),
+    { left: 652, top: 338 })
+  assert.deepEqual(resolveCallWindowPosition(panel, { width: 410, height: 520 }, { left: 0, top: 280, width: 220, height: 100 }),
+    { left: 8, top: 8 })
   assert.deepEqual(clampCallWindowPosition({ left: -40, top: 999 }, panel, laptopViewport), { left: 8, top: 522 })
 })
 
@@ -939,12 +971,9 @@ test('call window stays below the desktop window-control band and re-reads late 
   assert.deepEqual(clampCallWindowPosition({ left: 10, top: 0 }, panel, laptopViewport), { left: 10, top: 8 })
   assert.deepEqual(clampCallWindowPosition({ left: 10, top: 0 }, panel, chromeViewport), { left: 10, top: 40 })
   assert.deepEqual(clampCallWindowPosition({ left: -40, top: 0 }, panel, chromeViewport), { left: 8, top: 40 })
-  const laptopPane = { left: 260, top: 0, width: 1180, height: 900 }
-  assert.deepEqual(
-    resolveCallWindowPosition('composer', { width: 296, height: 500 }, chromeViewport,
-      { left: 480, top: 320, width: 740, height: 112 }, laptopPane),
-    { left: 702, top: 40 },
-  )
+  assert.deepEqual(resolveCallWindowPosition(panel, chromeViewport), { left: 572, top: 285 })
+  assert.deepEqual(resolveCallWindowPosition(panel, chromeViewport, { left: 410, top: 380, width: 780, height: 140 }),
+    { left: 652, top: 40 })
 
   const titler = element(['data-windows-titlebar'], '40px')
   assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: { documentElement: titler } }),
@@ -1173,7 +1202,7 @@ test('call window drag threshold and target filter separate taps from drags clea
 
 test('call settings writes apply optimistically, coalesce rapid edits, skip no-ops, follow in-flight updates, and roll back on failure', async () => {
   const { createCallSettingsWrites, getCallSettingsWrites } = await import('../src/client/settings/call-settings-writes.ts')
-  const base = { ...DEFAULT_CALL_SETTINGS }
+  const base = { ...DEFAULT_CALL_SETTINGS, voiceCallRingtone: 'connecting' }
   let value = { ...base }
   let writable = true
   const mutations = []
@@ -1206,10 +1235,11 @@ test('call settings writes apply optimistically, coalesce rapid edits, skip no-o
   try {
     // 1. Rapid edits coalesce into one mutate and immediately reflect in optimistic patch.
     writes.set('voiceCallImmersive', true)
-    writes.set('voiceCallPosition', 'left')
+    writes.set('voiceCallSensitivity', 'high')
+    writes.set('voiceCallRingtone', 'loading')
     writes.set('voiceCallSmartPause', false)
     assert.deepEqual(writes.getSnapshot(), {
-      patch: { voiceCallImmersive: true, voiceCallPosition: 'left', voiceCallSmartPause: false },
+      patch: { voiceCallImmersive: true, voiceCallSensitivity: 'high', voiceCallRingtone: 'loading', voiceCallSmartPause: false },
       pending: true,
       failed: false,
     })
@@ -1217,12 +1247,13 @@ test('call settings writes apply optimistically, coalesce rapid edits, skip no-o
 
     // 2. Reverting one key back to the host value drops it before flushing.
     writes.set('voiceCallSmartPause', true)
-    assert.deepEqual(writes.getSnapshot().patch, { voiceCallImmersive: true, voiceCallPosition: 'left' })
+    assert.deepEqual(writes.getSnapshot().patch, { voiceCallImmersive: true, voiceCallSensitivity: 'high', voiceCallRingtone: 'loading' })
     await new Promise(resolve => setTimeout(resolve, 40))
     assert.equal(mutations.length, 1)
     assert.deepEqual(mutations[0], [
       { op: 'set', path: ['voiceCallImmersive'], value: true },
-      { op: 'set', path: ['voiceCallPosition'], value: 'left' },
+      { op: 'set', path: ['voiceCallSensitivity'], value: 'high' },
+      { op: 'set', path: ['voiceCallRingtone'], value: 'loading' },
     ])
     assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: false })
 
@@ -1263,18 +1294,18 @@ test('call settings writes apply optimistically, coalesce rapid edits, skip no-o
     assert.equal(value.voiceCallImmersive, false)
 
     nextResult = 'throw'
-    writes.set('voiceCallPosition', 'composer', 0)
+    writes.set('voiceCallSensitivity', 'low', 0)
     await new Promise(resolve => setTimeout(resolve, 10))
     assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: true })
-    assert.equal(value.voiceCallPosition, 'left')
+    assert.equal(value.voiceCallSensitivity, 'high')
 
     // 7. Read-only scopes ignore new writes and drop queued writes as failed on flush.
     nextResult = 'accept'
-    writes.set('voiceCallPosition', 'right')
+    writes.set('voiceCallSensitivity', 'medium')
     writable = false
     await writes.flush()
     assert.deepEqual(writes.getSnapshot(), { patch: {}, pending: false, failed: true })
-    assert.equal(value.voiceCallPosition, 'left')
+    assert.equal(value.voiceCallSensitivity, 'high')
     writes.set('voiceCallWaitForReply', true)
     assert.deepEqual(writes.getSnapshot().patch, {})
 
@@ -1367,7 +1398,7 @@ test('CallEntry companion mode stays non-exclusive, follows the active dock, and
 
   // Upgrading companion -> call (including incoming handoff via start) retains session and keeps the same id.
   const incoming = { async connected() {}, greet() {}, end() {} }
-  assert.equal(entry.start('b', null, incoming, 'call'), true)
+  assert.equal(entry.start('b', incoming), true)
   assert.equal(entry.getActiveCall()?.id, first.id)
   assert.equal(entry.getActiveCall()?.mode, 'call')
   assert.equal(entry.getActiveCall()?.incoming, incoming)
@@ -1375,7 +1406,7 @@ test('CallEntry companion mode stays non-exclusive, follows the active dock, and
   assert.equal(entry.getSnapshot()?.calling, true)
   assert.equal(entry.getSnapshot()?.companion, false)
   assert.equal(retained.length, 1)
-  assert.equal(entry.start('b', null, undefined, 'companion'), false)
+  assert.equal(entry.start('b', undefined, 'companion'), false)
 
   // Stepping down call -> companion while docked on chat C follows C, releases retention, and clears activeSession.
   undockB()

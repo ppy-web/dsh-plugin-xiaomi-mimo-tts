@@ -29,6 +29,7 @@ export async function captureMicrophone(signal: AbortSignal, frame: (pcm: Int16A
   signal.throwIfAborted()
   const context = new AudioContext({ sampleRate: 16000 })
   let current: { stream: MediaStream; node: AudioWorkletNode; track: MediaStreamTrack } | undefined
+  let initialStream: MediaStream | undefined
   let muted = false
   function release() {
     const previous = current
@@ -39,15 +40,17 @@ export async function captureMicrophone(signal: AbortSignal, frame: (pcm: Int16A
   }
   const close = () => {
     release()
-    if (context.state !== 'closed') void context.close()
+    initialStream?.getTracks().forEach(track => track.stop())
+    initialStream = undefined
+    if (context.state !== 'closed') void context.close().catch(() => {})
   }
   signal.addEventListener('abort', close, { once: true })
-  async function select(deviceId: string) {
-    signal.throwIfAborted()
-    const stream = await navigator.mediaDevices.getUserMedia({
+  const getStream = (deviceId: string) => navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
         ...(deviceId ? { deviceId: { exact: deviceId } } : {}) },
-    })
+  })
+  async function select(deviceId: string, initial?: MediaStream) {
+    const stream = initial ?? await getStream(deviceId)
     let node: AudioWorkletNode | undefined
     try {
       signal.throwIfAborted()
@@ -70,11 +73,19 @@ export async function captureMicrophone(signal: AbortSignal, frame: (pcm: Int16A
     }
   }
   try {
-    await context.resume()
+    // A permission refusal needs to surface even if the audio context has not started.
+    const resumed = context.resume()
+    void resumed.catch(() => {})
+    initialStream = await getStream('')
+    signal.throwIfAborted()
+    await resumed
     signal.throwIfAborted()
     const url = URL.createObjectURL(new Blob([PROCESSOR], { type: 'text/javascript' }))
     try { await context.audioWorklet.addModule(url) } finally { URL.revokeObjectURL(url) }
-    await select('')
+    signal.throwIfAborted()
+    const stream = initialStream
+    initialStream = undefined
+    await select('', stream)
     return {
       select,
       deviceId: () => current?.track.getSettings().deviceId ?? '',
@@ -82,7 +93,7 @@ export async function captureMicrophone(signal: AbortSignal, frame: (pcm: Int16A
     }
   } catch (error) {
     signal.removeEventListener('abort', close)
-    if (!signal.aborted) close()
+    close()
     throw error
   }
 }

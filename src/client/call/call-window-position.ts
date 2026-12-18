@@ -1,13 +1,6 @@
-import type { CallWindowPosition } from '../../types/voice-call.js'
-
 export interface RectSize {
   width: number
   height: number
-}
-
-export interface RectBox extends RectSize {
-  left: number
-  top: number
 }
 
 export interface WindowPoint {
@@ -21,11 +14,7 @@ export interface CallViewport extends RectSize {
 }
 
 const EDGE_MARGIN = 8
-const PANE_MARGIN = 12
 const COMPOSER_GAP = 12
-const SIDE_GAP = 16
-const NARROW_CENTER_EXTRA = 120
-const FALLBACK_BOTTOM_OFFSET = 136
 
 /** 区分“轻点人物互动”与“拖动通话窗”的最小位移阈值（像素）。 */
 export const CALL_DRAG_THRESHOLD_PX = 5
@@ -67,43 +56,25 @@ export function clampCallWindowPosition(point: WindowPoint, panel: RectSize, vie
   }
 }
 
-export function resolveCallWindowPosition(
-  position: CallWindowPosition,
-  panel: RectSize,
-  viewport: CallViewport,
-  composer?: RectBox | null,
-  pane?: RectBox | null,
-): WindowPoint {
-  const hasPane = pane && pane.width > 0
-  const boundsLeft = hasPane ? Math.max(EDGE_MARGIN, pane.left + PANE_MARGIN) : PANE_MARGIN
-  const boundsRight = hasPane
-    ? Math.min(viewport.width - EDGE_MARGIN, pane.left + pane.width - PANE_MARGIN)
-    : viewport.width - PANE_MARGIN
-  const availableWidth = Math.max(0, boundsRight - boundsLeft)
-  const minLeft = Math.min(boundsLeft, Math.max(EDGE_MARGIN, viewport.width - panel.width - EDGE_MARGIN))
-  const maxLeft = Math.max(minLeft, Math.min(boundsRight - panel.width, viewport.width - panel.width - EDGE_MARGIN))
+export function resolveCallWindowPosition(panel: RectSize, viewport: CallViewport, composer?: WindowPoint & RectSize): WindowPoint {
+  return clampCallWindowPosition({
+    left: composer ? composer.left + (composer.width - panel.width) / 2 : (viewport.width - panel.width) / 2,
+    top: composer ? composer.top - panel.height - COMPOSER_GAP : (viewport.height + clampTopInset(viewport.chromeTopInset) - panel.height) / 2,
+  }, panel, viewport)
+}
 
-  const hasComposer = composer && composer.width > 0 && composer.height > 0
-  const rawTop = hasComposer
-    ? composer.top - panel.height - COMPOSER_GAP
-    : viewport.height - panel.height - FALLBACK_BOTTOM_OFFSET
-  const centerLeft = hasComposer
-    ? composer.left + (composer.width - panel.width) / 2
-    : (boundsLeft + boundsRight - panel.width) / 2
-
-  let rawLeft: number
-  if (position === 'composer' || availableWidth < panel.width + NARROW_CENTER_EXTRA) {
-    rawLeft = centerLeft
-  } else if (position === 'right') {
-    const outsideRight = hasComposer ? composer.left + composer.width + SIDE_GAP : maxLeft
-    rawLeft = outsideRight + panel.width <= boundsRight ? outsideRight : maxLeft
-  } else {
-    const outsideLeft = hasComposer ? composer.left - SIDE_GAP - panel.width : minLeft
-    rawLeft = outsideLeft >= boundsLeft ? outsideLeft : minLeft
+export function findCallComposer(document: Document, viewport: CallViewport, sessionId?: string): { element: HTMLElement; rect: DOMRect } | undefined {
+  let visibleComposer: { element: HTMLElement; rect: DOMRect } | undefined
+  for (const element of document.querySelectorAll<HTMLElement>('[data-conversation-variant="main"] [data-composer-card]')) {
+    const main = element.closest<HTMLElement>('[data-conversation-variant]')
+    if (main?.dataset.conversationVariant !== 'main' || !element.checkVisibility({ visibilityProperty: true })) continue
+    const rect = element.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.right <= 0 || rect.top >= viewport.height || rect.left >= viewport.width) continue
+    const composer = { element, rect }
+    if (sessionId && main.dataset.conversationSession === sessionId) return composer
+    if (!visibleComposer || element.contains(document.activeElement)) visibleComposer = composer
   }
-
-  const clampedLeft = Math.max(minLeft, Math.min(rawLeft, maxLeft))
-  return clampCallWindowPosition({ left: clampedLeft, top: rawTop }, panel, viewport)
+  return visibleComposer
 }
 
 /** 顶界读数的非负夹取：负值与非有限值都按 0（读数失败的半径只到这一格）。 */
