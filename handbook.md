@@ -2,7 +2,7 @@
 
 音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
 
-安装：`dsh plugin --profile web add dsh-xiaomi-tts@5.9.2`。当前版本 5.9.2 支持 DSH `>=0.2.3-alpha.4 || >=0.3.0-0`，要求 Node.js `^24.22.3 || >=26.13.1`。
+安装：`dsh plugin --profile web add dsh-xiaomi-tts@5.9.3`。当前版本 5.9.3 支持 DSH `>=0.2.3-alpha.4 || >=0.3.0-0`，要求 Node.js `^24.22.3 || >=26.13.1`。
 
 ## 快速上手
 
