@@ -4,7 +4,6 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { jsonHeaders } from './support/host-fixtures.mjs'
 
-const { notifyJob, registerJobCalls } = await import('../src/host/job-calls.ts')
 const { VoiceCalls } = await import('../src/host/voice-call-service.ts')
 const { registerCallTool, registerInvitationRoutes, registerVoiceCalls } = await import('../src/host/voice-call-routes.ts')
 const { CALL_EVENTS_ROUTE, CALL_API_ROUTE, CALL_CONTROL_ROUTE } = await import('../src/constants.ts')
@@ -40,7 +39,7 @@ test('the client waits for explicit consent and the correct dock before connecti
   function dock(sessionId) {
     active = {
       sessionId, calling: false,
-      open(_anchor, incoming) {
+      open(incoming) {
         events.push('open:' + sessionId)
         accepted = incoming
         active.calling = true
@@ -103,7 +102,9 @@ test('one client owns the answer, other windows stop ringing, and retries are id
   const id = invite.callId
   assert.equal(first.at(-1).status, 'ringing')
   assert.equal(second.at(-1).opening, undefined)
-  assert.throws(() => calls.invite({ ...request, requestId: 'other' }), /busy/)
+  const queued = calls.invite({ ...request, requestId: 'other' })
+  assert.equal(queued.status, 'queued')
+  assert.equal(calls.cancel(queued.callId).status, 'cancelled')
   assert.throws(() => calls.control('unknown', id, 'accept'), /offline/)
   assert.equal(calls.control('a', id, 'accept').opening, request.opening)
   assert.equal(first.at(-1), null)
@@ -126,6 +127,7 @@ test('missed, declined, disabled, cancelled, busy and failed calls release the l
   const off = calls.subscribe('ui', () => {})
   const dial = () => calls.invite({ sessionId: 'a', reason: 'test' }).callId
   const missed = dial()
+  calls.control('ui', missed, 'rang')
   t.mock.timers.tick(30000)
   assert.equal((await calls.waitForAnswer(missed)).status, 'missed')
   assert.throws(() => calls.control('ui', missed, 'accept'), /expired/)
@@ -138,8 +140,11 @@ test('missed, declined, disabled, cancelled, busy and failed calls release the l
   assert.throws(dial, /disabled/)
   enabled = true
   calls.control('ui', '', 'busy')
-  assert.throws(dial, /busy/)
+  const queued = dial()
+  assert.equal(calls.get(queued).status, 'queued')
   calls.control('ui', '', 'idle')
+  assert.equal(calls.get(queued).status, 'ringing')
+  calls.cancel(queued)
   const timeout = dial()
   calls.control('ui', timeout, 'accept')
   t.mock.timers.tick(30000)
@@ -169,20 +174,26 @@ test('voice_call binds to the calling agent and cancels on abort', async t => {
 test('HTTP invites require bearer auth and user-only controls use an authenticated SSE connection', async t => {
   const calls = new VoiceCalls(() => true, () => {})
   const routes = [], disposers = []
+  const archived = []
   const sessionRecords = new Map([['a', { header: {} }], ['child', { header: { origin: 'subagent' } }]])
+  const persisted = new Map([['cold', { header: { id: 'cold' }, live: false, persisted: true }]])
+  const owner = { id: 'browser', principal: { kind: 'owner' }, signal: new AbortController().signal }
   registerInvitationRoutes({
     effect: fn => disposers.push(fn()),
     webServer: { register(route) { routes.push(route); return () => {} } },
     get(name) {
       if (name === 'sessions') return { get: id => sessionRecords.get(id) }
-      if (name === 'sessionQuery') return { listSessions: async () => [...sessionRecords].map(([id, record]) => ({ header: { id, ...record.header } })) }
+      if (name === 'workspaceRegistry') return { archivedSessionIds: archived }
+      if (name === 'sessionQuery') return { listSessions: async () => [...persisted.values()] }
     },
   }, calls, () => 'test-token')
   const server = createServer((req, res) => {
     const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
     const route = routes.find(r => r.kind === 'exact' ? r.path === pathname : pathname.startsWith(r.path + '/'))
     if (!route) { res.writeHead(404).end(); return }
-    void route.handler(req, res)
+    const peer = req.headers['x-test-peer'] === 'none' ? undefined
+      : req.headers['x-test-peer'] === 'other' ? { ...owner, id: 'other' } : owner
+    void route.handler(req, res, peer)
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -200,6 +211,8 @@ test('HTTP invites require bearer auth and user-only controls use an authenticat
   assert.equal((await post(CALL_API_ROUTE, { ...request, timeout: 0 })).status, 400)
   assert.equal((await post(CALL_API_ROUTE, { ...request, sessionId: 'child' })).status, 404)
   assert.equal((await post(CALL_API_ROUTE, { ...request, sessionId: 'missing' })).status, 404)
+  const noPeer = await fetch(base + CALL_EVENTS_ROUTE, { headers: { 'x-test-peer': 'none' } })
+  assert.equal(noPeer.status, 403)
   const stream = await fetch(base + CALL_EVENTS_ROUTE + '?client=stable-client')
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
   const read = async () => JSON.parse((await reader.read()).value.slice(6))
@@ -211,62 +224,24 @@ test('HTTP invites require bearer auth and user-only controls use an authenticat
   assert.equal((await read()).call.callId, callId)
   const url = base + CALL_API_ROUTE + '/' + callId
   assert.equal((await (await fetch(url, { headers })).json()).status, 'ringing')
+  assert.equal((await post(CALL_CONTROL_ROUTE, { client, callId, action: 'accept' }, { ...jsonHeaders, 'x-test-peer': 'other' })).status, 403)
   assert.equal((await post(CALL_CONTROL_ROUTE, { client, callId, action: 'accept' }, { ...headers, origin: 'https://example.com' })).status, 403)
   assert.equal((await (await post(CALL_CONTROL_ROUTE, { client, callId, action: 'decline' }, jsonHeaders)).json()).status, 'declined')
   assert.equal((await read()).call, null)
   const next = await (await post(CALL_API_ROUTE, { ...request, requestId: 'next' })).json()
+  assert.equal((await read()).call.callId, next.callId)
+  const stale = await (await post(CALL_API_ROUTE, { ...request, sessionId: 'cold', requestId: 'cold-queued' })).json()
+  assert.equal(stale.status, 'queued')
+  const invalidation = calls.waitForAnswer(stale.callId, undefined, 'http')
+  persisted.delete('cold')
   const cancel = await fetch(base + CALL_API_ROUTE + '/' + next.callId, { method: 'DELETE', headers })
   assert.equal((await cancel.json()).status, 'cancelled')
+  assert.equal((await read()).call, null)
+  assert.equal((await invalidation).status, 'cancelled')
+  assert.equal((await (await fetch(base + CALL_API_ROUTE + '/' + stale.callId, { headers })).json()).status, 'cancelled')
+  archived.push('a')
+  assert.equal((await post(CALL_API_ROUTE, request)).status, 404)
   await reader.cancel()
-})
-
-test('only settled producer jobs ring their owner without reading raw commands', () => {
-  let enabled = false
-  const events = []
-  const calls = { enabled: source => enabled && source === 'job', invite: (...args) => events.push(args) }
-  const event = { type: 'settled', cause: 'producer', job: { id: 'J1', owner: 'a', kind: 'bash', label: 'private command', status: 'completed' } }
-  notifyJob(calls, event)
-  enabled = true
-  notifyJob(calls, { ...event, awaited: true })
-  notifyJob(calls, { ...event, type: 'output' })
-  notifyJob(calls, { ...event, cause: 'killed' })
-  notifyJob(calls, { ...event, job: { ...event.job, owner: undefined } })
-  notifyJob(calls, { ...event, job: { ...event.job, status: 'killed' } })
-  assert.deepEqual(events, [])
-  notifyJob(calls, event)
-  notifyJob(calls, { ...event, job: { ...event.job, id: 'J2', exitCode: 1 } })
-  assert.deepEqual(events, [
-    [{ sessionId: 'a', requestId: 'J1', reason: '后台命令已完成' }, 'job'],
-    [{ sessionId: 'a', requestId: 'J2', reason: '后台命令执行失败' }, 'job'],
-  ])
-})
-
-test('jobs owned by a subagent session do not ring', () => {
-  const events = []
-  const calls = { enabled: source => source === 'job', invite: (...args) => events.push(args) }
-  const event = { type: 'settled', cause: 'producer', job: { id: 'J3', owner: 'child', kind: 'bash', status: 'completed' } }
-  notifyJob(calls, event, owner => owner === 'child')
-  assert.deepEqual(events, [])
-  notifyJob(calls, { ...event, job: { ...event.job, owner: 'root' } }, owner => owner === 'child')
-  assert.equal(events.length, 1)
-})
-
-test('registerJobCalls skips subagent owners and keeps regular session jobs', () => {
-  let listener
-  const events = []
-  const calls = { enabled: source => source === 'job', invite: (...args) => events.push(args) }
-  const sessions = new Map([['child', { header: { origin: 'subagent' } }], ['side', { header: { origin: 'side' } }], ['root', { header: {} }]])
-  registerJobCalls({
-    inject(_deps, callback) {
-      callback({ jobs: { events: { subscribe: (_filter, next) => { listener = next; return () => {} } } }, sessions: { get: id => sessions.get(id) } })
-    },
-  }, calls)
-  const event = owner => ({ type: 'settled', cause: 'producer', job: { id: 'J-' + owner, owner, kind: 'bash', status: 'completed' } })
-  listener(event('child'))
-  assert.deepEqual(events, [])
-  listener(event('root'))
-  listener(event('side'))
-  assert.deepEqual(events.map(([input]) => input.sessionId), ['root', 'side'])
 })
 
 test('a session rejected by the callable-session guard cannot occupy the line', () => {
@@ -339,4 +314,135 @@ test('registerVoiceCalls wires the live subagent session guard into voiceCall.in
   } finally {
     for (const dispose of disposers.reverse()) dispose()
   }
+})
+
+test('queued candidates prioritize waiting, enforce TTL, recheck relevance and isolate source receipts', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  let latest
+  let waiting = true
+  calls.subscribe('ui', call => { latest = call })
+  const active = calls.invite(request)
+  calls.control('ui', active.callId, 'accept')
+  calls.control('ui', active.callId, 'connected')
+  const ordinary = calls.dispatch({ source: 'agent', sessionId: 'a', reason: 'requested reminder', dedupeKey: 'item', ttl: 30000 })
+  const urgentRequest = { source: 'question', sessionId: 'a', reason: 'waiting for an answer', dedupeKey: 'item', ttl: 30000, priority: 'waiting', isRelevant: () => waiting }
+  const urgent = calls.dispatch(urgentRequest)
+  const expired = calls.dispatch({ ...urgentRequest, dedupeKey: 'short', ttl: 2000 })
+  assert.equal(urgent.status, 'queued')
+  assert.equal(calls.dispatch(urgentRequest).callId, urgent.callId)
+  assert.notEqual(ordinary.callId, urgent.callId)
+  assert.throws(() => calls.get(ordinary.callId, 'http'), /call-not-found/)
+  assert.throws(() => calls.cancel(urgent.callId, 'plugin'), /call-not-found/)
+  t.mock.timers.tick(2000)
+  assert.equal(calls.get(expired.callId).status, 'expired')
+  calls.control('ui', active.callId, 'end')
+  assert.equal(latest.callId, urgent.callId)
+  waiting = false
+  calls.update()
+  assert.equal(calls.get(urgent.callId).status, 'cancelled')
+  assert.equal(latest.callId, ordinary.callId)
+})
+
+test('background calls require fresh eligible presence, defer after recent input, and recheck during an offer', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {}, () => true, { cooldownMs: 1000 })
+  t.after(() => calls.dispose())
+  const events = [[], []]
+  calls.subscribe('first', call => events[0].push(call))
+  calls.subscribe('second', call => events[1].push(call))
+  const dispatch = dedupeKey => calls.dispatch({ source: 'approval', sessionId: 'a', reason: 'waiting', dedupeKey, ttl: 25000, backgroundOnly: true })
+  const first = dispatch('initial')
+  assert.equal(calls.get(first.callId).status, 'queued')
+  calls.reportPresence('first', { visible: false, eligible: true, interacted: true })
+  t.mock.timers.tick(7000)
+  assert.equal(calls.get(first.callId).status, 'queued')
+  calls.reportPresence('second', { visible: true, eligible: true })
+  t.mock.timers.tick(8000)
+  assert.equal(calls.get(first.callId).status, 'queued')
+  calls.reportPresence('second', { visible: false, eligible: false })
+  assert.equal(events[0].at(-1).callId, first.callId)
+  assert.equal(events[1].at(-1), null)
+  assert.throws(() => calls.control('second', first.callId, 'rang'), /ineligible/)
+  calls.control('first', first.callId, 'rang')
+  calls.reportPresence('second', { visible: true, eligible: true })
+  assert.equal(calls.get(first.callId).status, 'suppressed')
+  calls.reportPresence('second', { visible: false, eligible: false })
+  const again = dispatch('cooldown')
+  assert.equal(again.status, 'queued')
+  t.mock.timers.tick(1000)
+  assert.equal(calls.get(again.callId).status, 'ringing')
+  calls.cancel(again.callId)
+  t.mock.timers.tick(30000)
+  const offline = dispatch('offline')
+  t.mock.timers.tick(25000)
+  assert.equal(calls.get(offline.callId).status, 'offline')
+})
+
+test('only an acknowledged ring can be missed', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  calls.subscribe('ui', () => {})
+  const unshown = calls.invite({ ...request, timeout: 5 })
+  t.mock.timers.tick(5000)
+  assert.equal(calls.get(unshown.callId).status, 'expired')
+  const shown = calls.invite({ ...request, requestId: 'task-2', timeout: 5 })
+  calls.control('ui', shown.callId, 'rang')
+  t.mock.timers.tick(5000)
+  assert.equal(calls.get(shown.callId).status, 'missed')
+})
+
+test('a background candidate expiring while the user is still in front of the page is suppressed', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  const events = []
+  calls.subscribe('ui', call => events.push(call))
+  calls.reportPresence('ui', { visible: true, eligible: true })
+  const receipt = calls.dispatch({ source: 'question', sessionId: 'a', reason: 'waiting for an answer', ttl: 5000, backgroundOnly: true })
+  assert.equal(receipt.status, 'queued')
+  t.mock.timers.tick(5000)
+  assert.equal(calls.get(receipt.callId).status, 'suppressed')
+  assert.deepEqual(events, [null])
+})
+
+test('notify is one-line and text-acknowledgeable without ASR; optional upgrade rechecks speech readiness', async t => {
+  let ready = false, checks = 0
+  const calls = new VoiceCalls(() => true, () => { checks++; if (!ready) throw new Error('no ASR') })
+  t.after(() => calls.dispose())
+  let latest
+  calls.subscribe('a', call => { latest = call })
+  calls.subscribe('b', () => {})
+  const { callId } = calls.invite({ ...request, mode: 'notify' })
+  assert.equal(checks, 0)
+  assert.equal(latest.status, 'notifying')
+  const settled = calls.waitForAnswer(callId)
+  assert.equal(calls.control('a', callId, 'notify').opening, request.opening)
+  assert.equal(calls.control('b', callId, 'notify').opening, undefined)
+  assert.deepEqual(calls.control('b', callId, 'notified'), { ok: true })
+  assert.equal((await settled).status, 'reported')
+  assert.equal(checks, 0)
+  assert.throws(() => calls.control('a', callId, 'accept'), /unavailable/)
+  assert.equal(calls.get(callId).status, 'notifying')
+  ready = true
+  assert.equal(calls.control('b', callId, 'accept').opening, '')
+  assert.equal(calls.control('b', callId, 'connected').status, 'connected')
+  assert.equal(calls.control('b', callId, 'end').status, 'ended')
+})
+
+test('a missed native reminder remains deduplicated while its source still waits', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  calls.subscribe('ui', () => {})
+  const policy = { source: 'approval', sessionId: 'a', reason: 'waiting', dedupeKey: 'native-id', priority: 'waiting', ttl: 600000, timeout: 5,
+    isRelevant: () => true }
+  const original = calls.dispatch(policy)
+  calls.control('ui', original.callId, 'rang')
+  t.mock.timers.tick(5000)
+  assert.equal(calls.dispatch(policy).callId, original.callId)
+  t.mock.timers.tick(300000)
+  assert.equal(calls.get(original.callId).status, 'missed')
 })

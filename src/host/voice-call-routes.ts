@@ -1,43 +1,53 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-tools'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
-import { registerJobCalls } from './job-calls.js'
 import { CALL_API_ROUTE, CALL_CONTROL_ROUTE, CALL_EVENTS_ROUTE } from '../constants.js'
 import type { VoiceCallRequest, VoiceCallService } from '../types/call-invitation.js'
 import { hostRecognizer } from '../passport/recognition.js'
 import { isJsonContentType, json, methodAllowed, sameOriginRequest } from './http.js'
 import { authorize } from './open-api-routes.js'
-import { readJsonObject, registerSameOriginRoute, sendRouteError } from './route-kit.js'
+import { readJsonObject, sendRouteError } from './route-kit.js'
 import { VoiceCalls } from './voice-call-service.js'
 import { TtsProviderError } from './provider-error.js'
+import { registerWaitingCalls } from './waiting-calls.js'
 
-interface SessionQueryRecord { header: { id: string; origin?: string } }
+interface SessionQueryRecord { header: { id: string; origin?: string }; live: boolean; persisted: boolean; formatStatus?: string }
 interface SessionQuery { listSessions(signal?: AbortSignal): Promise<readonly SessionQueryRecord[]> }
+function isArchived(ctx: Context, sessionId: string): boolean {
+  const registry = (ctx as unknown as { get: (name: string) => unknown }).get('workspaceRegistry') as { readonly archivedSessionIds: readonly string[] } | undefined
+  return registry?.archivedSessionIds.includes(sessionId) === true
+}
 async function isCallableSession(ctx: Context, sessionId: string): Promise<boolean> {
+  if (isArchived(ctx, sessionId)) return false
   const live = ctx.get?.('sessions')?.get(sessionId as SessionId)
   if (live !== undefined) return live.header.origin !== 'subagent'
   const query = (ctx as unknown as { get?: (name: string) => unknown }).get?.('sessionQuery') as SessionQuery | undefined
-  if (query === undefined || typeof query.listSessions !== 'function') return true
+  if (query === undefined) return false
   try {
     const record = (await query.listSessions()).find(item => item.header.id === sessionId)
-    return record !== undefined && record.header.origin !== 'subagent'
+    return record !== undefined && (record.live || record.persisted) && record.formatStatus !== 'migration-required' && record.header.origin !== 'subagent'
   } catch {
-    return true
+    return false
   }
+}
+function checkedSessionId(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 256) throw new TtsProviderError('invalid-call', undefined, 400)
+  return value.trim()
 }
 
 export function registerCallTool(ctx: Context, calls: VoiceCalls) {
   return ctx.tools.register({
     name: 'voice_call',
-    description: 'Ring the user in this chat when they requested a call or an agreed reminder is due. Waits for the answer. The greeting is spoken automatically on connection. Do not repeat it or redial after a decline or missed call.',
+    description: 'Call the user in this chat when they requested a call or an agreed reminder is due. Ring mode waits for an answer and speaks the greeting on connection. Notify mode presents one short spoken line and text without opening the microphone; the user can choose to connect. Do not repeat or redial after a decline or missed call.',
     parameters: {
       type: 'object', additionalProperties: false, required: ['reason'],
       properties: {
         reason: { type: 'string', maxLength: 120, description: 'Short reason shown before answering.' },
         opening: { type: 'string', maxLength: 500, description: 'Spoken greeting after answering. Defaults to reason.' },
         timeout: { type: 'integer', minimum: 5, maximum: 60, description: 'Seconds to ring. Default 30.' },
+        mode: { type: 'string', enum: ['ring', 'notify'], description: 'Ring for a two-way call, or notify with one short line and an optional answer. Default ring.' },
       },
     },
     output: {
@@ -48,15 +58,30 @@ export function registerCallTool(ctx: Context, calls: VoiceCalls) {
       signal.throwIfAborted()
       if (!agent || agent.session.header.origin === 'subagent') throw new TtsProviderError('main-session-required', undefined, 403)
       const { callId } = calls.invite({ ...args as VoiceCallRequest, sessionId: agent.session.id }, 'agent')
-      return calls.waitForAnswer(callId, signal)
+      return calls.waitForAnswer(callId, signal, 'agent')
     },
   })
 }
 
 export function registerVoiceCalls(ctx: Context, enabled: VoiceCalls['enabled'], token: () => string, subscribe: (fn: () => void) => () => void) {
-  const sessions = ctx.get?.('sessions')
-  const calls = new VoiceCalls(enabled, () => hostRecognizer(ctx.get('speechToText')).check(), sessionId => sessions?.get(sessionId as SessionId)?.header.origin !== 'subagent')
-  registerJobCalls(ctx, calls)
+  const live = (id: string) => ctx.get('sessions')?.get(id as SessionId)
+  const turnState = new WeakMap<Session, boolean>()
+  const calls = new VoiceCalls(enabled, () => hostRecognizer(ctx.get('speechToText')).check(), sessionId => {
+    const session = live(sessionId)
+    return session !== undefined && session.header.origin !== 'subagent' && !isArchived(ctx, sessionId)
+  }, {
+    isSessionIdle(id) {
+      const session = live(id)
+      if (!session) return false
+      const state = turnState.get(session)
+      if (state !== undefined) return state
+      const edge = session.ownEvents().findLast(event => event.type === 'turn/start' || event.type === 'turn/end')
+      const idle = edge?.type !== 'turn/start'
+      turnState.set(session, idle)
+      return idle
+    },
+  })
+  registerWaitingCalls(ctx, calls)
   const service: VoiceCallService = {
     invite: input => calls.invite(input),
     get: id => calls.get(id, 'plugin'),
@@ -67,6 +92,14 @@ export function registerVoiceCalls(ctx: Context, enabled: VoiceCalls['enabled'],
   ctx.effect(() => {
     const unsubscribe = subscribe(() => calls.update())
     return () => { unsubscribe(); calls.dispose() }
+  })
+  ctx.inject(['sessions'], child => {
+    child.on('session/event', (session, event) => {
+      if (event.type === 'turn/start' || event.type === 'turn/end') { turnState.set(session, event.type === 'turn/end'); calls.update() }
+    }, { global: true })
+    child.on('session/disposed', session => calls.invalidateSession(session.id), { global: true })
+    const onArchived = child.on.bind(child) as (event: 'workspace/session-archived', listener: (event: { sessionId: SessionId }) => void, options: { global: boolean }) => void
+    onArchived('workspace/session-archived', event => calls.invalidateSession(event.sessionId), { global: true })
   })
   ctx.inject(['tools'], child => child.effect(() => {
     let remove: (() => void) | undefined
@@ -79,45 +112,86 @@ export function registerVoiceCalls(ctx: Context, enabled: VoiceCalls['enabled'],
     return () => { off(); remove?.() }
   }))
   registerInvitationRoutes(ctx, calls, token)
+  return calls
 }
 
 export function registerInvitationRoutes(ctx: Context, calls: VoiceCalls, token: () => string) {
+  const clientPeers = new Map<string, { peerId: string; response: ServerResponse }>()
   ctx.effect(() => {
     const clients = new Set<ServerResponse>()
     const unregister = ctx.webServer.register({
-      kind: 'exact', path: CALL_EVENTS_ROUTE,
-      handler(req, res) {
+      kind: 'exact', path: CALL_EVENTS_ROUTE, auth: 'required',
+      handler(req, res, peer) {
         if (!methodAllowed(req, res, ['GET'])) return
         if (!sameOriginRequest(req)) return json(res, 403, { error: 'cross-origin-denied' })
+        if (peer?.principal.kind !== 'owner' || peer.signal.aborted) return json(res, 403, { error: 'owner-required' })
         if (clients.size >= 32) return json(res, 429, { error: 'too-many-connections' })
         const requested = new URL(req.url ?? '/', 'http://localhost').searchParams.get('client')
         const client = requested !== null && /^[A-Za-z0-9_-]{1,64}$/u.test(requested) ? requested : randomUUID()
+        const previous = clientPeers.get(client)
+        if (previous && previous.peerId !== peer.id) return json(res, 403, { error: 'client-owner-required' })
+        clientPeers.set(client, { peerId: peer.id, response: res })
+        previous?.response.end()
         clients.add(res)
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
-        const off = calls.subscribe(client, (call, revoked) => res.write('data: ' + JSON.stringify({ client, call, revoked }) + '\n\n'))
+        const off = calls.subscribe(JSON.stringify([peer.id, client]), (call, revoked) => res.write('data: ' + JSON.stringify({ client, call, revoked }) + '\n\n'))
         const timer = setInterval(() => res.write(': ping\n\n'), 15000)
-        res.once('close', () => { clearInterval(timer); clients.delete(res); off() })
+        const abort = () => res.end()
+        peer.signal.addEventListener('abort', abort, { once: true })
+        res.once('close', () => {
+          clearInterval(timer); clients.delete(res); off(); peer.signal.removeEventListener('abort', abort)
+          if (clientPeers.get(client)?.response === res) clientPeers.delete(client)
+        })
       },
     })
     return () => { unregister(); for (const client of clients) client.end() }
   })
-  registerSameOriginRoute(ctx, {
-    path: CALL_CONTROL_ROUTE, methods: ['POST'], write: true, requireJson: true,
-    async handler(req, res) {
-      const { client, callId, action } = await readJsonObject(req, { limit: 1024 })
-      json(res, 200, calls.control(String(client), String(callId), String(action)))
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact', path: CALL_CONTROL_ROUTE, auth: 'required',
+    async handler(req, res, peer) {
+      if (!methodAllowed(req, res, ['POST'])) return
+      if (!sameOriginRequest(req, true)) return json(res, 403, { error: 'cross-origin-denied' })
+      if (peer?.principal.kind !== 'owner' || peer.signal.aborted) return json(res, 403, { error: 'owner-required' })
+      if (!isJsonContentType(req)) return json(res, 415, { error: 'json-required' })
+      try {
+        const { client, callId = '', action, visible, eligible, interacted } = await readJsonObject(req, { limit: 1024 })
+        if (typeof client !== 'string' || typeof callId !== 'string' || typeof action !== 'string') return json(res, 400, { error: 'invalid-request' })
+        const ownsClient = () => clientPeers.get(client)?.peerId === peer.id && !peer.signal.aborted
+        if (!ownsClient()) return json(res, 403, { error: 'client-owner-required' })
+        const scopedClient = JSON.stringify([peer.id, client])
+        if (action === 'presence') {
+          if (typeof visible !== 'boolean' || typeof eligible !== 'boolean' || (interacted !== undefined && typeof interacted !== 'boolean')) return json(res, 400, { error: 'invalid-request' })
+          return json(res, 200, calls.reportPresence(scopedClient, { visible, eligible, ...(interacted === undefined ? {} : { interacted }) }))
+        }
+        if (action === 'accept' || action === 'notify') {
+          const sessionId = calls.targetForClient(scopedClient, callId)
+          if (sessionId && !(await isCallableSession(ctx, sessionId))) return json(res, 404, { error: 'invalid-session' })
+          if (!ownsClient()) return json(res, 403, { error: 'client-owner-required' })
+        }
+        json(res, 200, calls.control(scopedClient, callId, action))
+      } catch (error) { sendRouteError(res, error, 'call-error') }
     },
-  })
+  }))
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', path: CALL_API_ROUTE, auth: 'anonymous',
     async handler(req, res) {
-      if (!methodAllowed(req, res, ['POST']) || !authorize(req, res, token())) return
+      const credential = token().trim()
+      if (!methodAllowed(req, res, ['POST']) || !authorize(req, res, credential)) return
       if (!isJsonContentType(req)) return json(res, 415, { error: 'json-required' })
       try {
         const body = await readJsonObject(req, { limit: 8192 })
-        if (Object.keys(body).some(key => !['sessionId', 'reason', 'opening', 'timeout', 'requestId'].includes(key))) return json(res, 400, { error: 'unknown-request-field' })
-        if (typeof body.sessionId === 'string' && !(await isCallableSession(ctx, body.sessionId))) return json(res, 404, { error: 'invalid-session' })
-        json(res, 202, calls.invite(body as unknown as VoiceCallRequest, 'http'))
+        if (Object.keys(body).some(key => !['sessionId', 'reason', 'opening', 'timeout', 'requestId', 'mode'].includes(key))) return json(res, 400, { error: 'unknown-request-field' })
+        const sessionId = checkedSessionId(body.sessionId)
+        const authorized = () => token().trim() === credential
+        const eligible = async (id: string) => authorized() && await isCallableSession(ctx, id) && authorized()
+        const callable = await eligible(sessionId)
+        if (!authorized()) {
+          // An in-flight POST admitted under an old credential cannot enter the queue.
+          res.setHeader('www-authenticate', 'Bearer')
+          return json(res, 401, { error: 'open-api-unauthorized' })
+        }
+        if (!callable) return json(res, 404, { error: 'invalid-session' })
+        json(res, 202, calls.invite(body as unknown as VoiceCallRequest, 'http', { verifyTarget: eligible, isRelevant: authorized }))
       } catch (error) { sendRouteError(res, error, 'call-error') }
     },
   }))

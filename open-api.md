@@ -273,11 +273,11 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 
 ## 主动来电
 
-默认 Web 入口提供来电能力。请先配置宿主语音输入，再到音色工坊「导播台 → 宿主与通话 → 实时通话」打开总开关和所需授权并保存。Agent 和宿主插件共用「允许 Agent 主动来电」开关。HTTP 独立使用「允许外部 API 来电」和 `openApiToken`。两项授权均默认关闭。接听和拒绝仅在 DSH 客户端提供。
+默认 Web 入口提供来电能力。在音色工坊「导播台 → 语音通话」打开总开关和所需授权并保存。双向通话还需配置宿主语音输入。Agent 和宿主插件共用「允许 Agent 主动来电」，默认开启。HTTP 独立使用「允许外部 API 来电」和 `openApiToken`，默认关闭。接听和拒绝仅在 DSH 客户端提供。
 
 ### Agent 和宿主插件
 
-启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制；QQ 语音助手预设只在 QQ 会话的回合套用 QQ 工具白名单，在 DSH 桌面新建的普通会话中直接使用该预设时按宿主权限可用。参数为 `{ reason, opening?, timeout? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。工具等待接通、拒接、超时或失败后返回，不等待整段通话结束。接通后客户端已负责播放开场白，Agent 无需再复述。
+启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制；QQ 语音助手预设只在 QQ 会话的回合套用 QQ 工具白名单，在 DSH 桌面新建的普通会话中直接使用该预设时按宿主权限可用。参数为 `{ reason, opening?, timeout?, mode? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。`mode` 默认为 `ring`；`notify` 只展示事由并尝试播报 `opening` 的首行，不开启麦克风或识别器。客户端确认展示后工具可收到 `reported`，文字通知不依赖语音合成成功。用户可主动选择升级为双向通话。
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'
@@ -315,7 +315,8 @@ Content-Type: application/json
 - `timeout` 是响铃秒数，取 5 到 60 的整数，默认 30。接听后另有最多 30 秒的连接时间。
 - 可选 `requestId` 最多 128 个字符。同一来源和会话的相同请求 ID 复用原来电。用于查状态和去重的最近 100 条回执只保存在内存，重启后清空。
 - 创建成功返回 HTTP 202 和 `{ "callId": "...", "status": "ringing", "expiresAt": 1797388830000 }`。`expiresAt` 是响铃截止时间，单位为 Unix 毫秒。用 `GET /plugins/xiaomi-mimo-tts/calls/<callId>` 查询，用 `DELETE` 撤销尚未接听的 HTTP 来电。查询和撤销成功返回 HTTP 200 和同样结构的回执。
-- 状态依次为 `ringing`、`connecting`、`connected`、`ended`。提前结束可能为 `declined`、`missed`、`cancelled` 或 `failed`。没有在线客户端时返回 503 `offline`，识别器未就绪返回 503 `unavailable`，忙线返回 409 `busy`，未授权来电返回 403 `calls-disabled`，目标会话不存在或不是主会话返回 404 `invalid-session`。不可访问的会话不会在其他会话接通。已接通的通话在页面短暂断线后 15 秒内重连会恢复同一通话。
+- POST 也接受可选 `mode: "notify"`。忙线时，有效请求可返回 `queued`。尚未接听的排队、响铃或通知可撤销。通话可经历 `ringing` 或 `notifying`，再进入 `connecting`、`connected`、`ended`。`notifying` 的卡片可在工具收到 `reported` 后继续提供接通入口。终态还包括 `declined`、`missed`、`cancelled`、`failed`、`expired`、`suppressed` 和 `offline`。只有客户端确认展示过响铃界面才可成为 `missed`。
+- 没有在线客户端时创建仍返回 503 `offline`；双向识别器未就绪返回 503 `unavailable`；未授权返回 403 `calls-disabled`；目标不存在、已归档或不是主会话返回 404 `invalid-session`。不可访问的会话不会在其他会话接通。已接通的来电允许 15 秒内恢复同一 SSE 连接；本机麦克风或音频失权仍会停通话。
 
 ## Agent 工具
 
