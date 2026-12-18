@@ -224,6 +224,7 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["settings.readAloudWaveEffects", "朗读按钮波形效果", "Read-aloud waveform styles"], ["settings.readAloudWaveDefault", "默认律动", "Default"],
   ["settings.readAloudWaveStagger", "交错节拍", "Staggered beat"], ["settings.readAloudWaveDots", "跳动点阵", "Dancing dots"], ["settings.readAloudWaveFlow", "流动声波线", "Flowing waveform"],
   ["settings.holoCardsHint", "在顶部四张卡片上启用 3D 倾角与全息反光动效", "Enable 3D tilt and holographic foil sheen on the top four cards."], ["settings.apiKey", "API Key", "API Key"],
+  ["settings.overseasNetworkHint", "此服务需要访问海外网络，国内使用前请配置科学上网。", "This service requires access to overseas servers. Users in mainland China may need a VPN or proxy."],
   ["settings.apiKeyStatus", "输入并保存新密钥后才会替换", "The saved key is replaced only after saving a new one"], ["settings.apiKeyLoading", "读取中…", "Checking…"],
   ["settings.apiKeyMissing", "未配置密钥", "Not configured"], ["settings.apiKeyRecognized", "密钥有效", "Key valid"],
   ["settings.apiKeyUnsupported", "格式无效（须以 sk- 或 tp- 开头）", "Invalid format (use sk- or tp-)"], ["settings.apiKeyUnsupportedSaved", "已存密钥格式无效", "Saved key invalid"],

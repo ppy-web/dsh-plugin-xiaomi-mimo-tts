@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactElement, Ref } from 'react'
 import { useId, useState } from 'react'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LuGlobe } from 'react-icons/lu'
 import { RiKey2Line } from '../icons.js'
 import type { TtsProvider } from '../../types/providers.js'
 import { TTS_API_KEY_WHALE_ASSET_ROUTE, TTS_MIMO_LOGO_ASSET_ROUTE } from '../shared.js'
@@ -41,6 +43,11 @@ export function ApiKeyModule({ t, provider, external = null, value, message, sta
           aria-label={t('settings.apiKey')}
           style={{ '--xmimo-tts-api-key-logo-image': `url(${hostRoute(TTS_MIMO_LOGO_ASSET_ROUTE)})` } as CSSProperties}
         />}
+        {!external && (provider === 'fish' || provider === 'breeze') ? <Tooltip label={t('settings.overseasNetworkHint')} side="top" maxWidth={300} portal openOnClick>
+          <Button type="button" variant="ghost" size="sm" className="xmimo-tts-field-info-button" aria-label={t('settings.overseasNetworkHint')}>
+            <LuGlobe size={14} aria-hidden="true" focusable="false" />
+          </Button>
+        </Tooltip> : null}
       </span>}
       suffix={external?.managementBundle && onOpenProviderSettings
         ? <button type="button" className="xmimo-tts-api-key-link" onClick={() => onOpenProviderSettings(external.managementBundle!)}>{t('settings.externalManage')}</button>
