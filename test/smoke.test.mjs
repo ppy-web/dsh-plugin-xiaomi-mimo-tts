@@ -39,22 +39,28 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
-  assert.equal(resolved.voiceCallEnabled, false)
+  assert.equal(resolved.voiceCallEnabled, true)
   assert.equal(resolved.voiceCallKeepOnSwitch, false)
-  assert.equal(resolved.voiceCallIncoming, false)
+  assert.equal(resolved.voiceCallIncoming, true)
   assert.equal(resolved.voiceCallExternal, false)
-  assert.equal(resolved.voiceCallJobs, false)
+  assert.equal(Object.hasOwn(Config.dict, 'voiceCallJobs'), false)
   assert.equal(resolved.voiceCallRingtone, 'connecting')
+  assert.throws(() => fakeCtx.voiceCall.invite({ sessionId: 'a', reason: 'test' }), /invalid-session/)
+  fakeConfig.voiceCallIncoming = { get: () => false }
+  assert.equal(readConfig(fakeConfig).voiceCallIncoming, false)
   assert.throws(() => fakeCtx.voiceCall.invite({ sessionId: 'a', reason: 'test' }), /calls-disabled/)
   assert.ok(registeredRoutes.some(route => route.path.endsWith('/call-events') && route.auth !== 'anonymous'))
   assert.equal(resolved.voiceCallPause, 'normal')
-  assert.equal(resolved.voiceCallSensitivity, 'medium')
+  assert.equal(resolved.voiceCallSensitivity, 'low')
   assert.equal(resolved.voiceCallAvatar, 'whale')
+  assert.equal(resolved.voiceCallShowHoldButton, false)
   assert.equal(resolved.voiceCallImmersive, false)
   assert.equal(resolved.voiceCallSmartPause, true)
   assert.equal(resolved.voiceCallBargeIn, true)
-  assert.equal(resolved.voiceCallWaitForReply, false)
-  assert.ok(!registeredRoutes.some(route => /call-(?:transcribe|whale|live2d)/.test(route.path)))
+  assert.equal(resolved.voiceCallWaitForReply, true)
+  for (const path of ['call-transcribe', 'call-whale.webp', 'call-live2d-models']) {
+    assert.ok(registeredRoutes.some(route => route.path.endsWith('/' + path)), `expected ${path} to be available by default`)
+  }
   assert.ok(Array.isArray(resolved.announcementSources))
   for (const dispose of disposers) dispose()
 })
@@ -218,6 +224,7 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     layout: { selectPanel() {} },
     sessions: { list: { subscribe: () => () => {}, getSnapshot: () => [] }, get: () => undefined, binding: () => undefined, retainInfo: () => ({ subscribe: () => () => {}, getSnapshot: () => ({ retainedBy: {} }) }) },
     uiConversation: { subscribe: () => () => {}, getSnapshot: () => ({}) },
+    uiSession: { pendingInteractions: { subscribe: () => () => {}, getSnapshot: () => new Map() } },
     remote: {},
     on: () => () => {},
     inject: () => () => {},
@@ -245,6 +252,7 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
   const phone = registeredSlots.find(slot => slot.name === 'conversation.input.right').inject('blank')
   const activeCallOverlay = registeredSlots.find(slot => slot.id === 'xiaomi-mimo-tts-active-call')?.inject()
   assert.ok(activeCallOverlay, 'expected the global active call overlay to register')
+  assert.equal(activeCallOverlay.pendingInteractions, fakeClientCtx.uiSession.pendingInteractions)
   assert.equal(activeCallOverlay.entry, dock.entry)
   assert.equal(dock.settings, scopes.get('xiaomi-mimo-tts'))
   assert.equal(phone.entry, dock.entry)

@@ -30,6 +30,7 @@
 .xmimo-tts-more-settings[open] > summary { border-color: color-mix(in srgb, var(--xmimo-ui-brand) 36%, var(--xmimo-ui-border)); background: var(--xmimo-skeuo-well-bg, var(--dsw-alias-interactive-bg-hover, var(--xmimo-ui-hover))); box-shadow: var(--xmimo-skeuo-pressed-shadow, none); }
 .xmimo-tts-more-settings > summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4f6ef7); outline-offset: 2px; }
 .xmimo-tts-more-settings-icon { flex: none; color: var(--dsw-alias-label-secondary, var(--xmimo-ui-text)); }
+.xmimo-tts-call-preferences-icon { display: grid; width: 20px; height: 20px; place-items: center; }
 .xmimo-tts-more-settings-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
 .xmimo-tts-more-settings-hint { min-width: 0; color: var(--dsw-alias-label-tertiary, #737b89); font-size: 12px; font-weight: 400; line-height: 18px; overflow-wrap: anywhere; }
 .xmimo-tts-more-settings[open] > summary .xmimo-tts-voice-picker-chevron { transform: rotate(180deg); }

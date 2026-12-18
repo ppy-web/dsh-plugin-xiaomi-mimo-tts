@@ -44,12 +44,17 @@ import { PreviewSidebar } from './preview-sidebar.js'
 import { PreviewThemeToggle } from './preview-theme-toggle.js'
 import { VoiceReadingSelect } from '../../src/client/settings/voice-reading-select.js'
 import { PreviewExternalTakeover } from './mock-engine.js'
+import { requestCallSettings } from '../../src/client/settings/open-call-settings.js'
 import { enableStudioDemo } from '../../src/client/studio/studio-client-store.js'
 import './preview.css'
 import './preview-shell.css'
 import './preview-palettes.css'
 
 const scope = new PreviewSettingsScope()
+function openPreviewCallSettings() {
+  requestCallSettings(scope)
+  window.location.hash = 'settings'
+}
 const qqbotScope = componentScope(DEFAULT_WHALE_SETTINGS)
 const passportScope = componentScope(DEFAULT_PASSPORT_SETTINGS)
 enableStudioDemo()
@@ -203,7 +208,7 @@ function PreviewApp() {
               : activeView === 'workbench' ? <VoiceSettingsPage {...settingsPageProps} onOpenPluginSettings={() => { window.location.hash = 'detail' }} />
               : activeView === 'voice' ? <div className="preview-voice-surface"><VoiceReadingPreview scope={scope} t={t} onOpenPluginSettings={() => { window.location.hash = 'settings' }} /></div>
               : activeView === 'conversation' ? <ConversationPreview scope={scope} soundEffects={soundEffects} />
-              : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} soundPreferences={resolvedSettingsSnapshot(savedSettings)} />
+              : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} soundPreferences={resolvedSettingsSnapshot(savedSettings)} onOpenCallSettings={openPreviewCallSettings} />
               : activeView === 'detail' ? <PluginDetailPreview scope={scope} t={t} settingsProps={settingsPageProps} onOpenWorkbench={openWorkbench}
                 externalTakeover={externalTakeover} externalTakeoverLabel={copy.externalTakeover} />
               : activeView === 'demo' ? <figure className="preview-demo">

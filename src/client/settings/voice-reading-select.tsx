@@ -20,7 +20,7 @@ export function VoiceReadingSelect({ label, value, fallbackLabel, options, disab
   const selector = <Trigger
     ref={selectorRef}
     type="button"
-    {...(hostVariant ? { variant: hostVariant, size: 'sm' as const } : {})}
+    {...(hostVariant ? { variant: hostVariant, size: 'sm' } : {})}
     className={triggerClass}
     aria-label={label}
     aria-haspopup="menu"

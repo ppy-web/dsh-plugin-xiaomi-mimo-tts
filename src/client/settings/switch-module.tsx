@@ -16,7 +16,7 @@ interface CharacterToggleProps {
 }
 const CARD_HOLO_PRESET = { voice: 'bursts', autoplay: 'stars', sound: 'cosmos' } as const
 function CharacterToggle({ kind, checked, disabled, label, stateLabel, tooltip, showHoloCards, minimal, onChange }: CharacterToggleProps): ReactElement {
-  const { hide } = useSettingsSearch(); const hidden = hide(kind === 'voice' ? 'enabled' : kind === 'autoplay' ? 'autoPlay' : 'soundEnabled'); const state = checked ? 'on' : 'off'
+  const { hide } = useSettingsSearch(); const hidden = hide(kind === 'voice' ? 'voiceCallEnabled' : kind === 'autoplay' ? 'autoPlay' : 'soundEnabled'); const state = checked ? 'on' : 'off'
   if (minimal) return <div
     className="xmimo-tts-minimal-control xmimo-tts-minimal-toggle"
     hidden={hidden}
@@ -111,16 +111,16 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
 }
 export interface SwitchModuleProps {
   doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; t: Translate; provider: SelectableTtsProvider; externalAvailable?: boolean; externalName?: string | undefined
-  enabled: boolean; autoPlay: boolean; soundEnabled: boolean; showHoloCards?: boolean | undefined; minimal: boolean; writable: boolean
-  onProviderChange: (provider: SelectableTtsProvider) => void; onEnabledChange: (next: boolean) => void; onAutoPlayChange: (next: boolean) => void
+  voiceCallEnabled: boolean; autoPlay: boolean; soundEnabled: boolean; showHoloCards?: boolean | undefined; minimal: boolean; writable: boolean
+  onProviderChange: (provider: SelectableTtsProvider) => void; onVoiceCallEnabledChange: (next: boolean) => void; onAutoPlayChange: (next: boolean) => void
   onSoundEnabledChange: (next: boolean) => void
 }
-export function SwitchModule({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable = false, externalName, enabled, autoPlay, soundEnabled, showHoloCards = false, minimal, writable, onProviderChange, onEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
+export function SwitchModule({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable = false, externalName, voiceCallEnabled, autoPlay, soundEnabled, showHoloCards = false, minimal, writable, onProviderChange, onVoiceCallEnabledChange, onAutoPlayChange, onSoundEnabledChange }: SwitchModuleProps): ReactElement {
   const { result } = useSettingsSearch(); const rowRef = useHoloHover(!minimal && writable && showHoloCards, { tilt: 14, hoverScale: 1.035, holo: loadHoloRenderer })
-  return <section hidden={result !== null && !result.groups.has('switches')} className={minimal ? 'xmimo-tts-switch-module xmimo-tts-switch-module-minimal' : 'xmimo-tts-switch-module'}>
+  return <section hidden={result !== null && !result.groups.has('switches') && !result.visible.has('voiceCallEnabled')} className={minimal ? 'xmimo-tts-switch-module xmimo-tts-switch-module-minimal' : 'xmimo-tts-switch-module'}>
     <div ref={rowRef} className="xmimo-tts-switch-row xmimo-ui-grid">
-      <CharacterToggle kind="voice" checked={enabled} disabled={!writable} label={t(minimal ? 'settings.enabled' : enabled ? 'settings.enabledOnLabel' : 'settings.enabledOffLabel')} stateLabel={t(enabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.voiceToggleTooltip')} showHoloCards={showHoloCards} minimal={minimal} onChange={onEnabledChange} />
-      <CharacterToggle kind="autoplay" checked={enabled && autoPlay} disabled={!writable} label={t(minimal ? 'settings.autoPlay' : enabled && autoPlay ? 'settings.autoPlayOnLabel' : 'settings.autoPlayOffLabel')} stateLabel={t(enabled && autoPlay ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.autoPlayToggleTooltip')} showHoloCards={showHoloCards} minimal={minimal} onChange={onAutoPlayChange} />
+      <CharacterToggle kind="voice" checked={voiceCallEnabled} disabled={!writable} label={t('call.start')} stateLabel={t(voiceCallEnabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('call.start')} showHoloCards={showHoloCards} minimal={minimal} onChange={onVoiceCallEnabledChange} />
+      <CharacterToggle kind="autoplay" checked={autoPlay} disabled={!writable} label={t(minimal ? 'settings.autoPlay' : autoPlay ? 'settings.autoPlayOnLabel' : 'settings.autoPlayOffLabel')} stateLabel={t(autoPlay ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.autoPlayToggleTooltip')} showHoloCards={showHoloCards} minimal={minimal} onChange={onAutoPlayChange} />
       <CharacterToggle kind="sound" checked={soundEnabled} disabled={!writable} label={t(minimal ? 'settings.soundEffectsTitle' : soundEnabled ? 'settings.soundEffectsOnLabel' : 'settings.soundEffectsOffLabel')} stateLabel={t(soundEnabled ? 'settings.stateOn' : 'settings.stateOff')} tooltip={t('settings.soundToggleTooltip')} showHoloCards={showHoloCards} minimal={minimal} onChange={onSoundEnabledChange} />
       <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled} externalAvailable={externalAvailable} externalName={externalName} minimal={minimal} writable={writable} showHoloCards={showHoloCards} onChange={onProviderChange} />
     </div>

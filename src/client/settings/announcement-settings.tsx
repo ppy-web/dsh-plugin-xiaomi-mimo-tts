@@ -11,9 +11,10 @@ import type { ComponentSettingsId } from './component-settings-types.js'
 export type AnnouncementToggleField = 'voiceRecognitionService' | 'savingReplay' | 'directorModeEnabled' | 'avoidHostReadAloud' | 'showInHostSettings' | 'showFeatureGuide' | 'importantAnnouncementsFirst'
 export interface AnnouncementToggle { value: boolean; overridden: boolean; onChange: (value: boolean) => void; onReset: () => void }
 export interface AnnouncementSettingsProps {
-  children?: ReactNode | ((open: boolean) => ReactNode); t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
+  t: Translate; writable: boolean; sources: AnnouncementSourceId[]; sourcesOverridden: boolean; onSourcesChange: (sources: AnnouncementSourceId[]) => void
   onSourcesReset: () => void; qqbotEnabled: boolean; onQqbotChange: (enabled: boolean) => void; toggles: Record<AnnouncementToggleField, AnnouncementToggle>
   onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined
+  callSettings?: ReactNode
 }
 const HOST_SOURCE_OPTIONS = [
   { id: 'question-titles', label: 'settings.announcementsQuestions', hint: 'settings.announcementsQuestionsHint', href: null },
@@ -37,9 +38,9 @@ const HOST_TOGGLE_ROWS = [
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
 ] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, offHint?: string, badge?: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
-export function AnnouncementSettings({ children, t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
+export function AnnouncementSettings({ t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled, onQqbotChange, writable, toggles, onOpenComponentSettings, callSettings, parentOpen = true }: AnnouncementSettingsProps & { parentOpen?: boolean }): ReactElement {
   const { result: search, hide } = useSettingsSearch()
-  const showHostCall = search !== null && (search.groups.has('host') || search.groups.has('calls'))
+  const showHostCall = search !== null && search.groups.has('host')
   const showSourceIntegration = search !== null && (search.groups.has('sources') || search.groups.has('integrations'))
   const hostCallDisclosure = useNestedDisclosure(parentOpen, showHostCall)
   const sourceIntegrationDisclosure = useNestedDisclosure(parentOpen, showSourceIntegration)
@@ -48,7 +49,7 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
     <details {...hostCallDisclosure} className="xmimo-tts-more-settings" hidden={search !== null && !showHostCall}>
       <summary className="xmimo-tts-more-settings-trigger" hidden={showHostCall}>
         <RiSettings3Line className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />
-        <span className="xmimo-tts-more-settings-copy"> <span>{t('settings.hostAndCallTitle')}</span> <span className="xmimo-tts-more-settings-hint">{t('settings.hostAndCallHint')}</span> </span>
+        <span className="xmimo-tts-more-settings-copy">{t('settings.hostIntegration')}</span>
         <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" focusable="false" />
       </summary>
       <div className="xmimo-tts-more-settings-body">
@@ -65,9 +66,9 @@ export function AnnouncementSettings({ children, t, sources, sourcesOverridden, 
             <Switch checked={option.value} disabled={!writable} label={t(option.label)} onChange={option.onChange} />
           </div>)}
         </section>
-        {typeof children === 'function' ? children(hostCallDisclosure.open) : children}
       </div>
     </details>
+    {callSettings}
     <details {...sourceIntegrationDisclosure} className="xmimo-tts-more-settings" hidden={search !== null && !showSourceIntegration}>
       <summary className="xmimo-tts-more-settings-trigger" hidden={showSourceIntegration}>
         <RiPlugLine className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" focusable="false" />

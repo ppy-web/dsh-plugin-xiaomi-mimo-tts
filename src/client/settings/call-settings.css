@@ -1,0 +1,30 @@
+.xmimo-call-settings { display: grid; gap: 8px; }
+.xmimo-call-setting-field { display: grid; min-width: 0; gap: 4px; }
+.xmimo-call-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-primary);
+}
+.xmimo-call-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.xmimo-call-settings [role='tablist'] { display: grid; width: 100%; box-sizing: border-box; }
+.xmimo-call-settings [role='tab'] { min-width: 0; padding-inline: 4px; font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; }
+.xmimo-call-settings .xmimo-call-info { width: 20px; height: 20px; padding: 0; color: var(--dsw-alias-label-secondary); }
+.xmimo-call-info svg { width: 14px; height: 14px; }
+.xmimo-call-settings .xmimo-call-settings-status { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.xmimo-call-model-heading { justify-content: space-between; }
+.xmimo-call-avatar-choice { align-self: start; }
+.xmimo-call-avatar-install-row, .xmimo-call-model-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.xmimo-call-model-select-row { display: flex; align-items: center; gap: 4px; }
+.xmimo-call-model-select { flex: 1 1 0; min-width: 0; }
+.xmimo-call-model-select > span { display: flex; width: 100%; min-width: 0; }
+.xmimo-call-model-select .xmimo-voice-reading-button-selector { width: 100%; min-width: 0; max-width: 100%; justify-content: space-between; }
+.xmimo-call-model-controls { display: flex; flex: none; align-items: center; }
+.xmimo-call-model-install { display: grid; gap: 6px; padding: 8px; border-radius: var(--dsw-radius-sm); background: var(--dsw-alias-bg-layer-2); }
+.xmimo-call-model-install p { margin: 0; }
+.xmimo-call-model-path { max-width: 100%; overflow-wrap: anywhere; text-align: start; white-space: normal; }
+.xmimo-call-model-actions { justify-content: space-between; }
+.xmimo-call-model-gallery { color: var(--dsw-alias-label-secondary); font-size: 12px; }

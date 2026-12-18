@@ -1,19 +1,21 @@
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../../types/settings.js'
-import type { CallSettings } from '../../types/voice-call.js'
+import type { CallPreferences, CallSettings } from '../../types/voice-call.js'
 import { inheritDefault, resolvedSettingsSnapshot, settingsSliceEqual } from './scope.js'
 
 /** 连续修改通话设置时合并写入宿主的防抖时长（毫秒）。 */
 export const CALL_SETTINGS_WRITE_DELAY_MS = 300
 
-type CallSettingsWriteOp<K extends keyof CallSettings = keyof CallSettings> = {
+type CallSettingsValues = CallSettings & Pick<CallPreferences, 'voiceCallRingtone'>
+
+type CallSettingsWriteOp<K extends keyof CallSettingsValues = keyof CallSettingsValues> = {
   op: 'set'
   path: [K]
-  value: CallSettings[K]
+  value: CallSettingsValues[K]
 }
 
 export interface CallSettingsWriteSnapshot {
-  patch: Partial<CallSettings>
+  patch: Partial<CallSettingsValues>
   pending: boolean
   failed: boolean
 }
@@ -21,7 +23,7 @@ export interface CallSettingsWriteSnapshot {
 export interface CallSettingsWrites {
   getSnapshot(): CallSettingsWriteSnapshot
   subscribe(listener: () => void): () => void
-  set<K extends keyof CallSettings>(key: K, value: CallSettings[K], delay?: number): void
+  set<K extends keyof CallSettingsValues>(key: K, value: CallSettingsValues[K], delay?: number): void
   flush(): Promise<void>
 }
 
@@ -35,15 +37,15 @@ export function createCallSettingsWrites(
   defaultDelay = CALL_SETTINGS_WRITE_DELAY_MS,
 ): CallSettingsWrites {
   const listeners = new Set<() => void>()
-  const queued = new Map<keyof CallSettings, CallSettingsWriteOp>()
+  const queued = new Map<keyof CallSettingsValues, CallSettingsWriteOp>()
   let inFlight: CallSettingsWriteOp[] | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let failed = false
   let snapshot: CallSettingsWriteSnapshot = { patch: {}, pending: false, failed: false }
 
   const publish = (): void => {
-    const patch: Partial<CallSettings> = {}
-    const target = patch as Record<keyof CallSettings, CallSettings[keyof CallSettings]>
+    const patch: Partial<CallSettingsValues> = {}
+    const target = patch as Record<keyof CallSettingsValues, CallSettingsValues[keyof CallSettingsValues]>
     for (const op of inFlight ?? []) target[op.path[0]] = op.value
     for (const op of queued.values()) target[op.path[0]] = op.value
     const pending = inFlight !== undefined || queued.size > 0
@@ -106,7 +108,7 @@ export function createCallSettingsWrites(
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    set<K extends keyof CallSettings>(key: K, value: CallSettings[K], delay = defaultDelay): void {
+    set<K extends keyof CallSettingsValues>(key: K, value: CallSettingsValues[K], delay = defaultDelay): void {
       const current = scope.getSnapshot()
       if (!isWritable(current)) return
       const resolved = resolvedSettingsSnapshot(current)

@@ -1,16 +1,19 @@
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Button, IconFolderOpenOutlineRegular, IconInfoOutlineRegular, IconRefreshOutlineRegular, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { CALL_AVATARS, CALL_SENSITIVITIES, type CallAvatarMode, type CallSettings } from '../../types/voice-call.js'
+import { CALL_AVATARS, CALL_PAUSES, CALL_SENSITIVITIES, CALL_TONES, type CallAvatarMode, type CallSettings, type CallTone } from '../../types/voice-call.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODELS_ROUTE, TTS_DESKTOP_WRITE_HEADER, TTS_QQ_GROUP_NUMBER } from '../../constants.js'
 import { resolvedSettingsSnapshot, useSettingsSnapshot } from './scope.js'
-import { getCallSettingsWrites } from './call-settings-writes.js'
+import { getCallSettingsWrites, type CallSettingsWrites } from './call-settings-writes.js'
 import { VoiceReadingSelect } from './voice-reading-select.js'
+import type { AudioFocus } from '../playback/tab-audio-focus.js'
+import { useClientStyle } from '../style/inject.js'
+import settingsStyle from './call-settings.css?raw'
 
-const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLive2dBust' | 'call.avatarLive2dFull'> = {
+export const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.avatarLive2dBust' | 'call.avatarLive2dFull'> = {
   whale: 'call.avatarWhale',
   'live2d-bust': 'call.avatarLive2dBust',
   'live2d-full': 'call.avatarLive2dFull',
@@ -27,11 +30,10 @@ function SettingHint({ label, hint }: { label: string; hint: string }) {
   </Tooltip>
 }
 
-export function CallSettingsPanel({ scope, t, companion = false }: { scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined }) {
-  const snapshot = useSettingsSnapshot(scope)
-  const writes = useMemo(() => getCallSettingsWrites(scope), [scope])
-  const writeState = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
-  const writable = snapshot.status === 'ready' && snapshot.writable
+type AvatarFields = Pick<CallSettings, 'voiceCallAvatar' | 'voiceCallModel'>
+function CallAppearanceFields({ value, t, disabled, change }: {
+  value: AvatarFields; t: Translate; disabled: boolean; change: CallSettingsWrites['set']
+}) {
   const [modelStatus, setModelStatus] = useState<ModelStatus>('checking')
   const [models, setModels] = useState<string[]>([])
   const [modelDirectory, setModelDirectory] = useState('~/.dsh-xiaomi-tts/livliv/')
@@ -40,8 +42,6 @@ export function CallSettingsPanel({ scope, t, companion = false }: { scope: Conf
   const [openingDirectory, setOpeningDirectory] = useState(false)
   const [directoryFailed, setDirectoryFailed] = useState(false)
   const id = useId()
-  useEffect(() => () => { void writes.flush() }, [writes])
-  useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
   useEffect(() => {
     const controller = new AbortController()
     setModelStatus('checking')
@@ -57,14 +57,8 @@ export function CallSettingsPanel({ scope, t, companion = false }: { scope: Conf
       }).catch(() => { if (!controller.signal.aborted) setModelStatus('error') })
     return () => controller.abort()
   }, [checkingRevision])
-  if (snapshot.status !== 'ready' || !snapshot.value?.voiceCallEnabled) return null
-  const value = { ...resolvedSettingsSnapshot(snapshot), ...writeState.patch }
-  const disabled = !writable
   const selectedModel = value.voiceCallModel || models[0] || ''
   const modelMissing = !!value.voiceCallModel && !models.includes(value.voiceCallModel)
-  function save<K extends keyof CallSettings>(key: K, next: CallSettings[K]) {
-    writes.set(key, next)
-  }
   async function openDirectory() {
     setOpeningDirectory(true)
     setDirectoryFailed(false)
@@ -75,72 +69,148 @@ export function CallSettingsPanel({ scope, t, companion = false }: { scope: Conf
       if (!response.ok) setDirectoryFailed(true)
     } catch { setDirectoryFailed(true) } finally { setOpeningDirectory(false) }
   }
+  return <>
+    <div className="xmimo-call-setting-field" data-call-setting="voiceCallAvatar">
+      <span className="xmimo-call-setting-label"><span>{t('call.avatar')}</span>
+        <SettingHint label={t('call.avatar')} hint={t('call.avatarCredits')} />
+      </span>
+      {modelStatus === 'ready' ? <SegmentedControl id={id + '-avatar'} label={t('call.avatar')} value={value.voiceCallAvatar}
+        options={CALL_AVATARS.map(item => ({ value: item, label: t(AVATAR_LABELS[item]) }))}
+        disabled={disabled} onChange={next => change('voiceCallAvatar', next)} /> :
+        <Button type="button" size="sm" variant="outline" className="xmimo-call-avatar-choice" aria-pressed={value.voiceCallAvatar === 'whale'} disabled={disabled}
+          onClick={() => change('voiceCallAvatar', 'whale')}>{t('call.avatarWhale')}</Button>}
+    </div>
+    <div className="xmimo-call-setting-field" data-call-setting="voiceCallModel">
+      <span className="xmimo-call-setting-label xmimo-call-model-heading">{t('call.modelSelect')}
+        {modelStatus === 'ready' ? <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a> : null}
+      </span>
+      {modelStatus !== 'ready' ? <>
+        <div className="xmimo-call-avatar-install-row">
+          {modelStatus === 'missing' ? <Button type="button" size="sm" variant="outline"
+            aria-expanded={installOpen} aria-controls={id + '-model-install'} onClick={() => setInstallOpen(open => !open)}>{t('call.modelDownload')}</Button>
+            : <Button type="button" size="sm" variant="outline" disabled={modelStatus === 'checking'}
+              onClick={() => setCheckingRevision(revision => revision + 1)}>{t(modelStatus === 'checking' ? 'call.modelChecking' : 'call.modelRetry')}</Button>}
+        </div>
+        {modelStatus === 'error' && <p role="status">{t('call.modelCheckFailed')}</p>}
+        {installOpen && modelStatus === 'missing' && <div id={id + '-model-install'} className="xmimo-call-model-install">
+          <p><a href={MODEL_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">{t('call.modelDownloadFile')}</a>{t('call.modelInstallSuffix')}</p>
+          <Tooltip label={t('call.modelOpenDirectory')} side="top" portal openOnClick>
+            <Button type="button" variant="outline" size="sm" className="xmimo-call-model-path" disabled={openingDirectory} onClick={() => void openDirectory()}>
+              {modelDirectory}
+            </Button>
+          </Tooltip>
+          <p>{t('call.modelQqPrefix')}<Tooltip label={`${t('call.modelQqName')}: ${TTS_QQ_GROUP_NUMBER}`} side="top" portal openOnClick>
+            <Button type="button" variant="ghost" size="sm" className="xmimo-call-model-qq">{t('call.modelQqName')}</Button>
+          </Tooltip>{t('call.modelQqSuffix')}</p>
+          <div className="xmimo-call-model-actions">
+            <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a>
+            <Button type="button" size="sm" variant="outline" onClick={() => setCheckingRevision(revision => revision + 1)}>{t('call.modelRecheck')}</Button>
+          </div>
+        </div>}
+      </> : <>
+        <div className="xmimo-call-model-select-row">
+          <div className="xmimo-call-model-select">
+            <VoiceReadingSelect label={t('call.modelSelect')} value={selectedModel} options={models.map(name => ({ id: name, label: name }))}
+               fallbackLabel={t('call.modelMissing')} buttonVariant="outline" disabled={disabled} onSelect={name => change('voiceCallModel', name)} />
+          </div>
+          <div className="xmimo-call-model-controls">
+            <Tooltip label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+              aria-label={t('call.modelOpenDirectory')} disabled={openingDirectory} onClick={() => void openDirectory()}><IconFolderOpenOutlineRegular /></Button></Tooltip>
+            <Tooltip label={t('call.modelRefresh')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+              aria-label={t('call.modelRefresh')} onClick={() => setCheckingRevision(revision => revision + 1)}><IconRefreshOutlineRegular /></Button></Tooltip>
+          </div>
+        </div>
+        {modelMissing && <p role="status">{t('call.modelMissing')}</p>}
+      </>}
+      {directoryFailed && <p role="status">{t('call.modelOpenDirectoryFailed')}</p>}
+    </div>
+  </>
+}
+
+interface RingtoneFieldsProps {
+  t: Translate
+  tone: CallTone
+  disabled: boolean
+  soundEnabled: boolean
+  audioFocus: AudioFocus
+  onToneChange(tone: CallTone): void
+  onPreviewRingtone(tone: CallTone): (() => void) | null
+}
+
+function RingtoneField({ t, tone, disabled, soundEnabled, audioFocus, onToneChange, onPreviewRingtone }: RingtoneFieldsProps) {
+  const id = useId()
+  const preview = useRef<(() => void) | null>(null)
+  const stopPreview = useCallback(() => {
+    preview.current?.()
+    preview.current = null
+  }, [])
+  useEffect(() => {
+    if (!soundEnabled) return
+    const off = audioFocus.subscribe(() => { if (!audioFocus.canPlay()) stopPreview() })
+    return () => { off(); stopPreview() }
+  }, [audioFocus, soundEnabled, stopPreview])
+
+  return <div className="xmimo-call-setting-field" data-call-setting="voiceCallRingtone">
+    <span className="xmimo-call-setting-label"><span>{t('call.ringtone')}</span>
+      <SettingHint label={t('call.ringtone')} hint={t(soundEnabled ? 'call.ringtoneHint' : 'call.ringtoneMuted')} />
+    </span>
+    <div data-xmimo-sound-preview="" onClick={event => {
+      if (!soundEnabled || !(event.target instanceof Element)) return
+      const tab = event.target.closest<HTMLButtonElement>('[role="tab"]')
+      if (!tab || tab.disabled) return
+      const selected = CALL_TONES.find(value => tab.id === id + '-' + value)
+      // Activation also previews the already selected tab, which does not emit onChange.
+      if (!selected) return
+      stopPreview()
+      const stop = onPreviewRingtone(selected)
+      if (!stop) return
+      const timer = setTimeout(stopPreview, 4500)
+      preview.current = () => { clearTimeout(timer); stop() }
+    }}>
+      <SegmentedControl id={id} label={t('call.ringtone')} value={tone} disabled={disabled}
+        options={CALL_TONES.map(value => ({ value, label: t(`call.ringtone.${value}`) }))} onChange={onToneChange} />
+    </div>
+  </div>
+}
+
+export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onPreviewRingtone }: {
+  scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined
+  audioFocus: AudioFocus; onPreviewRingtone: RingtoneFieldsProps['onPreviewRingtone']
+}) {
+  useClientStyle('call-settings', settingsStyle)
+  const id = useId()
+  const snapshot = useSettingsSnapshot(scope)
+  const writes = useMemo(() => getCallSettingsWrites(scope), [scope])
+  const writeState = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
+  const writable = snapshot.status === 'ready' && snapshot.writable
+  useEffect(() => () => { void writes.flush() }, [writes])
+  useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
+  const saved = resolvedSettingsSnapshot(snapshot)
+  if (snapshot.status !== 'ready' || !saved.voiceCallEnabled) return null
+  const value = { ...saved, ...writeState.patch }
   return <section className="xmimo-call-settings">
-    <p className="xmimo-call-setting-label">
-      <span>{t('call.avatar')}</span>
-      <SettingHint label={t('call.avatar')} hint={t('call.avatarCredits')} />
-    </p>
-    {modelStatus === 'ready' ? <SegmentedControl id={id + '-avatar'} label={t('call.avatar')} value={value.voiceCallAvatar}
-      options={CALL_AVATARS.map(item => ({ value: item, label: t(AVATAR_LABELS[item]) }))}
-      disabled={disabled} onChange={next => save('voiceCallAvatar', next)} /> : <>
-      <div className="xmimo-call-avatar-install-row">
-        <Button type="button" size="sm" variant="outline" aria-pressed={true} disabled={disabled}
-          onClick={() => void save('voiceCallAvatar', 'whale')}>{t('call.avatarWhale')}</Button>
-        {modelStatus === 'missing' ? <Button type="button" size="sm" variant="outline"
-          aria-expanded={installOpen} aria-controls={id + '-model-install'} onClick={() => setInstallOpen(open => !open)}>{t('call.modelDownload')}</Button>
-          : <Button type="button" size="sm" variant="outline" disabled={modelStatus === 'checking'}
-            onClick={() => setCheckingRevision(revision => revision + 1)}>{t(modelStatus === 'checking' ? 'call.modelChecking' : 'call.modelRetry')}</Button>}
-      </div>
-      {modelStatus === 'error' && <p role="status">{t('call.modelCheckFailed')}</p>}
-      {installOpen && modelStatus === 'missing' && <div id={id + '-model-install'} className="xmimo-call-model-install">
-        <p><a href={MODEL_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">{t('call.modelDownloadFile')}</a>{t('call.modelInstallSuffix')}</p>
-        <Tooltip label={t('call.modelOpenDirectory')} side="top" portal openOnClick>
-          <button type="button" className="xmimo-call-model-path" disabled={openingDirectory} onClick={() => void openDirectory()}>
-            {modelDirectory}
-          </button>
-        </Tooltip>
-        <p>{t('call.modelQqPrefix')}<Tooltip label={`${t('call.modelQqName')}: ${TTS_QQ_GROUP_NUMBER}`} side="top" portal openOnClick>
-          <button type="button" className="xmimo-call-model-qq">{t('call.modelQqName')}</button>
-        </Tooltip>{t('call.modelQqSuffix')}</p>
-        <div className="xmimo-call-model-actions">
-          <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a>
-          <Button type="button" size="sm" variant="outline" onClick={() => setCheckingRevision(revision => revision + 1)}>{t('call.modelRecheck')}</Button>
-        </div>
-      </div>}
-    </>}
-    {modelStatus === 'ready' && <>
-      <p className="xmimo-call-setting-label"><span>{t('call.modelSelect')}</span>
-        <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a>
-      </p>
-      <div className="xmimo-call-model-select-row">
-        <div className="xmimo-call-model-select">
-          <VoiceReadingSelect label={t('call.modelSelect')} value={selectedModel} options={models.map(name => ({ id: name, label: name }))}
-            fallbackLabel={t('call.modelMissing')} buttonVariant="outline" disabled={disabled} onSelect={name => void save('voiceCallModel', name)} />
-        </div>
-        <div className="xmimo-call-model-controls">
-          <Tooltip label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size="sm" variant="ghost"
-            aria-label={t('call.modelOpenDirectory')} disabled={openingDirectory} onClick={() => void openDirectory()}><IconFolderOpenOutlineRegular /></Button></Tooltip>
-          <Tooltip label={t('call.modelRefresh')} portal openOnClick><Button type="button" size="sm" variant="ghost"
-            aria-label={t('call.modelRefresh')} onClick={() => setCheckingRevision(revision => revision + 1)}><IconRefreshOutlineRegular /></Button></Tooltip>
-        </div>
-      </div>
-      {modelMissing && <p role="status">{t('call.modelMissing')}</p>}
-    </>}
-    {directoryFailed && <p role="status">{t('call.modelOpenDirectoryFailed')}</p>}
+    <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />
     {!companion && <>
-      <p>{t('call.sensitivity')}</p>
-      <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
-        options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
-        disabled={disabled} onChange={next => save('voiceCallSensitivity', next)} />
+      <div className="xmimo-call-setting-field" data-call-setting="voiceCallSensitivity">
+        <span className="xmimo-call-setting-label">{t('call.sensitivity')}</span>
+        <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
+          options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
+          disabled={!writable} onChange={next => writes.set('voiceCallSensitivity', next)} />
+      </div>
+      <div className="xmimo-call-setting-field" data-call-setting="voiceCallPause">
+        <span className="xmimo-call-setting-label">{t('call.pause')}</span>
+        <SegmentedControl id={id + '-pause'} label={t('call.pause')} value={value.voiceCallPause}
+          options={CALL_PAUSES.map(item => ({ value: item, label: t(`call.${item}`) }))}
+          disabled={!writable} onChange={next => writes.set('voiceCallPause', next)} />
+      </div>
+      <RingtoneField t={t} tone={value.voiceCallRingtone} disabled={!writable} soundEnabled={value.soundEnabled}
+        audioFocus={audioFocus} onToneChange={next => writes.set('voiceCallRingtone', next)} onPreviewRingtone={onPreviewRingtone} />
       {([
         ['voiceCallBargeIn', 'call.bargeIn', 'call.bargeHint'],
         ['voiceCallWaitForReply', 'call.waitForReply', 'call.waitForReplyHint'],
-      ] as const).map(([key, label, hint]) => <div key={key} className="xmimo-call-setting-row">
-        <span className="xmimo-call-setting-label">
-          <span>{t(label)}</span>
-          <SettingHint label={t(label)} hint={t(hint)} />
-        </span>
-        <Switch label={t(label)} checked={value[key]} disabled={disabled} onChange={next => void save(key, next)} />
+      ] as const).map(([key, label, hint]) => <div key={key} data-call-setting={key} className="xmimo-call-setting-row">
+        <span className="xmimo-call-setting-label"><span>{t(label)}</span><SettingHint label={t(label)} hint={t(hint)} /></span>
+        <Switch label={t(label)} checked={value[key]} disabled={!writable} onChange={next => writes.set(key, next)} />
       </div>)}
     </>}
     <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : writeState.failed ? 'settings.failed' : companion ? 'call.companionSavedHint' : 'call.savedHint')}</p>

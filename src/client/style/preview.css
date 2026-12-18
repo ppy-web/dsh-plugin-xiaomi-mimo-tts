@@ -42,10 +42,6 @@
 .xmimo-tts-component-link:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
 .xmimo-tts-component-link svg { flex: none; }
 .xmimo-tts-switch-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; }
-.xmimo-call-ringtone { grid-column: 1 / -1; display: grid; min-width: 0; gap: 8px; }
-.xmimo-call-ringtone > .xmimo-tts-announcement-source { padding-bottom: 2px; border-bottom: 0; }
-.xmimo-call-segment { display: grid; min-width: 0; gap: 8px; align-content: start; }
-.xmimo-call-segment > .xmimo-tts-announcement-source { padding-bottom: 2px; border-bottom: 0; }
 .xmimo-tts-switch-grid > .xmimo-tts-field-heading { grid-column: 1 / -1; }
 .xmimo-tts-switch-grid > .xmimo-tts-announcement-source { min-width: 0; }
 .xmimo-tts-switch-grid .xmimo-tts-announcement-source small, .xmimo-tts-switch-grid .xmimo-tts-announcement-source a { overflow-wrap: anywhere; }

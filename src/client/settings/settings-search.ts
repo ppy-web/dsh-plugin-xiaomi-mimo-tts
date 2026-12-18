@@ -3,15 +3,14 @@ import type { TtsProvider } from '../../types/providers.js'
 export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'calls' | 'host' | 'sources' | 'integrations' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'history' | 'footer'
 const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   switches: [], credentials: [], mixer: ['settings.detailedVoiceConfig'], playback: ['settings.detailedVoiceConfig'], local: ['settings.detailedVoiceConfig'],
-  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.hostAndCallTitle', 'settings.hostIntegration'],
-  calls: ['settings.previewTitle', 'settings.hostAndCallTitle', 'call.title'],
+  preview: ['settings.previewTitle'], providers: ['settings.previewTitle', 'settings.provider'], host: ['settings.previewTitle', 'settings.hostIntegration'],
+  calls: ['settings.previewTitle', 'call.start'],
   sources: ['settings.previewTitle', 'settings.broadcastAndIntegrationTitle', 'settings.announcementsTitle'], integrations: ['settings.previewTitle', 'settings.broadcastAndIntegrationTitle', 'settings.announcementsPlugins'],
   maintenance: ['settings.previewTitle', 'maintenance.title'], studio: ['studio.title'],
   sound: ['settings.soundEffectsTitle'], portraits: ['settings.personalizationTitle'], history: ['archive.title'], footer: [],
 }
 interface SearchEntry { group: SearchGroup; terms: readonly LocaleKey[]; aliases?: string }
 const ENTRIES = {
-  enabled: { group: 'switches', terms: ['settings.enabled', 'settings.enabledOnLabel', 'settings.enabledOffLabel'] },
   autoPlay: { group: 'switches', terms: ['settings.autoPlay', 'settings.autoPlayHint', 'settings.autoPlayOnLabel', 'settings.autoPlayOffLabel'], aliases: '自动朗读 autoplay' },
   soundEnabled: { group: 'switches', terms: ['settings.soundEffectsEnabled', 'settings.soundEffectsOnLabel', 'settings.soundEffectsOffLabel', 'settings.soundEffectsTurnOn', 'settings.soundEffectsTurnOff'] },
   provider: { group: 'switches', terms: ['settings.switchProvider', 'settings.provider'] },
@@ -39,12 +38,12 @@ const ENTRIES = {
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
   'settings.savingReplay': { group: 'host', terms: ['settings.savingReplay', 'settings.experimental', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 节流重播 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
-  'call.keepOnSwitch': { group: 'calls', terms: ['call.keepOnSwitch', 'call.keepOnSwitchHint'], aliases: '切走 挂起 浮球 独占 后台通话 keep switch exclusive floating orb' },
-  'call.jobs': { group: 'calls', terms: ['call.jobs', 'call.jobsHint'], aliases: '任务完成来电 后台任务 job' },
-  'call.ringtone': { group: 'calls', terms: ['call.ringtone', 'call.ringtoneHint'], aliases: '来电铃声 试听 ringtone' },
-  'call.allowIncoming': { group: 'calls', terms: ['call.allowIncoming', 'call.incomingHint'], aliases: '主动来电 接听 电话 incoming call' },
-  'call.allowExternal': { group: 'calls', terms: ['call.allowExternal', 'call.externalHint'], aliases: '外部来电 电话 open api' },
-  'call.title': { group: 'calls', terms: ['call.title', 'call.experimental', 'call.hint', 'call.asrFollowsHost', 'call.openHostAsr', 'call.avatar', 'call.position', 'call.immersive', 'call.showHoldButton', 'call.showHoldButtonHint', 'call.waitForReply', 'call.start', 'call.pause', 'call.sensitivity', 'call.veryLow', 'call.smartPause', 'call.bargeIn', 'call.mic'], aliases: '实时双向语音对话 电话 实验性 语音输入 识别器 asr live2d 半身 全身 形象 弹出位置 右 中 左 输入框上方 沉浸 沉浸式 透明 全透明 隐藏控件 极低 噪音 办公室 不打断 等待回复 答完再发 voice call experimental beta position immersive transparent noise' },
+  voiceCallEnabled: { group: 'calls', terms: ['call.switch', 'call.title'], aliases: '实时双向语音对话 电话 识别器 麦克风 asr microphone voice call' },
+  voiceCallKeepOnSwitch: { group: 'calls', terms: ['call.keepOnSwitch'], aliases: '切走 挂起 浮球 后台通话 floating orb exclusive' },
+  voiceCallSmartPause: { group: 'calls', terms: ['call.smartPause'] },
+  voiceCallShowHoldButton: { group: 'calls', terms: ['call.showHoldButton'], aliases: '长段口述 dictation' },
+  voiceCallIncoming: { group: 'calls', terms: ['call.allowIncoming'], aliases: '主动来电 接听 incoming call' },
+  voiceCallExternal: { group: 'calls', terms: ['call.allowExternal'], aliases: '外部来电 open api' },
   'settings.directorMode': { group: 'host', terms: ['settings.directorMode', 'settings.directorModeHint'], aliases: '导演 写剧本 director script' },
   'settings.avoidHostReadAloud': { group: 'host', terms: ['settings.avoidHostReadAloud', 'settings.avoidHostReadAloudHint'], aliases: '避让 宿主朗读 read aloud yield' },
   'settings.showInHostSettings': { group: 'host', terms: ['settings.showInHostSettings', 'settings.showInHostSettingsHint'] },
@@ -73,7 +72,7 @@ const ENTRIES = {
 } satisfies Record<string, SearchEntry>
 export type SearchSetting = keyof typeof ENTRIES
 type SearchContext = {
-  provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; maintenance: boolean; minimal?: boolean
+  provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; voiceCallEnabled?: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; maintenance: boolean; minimal?: boolean
 }
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
 const PROVIDER_LABELS = { xiaomi: 'settings.providerXiaomi', doubao: 'settings.providerDoubao', fish: 'settings.providerFish', breeze: 'settings.providerBreeze' } as const
@@ -85,6 +84,7 @@ const MOSS_SELECT: Prerequisite = { message: 'settings.searchSelectMoss', contro
 const BROWSER_SELECT: Prerequisite = { message: 'settings.searchSelectBrowser', controls: ['localEngine'] }
 const DESIGN_MODEL: Prerequisite = { message: 'settings.searchSelectVoiceDesign', controls: ['model'] }
 const CLONE_MODEL: Prerequisite = { message: 'settings.searchSelectClone', controls: ['model'] }
+const CALL_ENABLE: Prerequisite = { message: 'call.searchEnable', controls: ['voiceCallEnabled'] }
 export function searchSettings(query: string, t: Translate, context: SearchContext) {
   const tokens = normalize(query).trim().split(/\s+/u).filter(Boolean); if (tokens.length === 0) return null; const visible = new Set<SearchSetting>(); const groups = new Set<SearchGroup>()
   const unavailable: { id: SearchSetting; label: string; message: LocaleKey }[] = []; const show = (id: SearchSetting): void => { visible.add(id); groups.add(ENTRIES[id].group) }
@@ -98,7 +98,8 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
     const ownTerms = normalize([ ...entry.terms.map(t), entry.aliases, ...((id === 'provider' || id === 'apiKey') ? [providerName] : [])].join(' '))
     const haystack = `${ownTerms} ${normalize(GROUPS[entry.group].map(t).join(' '))}`; if (!tokens.every(token => haystack.includes(token))) continue
     let prerequisite: Prerequisite | null = null
-    if (entry.group === 'sound' && !soundEnabled) prerequisite = SOUND
+    if (entry.group === 'calls' && id !== 'voiceCallEnabled' && !context.voiceCallEnabled) prerequisite = CALL_ENABLE
+    else if (entry.group === 'sound' && !soundEnabled) prerequisite = SOUND
     else if (id === 'localEngine' && !mossEnabled) prerequisite = MOSS_ENABLE
     else if (id === 'mossBaseURL' || id === 'mossVoice') prerequisite = !mossEnabled ? MOSS_ENABLE : !mossSelected ? MOSS_SELECT : null
     else if (id === 'browserVoice' && mossSelected) prerequisite = BROWSER_SELECT

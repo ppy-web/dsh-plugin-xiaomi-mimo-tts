@@ -6,7 +6,7 @@ import { Button, Modal, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/cl
 import { RiSwitchFill } from '../icons.js'
 import { DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
-import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type ApiKeyField, type DraftSettings } from './draft.js'
+import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, conflictingDraftFields, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type ApiKeyField, type DraftSettings } from './draft.js'
 import { useOpenApiTokenStatus } from './api-key-status-store.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
 import { useEngineState } from '../use-engine-state.js'
@@ -22,6 +22,8 @@ import { resolveApiKeyViewState } from './api-key-state.js'
 import { AvatarStyleContext } from './controls/voice-avatar.js'
 import { DETAIL_FIELDS, DetailsModule } from './details-module.js'
 import { BROADCAST_FIELDS, PreviewModule, type PreviewVoiceSummary } from './preview-module.js'
+import { CALL_FIELDS, CALL_FIELD_LABELS, type CallField } from './call-preferences.js'
+import { subscribeCallSettings } from './open-call-settings.js'
 import { speechInstructionLabel } from './controls/speech-instruction-picker.js'
 import { formatVoiceRate } from './voice-reading-options.js'
 import { StudioModule } from './studio-module.js'
@@ -129,8 +131,7 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
     else leave(target)
   }
   return <>
-    <SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined}
-      onOpenHostAsrSettings={props.componentSettings ? () => requestLeave('host-asr') : undefined} />
+    <SettingsPage {...props} discardRef={discardWorkbench} onDirtyChange={setWorkbenchDirty} onOpenComponentSettings={props.componentSettings ? openComponent : undefined} />
     {component && props.componentSettings ? <Modal
       open
       title={t(component === 'qqbot' ? 'settings.qqbotComponent' : 'settings.passportComponent')}
@@ -155,16 +156,16 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
       </>} /> : null}
   </>
 }
-const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onOpenHostAsrSettings, onDirtyChange, discardRef, onWriteWithDsh, maintenance, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onOpenHostAsrSettings?: (() => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
+const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRevision, controller, history, speechActivity, beforePreview, beforeHistoryPlayback, renderHeader, onSidebarChange, onOpenProviderSettings, onOpenComponentSettings, onDirtyChange, discardRef, onWriteWithDsh, maintenance, changes: pluginChanges = IDLE_PLUGIN_CHANGES, audioFocus = unrestrictedAudioFocus }: Omit<SettingsCardProps, 'view'> & { onOpenComponentSettings?: ((component: ComponentSettingsId) => void) | undefined; onDirtyChange: (dirty: boolean) => void; discardRef: RefObject<(() => void) | null> }): ReactElement | null {
   const t = useSettingsTranslation(translate, localeRevision); useClientStyle('workbench', WORKBENCH_CLIENT_STYLES); useEngineState(); const registeredExternal = registeredExternalEngine()
   const externalDraft = useExternalSelection(registeredExternal); const snapshot = useSettingsSlice(scope, selectCardSettings)
   const changing = useSyncExternalStore(pluginChanges.subscribe, pluginChanges.getSnapshot, pluginChanges.getSnapshot); const writable = snapshot.writable && !changing
   const [edits, setEdits] = useState(EMPTY_DRAFT); const { changes, keys: apiKeys } = edits
-  const draft = useMemo(() => { const values = { ...snapshot, ...edits.values }; return values.enabled ? values : { ...values, autoPlay: false } }, [snapshot, edits.values])
+  const draft = useMemo(() => ({ ...snapshot, ...edits.values }), [snapshot, edits.values])
   const externalAvailable = registeredExternal !== null && draft.acceptExternalProviders
   const effectiveProvider: SelectableTtsProvider = externalAvailable && draft.useExternalProvider ? 'external' : draft.provider
   const external = effectiveProvider === 'external' ? registeredExternal : null
-  const { enabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
+  const { voiceCallEnabled, autoPlay, soundEnabled, voiceVolume, voiceRate, soundVolume, soundPack, taskSounds, clickSounds,
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
     avatarStyle, showHoloCards, showAvatarStyle, showReadingCaptions, showAudioResponse, audioResponseStyle, customizeReadAloudWave, readAloudWaveStyle, readAloudWaveRainbow } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'; const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
@@ -172,12 +173,17 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const apiKey = apiKeys[keyProvider], apiKeyField = API_KEY_BY_PROVIDER[keyProvider]; const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [saveError, setSaveError] = useState<'api-key-rejected' | 'host-rejected' | 'unknown' | null>(null); const saveInFlight = useRef(false)
   const [openPanel, setOpenPanel] = useState<'mixer' | 'sound' | 'broadcast' | 'studio' | 'history' | null>(null)
-  const togglePanel = (panel: 'mixer' | 'sound' | 'broadcast' | 'studio' | 'history'): void => setOpenPanel(current => current === panel ? null : panel); const [query, setQuery] = useState('')
+  const togglePanel = (panel: NonNullable<typeof openPanel>): void => setOpenPanel(current => current === panel ? null : panel); const [query, setQuery] = useState('')
+  const [callConflict, setCallConflict] = useState<{ field: CallField; mine: unknown; saved: unknown } | null>(null)
+  const [callSettingsRequest, setCallSettingsRequest] = useState(0)
+  useEffect(() => subscribeCallSettings(scope, () => {
+    studioWorkspaceStore.setOpenTab(null); setHistoryOpen(false); setQuery(''); setOpenPanel('broadcast'); setCallSettingsRequest(value => value + 1)
+  }), [scope])
   const deferredQuery = useDeferredValue(query); const externalName = external?.name, doubaoClone = draft.doubaoModel === 'seed-icl-2.0'
   const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false)
   const search = useMemo(() => renderHeader ? searchSettings(deferredQuery, t, {
-    provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode, maintenance: maintenance === true,
-  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, soundEnabled, mossEnabled, localVoiceEngine, minimalMode, maintenance])
+    provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode, maintenance: maintenance === true,
+  }) : null, [renderHeader, deferredQuery, t, provider, externalName, model, doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, localVoiceEngine, minimalMode, maintenance])
   const [previewText, setPreviewText] = useState(() => t('settings.previewDefaultText'))
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
@@ -233,7 +239,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const edit = (values: Partial<DraftSettings>, kind: 'set' | 'clear' = 'set'): void => {
     const host = scope.getSnapshot(), accepted = resolvedSettingsSnapshot(host)
     const saving = saveInFlight.current
-    setEdits(current => editDraft(current, values, kind, { accepted: field => host.value?.[field] ?? accepted[field], overridden: field => hasLayerField(host.user, field) }, saving))
+    setEdits(current => editDraft(current, values, kind, { accepted: field => field.startsWith('voiceCall') ? accepted[field] : host.value?.[field] ?? accepted[field], overridden: field => hasLayerField(host.user, field) }, saving))
     clearSaveMessage()
   }
   const resetField = (field: EditableSettingField): void => {
@@ -242,15 +248,19 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       : field === 'localVoiceEngine' && !mossEnabled ? 'browser' : base[field]
     edit({ [field]: next }, 'clear'); if (field === 'mossEnabled' && !base.mossEnabled && localVoiceEngine === 'moss') edit({ localVoiceEngine: 'browser' })
   }
-  const discard = (): void => { externalDraft.discard(); setEdits(EMPTY_DRAFT); previewPlayer.stop(); clearSaveMessage() }
+  const discard = (): void => { externalDraft.discard(); setEdits(EMPTY_DRAFT); previewPlayer.stop(); setCallConflict(null); clearSaveMessage() }
   useImperativeHandle(discardRef, () => discard)
   const save = async (sidebar?: boolean): Promise<void> => {
-    if (!writable || pluginChanges.getSnapshot() || saveInFlight.current) return; saveInFlight.current = true; setState('saving'); setSaveError(null)
+    if (!writable || pluginChanges.getSnapshot() || saveInFlight.current) return
+    const current = resolvedSettingsSnapshot(scope.getSnapshot())
+    const [field] = conflictingDraftFields(edits, CALL_FIELDS, key => current[key], key => draft[key])
+    if (field) { setCallConflict({ field, mine: draft[field], saved: current[field] }); return }
+    saveInFlight.current = true; setState('saving'); setSaveError(null)
     try {
       const commit = async (): Promise<void> => {
         const nextDraft = sidebar === undefined ? draft : { ...draft, showInSidebar: sidebar }
         const nextChanges: DraftChanges = sidebar === undefined ? changes : { ...changes, showInSidebar: { kind: 'set' } }; await externalDraft.save()
-        await saveSettingsDraft(scope, nextDraft, nextChanges, apiKeys, external !== null, openApiToken)
+        await saveSettingsDraft(scope, nextDraft, nextChanges, apiKeys, external !== null, openApiToken, edits.baselines)
         if (nextChanges.openApiToken?.kind === 'set' && openApiToken.trim()) setLastSavedOpenApiToken(openApiToken.trim())
         else if (nextChanges.openApiToken?.kind === 'clear') setLastSavedOpenApiToken('')
         if (apiKeyDirty || openApiDirty) invalidateApiKeyStatus(); setEdits(current => pruneDraftEdits(current, changes)); setState('saved')
@@ -258,6 +268,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       }
       if (sidebar === undefined) await commit(); else await withSidebarLoading(sidebar, t, commit)
     } catch (error) {
+      const latest = resolvedSettingsSnapshot(scope.getSnapshot())
+      const [conflict] = conflictingDraftFields(edits, CALL_FIELDS, key => latest[key], key => draft[key])
+      if (conflict) { setCallConflict({ field: conflict, mine: draft[conflict], saved: latest[conflict] }); setState('idle'); return }
       const code = error instanceof SaveSettingsError ? error.code : null; setSaveError(code === 'api-key-rejected' || code === 'host-rejected' ? code : 'unknown'); setState('failed')
     } finally { saveInFlight.current = false }
   }
@@ -279,11 +292,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       if (soundEnabled && clickSounds) controller.play('select'); previewPlayer.stop()
       edit(next === 'external' ? { useExternalProvider: true } : registeredExternal ? { provider: next, useExternalProvider: false } : { provider: next })
     },
-    changeEnabled(next: boolean) {
-      if (soundEnabled && clickSounds && audioFocus.canPlay()) controller.play(next ? 'toggle-on' : 'toggle-off'); edit(next ? { enabled: true } : { enabled: false, autoPlay: false })
+    changeVoiceCallEnabled(next: boolean) {
+      if (soundEnabled && clickSounds && audioFocus.canPlay()) controller.play(next ? 'toggle-on' : 'toggle-off'); change('voiceCallEnabled', next)
     },
     changeAutoPlay(next: boolean) {
-      if (soundEnabled && clickSounds && audioFocus.canPlay()) controller.play(next ? 'toggle-on' : 'toggle-off'); edit(next ? { autoPlay: true, enabled: true } : { autoPlay: false })
+      if (soundEnabled && clickSounds && audioFocus.canPlay()) controller.play(next ? 'toggle-on' : 'toggle-off'); change('autoPlay', next)
     },
     changeSoundScope(nextScope: SoundEffectsScope) {
       const { taskSounds: nt, clickSounds: nc } = getSoundEffectsModeFlags(nextScope)
@@ -310,7 +323,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     openHistory() { previewPlayer.stop(); setHistoryOpen(true) },
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { previewPlayer.stop(); setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab(tab ?? 'scripts') },
     openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
-    openHostAsrSettings() { previewPlayer.stop(); onOpenHostAsrSettings?.() },
     togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
@@ -444,9 +456,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           </ul> : null}
           <SettingsSwitches
             doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled} t={t} provider={effectiveProvider}
-            externalAvailable={externalAvailable} externalName={registeredExternal?.name} enabled={enabled} autoPlay={autoPlay}
+            externalAvailable={externalAvailable} externalName={registeredExternal?.name} voiceCallEnabled={voiceCallEnabled} autoPlay={autoPlay}
             soundEnabled={soundEnabled} showHoloCards={showHoloCards} minimal={minimalMode} writable={writable}
-            onProviderChange={actions.changeProvider} onEnabledChange={actions.changeEnabled}
+            onProviderChange={actions.changeProvider} onVoiceCallEnabledChange={actions.changeVoiceCallEnabled}
             onAutoPlayChange={actions.changeAutoPlay} onSoundEnabledChange={actions.changeSoundEnabled}
           />
           {studioSetupProvider ? <Button ref={studioSetupReturnRef} type="button" variant="outline" size="sm" onClick={() => { setStudioSetupProvider(null); studioWorkspaceStore.setOpenTab('scripts') }}>
@@ -466,17 +478,17 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onVoiceRateChange={actions.changeVoiceRate} onVoiceRateInteractionEnd={actions.endVoiceRate}
             onVoiceDesignPromptChange={actions.changeVoiceDesignPrompt} onMossVoiceChange={actions.changeMossVoice}
           />
-          <SettingsBroadcast onPreviewRingtone={controller.playRingtone}
+          <SettingsBroadcast
             external={external} t={t} writable={writable} draft={pickSettings(draft, BROADCAST_FIELDS)} externalSelection={externalDraft.value}
             overrides={BROADCAST_FIELDS.filter(fieldOverridden)} onSettingChange={actions.update} resetField={actions.resetField}
-            enabled={!changing} open={openPanel === 'broadcast'} onToggleOpen={actions.toggleBroadcast}
+            enabled={!changing} open={openPanel === 'broadcast'} onToggleOpen={actions.toggleBroadcast} callSettingsRequest={callSettingsRequest}
             status={previewView.status} source={previewView.source} error={previewView.error} text={previewText}
             audioTagProvider={provider === 'breeze' ? 'breeze' : provider === 'xiaomi' && model === 'mimo-v2.5-tts' ? 'xiaomi' : undefined}
             onToggle={actions.togglePreview} onTextChange={actions.changePreviewText} recording={previewPlayer.getRecording()}
             onSourcesChange={actions.changeAnnouncementSources} onSourcesReset={actions.resetAnnouncementSources}
             onQqbotChange={actions.changeQqbotEnabled} onAcceptExternalProvidersChange={actions.changeAcceptExternalProviders}
             onMossEnabledChange={actions.changeMossEnabled} onProviderEnabledChange={actions.changeProviderEnabled}
-            openApi={openApiSettings} maintenance={maintenanceControls} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined} onOpenHostAsrSettings={onOpenHostAsrSettings ? actions.openHostAsrSettings : undefined}
+            openApi={openApiSettings} maintenance={maintenanceControls} voiceSummary={previewVoiceSummary} onOpenComponentSettings={onOpenComponentSettings ? actions.openComponentSettings : undefined}
           />
           {!minimalMode || search?.visible.has('studio') ? <SettingsStudio
             t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}
@@ -525,6 +537,21 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         </div>
       </div>
     </SettingsSearchContext.Provider>
+    {callConflict ? <Modal open tone="warning" title={t('call.conflict')} closeLabel={t('settings.keepEditing')} onClose={() => setCallConflict(null)} footer={<>
+      <Button type="button" variant="outline" onClick={() => {
+        setEdits(current => {
+          const change = current.changes[callConflict.field]
+          return change ? pruneDraftEdits(current, { [callConflict.field]: change }) : current
+        }); setCallConflict(null)
+      }}>{t('call.useSaved')}</Button>
+      <Button type="button" variant="primary" onClick={() => {
+        setEdits(current => ({ ...current, baselines: { ...current.baselines, [callConflict.field]: callConflict.saved } })); setCallConflict(null)
+      }}>{t('call.keepDraft')}</Button>
+    </>}>
+      <p>{t(CALL_FIELD_LABELS[callConflict.field])}</p>
+      <dl><dt>{t('call.draftValue')}</dt><dd>{formatConflictValue(callConflict.mine, t)}</dd>
+        <dt>{t('call.savedValue')}</dt><dd>{formatConflictValue(callConflict.saved, t)}</dd></dl>
+    </Modal> : null}
     {guideOpen ? <ActivationGuide
       packageName="dsh-xiaomi-tts" t={t} scope={scope} preview changes={pluginChanges}
       onOpenWorkbench={() => {}} onOpenDetails={() => setGuideOpen(false)}
@@ -532,3 +559,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     /> : null}
   </AvatarStyleContext.Provider>
 })
+
+function formatConflictValue(value: unknown, t: Translate): string {
+  if (typeof value === 'boolean') return t(value ? 'settings.stateOn' : 'settings.stateOff')
+  return typeof value === 'string' && value ? value : '—'
+}

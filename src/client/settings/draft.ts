@@ -2,7 +2,7 @@ import { isRecord, settingsValueEqual } from './scope.js'
 import type { DraftChange, DraftChanges, EditableSettingField, SettingField, SettingsValues } from './types.js'
 export type DraftSettings = SettingsValues
 export type ApiKeys = Record<'xiaomi' | 'doubao' | 'fish' | 'breeze', string>
-export interface DraftEdits { values: Partial<DraftSettings>; changes: DraftChanges; keys: ApiKeys; openApiToken?: string }
+export interface DraftEdits { values: Partial<DraftSettings>; changes: DraftChanges; keys: ApiKeys; openApiToken?: string; baselines?: Partial<Record<EditableSettingField, unknown>> }
 export type DraftKind = DraftChange['kind']
 export const API_KEY_STATE = { apiKey: 'xiaomi', doubaoApiKey: 'doubao', fishApiKey: 'fish', breezeApiKey: 'breeze' } as const
 export type ApiKeyField = keyof typeof API_KEY_STATE
@@ -12,12 +12,20 @@ export const EMPTY_DRAFT: DraftEdits = { values: {}, changes: {}, keys: { xiaomi
 export function hasLayerField(value: unknown, field: string): boolean { return isRecord(value) && Object.hasOwn(value, field) }
 export interface DraftBaseline { accepted: (field: EditableSettingField) => unknown; overridden: (field: EditableSettingField) => boolean }
 export function editDraft(current: DraftEdits, values: Partial<DraftSettings>, kind: DraftKind, baseline: DraftBaseline, saving = false): DraftEdits {
-  const nextValues = { ...current.values, ...values }; const nextChanges = { ...current.changes }
+  const nextValues = { ...current.values, ...values }; const nextChanges = { ...current.changes }; const baselines = { ...current.baselines }
   for (const field of Object.keys(values) as EditableSettingField[]) {
     const unchanged = kind === 'set' ? settingsValueEqual(nextValues[field], baseline.accepted(field)) : !baseline.overridden(field)
-    if (!saving && unchanged) { delete nextValues[field]; delete nextChanges[field] } else nextChanges[field] = { kind }
+    if (!saving && unchanged) { delete nextValues[field]; delete nextChanges[field]; delete baselines[field] }
+    else {
+      if (!Object.hasOwn(baselines, field)) baselines[field] = baseline.accepted(field)
+      nextChanges[field] = { kind }
+    }
   }
-  return { ...current, values: nextValues, changes: nextChanges }
+  return { ...current, values: nextValues, changes: nextChanges, baselines }
+}
+export function conflictingDraftFields<K extends EditableSettingField>(edits: DraftEdits, fields: readonly K[], accepted: (field: K) => unknown, proposed: (field: K) => unknown): K[] {
+  return fields.filter(field => edits.changes[field] && edits.baselines && Object.hasOwn(edits.baselines, field)
+    && !settingsValueEqual(edits.baselines[field], accepted(field)) && !settingsValueEqual(proposed(field), accepted(field)))
 }
 export function draftFieldDirty(change: DraftChange | undefined, value: unknown, accepted: unknown, overridden: boolean): boolean {
   if (change === undefined) return false; return change.kind === 'clear' ? overridden : !settingsValueEqual(value, accepted)
@@ -37,10 +45,10 @@ export function hasPendingOpenApiToken(changes: DraftChanges, openApiToken: stri
   const change = changes.openApiToken; if (!change) return false; return change.kind === 'clear' ? configured : (openApiToken ?? '').trim().length > 0
 }
 export function pruneDraftEdits(current: DraftEdits, committed: DraftChanges): DraftEdits {
-  const values = { ...current.values }; const keys = { ...current.keys }; const changes = { ...current.changes }; let openApiToken = current.openApiToken
+  const values = { ...current.values }; const keys = { ...current.keys }; const changes = { ...current.changes }; const baselines = { ...current.baselines }; let openApiToken = current.openApiToken
   for (const field of Object.keys(committed) as SettingField[]) {
     if (current.changes[field] !== committed[field]) continue; delete changes[field]
-    if (field === 'openApiToken') openApiToken = undefined; else if (isApiKeyField(field)) keys[API_KEY_STATE[field]] = ''; else delete values[field]
+    if (field === 'openApiToken') openApiToken = undefined; else if (isApiKeyField(field)) keys[API_KEY_STATE[field]] = ''; else { delete values[field]; delete baselines[field] }
   }
-  return openApiToken === undefined ? { values, changes, keys } : { values, changes, keys, openApiToken }
+  return openApiToken === undefined ? { values, changes, keys, baselines } : { values, changes, keys, baselines, openApiToken }
 }
