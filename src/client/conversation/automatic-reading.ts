@@ -41,7 +41,8 @@ export class AutomaticReading implements SnapshotSource<FoldedReplies> {
   setCall(id: string | null): void {
     if (this.call === id) return
     this.call = id
-    this.floor = { listening: false, interrupted: null }
+    // 刚接通时先按“收听”态拦住自动朗读，等用户开口后再由 holdForInput(false) 放行，避免打断接听问候。
+    this.floor = { listening: true, interrupted: null }
     for (const listener of this.listeners) listener()
   }
   private automatic = false; getSnapshot = (): FoldedReplies => this.mode

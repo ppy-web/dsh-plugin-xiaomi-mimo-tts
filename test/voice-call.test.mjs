@@ -467,6 +467,14 @@ test('an expired invitation releases the mic and never plays the greeting', asyn
   assert.ok(ended && track.stopped)
 })
 
+test('a freshly answered call holds automatic reply speech until the user speaks', async t => {
+  const { call, speak, automaticReading } = mockCall(t)
+  await call.start()
+  assert.equal(automaticReading.allowsReply('a', 3, 2), false)
+  await speak('你好')
+  assert.equal(automaticReading.allowsReply('a', 3, 2), true)
+})
+
 test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
   const { call, say, prompts, requests, views, automaticReading, interrupts } = mockCall(t)
   await call.start()
