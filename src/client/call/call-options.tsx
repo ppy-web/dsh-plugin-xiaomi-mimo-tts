@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LuChevronRight, LuSettings } from 'react-icons/lu'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
 import type { Translate } from '../localization.js'
@@ -56,14 +57,18 @@ export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = 
       {view.switching || view.note === 'deviceFailed' ? <small role="status">{t(view.switching ? 'call.switching' : 'call.deviceFailed')}</small> : null}
     </>}
     <CallSettingsPanel scope={scope} t={t} companion={companion} audioFocus={audioFocus} onPreviewRingtone={soundEffects.playRingtone} />
-    {(onOpenCallSettings || canCancel) && <div className="xmimo-call-options-actions">
-      {onOpenCallSettings ? <Button type="button" variant="outline" size="sm" onClick={onOpenCallSettings}>{t('call.moreSettings')}</Button> : null}
-      {canCancel && <Tooltip label={t('call.taskHint')} portal>
+    {onOpenCallSettings ? <div className="xmimo-call-options-navigation">
+      <Button type="button" variant="ghost" size="sm" className="xmimo-call-more-settings" onClick={onOpenCallSettings}>
+        <LuSettings size={14} aria-hidden="true" /><span>{t('call.moreSettings')}</span><LuChevronRight size={14} aria-hidden="true" />
+      </Button>
+    </div> : null}
+    {canCancel && <div className="xmimo-call-options-actions">
+      <Tooltip side="top" label={t('call.taskHint')} portal>
         <Button variant="outline" size="sm" disabled={stopping} data-xmimo-call-cue="stop" onClick={async () => {
           setStopping(true)
           try { await call.current?.cancelTask() } finally { setStopping(false) }
         }}>{t('call.stopTask')}</Button>
-      </Tooltip>}
+      </Tooltip>
     </div>}
     {view.note === 'cancelFailed' && <p role="alert">{t('call.cancelFailed')}</p>}
   </div>

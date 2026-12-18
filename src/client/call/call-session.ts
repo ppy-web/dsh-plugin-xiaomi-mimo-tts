@@ -49,13 +49,14 @@ export interface CallView {
   note: 'deviceFailed' | 'cancelFailed' | 'echo' | 'interrupted' | null
   error?: CallError
   muted: boolean
+  resting: boolean
   transcript: string
   question?: VoiceQuestionPrompt | undefined
   since: number
 }
 interface Phrase { body: ArrayBuffer; continued: boolean; echo: string; rms: number; question?: VoiceQuestionCapture | undefined }
 const recoveries = new WeakMap<SessionBinding, string>()
-export const INITIAL: CallView = { holding: false, switching: false, deviceId: '', note: null, phase: 'connecting', muted: false, transcript: '', since: 0 }
+export const INITIAL: CallView = { holding: false, switching: false, deviceId: '', note: null, phase: 'connecting', muted: false, resting: false, transcript: '', since: 0 }
 
 export class CallSession {
   private readonly life = new AbortController()
@@ -73,6 +74,7 @@ export class CallSession {
   private pending: AbortController | undefined
   private detached = false
   private transferring = false
+  private editingDraft = false
   private started = false
   private questionAnswers: VoiceQuestionAnswers | undefined
   private recordingQuestion: VoiceQuestionCapture | undefined
@@ -174,7 +176,7 @@ export class CallSession {
     this.options.incoming?.greet()
     if (this.options.questionSource && this.options.speakQuestion) {
       this.questionAnswers = new VoiceQuestionAnswers(this.options.questionSource, {
-        canAnswer: () => this.current() && !this.detached && !this.view.muted,
+        canAnswer: () => this.current() && !this.detached && !this.view.muted && !this.editingDraft,
         speak: prompt => this.speakQuestion(prompt),
       })
       this.questionAnswers.start()
@@ -211,7 +213,7 @@ export class CallSession {
     this.flushQueued()
   }
   private flushQueued() {
-    if (!this.queued || this.life.signal.aborted || this.view.muted || !this.view.since) return
+    if (!this.queued || this.life.signal.aborted || this.view.muted || this.editingDraft || !this.view.since) return
     if (this.gate.speaking || this.pending || this.turns.holding || this.waiting.length || this.view.phase === 'waiting') return
     void this.process()
   }
@@ -250,7 +252,7 @@ export class CallSession {
     }
   }
   private frame = (pcm: Int16Array) => {
-    if (this.view.muted || this.view.switching || !this.view.since || this.life.signal.aborted || this.view.phase === 'sending' || this.transferring || this.questionSpeech || Date.now() < this.questionTailUntil) return
+    if (this.view.muted || this.editingDraft || this.view.switching || !this.view.since || this.life.signal.aborted || this.view.phase === 'sending' || this.transferring || this.questionSpeech || Date.now() < this.questionTailUntil) return
     const state = this.options.playback.getSnapshot()
     const caption = this.options.captions.getSnapshot()
     const hasWords = caption.sessionId === this.id && !caption.paused && !!caption.text
@@ -283,7 +285,7 @@ export class CallSession {
     }
   }
   private settle() {
-    if (this.gate.speaking || this.pending) return
+    if (this.editingDraft || this.gate.speaking || this.pending) return
     if (this.queued && !this.turns.holding && !this.waiting.length && (!this.settings.voiceCallWaitForReply || !this.binding?.session.getSnapshot().running)) {
       void this.process()
       return
@@ -300,8 +302,32 @@ export class CallSession {
     this.update({ holding: true, transcript: this.combinedTranscript(), note: null })
     this.settle()
   }
+  beginDraftEdit(): boolean {
+    if (this.editingDraft) return true
+    if (!this.view.since || !this.current() || this.view.phase === 'sending' || this.transferring || this.questionAnswers?.current()) return false
+    const text = this.combinedTranscript()
+    this.resetInput()
+    this.editingDraft = true
+    this.turns.draft = text
+    this.turns.holding = true
+    this.mic?.mute(true)
+    this.interrupt(true)
+    this.update({ phase: 'idle', holding: true, transcript: text, note: null })
+    return true
+  }
+  updateDraft(text: string) {
+    if (!this.editingDraft || this.life.signal.aborted) return
+    this.turns.draft = text
+    this.update({ transcript: text })
+  }
+  endDraftEdit() {
+    if (!this.editingDraft) return
+    this.editingDraft = false
+    if (!this.life.signal.aborted) this.mic?.mute(this.view.muted)
+  }
   send(force = false) {
     if (this.pending || this.gate.speaking || !this.current() || this.transferring || this.detached) return
+    this.endDraftEdit()
     clearTimeout(this.defer)
     void this.process(undefined, force)
   }
@@ -311,12 +337,14 @@ export class CallSession {
     if (this.binding) recoveries.delete(this.binding)
     this.update({ holding: false, phase: 'idle', transcript: '', note: null })
   }
-  transferDraft() {
+  transferDraft(): boolean {
     const text = this.combinedTranscript()
-    if (!text || this.view.phase === 'sending' || this.transferring) return
+    if (!text || this.view.phase === 'sending' || this.transferring) return false
     this.transferring = true
     try {
-      if (this.appendTranscriptToDraft(text)) this.discard()
+      if (!this.appendTranscriptToDraft(text)) return false
+      this.discard()
+      return true
     } finally { this.transferring = false }
   }
   private appendTranscriptToDraft(text: string): boolean {
@@ -337,6 +365,7 @@ export class CallSession {
   }
   // Recognition is serialized. Keep accepting microphone frames while the host processes a phrase.
   private async process(phrase?: Phrase, forceSend = false) {
+    if (this.editingDraft) return
     if (!this.current()) return this.fail('focus')
     const request = new AbortController()
     this.pending = request
@@ -441,19 +470,28 @@ export class CallSession {
       }
     }
   }
+  cycleMicrophone() {
+    if (!this.view.since || this.life.signal.aborted || this.detached) return
+    if (this.view.resting) this.mute(false)
+    else if (this.view.muted) {
+      this.mute(true)
+      this.update({ resting: true })
+    } else this.mute(true)
+  }
   mute(value: boolean) {
     if (!value && this.detached) return
-    this.mic?.mute(value)
+    this.mic?.mute(value || this.editingDraft)
     clearTimeout(this.defer)
     this.waiting.length = 0
     if (this.view.phase !== 'sending') { this.pending?.abort(); this.pending = undefined }
     this.gate.reset()
     this.options.automaticReading.holdForInput(this.id, false)
-    this.update({ muted: value, phase: this.view.phase === 'sending' ? 'sending' : this.queued ? 'queued' : 'idle', transcript: this.combinedTranscript(), note: null })
+    this.update({ muted: value, resting: false, phase: this.view.phase === 'sending' ? 'sending' : this.queued ? 'queued' : 'idle', transcript: this.combinedTranscript(), note: null })
     if (value) this.questionSpeech?.abort()
     this.questionAnswers?.refresh()
   }
   private resetInput() {
+    this.endDraftEdit()
     clearTimeout(this.defer)
     this.turns.reset()
     this.queued = ''

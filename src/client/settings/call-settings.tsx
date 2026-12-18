@@ -114,9 +114,9 @@ function CallAppearanceFields({ value, t, disabled, change }: {
                fallbackLabel={t('call.modelMissing')} buttonVariant="outline" disabled={disabled} onSelect={name => change('voiceCallModel', name)} />
           </div>
           <div className="xmimo-call-model-controls">
-            <Tooltip label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+            <Tooltip side="top" label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size="sm" variant="ghost"
               aria-label={t('call.modelOpenDirectory')} disabled={openingDirectory} onClick={() => void openDirectory()}><IconFolderOpenOutlineRegular /></Button></Tooltip>
-            <Tooltip label={t('call.modelRefresh')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+            <Tooltip side="top" label={t('call.modelRefresh')} portal openOnClick><Button type="button" size="sm" variant="ghost"
               aria-label={t('call.modelRefresh')} onClick={() => setCheckingRevision(revision => revision + 1)}><IconRefreshOutlineRegular /></Button></Tooltip>
           </div>
         </div>
@@ -192,7 +192,9 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
     <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />
     {!companion && <>
       <div className="xmimo-call-setting-field" data-call-setting="voiceCallSensitivity">
-        <span className="xmimo-call-setting-label">{t('call.sensitivity')}</span>
+        <span className="xmimo-call-setting-label"><span>{t('call.sensitivity')}</span>
+          <SettingHint label={t('call.sensitivity')} hint={t('call.recognizerHint')} />
+        </span>
         <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
           options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
           disabled={!writable} onChange={next => writes.set('voiceCallSensitivity', next)} />
@@ -213,6 +215,6 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
         <Switch label={t(label)} checked={value[key]} disabled={!writable} onChange={next => writes.set(key, next)} />
       </div>)}
     </>}
-    <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : writeState.failed ? 'settings.failed' : companion ? 'call.companionSavedHint' : 'call.savedHint')}</p>
+    {!writable || writeState.pending || writeState.failed ? <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : 'settings.failed')}</p> : null}
   </section>
 }

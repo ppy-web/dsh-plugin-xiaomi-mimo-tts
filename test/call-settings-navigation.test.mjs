@@ -2,6 +2,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import './support/host-fixtures.mjs'
 
+test('call settings describe the resting microphone, draft editing, and host recognizer help', async () => {
+  const { coreZh, coreEn } = await import('../src/client/core-localization.ts')
+  assert.match(coreZh['call.recognizerHint'], /宿主.*语音输入/)
+  assert.match(coreEn['call.recognizerHint'], /DSH voice input/)
+  for (const key of ['call.rest', 'call.resting', 'call.wake', 'call.toDraft', 'call.toDraftFailed', 'call.editDraft', 'call.editDraftHint']) {
+    assert.ok(typeof coreZh[key] === 'string' && coreZh[key] !== key, `expected zh translation for ${key}`)
+    assert.ok(typeof coreEn[key] === 'string' && coreEn[key] !== key, `expected en translation for ${key}`)
+  }
+  assert.equal('call.savedHint' in coreZh, false)
+  assert.equal('call.companionSavedHint' in coreZh, false)
+})
+
 test('opening call settings reaches the matching workbench even before it mounts', async () => {
   const { requestCallSettings, subscribeCallSettings } = await import('../src/client/settings/open-call-settings.ts')
   const scope = {}, other = {}

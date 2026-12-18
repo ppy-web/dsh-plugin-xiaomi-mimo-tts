@@ -760,6 +760,34 @@
   cursor: text;
 }
 
+.xmimo-call-draft-edit,
+.xmimo-call-draft-editor {
+  width: 100%;
+  margin: 0;
+  font-family: inherit;
+  text-align: center;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.xmimo-call-draft-edit:hover {
+  background: rgba(235, 242, 255, 0.08);
+}
+
+.xmimo-call-draft-edit { min-height: 24px; }
+
+.xmimo-call-draft-edit:focus-visible,
+.xmimo-call-draft-editor:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.xmimo-call-draft-editor {
+  resize: vertical;
+  text-align: left;
+  background: rgba(6, 10, 20, 0.35);
+}
+
 .xmimo-call-caption-error {
   display: block;
   font-size: 12px;
@@ -846,6 +874,14 @@
   background: linear-gradient(180deg, #2ed26e 0%, #22b85c 100%);
   color: #ffffff;
   box-shadow: 0 5px 14px rgba(39, 199, 100, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.xmimo-call[data-mode] .xmimo-call-mic[data-resting="true"],
+.xmimo-call[data-mode] .xmimo-call-mini-muted[data-resting="true"] {
+  background: rgba(128, 139, 156, 0.2);
+  color: rgba(204, 214, 230, 0.65);
+  box-shadow: inset 0 0 0 0.5px rgba(204, 214, 230, 0.16);
+  cursor: pointer;
 }
 
 .xmimo-call-close,
@@ -1612,6 +1648,20 @@
 .xmimo-call-options p { margin-block: 6px 3px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }
 .xmimo-call-options-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .xmimo-call-options-actions > * { flex: 1 1 auto; text-align: center; }
+
+.xmimo-call-options-navigation { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.xmimo-call-options .xmimo-call-more-settings {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 0;
+  color: var(--dsw-alias-label-secondary);
+  text-align: start;
+}
+.xmimo-call-more-settings > span { flex: 1; }
+.xmimo-call-more-settings > svg { flex: none; }
 
 .xmimo-call-model-failure { margin: 0 8px; font-size: 11px; line-height: 16px; text-align: center; color: var(--dsw-alias-label-secondary); }
 

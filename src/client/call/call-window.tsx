@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { LuArrowLeft, LuCornerUpLeft, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuPhone, LuSmile, LuX } from 'react-icons/lu'
+import { LuArrowLeft, LuPencil, LuCornerUpLeft, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuMoon, LuPhone, LuSmile, LuX } from 'react-icons/lu'
 import { LuAudioLines, LuSettings } from '../icons.js'
 import { observeSettingsSlice, resolvedSettingsSnapshot, useSettingsSlice } from '../settings/scope.js'
 import { getCallSettingsWrites } from '../settings/call-settings-writes.js'
@@ -303,6 +303,16 @@ export function CallWindow(props: CallWindowProps) {
   const [collapsed, setCollapsed] = useState<object | null>(() => detached ? launch : null)
   const [options, setOptions] = useState(false)
   const [showCaption, setShowCaption] = useState(true)
+  const [editingDraft, setEditingDraft] = useState(false)
+  const draftTextId = useId()
+  const draftButtonRef = useRef<HTMLButtonElement>(null)
+  const restoreDraftFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!editingDraft && restoreDraftFocus.current) {
+      restoreDraftFocus.current = false
+      draftButtonRef.current?.focus()
+    }
+  }, [editingDraft])
   const [retry, restart] = useState(0)
   const [view, setView] = useState<CallView>(INITIAL)
   const [switchingAvatar, setSwitchingAvatar] = useState(false)
@@ -376,23 +386,30 @@ export function CallWindow(props: CallWindowProps) {
   const hasCallError = !companion && Boolean(view.error)
   const state: OrbState = companion
     ? (status === 'playing' ? 'speaking' : status === 'error' ? 'error' : running || status === 'loading' ? 'thinking' : 'idle')
-    : (view.error ? 'error' : view.phase === 'connecting' || view.phase === 'listening' ? view.phase
+    : (view.error ? 'error' : view.resting ? 'disabled' : view.phase === 'connecting' || view.phase === 'listening' ? view.phase
       : view.phase === 'waiting' ? 'listening' : view.phase === 'recognizing' || view.phase === 'sending' ? 'thinking' : status === 'playing' ? 'speaking' : status === 'error' ? 'error'
-      : view.muted ? 'disabled' : view.holding ? 'listening' : running || status === 'loading' ? 'thinking' : 'idle')
+      : !view.muted && view.holding ? 'listening' : running || status === 'loading' ? 'thinking' : 'idle')
   const label = companion
     ? (state === 'error' ? t('call.playError') : state === 'speaking' ? t('call.speaking') : state === 'thinking' ? t('call.thinking') : t('call.companionIdle'))
-    : (view.error ? t(`call.${view.error}`) : state === 'error' ? t('call.playError') : state === 'disabled' ? t('call.muted')
+    : (view.error ? t(`call.${view.error}`) : state === 'error' ? t('call.playError') : state === 'disabled' ? t('call.resting') : view.muted ? t('call.muted')
       : view.phase === 'recognizing' || view.phase === 'sending' || view.phase === 'waiting' || view.phase === 'queued' ? t(`call.${view.phase}`)
       : view.holding && view.phase === 'idle' ? t('call.holding') : t(`call.${state}`))
   const caption = companion
     ? (state === 'speaking' && speaking ? words.text : '')
-    : (view.phase === 'queued' ? view.transcript : state === 'speaking' ? speaking ? words.text : '' : view.note ? t(`call.${view.note}`) : view.transcript)
+    : ((view.holding || view.phase === 'queued') && view.transcript ? view.transcript : state === 'speaking' ? speaking ? words.text : '' : view.note ? t(`call.${view.note}`) : view.transcript)
   const canSend = view.phase === 'idle' || view.phase === 'waiting' || view.phase === 'queued'
-  const split = !companion && (view.holding || ((view.phase === 'waiting' || view.phase === 'queued') && !!view.transcript))
-  const micActionLabel = t(view.muted ? 'call.unmute' : 'call.mute')
-  const captionActionLabel = t(showCaption ? 'call.hideCaptions' : 'call.showCaptions')
+  const split = !companion && !!view.transcript.trim() && (view.holding || view.phase === 'waiting' || view.phase === 'queued')
+  const canTransferDraft = !companion && !!view.transcript.trim() && view.phase !== 'sending'
+  const micActionLabel = t(view.resting ? 'call.wake' : view.muted ? 'call.rest' : 'call.mute')
+  const captionActionLabel = t(canTransferDraft ? 'call.toDraft' : showCaption ? 'call.hideCaptions' : 'call.showCaptions')
   const configuring = options && !hasCallError
   const compact = collapsed === launch && !hasCallError
+  useEffect(() => {
+    if (editingDraft && (compact || configuring || companion || hasCallError || !view.since)) {
+      call.current?.endDraftEdit()
+      setEditingDraft(false)
+    }
+  }, [editingDraft, compact, configuring, companion, hasCallError, view.since])
   const readyControls = companion || Boolean(view.since)
   const { panel, handle } = useFloatingWindow(sessionId, setDragging)
   const hasError = hasCallError || state === 'error'
@@ -403,9 +420,9 @@ export function CallWindow(props: CallWindowProps) {
   const immersiveIdle = resolveImmersiveIdle(immersiveState, chromeVisible)
   const immersiveActionLabel = t(immersive ? 'call.exitImmersive' : 'call.enterImmersive')
   const hasActiveCaption = Boolean(caption)
-  const isDraft = !companion && (view.holding || view.phase === 'queued') && hasActiveCaption
+  const isDraft = !companion && (view.holding || view.phase === 'queued') && (!!view.transcript.trim() || editingDraft)
   const displayCaption = caption || (!companion && view.holding ? t('call.holdHint') : '')
-  const showingCaption = Boolean(showCaption && (isDraft ? displayCaption.trim() : normalizeSingleLineCaption(displayCaption)))
+  const showingCaption = editingDraft || (isDraft ? Boolean(displayCaption.trim()) : Boolean(showCaption && normalizeSingleLineCaption(displayCaption)))
   const islandActive = state !== 'idle' && state !== 'disabled'
   useEffect(() => {
     if (connecting) initialRevealRef.current = true
@@ -468,6 +485,22 @@ export function CallWindow(props: CallWindowProps) {
     if (failedNow && !previous && !configuring) warn(t('settings.failed'))
   }, [writeState.failed, configuring, warn, t])
   function minimize() { autoCollapsedRef.current = false; setOptions(false); setCollapsed(launch) }
+  function editDraft() {
+    if (!call.current?.beginDraftEdit()) return
+    setEditingDraft(true)
+  }
+  function finishDraftEdit() {
+    call.current?.endDraftEdit()
+    setEditingDraft(false)
+  }
+  function transferDraft() {
+    if (!call.current?.transferDraft()) {
+      warn(t('call.toDraftFailed'))
+      return
+    }
+    setEditingDraft(false)
+    if (detached) onReturn?.()
+  }
   function end() {
     if (!companion) call.current?.close()
     onBack()
@@ -553,10 +586,10 @@ export function CallWindow(props: CallWindowProps) {
       </header>}
        <div className="xmimo-call-mini-orb">{orb}</div>
        {waitingLabel ? <small className="xmimo-call-mini-label" role="status">{waitingLabel}</small> : null}
-      {!companion ? <Tooltip label={t(view.muted ? 'call.unmute' : 'call.mute')} side="top" portal>
-        <Button type="button" size="sm" variant="ghost" className="xmimo-call-mini-muted" aria-label={t(view.muted ? 'call.unmute' : 'call.mute')}
-          aria-pressed={view.muted} disabled={detached || !view.since || hasCallError} onClick={() => call.current?.mute(!view.muted)}>
-          {view.muted ? <LuMicOff size={12} aria-hidden="true" /> : <LuMic size={12} aria-hidden="true" />}
+      {!companion ? <Tooltip label={micActionLabel} side="top" portal>
+        <Button type="button" size="sm" variant="ghost" className="xmimo-call-mini-muted" aria-label={micActionLabel}
+          data-resting={view.resting} aria-pressed={view.muted} disabled={detached || !view.since || hasCallError} onClick={() => call.current?.cycleMicrophone()}>
+          {view.resting ? <LuMoon size={12} aria-hidden="true" /> : view.muted ? <LuMicOff size={12} aria-hidden="true" /> : <LuMic size={12} aria-hidden="true" />}
         </Button>
       </Tooltip> : <small className="xmimo-call-mini-label">{label}</small>}
       {!companion && onReturn && <Tooltip label={t(detached ? 'call.returnChat' : 'call.expand')} side="top" portal>
@@ -570,12 +603,12 @@ export function CallWindow(props: CallWindowProps) {
       <header className="xmimo-call-header">
         <div className="xmimo-call-header-slot xmimo-call-header-left">
           <div className="xmimo-call-header-group">
-            <Tooltip label={t('call.collapse')} portal>
+            <Tooltip side="top" label={t('call.collapse')} portal>
               <Button size="sm" className="xmimo-call-top-btn" data-xmimo-call-cue="close" aria-label={t('call.collapse')} disabled={hasCallError} onClick={minimize}>
                 <LuMinimize2 size={13} aria-hidden="true" />
               </Button>
             </Tooltip>
-            {!hasCallError && !configuring && <Tooltip label={immersiveActionLabel} portal>
+            {!hasCallError && !configuring && <Tooltip side="top" label={immersiveActionLabel} portal>
               <Button size="sm" className="xmimo-call-top-btn xmimo-call-toggle-btn" disabled={!writable}
                 aria-label={immersiveActionLabel} aria-pressed={immersive} data-active={immersive}
                 data-xmimo-call-cue={immersive ? 'toggle-off' : 'toggle-on'}
@@ -596,7 +629,7 @@ export function CallWindow(props: CallWindowProps) {
         </div>
         <div className="xmimo-call-header-slot xmimo-call-header-right">
           {(showCompanionToggle || !hasCallError) && <div className="xmimo-call-header-group">
-            {(showStopSpeech || showCompanionToggle) && <Tooltip label={showStopSpeech ? stopSpeechLabel : companionToggleHint} portal>
+            {(showStopSpeech || showCompanionToggle) && <Tooltip side="top" label={showStopSpeech ? stopSpeechLabel : companionToggleHint} portal>
               <Button type="button" size="sm" className={`xmimo-call-top-btn ${showStopSpeech ? 'xmimo-call-stop-btn' : 'xmimo-call-toggle-btn'}`}
                 disabled={!showStopSpeech && companion && !canStartCall}
                 aria-label={showStopSpeech ? stopSpeechLabel : t('call.companionMode')}
@@ -606,7 +639,7 @@ export function CallWindow(props: CallWindowProps) {
                 {showStopSpeech ? <IconStopFillRegular /> : <LuSmile size={13} aria-hidden="true" />}
               </Button>
             </Tooltip>}
-            {!hasCallError && <Tooltip label={optionsToggleLabel} portal>
+            {!hasCallError && <Tooltip side="top" label={optionsToggleLabel} portal>
               <Button size="sm" className="xmimo-call-top-btn" disabled={!readyControls} aria-label={optionsToggleLabel} aria-expanded={configuring} data-xmimo-call-cue={configuring ? 'close' : 'open'}
                 onClick={() => setOptions(!configuring)}>
                 {configuring ? <LuArrowLeft size={13} aria-hidden="true" /> : <LuSettings size={13} aria-hidden="true" />}
@@ -637,7 +670,14 @@ export function CallWindow(props: CallWindowProps) {
           {hasCallError ? <div className="xmimo-call-caption xmimo-call-caption-error" role="alert">{label}</div>
             : <div className="xmimo-call-caption-slot" data-draft={isDraft && showingCaption}>
               {showingCaption ? isDraft
-                ? <div className="xmimo-call-caption" data-active={hasActiveCaption} data-draft="true" title={displayCaption}>{displayCaption}</div>
+                ? editingDraft ? <textarea autoFocus className="xmimo-call-caption xmimo-call-draft-editor" data-active="true" data-draft="true"
+                    aria-label={t('call.editDraft')} rows={3} value={view.transcript}
+                    onChange={event => call.current?.updateDraft(event.target.value)} onBlur={finishDraftEdit}
+                    onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); restoreDraftFocus.current = true; event.currentTarget.blur() } }} />
+                  : <Tooltip side="top" label={t('call.editDraftHint')} portal>
+                    <button ref={draftButtonRef} type="button" className="xmimo-call-caption xmimo-call-draft-edit" data-active={hasActiveCaption} data-draft="true"
+                      aria-label={t('call.editDraft')} aria-describedby={draftTextId} onClick={editDraft}><span id={draftTextId}>{displayCaption}</span></button>
+                  </Tooltip>
                 : <CallCaption text={displayCaption} active={hasActiveCaption} immersive={immersiveSurface} />
                 : companion ? null
                 : <div className="xmimo-call-timer"><Duration since={view.since} /></div>}
@@ -646,28 +686,29 @@ export function CallWindow(props: CallWindowProps) {
       </>}
       <footer className="xmimo-call-footer">
         <div className="xmimo-call-actions">
-          {companion ? <Tooltip label={t('call.start')} portal>
+          {companion ? <Tooltip side="top" label={t('call.start')} portal>
             <Button className="xmimo-call-circle xmimo-call-connect" disabled={!canStartCall || !onModeChange} aria-label={t('call.start')}
             data-xmimo-call-cue="open" onClick={() => changeMode('call')}>
               <LuPhone size={16} aria-hidden="true" />
             </Button>
-          </Tooltip> : <Tooltip label={micActionLabel} portal>
+          </Tooltip> : <Tooltip side="top" label={micActionLabel} portal>
             <Button className="xmimo-call-circle xmimo-call-mic" disabled={!view.since || hasCallError} aria-label={micActionLabel}
-              data-xmimo-call-cue={view.muted ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted} data-active={!view.muted}
-              onClick={() => call.current?.mute(!view.muted)}>
-              {view.muted ? <LuMicOff size={17} aria-hidden="true" /> : <LuMic size={17} aria-hidden="true" />}
+              data-xmimo-call-cue={view.resting ? 'toggle-on' : 'toggle-off'} aria-pressed={view.muted} data-active={!view.muted} data-resting={view.resting}
+              onClick={() => call.current?.cycleMicrophone()}>
+              {view.resting ? <LuMoon size={17} aria-hidden="true" /> : view.muted ? <LuMicOff size={17} aria-hidden="true" /> : <LuMic size={17} aria-hidden="true" />}
             </Button>
           </Tooltip>}
-          <Tooltip label={t(companion ? 'call.closeCompanion' : 'call.end')} portal>
+          <Tooltip side="top" label={t(companion ? 'call.closeCompanion' : 'call.end')} portal>
             <Button className={`xmimo-call-circle ${companion ? 'xmimo-call-close' : 'xmimo-call-hangup'}`} aria-label={t(companion ? 'call.closeCompanion' : 'call.end')} data-xmimo-call-cue="close" onClick={end}>
               {companion ? <LuX size={18} aria-hidden="true" /> : <LuPhone size={17} fill="currentColor" aria-hidden="true" />}
             </Button>
           </Tooltip>
-          <Tooltip label={captionActionLabel} portal>
+          <Tooltip side="top" label={captionActionLabel} portal>
             <Button className="xmimo-call-circle xmimo-call-captions-toggle" disabled={hasCallError} aria-label={captionActionLabel}
-              data-xmimo-call-cue={showCaption ? 'toggle-off' : 'toggle-on'} aria-pressed={showCaption} data-active={showCaption}
-              onClick={() => setShowCaption(value => !value)}>
-              {showCaption ? <LuMessageSquareText size={16} aria-hidden="true" /> : <LuMessageSquareOff size={16} aria-hidden="true" />}
+              data-xmimo-call-cue={canTransferDraft ? 'open' : showCaption ? 'toggle-off' : 'toggle-on'} aria-pressed={canTransferDraft ? undefined : showCaption} data-active={canTransferDraft || showCaption}
+              onClick={canTransferDraft ? transferDraft : () => setShowCaption(value => !value)}>
+              {canTransferDraft ? <LuPencil size={16} aria-hidden="true" />
+                : showCaption ? <LuMessageSquareText size={16} aria-hidden="true" /> : <LuMessageSquareOff size={16} aria-hidden="true" />}
             </Button>
           </Tooltip>
         </div>
@@ -678,10 +719,7 @@ export function CallWindow(props: CallWindowProps) {
         {!configuring && !companion && waitingLabel && view.question && !view.muted ? <div className="xmimo-call-bottom">
           <span role="status">{renderVoiceQuestionPrompt(view.question, t('call.start') === '语音通话')}</span>
         </div> : null}
-        {!configuring && !companion && view.transcript && view.phase !== 'sending' ? <div className="xmimo-call-bottom">
-          <Button size="sm" variant="outline" onClick={() => call.current?.transferDraft()}>{t('call.toDraft')}</Button>
-        </div> : null}
-        {!configuring && !companion && (hasCallError || split || preferences.voiceCallShowHoldButton) && <div className="xmimo-call-bottom" data-split={split && !hasCallError}>
+        {!configuring && !companion && (hasCallError || split || (preferences.voiceCallShowHoldButton && !view.holding)) && <div className="xmimo-call-bottom" data-split={split && !hasCallError}>
           {hasCallError ?
             <Button variant="primary" size="sm" className="xmimo-call-retry-btn" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
             : split ? <>
