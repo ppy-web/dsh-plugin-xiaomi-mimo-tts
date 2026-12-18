@@ -478,6 +478,27 @@ test('a freshly answered call holds automatic reply speech until the user speaks
   assert.equal(automaticReading.allowsReply('a', 3, 2), true)
 })
 
+test('a notification greeting owns the playback channel until its opening line finishes', async () => {
+  const { voiceCallGreetingMessageId, isVoiceCallGreetingPlayback } = await import('../src/client/call/call-greeting.ts')
+  const { PlaybackController } = await import('../src/client/playback/playback-controller.ts')
+  const greetingId = voiceCallGreetingMessageId('call-1')
+  const view = (status, messageId = greetingId, sessionId = 'a') => ({ sessionId, messageId, source: 'live', status, error: null })
+  for (const status of ['loading', 'playing', 'paused']) {
+    assert.equal(isVoiceCallGreetingPlayback(view(status), 'a'), true)
+  }
+  for (const status of ['idle', 'error']) assert.equal(isVoiceCallGreetingPlayback(view(status), 'a'), false)
+  assert.equal(isVoiceCallGreetingPlayback(view('playing', 'message-1'), 'a'), false)
+  assert.equal(isVoiceCallGreetingPlayback(view('playing', null), 'a'), false)
+  assert.equal(isVoiceCallGreetingPlayback(view('playing'), 'b'), false)
+
+  const playback = new PlaybackController()
+  playback.activateSession('a')
+  playback.updateLivePlayback('a', greetingId, 'playing', 'live')
+  assert.equal(isVoiceCallGreetingPlayback(playback.getSnapshot(), 'a'), true)
+  playback.updateLivePlayback('a', greetingId, 'idle', 'live')
+  assert.equal(isVoiceCallGreetingPlayback(playback.getSnapshot(), 'a'), false)
+})
+
 test('hands-free turns preserve order during slow recognition and steer a running reply', async t => {
   const { call, say, prompts, requests, views, automaticReading, interrupts } = mockCall(t)
   call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallWaitForReply: false })

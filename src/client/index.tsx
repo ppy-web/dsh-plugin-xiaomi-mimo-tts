@@ -21,6 +21,7 @@ import type { IncomingCall } from '../types/call-invitation.js'
 import { IncomingOverlay } from './call/incoming-overlay.js'
 import { CallOverlay } from './call/call-overlay.js'
 import { connectCallPresence } from './call/call-presence.js'
+import { voiceCallGreetingMessageId } from './call/call-greeting.js'
 import { createNativeVoiceQuestionSource } from './call/native-voice-questions.js'
 import { startCompletedReply } from './playback/read-aloud-playback.js'
 import { CallEntry, VoiceCallButton } from './call/call-entry.js'
@@ -286,7 +287,7 @@ export function apply(ctx: Context): void {
     const settings = resolvedSettingsSnapshot(scope.getSnapshot())
     const status = apiKeyStatusStore.getSnapshot(settings.provider)
     startCompletedReply({
-      sessionId: call.sessionId, messageId: 'voice-call-' + call.callId, text, turn: undefined, settings,
+      sessionId: call.sessionId, messageId: voiceCallGreetingMessageId(call.callId), text, turn: undefined, settings,
       apiKeySupported: externalEngine() || status === 'recognized' ? true : status === 'missing' ? false : null,
       playback, live, local,
     }, false, text)
