@@ -91,8 +91,8 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       active.current = null
       return
     }
-    if (!ownsAudio || !automaticAudioFocus.canPlay() || (!inCall && (!resolvedSettings.enabled || !resolvedSettings.autoPlay)) || (!concise && !realtimeSpeechEnabled)) {
-      if (!audioFocus.canPlay() || !resolvedSettings.enabled || automaticReading.isAutomatic()) speech.cancel(); active.current = null; if (runningSnapshot) runArmed.current = false; return
+    if (!ownsAudio || !automaticAudioFocus.canPlay() || (!inCall && !settingsSlice.autoPlay) || (!concise && !realtimeSpeechEnabled)) {
+      if (!audioFocus.canPlay() || automaticReading.isAutomatic()) speech.cancel(); active.current = null; if (runningSnapshot) runArmed.current = false; return
     }
     if (replyMode === 'final') { if (active.current !== null) speech.cancel(); active.current = null; return } if (!runArmed.current) return
     if (awaitingOpen.current) { if (openState !== 'open') return; resumeCheckpoint.current = partial; awaitingOpen.current = false }
@@ -109,7 +109,7 @@ export function SessionPlaybackObserver({ sessionId, useSession, useSessionRetai
       if (final !== null) { speech.finish(sessionId, final); active.current = null } else if (!runningSnapshot) { speech.cancel(); active.current = null }
       // Keep the cursor across a gap between the partial and durable message snapshots.
     }
-  }, [automaticReading, floor, inCall, owned, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, nodes, latestMessageId, live, local, observedTurn, partial, partialText, playback, resolvedSettings.autoPlay, resolvedSettings.enabled, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
+  }, [automaticReading, floor, inCall, owned, replyMode, concise, audioFocus, automaticAudioFocus, ownsAudio, selectionKey, apiKeySupported, nodes, latestMessageId, live, local, observedTurn, partial, partialText, playback, settingsSlice.autoPlay, resolvedSettings.localSpeechMode, resolvedSettings.localVoiceEngine, resolvedSettings.mossBaseURL, resolvedSettings.mossVoice, resolvedSettings.model, resolvedSettings.provider, resolvedSettings.doubaoModel, resolvedSettings.doubaoVoice, resolvedSettings.doubaoClonedVoice, resolvedSettings.readScope, runningSnapshot, sessionId, openState, speech, turn])
   const completedMessage = useMemo(() => {
     if (!callOwner || latestMessageId === null) return null
     return {

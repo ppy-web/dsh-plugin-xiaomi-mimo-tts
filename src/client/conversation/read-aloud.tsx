@@ -60,11 +60,11 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const latestRequest = () => {
     const current = resolvedSettingsSnapshot(settings.getSnapshot())
     return { ...request, settings: current, canStart: () => {
-      const latest = resolvedSettingsSnapshot(settings.getSnapshot()); return (latest.enabled || automaticReading.getCall() === sessionId) && latest.readScope === current.readScope && audioFocus.canPlay()
+      const snapshot = settings.getSnapshot(); return snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).readScope === current.readScope && audioFocus.canPlay()
     } }
   }
   useEffect(() => {
-    if (activeCallId !== null || !isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, message.identity?.turn, message.identity?.step) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || (!inCall && (settingsSlice.enabled !== true || settingsSlice.autoPlay !== true)) || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
+    if (activeCallId !== null || !settingsSlice.ready || !isMainSession || !engineCanRequest() || !automaticReading.allowed(sessionId) || !automaticReading.allowsReply(sessionId, message.identity?.turn, message.identity?.step) || !ownsAudio || !automaticAudioFocus.canPlay() || text.length === 0 || (!inCall && !settingsSlice.autoPlay) || (live.hasHandled(sessionId, message.identity) || local.hasHandled(sessionId, message.identity)) || running || latestMessageId !== messageId || message.time === null || message.time < playback.autoPlayArmedAt || observedTurn.sessionId !== sessionId || observedTurn.turn === null || observedTurn.turn !== message.identity?.turn) return
     let active = true
     const cancel = window.setTimeout(() => {
       const pending = latestRequest()
@@ -75,7 +75,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
     }, 0)
     return () => { active = false; window.clearTimeout(cancel) }
   }, [activeCallId, callSession, engineView, inCall, isMainSession, automaticReading, latestMessageId, audioFocus, automaticAudioFocus, ownsAudio, apiKeySupported, live, local, message.identity, message.time, messageId, observedTurn, observedTurns, playback, running, sessionId, settings, settingsSlice, text])
-  if (settingsSlice.enabled !== true || text.length === 0 || (activeCallId !== null && activeCallId !== sessionId)) return null; const mine = view.sessionId === sessionId && view.messageId === messageId; const status = mine ? view.status : 'idle'
+  if (!settingsSlice.ready || text.length === 0 || (activeCallId !== null && activeCallId !== sessionId)) return null; const mine = view.sessionId === sessionId && view.messageId === messageId; const status = mine ? view.status : 'idle'
   const source = mine ? view.source : null; const liveActive = (source === 'live' || source === 'system') && (status === 'loading' || status === 'playing')
   const label = status === 'loading'
     ? source === 'complete' ? t('action.loading') : t('action.cancel')

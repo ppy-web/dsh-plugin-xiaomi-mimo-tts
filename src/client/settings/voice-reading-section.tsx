@@ -66,10 +66,10 @@ const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, d
   </>
 })
 function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
-  const { enabled, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
+  const { autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
     doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
     avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds } = resolvedSettingsSnapshot(snapshot)
-  return { status: snapshot.status, writable: snapshot.writable, enabled, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
+  return { status: snapshot.status, writable: snapshot.writable, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
     doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
 }
 function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSettings, changes = IDLE_PLUGIN_CHANGES }: VoiceReadingPageProps): ReactElement | null {
@@ -156,7 +156,7 @@ function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSetti
       </div>
       <div className="xmimo-voice-reading-row">
         <div className="xmimo-voice-reading-copy"> <div className="xmimo-voice-reading-row-title">{t('settings.voiceReadingAutoPlay')}</div> </div>
-        <Switch checked={settings.autoPlay} disabled={disabled} label={t('settings.voiceReadingAutoPlay')} onChange={(next) => { writes.write(autoPlayWriteOps(next, settings)) }} />
+        <Switch checked={settings.autoPlay} disabled={disabled} label={t('settings.voiceReadingAutoPlay')} onChange={(next) => { writes.write(autoPlayWriteOps(next)) }} />
       </div>
       <div className="xmimo-voice-reading-row">
         <div className="xmimo-voice-reading-row-title"><SavingReplayLabel enabled={settings.savingReplay} t={t} /></div>

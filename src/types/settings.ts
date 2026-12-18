@@ -21,7 +21,10 @@ export interface TtsSettings extends Partial<CallSettings>, Partial<CallPreferen
   directorModeEnabled?: boolean; voiceRecognitionService?: boolean; voiceSynthesisService?: boolean; qqbotEnabled?: boolean; qqbotMaxAutoCharacters?: number; qqbotMaxDurationSeconds?: number
   qqbotVoices?: QqbotVoice[]; announcementSources?: AnnouncementSourceId[]; provider?: TtsProvider; doubaoEnabled?: boolean; doubaoApiKey?: string; doubaoModel?: DoubaoTtsModel
   doubaoVoice?: string; doubaoClonedVoice?: string; doubaoInstruction?: string; fishEnabled?: boolean; fishApiKey?: string; fishModel?: FishTtsModel; fishVoice?: string
-  breezeEnabled?: boolean; breezeApiKey?: string; breezeVoice?: string; breezeInstruction?: string; enabled?: boolean; apiKey?: string; baseURL?: string; model?: TtsModel
+  /** Deprecated playback master switch, only used while migrating old profiles. */
+  enabled?: boolean
+  linkedPlayback?: boolean
+  breezeEnabled?: boolean; breezeApiKey?: string; breezeVoice?: string; breezeInstruction?: string; apiKey?: string; baseURL?: string; model?: TtsModel
   localSpeechMode?: TtsLocalSpeechMode; localVoiceURI?: string; localVoiceEngine?: TtsLocalVoiceEngine; mossEnabled?: boolean; mossBaseURL?: string; mossVoice?: string
   mossVoiceName?: string; voice?: string; voiceDesignPrompt?: string; voiceDesignCustomPrompt?: string; presetStylePrompt?: string; format?: TtsFormat
   voiceDesignPlaybackMode?: TtsVoiceDesignPlaybackMode; avatarStyle?: TtsAvatarStyle | 'greyscale'; showHoloCards?: boolean; showAvatarStyle?: boolean
@@ -36,7 +39,8 @@ export interface ResolvedTtsSettings extends CallSettings, CallPreferences {
   directorModeEnabled: boolean; voiceRecognitionService: boolean; voiceSynthesisService: boolean; qqbotEnabled: boolean; qqbotMaxAutoCharacters: number; qqbotMaxDurationSeconds: number
   qqbotVoices: QqbotVoice[]; announcementSources: AnnouncementSourceId[]; provider: TtsProvider; doubaoEnabled: boolean; doubaoApiKey: string; doubaoModel: DoubaoTtsModel
   doubaoVoice: string; doubaoClonedVoice: string; doubaoInstruction: string; fishEnabled: boolean; fishApiKey: string; fishModel: FishTtsModel; fishVoice: string; breezeEnabled: boolean
-  breezeApiKey: string; breezeVoice: string; breezeInstruction: string; enabled: boolean; apiKey: string; baseURL: string; model: TtsModel; localSpeechMode: TtsLocalSpeechMode
+  linkedPlayback: boolean
+  breezeApiKey: string; breezeVoice: string; breezeInstruction: string; apiKey: string; baseURL: string; model: TtsModel; localSpeechMode: TtsLocalSpeechMode
   localVoiceURI: string; localVoiceEngine: TtsLocalVoiceEngine; mossEnabled: boolean; mossBaseURL: string; mossVoice: string; mossVoiceName: string; voice: string; voiceDesignPrompt: string
   voiceDesignCustomPrompt: string; presetStylePrompt: string; format: TtsFormat; voiceDesignPlaybackMode: TtsVoiceDesignPlaybackMode; avatarStyle: TtsAvatarStyle; showHoloCards: boolean
   showAvatarStyle: boolean; readScope: TtsReadScope; autoPlay: boolean; savingReplay: boolean; showReadingCaptions: boolean; showAudioResponse: boolean; audioResponseStyle: AudioResponseStyle
@@ -45,18 +49,24 @@ export interface ResolvedTtsSettings extends CallSettings, CallPreferences {
   voiceVolume: number; voiceRate: number; soundEnabled: boolean; soundVolume: number; soundPack: SoundPack; taskSounds: boolean; clickSounds: boolean
 }
 export const DEFAULT_TTS_SETTINGS: ResolvedTtsSettings = {
-  ...DEFAULT_CALL_SETTINGS, ...DEFAULT_CALL_PREFERENCES, voiceCallEnabled: false, voiceCallIncoming: false, voiceCallExternal: false,
+  ...DEFAULT_CALL_SETTINGS, ...DEFAULT_CALL_PREFERENCES, voiceCallEnabled: true, voiceCallIncoming: true, voiceCallExternal: false,
   showInSidebar: false, showInHostSettings: true, showFeatureGuide: true, acceptExternalProviders: true, useExternalProvider: true, avoidHostReadAloud: true, directorModeEnabled: true,
   voiceRecognitionService: true, voiceSynthesisService: true, qqbotEnabled: false, qqbotMaxAutoCharacters: 0, qqbotMaxDurationSeconds: 0, qqbotVoices: [],
   announcementSources: ['question-titles'], provider: 'xiaomi', doubaoEnabled: true, doubaoApiKey: '', doubaoModel: 'seed-tts-2.0', doubaoVoice: 'zh_female_vv_uranus_bigtts',
   doubaoClonedVoice: '', doubaoInstruction: '', fishEnabled: true, fishApiKey: '', fishModel: 's2.1-pro-free', fishVoice: '74c6aba5cbf94a15bbdc547ffce5cb38', breezeEnabled: false,
-  breezeApiKey: '', breezeVoice: 'voc_rh6e8hdbraz6', breezeInstruction: '', enabled: true, apiKey: '', baseURL: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.5-tts',
+  breezeApiKey: '', breezeVoice: 'voc_rh6e8hdbraz6', breezeInstruction: '', linkedPlayback: true, apiKey: '', baseURL: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.5-tts',
   localSpeechMode: 'auto', localVoiceURI: '', localVoiceEngine: 'browser', mossEnabled: false, mossBaseURL: DEFAULT_MOSS_BASE_URL, mossVoice: '', mossVoiceName: '', voice: '冰糖',
   voiceDesignPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', voiceDesignCustomPrompt: '青年女性,声线清亮、亲切自然,吐字清楚,语速适中,情绪温柔克制。', presetStylePrompt: '', format: 'pcm',
   voiceDesignPlaybackMode: 'complete', avatarStyle: 'default', showHoloCards: false, showAvatarStyle: false, readScope: 'smart', autoPlay: false, savingReplay: false, showReadingCaptions: false,
   showAudioResponse: false, audioResponseStyle: 'aura-field', customizeReadAloudWave: false, readAloudWaveStyle: 'default', readAloudWaveRainbow: false, importantAnnouncementsFirst: false, instruction: '', maxTextLength: 12000, requestTimeoutMs: 120000,
   maxMp3AudioBytes: DEFAULT_MAX_MP3_AUDIO_BYTES, maxWavAudioBytes: DEFAULT_MAX_WAV_AUDIO_BYTES, maxPausedPcmBytes: DEFAULT_MAX_PAUSED_PCM_BYTES, voiceVolume: 1, voiceRate: 1,
   ...DEFAULT_SOUND_SETTINGS,
+}
+/** Keep an unmigrated profile quiet, including read-only or externally managed configurations. */
+export function resolvePlaybackPreferences(enabled: boolean | undefined, settings: Pick<ResolvedTtsSettings, 'autoPlay' | 'announcementSources' | 'linkedPlayback'>) {
+  return enabled === false ? { autoPlay: false, announcementSources: [], linkedPlayback: false } : {
+    autoPlay: settings.autoPlay, announcementSources: settings.announcementSources, linkedPlayback: settings.linkedPlayback,
+  }
 }
 export function effectiveReadAloudWaveStyle(settings: Pick<ResolvedTtsSettings, 'customizeReadAloudWave' | 'readAloudWaveStyle'>): ReadAloudWaveStyle {
   return settings.customizeReadAloudWave ? settings.readAloudWaveStyle : 'default'

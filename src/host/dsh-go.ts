@@ -134,7 +134,7 @@ export function registerDshGo({ dshGo, speech, current }: DshGoRegistration): ()
   const readings = new ReadingStore(); const captions = new Map<string, () => void>()
   const stopCaption = (scope: DshGoScope): void => { const key = scopeKey(scope); captions.get(key)?.(); captions.delete(key) }
   const disposeRead = dshGo.on('read', (scope, event) => {
-    const settings = current(); if (!settings.enabled) return { toast: localize(event?.locale, '语音播报已关闭', 'Voice reading is off') }; const capabilities = speech.capabilities()
+    const settings = current(); const capabilities = speech.capabilities()
     const active = capabilities.engine ?? capabilities.providers.find(provider => provider.id === capabilities.provider)
     if (active !== undefined && !active.ready) { return { toast: localize(event?.locale, '语音服务还没有配置好，请先在网页版设置密钥', 'Voice service is not set up yet; set its key on the web') } }
     const text = typeof scope.message === 'string' ? scope.message : ''; const spoken = nativeReadingText(text, settings, capabilities.engine)

@@ -1,12 +1,13 @@
 import type { TtsSettings, ResolvedTtsSettings } from '../types/index.js'
 import { AUDIO_RESPONSE_STYLES, READ_ALOUD_WAVE_STYLES, DEFAULT_TTS_SETTINGS, TTS_LOCAL_VOICE_ENGINES, TTS_READ_SCOPES, TTS_AVATAR_STYLES, TTS_VOICE_DESIGN_PRESETS, SOUND_PACKS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ANNOUNCEMENT_SOURCES } from '../types/index.js'
-import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from '../types/voice-call.js'
+import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_SENSITIVITIES } from '../types/voice-call.js'
 import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../types/providers.js'
 import { DEFAULT_MOSS_BASE_URL } from '../constants.js'
 import { normalizeVoiceRate } from './encoding.js'
 import { normalizeQqbotVoices } from '../types/qqbot-voice.js'
+import { resolvePlaybackPreferences } from '../types/settings.js'
 export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsSettings {
-  const resolved = { ...DEFAULT_TTS_SETTINGS, ...value }
+  const { enabled, ...resolved } = { ...DEFAULT_TTS_SETTINGS, ...value }
   const soundVolume = Number.isFinite(resolved.soundVolume) ? Math.max(0, Math.min(1, resolved.soundVolume)) : DEFAULT_TTS_SETTINGS.soundVolume
   const voiceVolume = Number.isFinite(resolved.voiceVolume) ? Math.max(0, Math.min(1, resolved.voiceVolume)) : DEFAULT_TTS_SETTINGS.voiceVolume
   const voiceRate = normalizeVoiceRate(resolved.voiceRate); const savedReadScope = value?.readScope === 'first-segment' ? 'concise' : value?.readScope
@@ -25,22 +26,23 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     ...resolved, showInSidebar: resolved.showInSidebar === true, showInHostSettings: resolved.showInHostSettings !== false, showFeatureGuide: resolved.showFeatureGuide !== false,
     acceptExternalProviders: resolved.acceptExternalProviders !== false, useExternalProvider: resolved.acceptExternalProviders !== false && resolved.useExternalProvider !== false,
     voiceCallKeepOnSwitch: resolved.voiceCallKeepOnSwitch === true,
-    voiceCallJobs: resolved.voiceCallJobs === true,
     voiceCallRingtone: CALL_TONES.includes(resolved.voiceCallRingtone) ? resolved.voiceCallRingtone : DEFAULT_TTS_SETTINGS.voiceCallRingtone,
-    voiceCallIncoming: resolved.voiceCallIncoming === true, voiceCallExternal: resolved.voiceCallExternal === true,
-    voiceCallEnabled: resolved.voiceCallEnabled === true,
+    voiceCallIncoming: resolved.voiceCallIncoming !== false, voiceCallExternal: resolved.voiceCallExternal === true,
+    voiceCallEnabled: resolved.voiceCallEnabled !== false,
     voiceCallPause: CALL_PAUSES.includes(resolved.voiceCallPause) ? resolved.voiceCallPause : DEFAULT_TTS_SETTINGS.voiceCallPause,
     voiceCallSensitivity: CALL_SENSITIVITIES.includes(resolved.voiceCallSensitivity) ? resolved.voiceCallSensitivity : DEFAULT_TTS_SETTINGS.voiceCallSensitivity,
     voiceCallAvatar: CALL_AVATARS.includes(resolved.voiceCallAvatar) ? resolved.voiceCallAvatar : DEFAULT_TTS_SETTINGS.voiceCallAvatar,
     voiceCallModel: typeof resolved.voiceCallModel === 'string' ? resolved.voiceCallModel : DEFAULT_TTS_SETTINGS.voiceCallModel,
-    voiceCallPosition: CALL_POSITIONS.includes(resolved.voiceCallPosition) ? resolved.voiceCallPosition : DEFAULT_TTS_SETTINGS.voiceCallPosition,
     voiceCallShowHoldButton: resolved.voiceCallShowHoldButton === true,
     voiceCallImmersive: resolved.voiceCallImmersive === true,
     voiceCallSmartPause: resolved.voiceCallSmartPause !== false, voiceCallBargeIn: resolved.voiceCallBargeIn !== false,
-    voiceCallWaitForReply: resolved.voiceCallWaitForReply === true,
+    voiceCallWaitForReply: resolved.voiceCallWaitForReply !== false,
     directorModeEnabled: resolved.directorModeEnabled !== false, voiceRecognitionService: resolved.voiceRecognitionService !== false,
     voiceSynthesisService: resolved.voiceSynthesisService !== false, qqbotEnabled: resolved.qqbotEnabled === true, qqbotVoices: normalizeQqbotVoices(resolved.qqbotVoices),
-    announcementSources: ANNOUNCEMENT_SOURCES.filter(source => (Array.isArray(value?.announcementSources) ? value.announcementSources : DEFAULT_TTS_SETTINGS.announcementSources).includes(source)),
+    ...resolvePlaybackPreferences(enabled, {
+      announcementSources: ANNOUNCEMENT_SOURCES.filter(source => (Array.isArray(value?.announcementSources) ? value.announcementSources : DEFAULT_TTS_SETTINGS.announcementSources).includes(source)),
+      autoPlay: resolved.autoPlay === true, linkedPlayback: resolved.linkedPlayback !== false,
+    }),
     breezeEnabled: optional.includes('breeze'), doubaoEnabled: optional.includes('doubao'), fishEnabled: optional.includes('fish'),
     fishApiKey: typeof resolved.fishApiKey === 'string' ? resolved.fishApiKey : '',
     fishModel: FISH_TTS_MODELS.includes(resolved.fishModel) ? resolved.fishModel : DEFAULT_TTS_SETTINGS.fishModel, fishVoice: typeof resolved.fishVoice === 'string' ? resolved.fishVoice : '',
@@ -49,7 +51,7 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     doubaoInstruction: typeof resolved.doubaoInstruction === 'string' ? resolved.doubaoInstruction : '',
     doubaoModel: DOUBAO_TTS_MODELS.includes(resolved.doubaoModel) ? resolved.doubaoModel : 'seed-tts-2.0', model, voiceDesignCustomPrompt, localVoiceEngine, mossEnabled, mossBaseURL,
     mossVoice: typeof resolved.mossVoice === 'string' ? resolved.mossVoice : '', mossVoiceName: typeof resolved.mossVoiceName === 'string' ? resolved.mossVoiceName : '',
-    autoPlay: resolved.enabled ? resolved.autoPlay : false, savingReplay: resolved.savingReplay === true, showReadingCaptions: resolved.showReadingCaptions === true, showAudioResponse: resolved.showAudioResponse === true,
+    savingReplay: resolved.savingReplay === true, showReadingCaptions: resolved.showReadingCaptions === true, showAudioResponse: resolved.showAudioResponse === true,
     showHoloCards: resolved.showHoloCards === true, showAvatarStyle: resolved.showAvatarStyle === true,
     audioResponseStyle: AUDIO_RESPONSE_STYLES.includes(resolved.audioResponseStyle) ? resolved.audioResponseStyle : DEFAULT_TTS_SETTINGS.audioResponseStyle,
     customizeReadAloudWave: resolved.customizeReadAloudWave === true,

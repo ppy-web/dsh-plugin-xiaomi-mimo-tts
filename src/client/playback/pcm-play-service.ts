@@ -52,7 +52,8 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
   private start(text: string, interruptConversation = true, beforePlayback?: () => void): void {
     try {
       if (this.disposed || !this.canPlay() || !engineCanRequest() || typeof text !== 'string') { return } const snapshot = this.settings.getSnapshot()
-      if (snapshot.status !== 'ready') { return } if (snapshot.value?.enabled !== true) { return } const settings = resolveTtsSettings(snapshot.value)
+      if (snapshot.status !== 'ready') { return } const settings = resolveTtsSettings(snapshot.value)
+      if (interruptConversation && !settings.linkedPlayback) return
       const normalized = engineText(text, () => prepareProviderTtsText(text, settings)).trim(); if (normalized.length === 0) { return } this.stop(); this.history?.stopReplay()
       beforePlayback?.(); if (interruptConversation) this.interruptConversationPlayback(); this.audio.setMaxPausedPcmBytes(settings.maxPausedPcmBytes); this.setVolume(settings.voiceVolume)
       this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(settings.provider) ? settings.voiceRate : 1); const generation = this.generation

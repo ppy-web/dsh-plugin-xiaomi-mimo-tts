@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
+import type {} from '@deepseek-ai/dsh-api-session-controller/remote'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -19,6 +20,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { IncomingCall } from '../types/call-invitation.js'
 import { IncomingOverlay } from './call/incoming-overlay.js'
 import { CallOverlay } from './call/call-overlay.js'
+import { connectCallPresence } from './call/call-presence.js'
+import { createNativeVoiceQuestionSource } from './call/native-voice-questions.js'
 import { startCompletedReply } from './playback/read-aloud-playback.js'
 import { CallEntry, VoiceCallButton } from './call/call-entry.js'
 import { ReadingCaptionBar } from './conversation/reading-caption-bar.js'
@@ -43,6 +46,7 @@ import { HostReadAloudActivity } from './host-read-aloud-activity.js'
 import { registerVoiceReadingNavIcon } from './settings/nav-icon.js'
 import { observeHostSettingsEntry } from './settings/host-settings-entry.js'
 import { openVoiceWorkbench, registerVoiceSettingsSidebar, VOICE_SETTINGS_PANEL_ID } from './settings/sidebar-action.js'
+import { requestCallSettings } from './settings/open-call-settings.js'
 import { lazyPanel } from './lazy-panel.js'
 import type { VoiceReadingSectionInjected, VoiceReadingSectionProps } from './settings/voice-reading-section.js'
 const VoiceReadingSection = lazyPanel<VoiceReadingSectionProps>(() => import('./settings/voice-settings-page.js').then(m => m.VoiceReadingSection))
@@ -62,7 +66,7 @@ import { hostCollector } from './announcements/host-source.js'
 import { observeApprovals } from './announcements/approvals.js'
 import { observeJobs, type AnnouncementJobs } from './announcements/jobs.js'
 import { observeSubagents } from './announcements/subagents.js'
-export const inject = [ 'slots', 'locale', 'remote', 'configForms', 'pluginNavigation', 'layout', 'pluginChanges', 'sessions', 'uiConversation']
+export const inject = [ 'slots', 'locale', 'remote', 'configForms', 'pluginNavigation', 'layout', 'pluginChanges', 'sessions', 'uiConversation', 'uiSession']
 function formatStartupError(error: unknown): string { return error instanceof Error ? error.message : String(error) }
 function registerSlotContribution(
   ctx: Context,
@@ -137,13 +141,14 @@ export function apply(ctx: Context): void {
   ], announcements.play, announcements.stop)
   ctx.effect(() => {
     const select = (snapshot: ReturnType<typeof scope.getSnapshot>) => {
-      const { announcementSources, autoPlay, enabled } = resolvedSettingsSnapshot(snapshot)
-      return { enabled: snapshot.status === 'ready' && enabled, sources: autoPlay ? announcementSources : announcementSources.filter(source => source !== 'question-titles') }
+      const { announcementSources, autoPlay, linkedPlayback } = resolvedSettingsSnapshot(snapshot)
+      return { ready: snapshot.status === 'ready', linkedPlayback, sources: autoPlay ? announcementSources : announcementSources.filter(source => source !== 'question-titles') }
     }
-    const update = ({ enabled, sources }: ReturnType<typeof select>) => {
+    const update = ({ ready, linkedPlayback, sources }: ReturnType<typeof select>) => {
       const calling = isCallActive()
-      collectors.update(sources, enabled && audioFocus.canPlay() && !calling)
-      if (!enabled || calling) { pcmService.stop(); questionPlayback?.stop() }
+      collectors.update(sources, ready && audioFocus.canPlay() && !calling)
+      if (!ready || calling) { pcmService.stop(); questionPlayback?.stop() }
+      else if (!linkedPlayback) pcmService.stopExternal()
     }
     const offSettings = observeSettingsSlice(scope, select, update); const offFocus = audioFocus.subscribe(() => update(select(scope.getSnapshot())))
     const offCall = automaticReading.subscribe(() => update(select(scope.getSnapshot())))
@@ -209,6 +214,29 @@ export function apply(ctx: Context): void {
   registerSlotContribution(ctx, 'conversation.input.right', () => ctx.slots.register({
     name: 'conversation.input.right', id: 'xiaomi-mimo-tts-voice-call', order: 990, locale: NS, inject: () => ({ entry, t }),
   }, VoiceCallButton))
+  // rc.3 public Web command contribution; no Host slash command or model turn.
+  ctx.inject(['commandUi'] as never, client => {
+    type CommandSession = { sessionId: SessionId }
+    const commandUi = (client as unknown as { commandUi: { register(command: {
+      name: string; available(session: CommandSession): boolean; ui: { kind: 'action'; run(session: CommandSession): void }
+    }): () => void } }).commandUi
+    const available = ({ sessionId }: CommandSession) => {
+      const dock = entry.getSnapshot()
+      if (scope.getSnapshot().value?.voiceCallEnabled !== true || dock?.sessionId !== sessionId) return false
+      if (dock.calling) return true
+      const snapshot = sessions.binding(sessionId)?.session.getSnapshot()
+      if (snapshot?.openState !== 'open' || snapshot.removed || snapshot.subagent) return false
+      let allowed = false
+      const off = ctx.uiSession.whenAccess(sessionId, 'session/prompt', () => { allowed = true; return () => {} })
+      off()
+      return allowed
+    }
+    client.effect(() => commandUi.register({ name: 'call', available, ui: { kind: 'action', run(session) {
+      if (!available(session)) return
+      const dock = entry.getSnapshot()
+      if (dock?.calling) dock.close(); else dock?.open()
+    } } }), 'xiaomi-mimo-tts: Web call command')
+  })
   const onCallSteer = (sessionId: string) => {
     const turn = observedTurns.getSnapshot().sessionId === sessionId ? observedTurns.getSnapshot().turn : null
     live.allowNextStep(sessionId, turn); local.allowNextStep(sessionId, turn); playback.rearmCallSteer(sessionId)
@@ -250,6 +278,8 @@ export function apply(ctx: Context): void {
     else if (entry.getSnapshot()?.sessionId !== sessionId) throw new Error('workspace-unavailable')
   }
   const greet = (call: IncomingCall, text: string) => {
+    if (!text.trim()) return
+    if (call.delivery === 'notify' && !audioFocus.canPlay()) return
     playback.activateSession(call.sessionId)
     live.activateSession(call.sessionId)
     local.activateSession(call.sessionId)
@@ -265,7 +295,16 @@ export function apply(ctx: Context): void {
     name: 'shell.overlay', id: 'xiaomi-mimo-tts-active-call', locale: NS,
     inject: () => ({
       entry, scope, t, sessions, uiConversation: ctx.uiConversation, captions, playback, live, local,
-      audioFocus, automaticAudioFocus, automaticReading, observedTurns, stopAllPlayback, onSteer: onCallSteer, navigate,
+      audioFocus, soundEffects, automaticAudioFocus, automaticReading, observedTurns, stopAllPlayback, onSteer: onCallSteer, navigate,
+      onOpenCallSettings: () => { requestCallSettings(scope); openVoiceWorkbench(ctx, scope) },
+      nativeQuestions: sessionId => createNativeVoiceQuestionSource(ctx, sessionId),
+      pendingInteractions: ctx.uiSession.pendingInteractions,
+      connectPresence: connectCallPresence,
+      appendDraft: (binding, prompt) => ctx.get('conversation')?.input.requestDraftInitialization(binding, { prompt, whenDraftExists: 'append' }) ?? 'blocked',
+      checkSubmission: async (sessionId, requestId) => {
+        const result = await ctx.remote.session.state({ sessionId }, AbortSignal.timeout(5000))
+        return result.ok && result.value.queue?.some(item => item.rpcId === requestId) === true
+      },
     }),
   }, CallOverlay))
   registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({

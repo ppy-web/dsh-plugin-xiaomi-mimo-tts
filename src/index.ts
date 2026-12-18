@@ -2,8 +2,9 @@ import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
-import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_POSITIONS, CALL_SENSITIVITIES } from './types/voice-call.js'
+import { CALL_TONES, CALL_AVATARS, CALL_PAUSES, CALL_SENSITIVITIES } from './types/voice-call.js'
 import { registerVoiceCalls } from './host/voice-call-routes.js'
+import { registerCallPresence } from './host/call-presence.js'
 import { registerCallRoutes } from './host/call-recognition.js'
 import {
   TTS_SETTINGS_NAMESPACE,
@@ -50,6 +51,8 @@ import { registerArchiveRoutes } from './host/archive-routes.js'
 import { manageStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
+import { registerPlaybackMigration } from './host/playback-migration.js'
+import { resolvePlaybackPreferences } from './types/settings.js'
 import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ttsApiKey } from './shared.js'
 import type { ResolvedTtsSettings } from './shared.js'
 import type { QqbotVoice } from './types/qqbot-voice.js'
@@ -66,16 +69,14 @@ export const Config = z.object({
   useExternalProvider: z.boolean().default(DEFAULT_TTS_SETTINGS.useExternalProvider).volatile(), avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
   voiceCallKeepOnSwitch: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallKeepOnSwitch).volatile(),
-  voiceCallJobs: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallJobs).volatile(),
   voiceCallRingtone: z.union(CALL_TONES).default(DEFAULT_TTS_SETTINGS.voiceCallRingtone).volatile(),
-  voiceCallIncoming: z.boolean().default(false).volatile(),
+  voiceCallIncoming: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallIncoming).volatile(),
   voiceCallExternal: z.boolean().default(false).volatile(),
   voiceCallEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallEnabled).volatile(),
   voiceCallPause: z.union(CALL_PAUSES).default(DEFAULT_TTS_SETTINGS.voiceCallPause).volatile(),
   voiceCallSensitivity: z.union(CALL_SENSITIVITIES).default(DEFAULT_TTS_SETTINGS.voiceCallSensitivity).volatile(),
   voiceCallAvatar: z.union(CALL_AVATARS).default(DEFAULT_TTS_SETTINGS.voiceCallAvatar).volatile(),
   voiceCallModel: z.string().default(DEFAULT_TTS_SETTINGS.voiceCallModel).volatile(),
-  voiceCallPosition: z.union(CALL_POSITIONS).default(DEFAULT_TTS_SETTINGS.voiceCallPosition).volatile(),
   voiceCallShowHoldButton: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallShowHoldButton).volatile(),
   voiceCallImmersive: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallImmersive).volatile(),
   voiceCallSmartPause: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallSmartPause).volatile(),
@@ -93,7 +94,9 @@ export const Config = z.object({
   fishApiKey: z.string().role('secret').default('').volatile(), fishModel: z.union(FISH_TTS_MODELS).default(DEFAULT_TTS_SETTINGS.fishModel).volatile(),
   fishVoice: z.string().default(DEFAULT_TTS_SETTINGS.fishVoice).volatile(), breezeEnabled: z.boolean().default(false).volatile(),
   breezeApiKey: z.string().role('secret').default(DEFAULT_TTS_SETTINGS.breezeApiKey).volatile(), breezeVoice: z.string().default(DEFAULT_TTS_SETTINGS.breezeVoice).volatile(),
-  breezeInstruction: z.string().default(DEFAULT_TTS_SETTINGS.breezeInstruction).volatile(), enabled: z.boolean().default(DEFAULT_TTS_SETTINGS.enabled).volatile(),
+  breezeInstruction: z.string().default(DEFAULT_TTS_SETTINGS.breezeInstruction).volatile(),
+  enabled: z.boolean().default(true).volatile(), // Legacy mute pending migration; hidden from normal settings.
+  linkedPlayback: z.boolean().default(DEFAULT_TTS_SETTINGS.linkedPlayback).volatile(),
   apiKey: z.string().role('secret').default(DEFAULT_TTS_SETTINGS.apiKey).volatile(), baseURL: z.string().pattern(/^https?:\/\/\S+$/iu).default(DEFAULT_TTS_SETTINGS.baseURL).volatile(),
   model: z.union(TTS_MODELS).default(DEFAULT_TTS_SETTINGS.model).volatile(), localSpeechMode: z.union(TTS_LOCAL_SPEECH_MODES).default(DEFAULT_TTS_SETTINGS.localSpeechMode).volatile(),
   localVoiceURI: z.string().default(DEFAULT_TTS_SETTINGS.localVoiceURI).volatile(),
@@ -147,14 +150,14 @@ const CONFIG_FIELDS = Object.keys(Config.dict!) as (keyof Config)[]
 export function readConfig(config: Config): ResolvedTtsSettings {
   const values: Record<string, unknown> = {}
   for (const key of CONFIG_FIELDS) values[key] = config[key].get()
-  const settings = values as ConfigValues
+  const { enabled, ...settings } = values as ConfigValues
   const { avatarStyle, readScope, readAloudWaveStyle, announcementSources, qqbotVoices } = settings
   return {
     ...settings,
     avatarStyle: avatarStyle === 'greyscale' ? 'default' : avatarStyle,
     readScope: readScope === 'first-segment' ? 'concise' : readScope,
     readAloudWaveStyle: readAloudWaveStyle === 'center' || readAloudWaveStyle === 'breathe' ? 'default' : readAloudWaveStyle,
-    announcementSources: [...(announcementSources ?? [])],
+    ...resolvePlaybackPreferences(enabled, { autoPlay: settings.autoPlay, linkedPlayback: settings.linkedPlayback, announcementSources: [...(announcementSources ?? [])] }),
     qqbotVoices: qqbotVoices?.length ? qqbotVoices.map(voice => ({ ...voice })) : [],
   }
 }
@@ -164,10 +167,11 @@ export function activateExternalProvider(ctx: Context, config: Config): void {
     .catch(() => ctx.logger.warn('Could not persist the external speech provider selection.'))
 }
 export function apply(ctx: Context, config: Config): void {
+  registerPlaybackMigration(ctx, () => config.enabled.get() === false)
   const current = () => readConfig(config); const subscribeEngineUpdates = (listener: () => void) => ctx.on('loader/volatile-update', listener)
+  registerCallPresence(ctx, () => config.voiceCallEnabled.get(), subscribeEngineUpdates)
   registerVoiceCalls(ctx, source => config.voiceCallEnabled.get() && (source === 'http'
     ? config.voiceCallExternal.get() && !!config.openApiToken.get().trim()
-    : source === 'job' ? config.voiceCallJobs.get()
     : config.voiceCallIncoming.get()), () => config.openApiToken.get(), subscribeEngineUpdates)
   registerCallRoutes(
     ctx,

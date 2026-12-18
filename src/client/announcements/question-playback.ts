@@ -11,7 +11,7 @@ export class QuestionTitlePlayback {
   ) { this.unregister = activity.register(() => isSpeechBusy(this.player.getView().status), () => this.stop()) }
   play(event: Announcement): void {
     const settings = this.settings()
-    if (event.signal?.aborted || !settings.enabled || !settings.autoPlay || !settings.announcementSources.includes('question-titles') || this.activity.isBusy() || this.pcmBusy()) return
+    if (event.signal?.aborted || !settings.autoPlay || !settings.announcementSources.includes('question-titles') || this.activity.isBusy() || this.pcmBusy()) return
     this.stop(); const stop = () => this.stop(); event.signal?.addEventListener('abort', stop, { once: true }); this.release = () => event.signal?.removeEventListener('abort', stop)
     void this.player.play(event.text, settings)
   }

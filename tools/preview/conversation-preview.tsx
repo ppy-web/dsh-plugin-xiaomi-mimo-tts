@@ -43,7 +43,7 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
   const getSnapshot = useCallback(() => scope.getSnapshot(), [scope])
   const settingsSnapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   const settings = resolveTtsSettings(settingsSnapshot.value)
-  const canRead = settings.enabled
+  const canRead = settingsSnapshot.status === 'ready'
   const showCaption = settings.showReadingCaptions && (isPlaying || simulatedState === 'speaking')
 
   const simulateState = (state: OrbState): void => {
