@@ -214,6 +214,7 @@ test('only settled producer jobs ring their owner without reading raw commands',
   const event = { type: 'settled', cause: 'producer', job: { id: 'J1', owner: 'a', kind: 'bash', label: 'private command', status: 'completed' } }
   notifyJob(calls, event)
   enabled = true
+  notifyJob(calls, { ...event, awaited: true })
   notifyJob(calls, { ...event, type: 'output' })
   notifyJob(calls, { ...event, cause: 'killed' })
   notifyJob(calls, { ...event, job: { ...event.job, owner: undefined } })

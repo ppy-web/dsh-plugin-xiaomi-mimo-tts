@@ -5,6 +5,7 @@ import { TtsProviderError } from './provider-error.js'
 interface JobEvent {
   type: string
   cause?: string
+  awaited?: boolean
   job?: { owner?: string; id: string; status: string; kind: string; exitCode?: number }
 }
 interface Jobs {
@@ -19,6 +20,8 @@ export function notifyJob(calls: VoiceCalls, event: JobEvent, isSubagentSession?
   if (job.status !== 'completed' && job.status !== 'failed') return
   // 子任务（subagent 会话）的后台任务不算本会话的任务，不能来电。
   if (isSubagentSession?.(job.owner)) return
+  // 已被等待方（如 job_output wait）取走的结算不再重复来电。
+  if (event.awaited) return
   const failed = job.status === 'failed' || !!job.exitCode
   // A producer's label may contain the entire shell command, including credentials.
   const kind = job.kind === 'bash' ? '后台命令' : '后台任务'
