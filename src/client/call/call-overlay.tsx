@@ -139,7 +139,6 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
     () => sessions.list?.getSnapshot().byId[targetId]?.displayTitle,
   )
   const canPrompt = useSessionAccess(targetId, 'session/prompt')
-  const canCancel = useSessionAccess(targetId, 'session/cancel')
   const nativeQuestions = props.nativeQuestions
   const questionSource = useMemo(() => nativeQuestions?.(sessionId), [nativeQuestions, sessionId])
   const speakQuestion = useCallback<NonNullable<CallServices['speakQuestion']>>(async (prompt, signal) => {
@@ -185,7 +184,6 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       incoming={incoming}
       ready={reference?.ready}
       scope={scope}
-      canCancel={canCancel}
       canPromptAccess={canPrompt}
       keepOnSwitch={keepOnSwitch}
       detached={companion ? false : detached}

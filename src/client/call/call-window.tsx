@@ -56,7 +56,6 @@ export interface CallWindowProps extends CallOptions {
   onModeChange?: ((mode: CallMode) => void) | undefined
   scope: ConfigForm<TtsSettings>
   soundEffects: Pick<SoundEffectsController, 'playRingtone'>
-  canCancel: boolean
   canPromptAccess?: boolean | undefined
   keepOnSwitch?: boolean | undefined
   detached?: boolean | undefined
@@ -265,7 +264,7 @@ function CallStatusWave({ state, visible, readLevel }: { state: OrbState; visibl
 export function CallWindow(props: CallWindowProps) {
   useClientStyle('call', style)
   const {
-    t, onBack, sessionId, incoming, ready, launch, mode = 'call', canStartCall = true, onModeChange, scope, soundEffects, canCancel, canPromptAccess = true,
+    t, onBack, sessionId, incoming, ready, launch, mode = 'call', canStartCall = true, onModeChange, scope, soundEffects, canPromptAccess = true,
     keepOnSwitch = false, detached = false, sessionTitle, waiting, onReturn, onOpenCallSettings,
     observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer, connectPresence, appendDraft, checkSubmission, questionSource, speakQuestion,
   } = props
@@ -655,7 +654,7 @@ export function CallWindow(props: CallWindowProps) {
           <span className="xmimo-call-return-title">{returnTitle}</span>
         </Button>
       </Tooltip>}
-      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} companion={companion} audioFocus={audioFocus} soundEffects={soundEffects} canCancel={!companion && running && canCancel} onOpenCallSettings={onOpenCallSettings ? () => {
+      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} companion={companion} audioFocus={audioFocus} soundEffects={soundEffects} onOpenCallSettings={onOpenCallSettings ? () => {
         call.current?.mute(true); setOptions(false); setCollapsed(launch); onOpenCallSettings()
       } : undefined} /> : <>
         {avatarMode === 'whale'

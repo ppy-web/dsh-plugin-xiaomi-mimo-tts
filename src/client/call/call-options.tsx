@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuChevronRight, LuSettings } from 'react-icons/lu'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
@@ -23,13 +23,12 @@ export function InputLevel({ call, t }: { call: RefObject<CallSession | null>; t
   return <div ref={meter} className="xmimo-call-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} aria-label={t('call.level')} />
 }
 
-export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = false, audioFocus, soundEffects, onOpenCallSettings }: {
-  call: RefObject<CallSession | null>; view: CallView; scope: ConfigForm<TtsSettings>; t: Translate; canCancel: boolean; companion?: boolean | undefined
+export function CallOptionsPanel({ call, view, scope, t, companion = false, audioFocus, soundEffects, onOpenCallSettings }: {
+  call: RefObject<CallSession | null>; view: CallView; scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined
   audioFocus: AudioFocus; soundEffects: Pick<SoundEffectsController, 'playRingtone'>
   onOpenCallSettings?: (() => void) | undefined
 }) {
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([])
-  const [stopping, setStopping] = useState(false)
   useEffect(() => {
     if (companion || !view.since || !navigator.mediaDevices) return
     let active = true
@@ -62,14 +61,5 @@ export function CallOptionsPanel({ call, view, scope, t, canCancel, companion = 
         <LuSettings size={14} aria-hidden="true" /><span>{t('call.moreSettings')}</span><LuChevronRight size={14} aria-hidden="true" />
       </Button>
     </div> : null}
-    {canCancel && <div className="xmimo-call-options-actions">
-      <Tooltip side="top" label={t('call.taskHint')} portal>
-        <Button variant="outline" size="sm" disabled={stopping} data-xmimo-call-cue="stop" onClick={async () => {
-          setStopping(true)
-          try { await call.current?.cancelTask() } finally { setStopping(false) }
-        }}>{t('call.stopTask')}</Button>
-      </Tooltip>
-    </div>}
-    {view.note === 'cancelFailed' && <p role="alert">{t('call.cancelFailed')}</p>}
   </div>
 }

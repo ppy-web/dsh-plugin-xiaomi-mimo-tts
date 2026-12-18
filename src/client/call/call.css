@@ -823,6 +823,7 @@
 }
 
 .xmimo-call[data-configuring="true"] .xmimo-call-footer {
+  /* Together with the controls' 4px top padding, leave 12px below the settings entry. */
   margin-top: 8px;
 }
 
@@ -1646,19 +1647,20 @@
 .xmimo-call-options .xmimo-voice-reading-selector-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
 .xmimo-call-options .xmimo-voice-reading-chevron { flex: none; }
 .xmimo-call-options p { margin-block: 6px 3px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }
-.xmimo-call-options-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.xmimo-call-options-actions > * { flex: 1 1 auto; text-align: center; }
-
-.xmimo-call-options-navigation { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.xmimo-call-options-navigation { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); }
 .xmimo-call-options .xmimo-call-more-settings {
   display: flex;
   align-items: center;
   gap: 7px;
   width: 100%;
-  min-height: 32px;
-  padding: 6px 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   text-align: start;
+}
+.xmimo-call-options .xmimo-call-more-settings:is(:hover, :focus-visible, :active) {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 .xmimo-call-more-settings > span { flex: 1; }
 .xmimo-call-more-settings > svg { flex: none; }
