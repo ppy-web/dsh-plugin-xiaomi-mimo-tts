@@ -315,7 +315,7 @@ Content-Type: application/json
 - `timeout` 是响铃秒数，取 5 到 60 的整数，默认 30。接听后另有最多 30 秒的连接时间。
 - 可选 `requestId` 最多 128 个字符。同一来源和会话的相同请求 ID 复用原来电。用于查状态和去重的最近 100 条回执只保存在内存，重启后清空。
 - 创建成功返回 HTTP 202 和 `{ "callId": "...", "status": "ringing", "expiresAt": 1797388830000 }`。`expiresAt` 是响铃截止时间，单位为 Unix 毫秒。用 `GET /plugins/xiaomi-mimo-tts/calls/<callId>` 查询，用 `DELETE` 撤销尚未接听的 HTTP 来电。查询和撤销成功返回 HTTP 200 和同样结构的回执。
-- 状态依次为 `ringing`、`connecting`、`connected`、`ended`。提前结束可能为 `declined`、`missed`、`cancelled` 或 `failed`。没有在线客户端时返回 503 `offline`，识别器未就绪返回 503 `unavailable`，忙线返回 409 `busy`，未授权来电返回 403 `calls-disabled`。不可访问的会话不会在其他会话接通。
+- 状态依次为 `ringing`、`connecting`、`connected`、`ended`。提前结束可能为 `declined`、`missed`、`cancelled` 或 `failed`。没有在线客户端时返回 503 `offline`，识别器未就绪返回 503 `unavailable`，忙线返回 409 `busy`，未授权来电返回 403 `calls-disabled`，目标会话不存在或不是主会话返回 404 `invalid-session`。不可访问的会话不会在其他会话接通。已接通的通话在页面短暂断线后 15 秒内重连会恢复同一通话。
 
 ## Agent 工具
 

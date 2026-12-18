@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-tools'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { randomUUID } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import { registerJobCalls } from './job-calls.js'
@@ -11,6 +12,21 @@ import { authorize } from './open-api-routes.js'
 import { readJsonObject, registerSameOriginRoute, sendRouteError } from './route-kit.js'
 import { VoiceCalls } from './voice-call-service.js'
 import { TtsProviderError } from './provider-error.js'
+
+interface SessionQueryRecord { header: { id: string; origin?: string } }
+interface SessionQuery { listSessions(signal?: AbortSignal): Promise<readonly SessionQueryRecord[]> }
+async function isCallableSession(ctx: Context, sessionId: string): Promise<boolean> {
+  const live = ctx.get?.('sessions')?.get(sessionId as SessionId)
+  if (live !== undefined) return live.header.origin !== 'subagent'
+  const query = (ctx as unknown as { get?: (name: string) => unknown }).get?.('sessionQuery') as SessionQuery | undefined
+  if (query === undefined || typeof query.listSessions !== 'function') return true
+  try {
+    const record = (await query.listSessions()).find(item => item.header.id === sessionId)
+    return record !== undefined && record.header.origin !== 'subagent'
+  } catch {
+    return true
+  }
+}
 
 export function registerCallTool(ctx: Context, calls: VoiceCalls) {
   return ctx.tools.register({
@@ -38,7 +54,8 @@ export function registerCallTool(ctx: Context, calls: VoiceCalls) {
 }
 
 export function registerVoiceCalls(ctx: Context, enabled: VoiceCalls['enabled'], token: () => string, subscribe: (fn: () => void) => () => void) {
-  const calls = new VoiceCalls(enabled, () => hostRecognizer(ctx.get('speechToText')).check())
+  const sessions = ctx.get?.('sessions')
+  const calls = new VoiceCalls(enabled, () => hostRecognizer(ctx.get('speechToText')).check(), sessionId => sessions?.get(sessionId as SessionId)?.header.origin !== 'subagent')
   registerJobCalls(ctx, calls)
   const service: VoiceCallService = {
     invite: input => calls.invite(input),
@@ -73,7 +90,8 @@ export function registerInvitationRoutes(ctx: Context, calls: VoiceCalls, token:
         if (!methodAllowed(req, res, ['GET'])) return
         if (!sameOriginRequest(req)) return json(res, 403, { error: 'cross-origin-denied' })
         if (clients.size >= 32) return json(res, 429, { error: 'too-many-connections' })
-        const client = randomUUID()
+        const requested = new URL(req.url ?? '/', 'http://localhost').searchParams.get('client')
+        const client = requested !== null && /^[A-Za-z0-9_-]{1,64}$/u.test(requested) ? requested : randomUUID()
         clients.add(res)
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' })
         const off = calls.subscribe(client, (call, revoked) => res.write('data: ' + JSON.stringify({ client, call, revoked }) + '\n\n'))
@@ -98,6 +116,7 @@ export function registerInvitationRoutes(ctx: Context, calls: VoiceCalls, token:
       try {
         const body = await readJsonObject(req, { limit: 8192 })
         if (Object.keys(body).some(key => !['sessionId', 'reason', 'opening', 'timeout', 'requestId'].includes(key))) return json(res, 400, { error: 'unknown-request-field' })
+        if (typeof body.sessionId === 'string' && !(await isCallableSession(ctx, body.sessionId))) return json(res, 404, { error: 'invalid-session' })
         json(res, 202, calls.invite(body as unknown as VoiceCallRequest, 'http'))
       } catch (error) { sendRouteError(res, error, 'call-error') }
     },

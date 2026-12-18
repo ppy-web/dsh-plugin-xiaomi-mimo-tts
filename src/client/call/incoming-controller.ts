@@ -29,7 +29,8 @@ export function listenForCalls({ entry, display, navigate, greet, failed }: Opti
   let expiry: ReturnType<typeof setTimeout>
   let stopWaiting: (() => void) | undefined
   let launchTimeout: ReturnType<typeof setTimeout>
-  const stream = new EventSource(hostRoute(CALL_EVENTS_ROUTE))
+  const connectionId = crypto.randomUUID()
+  const stream = new EventSource(hostRoute(CALL_EVENTS_ROUTE) + '?client=' + encodeURIComponent(connectionId))
   const clear = () => { pending = null; clearTimeout(expiry); display(null) }
   const release = () => {
     if (owner) clear()
@@ -69,7 +70,8 @@ export function listenForCalls({ entry, display, navigate, greet, failed }: Opti
     display(pending)
     expiry = setTimeout(clear, Math.max(0, pending.expiresAt - Date.now()))
   }
-  stream.onerror = reset
+  // EventSource 会自动重连；断线只收起未接的来电显示，不释放已接通的通话。
+  stream.onerror = () => { clear() }
 
   async function answer(call: IncomingCall, accept: boolean) {
     if (!client || call !== pending || busy || owner || connecting) return

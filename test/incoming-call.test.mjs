@@ -6,7 +6,7 @@ import { jsonHeaders } from './support/host-fixtures.mjs'
 
 const { notifyJob, registerJobCalls } = await import('../src/host/job-calls.ts')
 const { VoiceCalls } = await import('../src/host/voice-call-service.ts')
-const { registerCallTool, registerInvitationRoutes } = await import('../src/host/voice-call-routes.ts')
+const { registerCallTool, registerInvitationRoutes, registerVoiceCalls } = await import('../src/host/voice-call-routes.ts')
 const { CALL_EVENTS_ROUTE, CALL_API_ROUTE, CALL_CONTROL_ROUTE } = await import('../src/constants.ts')
 const request = { sessionId: 'a', reason: 'report ready', opening: 'Shall we review it?', requestId: 'task-1' }
 
@@ -18,7 +18,7 @@ test('the client waits for explicit consent and the correct dock before connecti
   const events = []
   let stream, shown, active, accepted
   class MockStream {
-    constructor() { stream = this }
+    constructor(url) { stream = this; this.url = url }
     close() {}
   }
   const oldStream = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
@@ -58,6 +58,7 @@ test('the client waits for explicit consent and the correct dock before connecti
     failed: () => assert.fail('unexpected failure'),
   })
   t.after(() => client.dispose())
+  assert.match(stream.url, /\?client=/)
   calls.subscribe('ui', (call, revoked) => stream.onmessage({ data: JSON.stringify({ client: 'ui', call, revoked }) }))
   const first = calls.invite(request)
   assert.equal(shown.callId, first.callId)
@@ -80,6 +81,9 @@ test('the client waits for explicit consent and the correct dock before connecti
   accepted.greet()
   assert.equal(calls.get(second.callId).status, 'connected')
   assert.equal(events.at(-1), request.opening)
+  stream.onerror()
+  assert.equal(shown, null)
+  assert.equal(calls.get(second.callId).status, 'connected')
   enabled = false
   calls.update()
   assert.equal(events.at(-1), 'close')
@@ -165,12 +169,18 @@ test('voice_call binds to the calling agent and cancels on abort', async t => {
 test('HTTP invites require bearer auth and user-only controls use an authenticated SSE connection', async t => {
   const calls = new VoiceCalls(() => true, () => {})
   const routes = [], disposers = []
+  const sessionRecords = new Map([['a', { header: {} }], ['child', { header: { origin: 'subagent' } }]])
   registerInvitationRoutes({
     effect: fn => disposers.push(fn()),
     webServer: { register(route) { routes.push(route); return () => {} } },
+    get(name) {
+      if (name === 'sessions') return { get: id => sessionRecords.get(id) }
+      if (name === 'sessionQuery') return { listSessions: async () => [...sessionRecords].map(([id, record]) => ({ header: { id, ...record.header } })) }
+    },
   }, calls, () => 'test-token')
   const server = createServer((req, res) => {
-    const route = routes.find(r => r.kind === 'exact' ? r.path === req.url : req.url.startsWith(r.path + '/'))
+    const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
+    const route = routes.find(r => r.kind === 'exact' ? r.path === pathname : pathname.startsWith(r.path + '/'))
     if (!route) { res.writeHead(404).end(); return }
     void route.handler(req, res)
   })
@@ -188,10 +198,13 @@ test('HTTP invites require bearer auth and user-only controls use an authenticat
   assert.equal((await post(CALL_API_ROUTE, request, { ...headers, origin: 'https://example.com' })).status, 403)
   assert.equal((await post(CALL_API_ROUTE, { ...request, action: 'accept' })).status, 400)
   assert.equal((await post(CALL_API_ROUTE, { ...request, timeout: 0 })).status, 400)
-  const stream = await fetch(base + CALL_EVENTS_ROUTE)
+  assert.equal((await post(CALL_API_ROUTE, { ...request, sessionId: 'child' })).status, 404)
+  assert.equal((await post(CALL_API_ROUTE, { ...request, sessionId: 'missing' })).status, 404)
+  const stream = await fetch(base + CALL_EVENTS_ROUTE + '?client=stable-client')
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader()
   const read = async () => JSON.parse((await reader.read()).value.slice(6))
   const { client } = await read()
+  assert.equal(client, 'stable-client')
   const response = await post(CALL_API_ROUTE, request)
   assert.equal(response.status, 202)
   const { callId } = await response.json()
@@ -254,4 +267,76 @@ test('registerJobCalls skips subagent owners and keeps regular session jobs', ()
   listener(event('root'))
   listener(event('side'))
   assert.deepEqual(events.map(([input]) => input.sessionId), ['root', 'side'])
+})
+
+test('a session rejected by the callable-session guard cannot occupy the line', () => {
+  const calls = new VoiceCalls(() => true, () => {}, id => id === 'main')
+  try {
+    const off = calls.subscribe('ui', () => {})
+    assert.throws(() => calls.invite({ ...request, sessionId: 'child' }), /invalid-session/)
+    assert.equal(calls.invite({ ...request, sessionId: 'main' }).status, 'ringing')
+    off()
+  } finally {
+    calls.dispose()
+  }
+})
+
+test('a connected call survives an SSE disconnect and accepts the same client after reconnect', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  const first = calls.subscribe('ui', () => {})
+  const receipt = calls.invite(request)
+  calls.control('ui', receipt.callId, 'accept')
+  calls.control('ui', receipt.callId, 'connected')
+  first()
+  assert.equal(calls.get(receipt.callId).status, 'connected')
+  t.mock.timers.tick(14999)
+  assert.equal(calls.get(receipt.callId).status, 'connected')
+  const second = calls.subscribe('ui', () => {})
+  t.mock.timers.tick(60000)
+  assert.equal(calls.get(receipt.callId).status, 'connected')
+  assert.equal(calls.control('ui', receipt.callId, 'end').status, 'ended')
+  const again = calls.invite({ ...request, requestId: 'grace' })
+  calls.control('ui', again.callId, 'accept')
+  calls.control('ui', again.callId, 'connected')
+  second()
+  t.mock.timers.tick(15000)
+  assert.equal(calls.get(again.callId).status, 'ended')
+})
+
+test('the last client leaving cancels a ringing call and the next invite reports offline', () => {
+  const calls = new VoiceCalls(() => true, () => {})
+  try {
+    const a = calls.subscribe('a', () => {})
+    const b = calls.subscribe('b', () => {})
+    const receipt = calls.invite(request)
+    a()
+    assert.equal(calls.get(receipt.callId).status, 'ringing')
+    b()
+    assert.equal(calls.get(receipt.callId).status, 'cancelled')
+    assert.throws(() => calls.invite({ ...request, requestId: 'retry' }), /offline/)
+    const c = calls.subscribe('c', () => {})
+    assert.equal(calls.invite({ ...request, requestId: 'retry' }).status, 'ringing')
+    c()
+  } finally {
+    calls.dispose()
+  }
+})
+
+test('registerVoiceCalls wires the live subagent session guard into voiceCall.invite', () => {
+  const disposers = []
+  const ctx = {
+    get(name) { if (name === 'sessions') return { get: id => id === 'child' ? { header: { origin: 'subagent' } } : undefined } },
+    inject() {},
+    provide(key, service) { this[key] = service },
+    effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose) },
+    webServer: { register() { return () => {} } },
+  }
+  registerVoiceCalls(ctx, () => true, () => '', () => () => {})
+  try {
+    assert.throws(() => ctx.voiceCall.invite({ ...request, sessionId: 'child' }), /invalid-session/)
+  } finally {
+    for (const dispose of disposers.reverse()) dispose()
+  }
 })

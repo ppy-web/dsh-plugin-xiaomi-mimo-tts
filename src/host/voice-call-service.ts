@@ -4,6 +4,7 @@ import { TtsProviderError } from './provider-error.js'
 
 type Source = IncomingCall['source']
 type Listener = (call: IncomingCall | null, revoked?: string) => void
+const RECONNECT_GRACE_MS = 15000
 interface RecordEntry {
   call: IncomingCall
   opening: string
@@ -22,19 +23,32 @@ function field(value: unknown, limit: number): string {
 export class VoiceCalls implements VoiceCallService {
   private active?: RecordEntry | undefined
   private timer?: ReturnType<typeof setTimeout>
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined
   private readonly records = new Map<string, RecordEntry>()
   private readonly clients = new Map<string, Listener>()
   private readonly busy = new Set<string>()
-  constructor(readonly enabled: (source: Source) => boolean, private readonly check: () => void) {}
+  constructor(
+    readonly enabled: (source: Source) => boolean,
+    private readonly check: () => void,
+    private readonly isCallableSession: (sessionId: string) => boolean = () => true,
+  ) {}
 
   subscribe(id: string, send: Listener) {
     this.clients.set(id, send)
+    if (this.active?.owner === id) { clearTimeout(this.reconnectTimer); this.reconnectTimer = undefined }
     send(this.ringing())
     return () => {
       if (this.clients.get(id) !== send) return
       this.clients.delete(id)
       this.busy.delete(id)
-      if (this.active?.owner === id) this.finish(this.active.call.status === 'connected' ? 'ended' : 'failed')
+      const active = this.active
+      if (!active) return
+      if (active.owner === id) {
+        if (active.call.status === 'connected') {
+          clearTimeout(this.reconnectTimer)
+          this.reconnectTimer = setTimeout(() => { this.reconnectTimer = undefined; this.finish('ended') }, RECONNECT_GRACE_MS)
+        } else this.finish('failed')
+      } else if (active.call.status === 'ringing' && this.clients.size === 0) this.finish('cancelled')
     }
   }
   private ringing() { return this.active?.call.status === 'ringing' ? { ...this.active.call } : null }
@@ -64,6 +78,7 @@ export class VoiceCalls implements VoiceCallService {
   private create(input: VoiceCallRequest, source: Source): RecordEntry {
     if (!this.enabled(source)) reject('calls-disabled', 403)
     const sessionId = field(input.sessionId, 256)
+    if (!this.isCallableSession(sessionId)) reject('invalid-session', 404)
     const reason = field(input.reason, 120)
     const opening = input.opening === undefined ? reason : field(input.opening, 500)
     const timeout = input.timeout === undefined ? 30 : input.timeout
@@ -109,6 +124,8 @@ export class VoiceCalls implements VoiceCallService {
     const entry = this.active
     if (!entry) return
     clearTimeout(this.timer)
+    clearTimeout(this.reconnectTimer)
+    this.reconnectTimer = undefined
     this.active = undefined
     entry.call.status = status
     entry.opening = ''
