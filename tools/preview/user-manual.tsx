@@ -16,7 +16,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '01 · 开始使用',
         summary: '先启用并选择语音服务商，保存密钥，再选择模型和音色试听。',
         items: [
-          { label: '功能入口', detail: '工坊宽屏使用左侧导航，手机上用底部导航和“更多”。窗口较窄时也可从左上角打开菜单。顶部能搜索页面和设置，按 Esc 清空搜索。右上角的 QQ 图标可打开交流群二维码和群号。点信息按钮、悬停或用键盘聚焦可以查看说明。' },
+          { label: '功能入口', detail: '手机上用底部横向导航，轻点“更多”打开其余页面。电脑上用左侧导航，面板收窄后悬停或聚焦图标可查看名称。顶部能搜索页面和设置，按 Esc 清空搜索。右上角的 QQ 图标可打开交流群二维码和群号。点信息按钮、悬停或用键盘聚焦可以查看说明。' },
           { label: '推荐顺序', detail: '在真实 DSH 中打开“服务商配置”，选择服务商并保存 API Key。再到“声音与试听”选择模型和音色试听。满意后保存语音与来源设置。试听可使用音色草稿，QQ 联动使用已保存配置。' },
         ],
       },
@@ -154,7 +154,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '01 · Getting started',
         summary: 'Enable and select a speech provider, save its key, then choose a model and voice to preview.',
         items: [
-          { label: 'Navigation', detail: 'Use the left rail on desktop, the menu in a narrow window, or the bottom bar and More on your phone. Search for pages and settings at the top. Escape clears the search. The QQ icon at the top right opens the group QR code and number. Hover over, focus, or tap an info button for details.' },
+          { label: 'Navigation', detail: 'On phones, use the bottom bar and tap More for other pages. On desktop, use the left rail. Hover over or focus an icon in a narrow panel to see its name. Search for pages and settings at the top. Escape clears the search. The QQ icon at the top right opens the group QR code and number. Hover over, focus, or tap an info button for details.' },
           { label: 'Getting started', detail: 'In DSH, open Providers, select a provider and save its API key. In Voices & preview, choose a model and voice, listen, then save your changes. Previews can use draft voices. QQ uses saved settings.' },
         ],
       },

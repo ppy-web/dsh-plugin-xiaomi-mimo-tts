@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, SegmentedControl, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Menu, SegmentedControl, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
-  LuArchive, LuAudioLines, LuBookOpen, LuLayoutGrid, LuLink, LuPhone,
+  LuArchive, LuAudioLines, LuBookOpen, LuEllipsis, LuLayoutGrid, LuLink, LuPhone,
   LuSearch, LuServerCog, LuSlidersHorizontal, LuSparkles, LuSquareChartGantt, LuVolume2, LuX,
 } from 'react-icons/lu'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE, TTS_WORKBENCH_ART } from '../shared.js'
@@ -10,7 +10,8 @@ import type { Translate } from '../localization.js'
 import { SettingsSearchInput } from './settings-search-input.js'
 import { QqGroupAction, SourceAction } from './voice-reading-links.js'
 import {
-  PAGE_DESCRIPTIONS, SECTION_LABELS, WORKBENCH_UTILITIES, workbenchSection, workbenchSections,
+  MOBILE_NAVIGATION_QUERY, MOBILE_PRIMARY, mobileMoreSections, PAGE_DESCRIPTIONS, SECTION_LABELS,
+  WORKBENCH_UTILITIES, workbenchSection, workbenchSections,
   type WorkbenchNavigate, type WorkbenchPage, type WorkbenchSection,
 } from './workbench-navigation.js'
 
@@ -43,6 +44,57 @@ function WorkbenchBrand({ t }: { t: Translate }) {
   </div>
 }
 
+function useMobileNavigation() {
+  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_NAVIGATION_QUERY).matches)
+  useLayoutEffect(() => {
+    const query = window.matchMedia(MOBILE_NAVIGATION_QUERY)
+    const update = () => setMobile(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return mobile
+}
+
+function MobileNavigation({ t, sections, active, navigate }: {
+  t: Translate; sections: readonly WorkbenchSection[]; active: WorkbenchSection; navigate: WorkbenchNavigate
+}) {
+  const [open, setOpen] = useState(false)
+  const more = mobileMoreSections(sections)
+  const primaryIndex = MOBILE_PRIMARY.findIndex(([id]) => id === active)
+  const index = open || primaryIndex < 0 ? MOBILE_PRIMARY.length : primaryIndex
+  return <nav className="xmimo-work-bottom" aria-label={t('workbench.nav')}
+    style={{ '--nav-count': MOBILE_PRIMARY.length + 1, '--nav-index': index } as CSSProperties}>
+    <span className="xmimo-work-track" aria-hidden="true">
+      <span className="xmimo-work-indicator"><span key={index} /></span>
+    </span>
+    {MOBILE_PRIMARY.map(([id, label], slot) => {
+      const Icon = SECTION_ICONS[id]
+      return <Button key={id} className="xmimo-work-nav-item" data-current={index === slot}
+        aria-current={active === id ? 'page' : undefined} onClick={() => navigate(id)}>
+        <Icon size={20} aria-hidden="true" /><span>{t(label)}</span>
+      </Button>
+    })}
+    <Menu open={open} onClose={() => setOpen(false)} portal autoFocus side="top" align="end"
+      className="xmimo-work-more" selectedId={active}
+      items={more.map(id => {
+        const Icon = SECTION_ICONS[id]
+        return { id, label: t(SECTION_LABELS[id]), icon: <Icon size={16} aria-hidden="true" /> }
+      })}
+      onSelect={id => {
+        setOpen(false)
+        const section = more.find(item => item === id)
+        if (section) navigate(section)
+      }}
+      anchor={<Button className="xmimo-work-nav-item" data-current={index === MOBILE_PRIMARY.length}
+        aria-current={primaryIndex < 0 ? 'true' : undefined}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <LuEllipsis size={20} aria-hidden="true" /><span>{t('workbench.more')}</span>
+      </Button>}
+    />
+  </nav>
+}
+
 export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArchive, query, onQueryChange, children, footer }: ShellProps) {
   const rootId = useId()
   const scroll = useRef<HTMLDivElement>(null)
@@ -51,6 +103,7 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
   const searchToggle = useRef<HTMLButtonElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [touchSection, setTouchSection] = useState<WorkbenchSection | null>(null)
+  const mobile = useMobileNavigation()
   const searching = Boolean(query.trim())
   const sections = workbenchSections(hasArchive)
   const active = workbenchSection(page)
@@ -96,14 +149,14 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
   } as CSSProperties
 
   return <section className="xmimo-ui-scope xmimo-workbench" aria-label={t('settings.voiceSettingsNav')} data-standalone={standalone}>
-    <div className="xmimo-work-frame" data-minimal={minimal} data-search-open={searchOpen || searching} style={artwork}>
-      <aside className="xmimo-work-rail">
+    <div className="xmimo-work-frame" data-mobile={mobile} data-minimal={minimal} data-search-open={searchOpen || searching} style={artwork}>
+      {!mobile && <aside className="xmimo-work-rail">
         <WorkbenchBrand t={t} />
         <nav aria-label={t('workbench.nav')}>
           {sections.slice(0, -WORKBENCH_UTILITIES.length).map(navigation)}
           <div className="xmimo-work-utilities">{WORKBENCH_UTILITIES.map(navigation)}</div>
         </nav>
-      </aside>
+      </aside>}
       <div className="xmimo-work-stage">
         <div className="xmimo-work-scroll" ref={scroll}>
           <div className="xmimo-work-content">
@@ -145,6 +198,7 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
           </div>
         </div>
         {footer}
+        {mobile && <MobileNavigation t={t} sections={sections} active={active} navigate={go} />}
       </div>
     </div>
   </section>

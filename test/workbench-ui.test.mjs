@@ -24,6 +24,22 @@ test('workbench navigation groups subpages and makes the archive conditional', a
   }
 })
 
+test('phone navigation keeps four shortcuts and exposes the other available pages once in More', async () => {
+  const { MOBILE_PRIMARY, mobileMoreSections, workbenchSections, workbenchSection } = await import('../src/client/settings/workbench-navigation.ts')
+  const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
+  const shortcuts = MOBILE_PRIMARY.map(([id]) => id)
+  assert.deepEqual(shortcuts, ['overview', 'voices', 'playback', 'call'])
+  assert.deepEqual(MOBILE_PRIMARY.map(([, key]) => workbenchZh[key]), ['总览', '声音', '播报', '通话'])
+  for (const [, key] of MOBILE_PRIMARY) assert.ok(workbenchEn[key])
+  for (const hasArchive of [true, false]) {
+    const sections = workbenchSections(hasArchive)
+    const more = mobileMoreSections(sections)
+    assert.deepEqual([...shortcuts, ...more].sort(), [...sections].sort())
+    assert.equal(more.includes('archive'), hasArchive)
+    assert.ok(more.includes(workbenchSection('api')))
+  }
+})
+
 test('search can open every translated page and excludes the archive when the host omits it', async () => {
   const { PAGE_LABELS } = await import('../src/client/settings/workbench-navigation.ts')
   const { searchSettings } = await import('../src/client/settings/settings-search.ts')

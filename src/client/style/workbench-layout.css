@@ -221,6 +221,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   background: var(--work-surface);
   color: var(--work-muted);
   font-size: 13px;
+  line-height: 20px;
 }
 .xmimo-work-save > div {
   display: flex;
@@ -252,13 +253,13 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   .xmimo-work-frame .xmimo-work-nav-item { position: relative; justify-content: center; padding: 0; gap: 0; }
   .xmimo-work-frame .xmimo-work-nav-item:focus-visible { outline-offset: -2px; }
   .xmimo-work-nav-item svg { width: 20px; height: 20px; }
-  .xmimo-work-nav-item[aria-current="page"]::before {
+  .xmimo-work-rail .xmimo-work-nav-item[aria-current="page"]::before {
     content: "";
     position: absolute;
     inset-inline-start: 0;
     height: 18px;
     width: 3px;
-    border-radius: 3px;
+    border-radius: var(--dsw-radius-xs);
     background: var(--work-accent);
   }
   /* Keep the full label measurable by the shared tooltip's onlyWhenClipped check. */
@@ -316,6 +317,94 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
 }
 @container xmimo-work (max-width: 380px) {
   .xmimo-work-frame { --work-gutter: 12px; --work-pad: 12px; }
+}
+
+.xmimo-work-frame[data-mobile="true"] { grid-template-columns: minmax(0, 1fr); }
+.xmimo-work-bottom {
+  --nav-inset: 5px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(var(--nav-count), minmax(0, 1fr));
+  width: min(560px, 100% - 20px);
+  margin: 8px auto max(10px, env(safe-area-inset-bottom));
+  padding: var(--nav-inset);
+  border-radius: var(--dsw-radius-panel);
+  background: var(--work-surface);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+.xmimo-work-track {
+  position: absolute;
+  inset: var(--nav-inset);
+  z-index: -1;
+  pointer-events: none;
+}
+.xmimo-work-indicator {
+  display: block;
+  width: calc(100% / var(--nav-count));
+  height: 100%;
+  transform: translateX(calc(var(--nav-index) * 100%));
+}
+.xmimo-work-indicator > span {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--dsw-radius-panel) - var(--nav-inset));
+  background: linear-gradient(155deg,
+    color-mix(in srgb, var(--work-accent) 9%, var(--work-surface)),
+    color-mix(in srgb, var(--work-accent) 21%, var(--work-surface)));
+}
+.xmimo-work-indicator > span::before {
+  content: "";
+  display: block;
+  width: 180%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse 38% 68% at 30% 112%, color-mix(in srgb, var(--work-accent) 28%, transparent), transparent),
+    radial-gradient(ellipse 36% 72% at 75% 0%, color-mix(in srgb, var(--work-surface) 68%, transparent), transparent);
+}
+.xmimo-work-bottom .xmimo-work-more { display: flex; min-width: 0; }
+.xmimo-work-frame .xmimo-work-bottom .xmimo-work-nav-item {
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 0;
+  gap: 4px;
+  border-radius: var(--dsw-radius-xl);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.xmimo-work-frame .xmimo-work-bottom .xmimo-work-nav-item[data-current="true"] {
+  background: transparent;
+  color: color-mix(in srgb, var(--work-accent) 55%, var(--work-ink));
+}
+.xmimo-work-bottom .xmimo-work-nav-item[data-current="true"] svg { transform: translateY(-1px) scale(1.08); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The track persists during navigation. Only the inner highlight restarts its stretch. */
+  .xmimo-work-indicator { transition: transform 420ms cubic-bezier(.35, .06, .2, 1); }
+  .xmimo-work-indicator > span { animation: xmimo-nav-stretch 420ms ease-out; }
+  .xmimo-work-indicator > span::before { animation: xmimo-nav-flow 3.6s ease-in-out infinite alternate; }
+  .xmimo-work-frame .xmimo-work-bottom .xmimo-work-nav-item { transition: color 220ms ease; }
+  .xmimo-work-bottom .xmimo-work-nav-item svg { transition: transform 300ms cubic-bezier(.2, .8, .25, 1.4); }
+}
+@keyframes xmimo-nav-stretch {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.28, .9); }
+  72% { transform: scale(.97, 1.03); }
+}
+@keyframes xmimo-nav-flow {
+  to { transform: translateX(-44%); }
+}
+@container xmimo-work (min-width: 540px) {
+  .xmimo-work-frame .xmimo-work-bottom .xmimo-work-nav-item {
+    flex-direction: row;
+    min-height: 44px;
+    gap: 6px;
+  }
 }
 
 @container xmimo-panel (max-width: 284px) {
