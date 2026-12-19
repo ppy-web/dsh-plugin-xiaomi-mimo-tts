@@ -15,9 +15,10 @@ import minimal from './minimal.css?raw'
 import responsive from './responsive.css?raw'
 import splitBar from './split-bar.css?raw'
 import studioCard from './studio-card.css?raw'
+import titleFont from './voice-studio-title.css?raw'
 import layout from './workbench-layout.css?raw'
 import voices from './workbench-voices.css?raw'
 import panels from './workbench-panels.css?raw'
 export const WORKBENCH_CLIENT_STYLES = [
-  volume, voiceReading, readScope, card, fields, voice, character, characterFoil, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard, layout, panels, voices,
+  volume, voiceReading, readScope, card, fields, voice, character, characterFoil, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard, titleFont, layout, panels, voices,
 ].join('\n')

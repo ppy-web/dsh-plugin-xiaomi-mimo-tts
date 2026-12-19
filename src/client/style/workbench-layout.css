@@ -32,7 +32,8 @@
   line-height: 1.5;
   text-align: start;
 }
-.xmimo-workbench[data-standalone="true"] { padding-block-start: var(--dsh-frame-top-clearance, 0px); }
+/* Windows AppFrame already reserves the caption above the main panel. */
+html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-block-start: var(--dsh-frame-top-clearance); }
 .xmimo-workbench[data-standalone="false"] {
   height: min(820px, max(420px, 78dvh));
   border: .5px solid var(--work-rule);
@@ -66,7 +67,6 @@
   padding: 26px 14px 16px;
   border-inline-end: .5px solid var(--work-rule);
   background: var(--work-rail);
-  scrollbar-width: thin;
 }
 /* Keep the coast behind the last links, even when the rail scrolls. */
 .xmimo-work-frame[data-minimal="false"] .xmimo-work-rail {
@@ -87,10 +87,20 @@
   padding-inline: 8px;
 }
 .xmimo-work-brand img { object-fit: contain; border-radius: var(--dsw-radius-md); }
-.xmimo-work-brand strong { display: block; font-size: 16px; font-weight: 600; line-height: 24px; }
+.xmimo-work-brand strong, .xmimo-work-heading h1 {
+  font-family: 'Xmimo Voice Studio', var(--dsw-font-family, system-ui);
+  font-weight: 400;
+  letter-spacing: .025em;
+}
+.xmimo-work-brand strong { display: block; font-size: 20px; line-height: 24px; }
 .xmimo-work-brand small { display: block; color: var(--work-muted); font-size: 12px; line-height: 18px; }
+@container xmimo-work (min-width: 1001px) {
+  @media (max-height: 720px) {
+    .xmimo-work-rail { padding-block: 18px 12px; gap: 16px; }
+    .xmimo-work-frame .xmimo-work-rail .xmimo-work-nav-item { min-height: 40px; padding-block: 8px; }
+  }
+}
 .xmimo-work-rail nav { flex: 1 0 auto; display: flex; flex-direction: column; gap: 4px; }
-.xmimo-work-version { padding-inline: 12px; font-size: 12px; line-height: 18px; color: var(--work-muted); }
 .xmimo-work-utilities {
   display: grid;
   gap: 4px;
@@ -131,7 +141,6 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior-y: contain;
-  scrollbar-width: thin;
   scroll-padding-block: 18px;
 }
 .xmimo-work-content {
@@ -149,7 +158,7 @@
   margin-bottom: 22px;
 }
 .xmimo-work-heading { grid-area: heading; min-width: 0; overflow-wrap: anywhere; }
-.xmimo-work-heading h1 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.35; }
+.xmimo-work-heading h1 { margin: 0; font-size: 28px; line-height: 1.25; }
 .xmimo-work-heading p { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: var(--work-muted); }
 .xmimo-work-actions { grid-area: actions; display: flex; gap: 10px; align-items: center; }
 .xmimo-work-search { display: flex; align-items: center; width: clamp(190px, 21cqi, 264px); position: relative; min-width: 0; }
@@ -280,10 +289,13 @@
     content: "";
     pointer-events: none;
   }
-  .xmimo-work-brand strong { font-size: 14px; line-height: 22px; }
+  .xmimo-work-brand strong { font-size: 17px; line-height: 22px; }
   .xmimo-work-compact-brand .xmimo-work-brand > div { min-width: 0; }
-  .xmimo-work-heading h1 { font-size: 22px; line-height: 30px; }
+  .xmimo-work-heading h1 { font-size: 24px; line-height: 30px; }
   .xmimo-work-actions { gap: 0; }
+  .xmimo-work-header { column-gap: 4px; }
+  .xmimo-work-brand { gap: 6px; }
+  .xmimo-work-brand strong { white-space: nowrap; }
   .xmimo-work-actions :is(.xmimo-work-icon, .xmimo-voice-reading-action) {
     display: inline-flex;
     height: 44px;
@@ -306,9 +318,9 @@
   .xmimo-work-frame { --work-gutter: 12px; --work-pad: 12px; }
 }
 
-@container xmimo-panel (max-width: 259px) {
+@container xmimo-panel (max-width: 284px) {
   .xmimo-work-compact-brand .xmimo-work-brand > div { display: none; }
 }
-@container xmimo-panel (max-width: 325px) {
+@container xmimo-panel (max-width: 339px) {
   .xmimo-work-compact-brand .xmimo-work-brand:lang(en) > div { display: none; }
 }

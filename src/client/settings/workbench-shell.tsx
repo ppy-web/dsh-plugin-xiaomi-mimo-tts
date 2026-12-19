@@ -4,11 +4,11 @@ import {
   LuArchive, LuAudioLines, LuBookOpen, LuLayoutGrid, LuLink, LuPhone,
   LuSearch, LuServerCog, LuSlidersHorizontal, LuSparkles, LuSquareChartGantt, LuVolume2, LuX,
 } from 'react-icons/lu'
-import { TTS_HISTORY_EMPTY_ASSET_ROUTE, TTS_VERSION, TTS_WORKBENCH_ART } from '../shared.js'
+import { TTS_HISTORY_EMPTY_ASSET_ROUTE, TTS_WORKBENCH_ART } from '../shared.js'
 import { hostRoute } from '../host-route.js'
 import type { Translate } from '../localization.js'
 import { SettingsSearchInput } from './settings-search-input.js'
-import { QqGroupAction } from './voice-reading-links.js'
+import { QqGroupAction, SourceAction } from './voice-reading-links.js'
 import {
   PAGE_DESCRIPTIONS, SECTION_LABELS, WORKBENCH_UTILITIES, workbenchSection, workbenchSections,
   type WorkbenchNavigate, type WorkbenchPage, type WorkbenchSection,
@@ -103,7 +103,6 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
           {sections.slice(0, -WORKBENCH_UTILITIES.length).map(navigation)}
           <div className="xmimo-work-utilities">{WORKBENCH_UTILITIES.map(navigation)}</div>
         </nav>
-        <small className="xmimo-work-version">{t('settings.voiceSettingsNav')} · v{TTS_VERSION}</small>
       </aside>
       <div className="xmimo-work-stage">
         <div className="xmimo-work-scroll" ref={scroll}>
@@ -131,6 +130,7 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
                     <LuBookOpen size={17} aria-hidden="true" />
                   </Button>
                 </Tooltip>
+                <SourceAction t={t} />
                 <QqGroupAction t={t} />
               </div>
             </header>

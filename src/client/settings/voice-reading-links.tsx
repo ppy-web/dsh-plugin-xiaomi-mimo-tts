@@ -6,14 +6,17 @@ import { TTS_QQ_GROUP_ASSET_ROUTE, TTS_QQ_GROUP_NUMBER } from '../shared.js'
 import { hostRoute } from '../host-route.js'
 import type { Translate } from '../localization.js'
 import { SOURCE_URL } from './plugin-links.js'
+export function SourceAction({ t }: { t: Translate }): ReactElement {
+  return <Tooltip label={t('settings.voiceReadingSource')} side="bottom" align="end" portal>
+    <a className="xmimo-voice-reading-action" href={SOURCE_URL} target="_blank" rel="noopener noreferrer" aria-label={t('settings.voiceReadingSource')}>
+      <AiFillGithub size={16} aria-hidden="true" focusable="false" />
+    </a>
+  </Tooltip>
+}
 interface VoiceReadingHeaderActionsProps { t: Translate; openPluginSettings: () => void }
 export function VoiceReadingHeaderActions({ t, openPluginSettings }: VoiceReadingHeaderActionsProps): ReactElement {
   return <div className="xmimo-voice-reading-actions">
-    <Tooltip label={t('settings.voiceReadingSource')} side="bottom" align="end" portal>
-      <a className="xmimo-voice-reading-action" href={SOURCE_URL} target="_blank" rel="noopener noreferrer" aria-label={t('settings.voiceReadingSource')}>
-        <AiFillGithub size={16} aria-hidden="true" focusable="false" />
-      </a>
-    </Tooltip>
+    <SourceAction t={t} />
     <QqGroupAction t={t} />
     <Tooltip label={t('settings.voiceReadingPluginSettings')} side="bottom" align="end" portal>
       <button type="button" className="xmimo-voice-reading-action" aria-label={t('settings.voiceReadingPluginSettings')} onClick={openPluginSettings}>
