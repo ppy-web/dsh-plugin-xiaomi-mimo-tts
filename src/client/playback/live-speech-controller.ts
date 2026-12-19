@@ -19,6 +19,7 @@ import { SpeechController } from './speech-controller.js'
 import { Fifo } from '../../utils/fifo.js'
 import { takeStreamChunk, trackPcmProgress } from './stream-progress.js'
 import { splitSelectionSegments } from './playback-helpers.js'
+import { fallbackReason, type FallbackReason } from './cloud-synthesis.js'
 
 function isAutoplayBlockedError(error: unknown): boolean {
   return (typeof DOMException !== 'undefined' && error instanceof DOMException && error.name === 'NotAllowedError')
@@ -56,7 +57,7 @@ interface ReplyStreamRecording {
   finalized: boolean
 }
 
-interface CompletedStreamPlayback { sessionId: string; messageId: string; audioStarted: boolean; fallback?: (() => void) | undefined }
+type StreamFallback = (cursor: LiveSpeechCursor, text: string, reason: FallbackReason) => void
 
 export class LiveSpeechController extends SpeechController {
   isBusy = (): boolean => this.requestBusy || this.audioBusy || this.status === 'loading' || this.status === 'playing' || this.status === 'paused'
@@ -91,9 +92,9 @@ export class LiveSpeechController extends SpeechController {
   private pendingText = ''
   private requestBusy = false
   private audioBusy = false
-  private completed: CompletedStreamPlayback | null = null
+  private completedFallback: ((reason: FallbackReason) => void) | null = null
   private audioStarted = false
-  private fallbackHandler: ((cursor: LiveSpeechCursor, text: string) => void) | null = null
+  private fallbackHandler: StreamFallback | null = null
   private onStateChange: ((sessionId: string, messageId: string, status: PlaybackStatus, error: string | null) => void) | null = null
   private playbackError: string | null = null
   private voiceRate = 1
@@ -134,7 +135,7 @@ export class LiveSpeechController extends SpeechController {
   }
 
   setStateChangeListener(listener: (sessionId: string, messageId: string, status: PlaybackStatus, error: string | null) => void): void { this.onStateChange = listener }
-  setFallbackHandler(handler: ((cursor: LiveSpeechCursor, text: string) => void) | null): void { this.fallbackHandler = handler }
+  setFallbackHandler(handler: StreamFallback | null): void { this.fallbackHandler = handler }
   setMaxPausedPcmBytes(value: number): void { this.audio.setMaxPausedPcmBytes(value) }
   unlockAudio(): void { this.audio.unlock() }
   setVolume(value: number): void { this.audio.setVolume(value) }
@@ -232,14 +233,13 @@ export class LiveSpeechController extends SpeechController {
     })
   }
 
-  playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void, automatic = false): void {
+  playCompleted(sessionId: string, messageId: string, text: string, fallback?: (reason: FallbackReason) => void, automatic = false): void {
     if (this.sessionId !== sessionId || text.length === 0) return
     if (!automatic) this.audio.unlock()
     if (!this.preparePlayback(sessionId) || !this.resetState()) return
     const revision = this.playbackRevision, generation = this.streamGeneration
     this.audio.setPlaybackRate(externalEngine() || !usesCloudVoiceRate(this.selection.provider) ? this.voiceRate : 1)
-    this.completed = { sessionId, messageId, audioStarted: false, fallback }
-    this.audioStarted = false
+    this.completedFallback = fallback ?? null
     this.messageId = messageId
     this.setStatus('loading')
     if (!this.ownsPlayback(revision, generation)) return
@@ -315,8 +315,11 @@ export class LiveSpeechController extends SpeechController {
 
   private beginSegment(next: LiveSpeechCursor, preserveMessageId: boolean): void {
     this.checkpointed = false
-    this.completed = null
-    if (!preserveMessageId) { this.audioStarted = false; this.messageId = null }
+    this.completedFallback = null
+    // Rewriting a partial step may reset its queue, but a turn that already
+    // produced audio must not be replayed from its first step in another voice.
+    if (this.active?.turn !== next.turn || this.active.sessionId !== next.sessionId) this.audioStarted = false
+    if (!preserveMessageId) this.messageId = null
     this.active = next
     this.observed = ''
     this.consumed = 0
@@ -336,7 +339,7 @@ export class LiveSpeechController extends SpeechController {
     this.setStatus('idle')
     if (!this.ownsPlayback(revision, generation)) return false
     this.messageId = null
-    this.completed = null
+    this.completedFallback = null
     this.audioStarted = false
     return true
   }
@@ -452,6 +455,7 @@ export class LiveSpeechController extends SpeechController {
     try {
       await streamPcmAudio(sentence, signal, async pcm => {
         if (!this.isCurrentStream(generation, signal)) return
+        this.audioStarted = true
         recording.pcm.appendBytes(pcm)
         const onStart = firstChunk && progress ? () => this.startCaption(() => {
           if (this.isCurrentStream(generation, signal)) this.captions?.show(this, sessionId, caption, {
@@ -469,14 +473,15 @@ export class LiveSpeechController extends SpeechController {
 
   private handleStreamError(error: unknown): void {
     const autoplayBlocked = isAutoplayBlockedError(error)
-    if (!autoplayBlocked && this.completed?.fallback && !this.completed.audioStarted) {
-      const fallback = this.completed.fallback
-      if (this.resetState()) fallback()
+    const reason = this.audioStarted || autoplayBlocked ? null : fallbackReason(error)
+    if (reason && this.completedFallback) {
+      const fallback = this.completedFallback
+      if (this.resetState()) fallback(reason)
       return
     }
-    if (!autoplayBlocked && this.active !== null && !this.audioStarted && this.fallbackHandler !== null) {
+    if (reason && this.active !== null && this.fallbackHandler !== null) {
       const fallback = this.fallbackHandler, cursor = this.active, text = this.observed
-      if (this.resetState()) fallback(cursor, text)
+      if (this.resetState()) fallback(cursor, text, reason)
       return
     }
     if (this.active !== null) this.blockedTurn = `${this.active.sessionId}:${this.active.turn}`
@@ -584,6 +589,7 @@ export class LiveSpeechController extends SpeechController {
         }
         job.stream = new DuplexPcmStream(this.selection, signal, async bytes => {
           if (!this.isCurrentStream(generation, signal)) return
+          this.audioStarted = true
           job.batch.pcm.appendBytes(bytes)
           const onStart = firstChunk && progress ? () => this.startCaption(() => {
             if (!this.isCurrentStream(generation, signal)) return
@@ -632,7 +638,6 @@ export class LiveSpeechController extends SpeechController {
     if (status !== 'error') this.playbackError = null
     if (this.status === status) return
     this.status = status
-    if (status === 'playing') { this.audioStarted = true; if (this.completed !== null) this.completed.audioStarted = true }
     this.reportStatus()
   }
 

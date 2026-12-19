@@ -26,13 +26,14 @@ export function splitBuiltinSegments(text: string, selection: TtsSelection | und
   const pieces = prepared ? [text] : splitTtsSegments(text, undefined, undefined, value => prepareProviderTtsText(value, selection ?? {}))
   return pieces.flatMap(piece => splitProviderText(piece, maximum, tags))
 }
-export async function readHttpErrorPayload(response: Response): Promise<{ code: string; message: string }> {
-  let code = '', message = ''
+export async function readHttpErrorPayload(response: Response): Promise<{ code: string; message: string; upstreamCode: string }> {
+  let code = '', message = '', upstreamCode = ''
   try {
-    const body = await response.json() as { error?: unknown; message?: unknown }; if (typeof body.error === 'string') code = body.error
+    const body = await response.json() as { error?: unknown; message?: unknown; upstreamCode?: unknown }; if (typeof body.error === 'string') code = body.error
     if (typeof body.message === 'string') message = body.message
+    if (typeof body.upstreamCode === 'string') upstreamCode = body.upstreamCode
   } catch {
     // Non-JSON error bodies fall back to status-based mapping.
   }
-  return { code, message }
+  return { code, message, upstreamCode }
 }

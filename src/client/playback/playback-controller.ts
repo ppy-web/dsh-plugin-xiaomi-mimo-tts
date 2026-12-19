@@ -11,7 +11,8 @@ import { externalEngine, speechRequestBody } from '../engine-state.js'
 import { mediaCaptionTiming, readingCaptionText } from './reading-captions.js'
 import type { ReadingCaptions } from './reading-captions.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
-import { clampVolume, postTtsRoute, readHttpErrorPayload, releaseAudioElement, splitSelectionSegments } from './playback-helpers.js'
+import { clampVolume, releaseAudioElement, splitSelectionSegments } from './playback-helpers.js'
+import { fallbackReason, requestCloudAudio, type FallbackReason } from './cloud-synthesis.js'
 
 interface SynthesizedAudio {
   url: string | null
@@ -28,6 +29,7 @@ interface SegmentedPlaybackState {
   fullText: string
   segments: string[]
   index: number
+  audioStarted: boolean
   voiceRate: number
   archiveInit: AudioHistoryMultipartInit
   archiveSessionPromise: Promise<AudioHistoryMultipartSession | null> | null
@@ -279,7 +281,7 @@ export class PlaybackController {
     }
   }
 
-  async segmented(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void): Promise<void> {
+  async segmented(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: (reason: FallbackReason) => void): Promise<void> {
     if (this.beginOperation(sessionId) === null) return
     const previous = this.segmentedState
     const resume = previous !== null && previous.sessionId === sessionId && previous.messageId === messageId
@@ -300,6 +302,7 @@ export class PlaybackController {
       fullText: text,
       segments,
       index: startIndex,
+      audioStarted: false,
       voiceRate,
       archiveInit: {
         id: replyId,
@@ -320,7 +323,6 @@ export class PlaybackController {
     const generation = ++this.generation
     const controller = new AbortController()
     this.request = controller
-    let audioStarted = false
     this.publish({ sessionId, messageId, source: 'segmented', status: 'loading', error: null })
     try {
       let nextAudio = prefetchSegmentAudio(segments[startIndex]!, controller.signal, this.selection)
@@ -345,7 +347,7 @@ export class PlaybackController {
             if (generation !== this.generation || this.activeSessionId !== sessionId) return
             this.musicFocus.acquire()
             if (generation !== this.generation || this.activeSessionId !== sessionId) return
-            audioStarted = true
+            state.audioStarted = true
             this.captions?.show(this, sessionId, readingCaptionText(segments[index]!, this.selection), mediaCaptionTiming(audio))
             this.publish({ sessionId, messageId, source: 'segmented', status: 'playing', error: null })
           },
@@ -367,13 +369,14 @@ export class PlaybackController {
         this.musicFocus.release()
         this.captions?.clear(this)
         this.finalizeSegmentedArchive(state, 'partial')
-        if (!audioStarted && fallback !== undefined) { this.segmentedState = null; this.publish(EMPTY_VIEW); fallback(); return }
+        const reason = fallbackReason(error)
+        if (!state.audioStarted && fallback && reason) { this.segmentedState = null; this.publish(EMPTY_VIEW); fallback(reason); return }
         this.publish({ sessionId, messageId, source: 'segmented', status: 'error', error: error instanceof Error ? error.message : String(error) })
       }
     } finally { if (generation === this.generation) this.request = null }
   }
 
-  async toggle(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: () => void, format: 'mp3' | 'wav' = 'mp3'): Promise<void> {
+  async toggle(sessionId: string, messageId: string, text: string, automatic: boolean, fallback?: (reason: FallbackReason) => void, format: 'mp3' | 'wav' = 'mp3'): Promise<void> {
     if (this.view.source === 'complete' && this.view.sessionId === sessionId && this.view.messageId === messageId && this.current !== null) {
       const operation = this.beginOperation(sessionId)
       if (operation === null) return
@@ -415,15 +418,10 @@ export class PlaybackController {
     let audioCreated = false
     this.publish({ sessionId, messageId, source: 'complete', status: 'loading', error: null })
     try {
-      const response = await postTtsRoute(TTS_ROUTE, speechRequestBody({ ...selection, text, format }), controller.signal)
-      if (!response.ok) {
-        const statusMsg = response.status === 401 ? 'api-key-rejected' : response.status === 429 ? 'rate-limited' : response.status === 409 ? 'speech-engine-changed' : `${response.status}`
-        const payload = await readHttpErrorPayload(response)
-        throw new Error(payload.code || (statusMsg === `${response.status}` && payload.message ? payload.message : statusMsg))
-      }
-      const blob = await response.blob()
+      const body = speechRequestBody({ ...selection, text, format })
+      const blob = await requestCloudAudio(TTS_ROUTE, body, controller.signal, response => response.blob())
       if (generation !== this.generation || this.activeSessionId !== sessionId) return
-      const actualFormat = response.headers.get('content-type')?.includes('wav') ? 'wav' : format
+      const actualFormat = blob.type.includes('wav') ? 'wav' : format
       const replyId = makeReplyArchiveId(sessionId, messageId)
       void this.history?.add({
         id: replyId,
@@ -470,7 +468,8 @@ export class PlaybackController {
       if (controller.signal.aborted || generation !== this.generation || this.activeSessionId !== sessionId) return
       this.captions?.clear(this)
       this.request = null
-      if (!audioCreated && fallback !== undefined) { this.publish(EMPTY_VIEW); fallback(); return }
+      const reason = fallbackReason(error)
+      if (!audioCreated && fallback && reason) { this.publish(EMPTY_VIEW); fallback(reason); return }
       this.publish({ sessionId, messageId, source: 'complete', status: 'error', error: error instanceof Error ? error.message : String(error) })
     }
   }

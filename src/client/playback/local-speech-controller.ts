@@ -10,6 +10,8 @@ import { mediaCaptionTiming, type ReadingCaptions } from './reading-captions.js'
 import { MusicAudioFocus } from './music-audio-focus.js'
 import { SpeechController } from './speech-controller.js'
 import { clampVolume } from './playback-helpers.js'
+import type { FallbackReason } from './cloud-synthesis.js'
+type FallbackListener = (reason: FallbackReason, engine: TtsLocalVoiceEngine) => void
 function waitForBrowserVoices(signal: AbortSignal, timeoutMs = 300): Promise<void> {
   if (typeof window === 'undefined' || window.speechSynthesis === undefined || window.speechSynthesis.getVoices().length > 0 || signal.aborted || typeof window.speechSynthesis.addEventListener !== 'function') return Promise.resolve()
   return new Promise<void>(resolve => {
@@ -24,6 +26,15 @@ function waitForBrowserVoices(signal: AbortSignal, timeoutMs = 300): Promise<voi
 }
 export class LocalSpeechController extends SpeechController {
   constructor(private readonly captions?: ReadingCaptions) { super() }
+  private readonly fallbackListeners = new Set<FallbackListener>()
+  private pendingNotice: { sessionId: string; identity: string | number; reason: FallbackReason } | null = null
+  subscribeFallback(listener: FallbackListener): () => void {
+    this.fallbackListeners.add(listener)
+    return () => { this.fallbackListeners.delete(listener) }
+  }
+  setLiveFallback(sessionId: string, turn: number, reason: FallbackReason | null): void {
+    this.pendingNotice = reason ? { sessionId, identity: turn, reason } : null
+  }
   isBusy = (): boolean => this.status === 'loading' || this.status === 'playing' || this.status === 'paused'; private readonly musicFocus = new MusicAudioFocus()
   private queue = this.createQueue(); private generation = 0; private pendingText = ''; private current: SpeechSynthesisUtterance | null = null; private voiceURI = ''
   private localVoiceEngine: TtsLocalVoiceEngine = 'browser'; private mossBaseURL = ''; private mossVoice = ''; private mossHandle: MossAudioHandle | null = null; private timeoutMs = 120_000
@@ -42,8 +53,9 @@ export class LocalSpeechController extends SpeechController {
     if (engineChanged && this.sessionId !== null && (this.mossHandle !== null || this.isBusy())) this.cancel()
   }
   setVolume(value: number): void { this.volume = clampVolume(value); if (this.current !== null) this.current.volume = this.volume; this.mossHandle?.setVolume(this.volume) }
-  playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void): void {
+  playCompleted(sessionId: string, messageId: string, text: string, fallback?: () => void, reason?: FallbackReason): void {
     if (this.sessionId !== sessionId || text.length === 0 || !this.preparePlayback(sessionId) || !this.resetState()) return
+    this.pendingNotice = reason ? { sessionId, identity: messageId, reason } : null
     const revision = this.playbackRevision, generation = this.generation; this.activeVoiceRate = this.voiceRate; this.messageId = messageId; this.completedFallback = fallback ?? null; const segments = splitTtsSegments(text)
     if (segments.length === 0) { this.setStatus('error', 'no-text'); return } this.setStatus('loading')
     for (const segment of segments) { if (!this.ownsPlayback(revision, generation)) return; this.queue.enqueue(segment) }
@@ -58,7 +70,14 @@ export class LocalSpeechController extends SpeechController {
     if (this.localVoiceEngine === 'moss' && this.mossHandle !== null) { await this.mossHandle.resume(); if (this.status === 'paused') this.setStatus('playing'); return true }
     if (window.speechSynthesis === undefined) return false; window.speechSynthesis.resume(); this.setStatus('playing'); return true
   }
-  dispose(): void { this.cancel(); this.handled.clear(); this.manuallyStoppedTurns.clear(); this.onStateChange = null }
+  dispose(): void {
+    this.cancel()
+    this.handled.clear()
+    this.manuallyStoppedTurns.clear()
+    this.fallbackListeners.clear()
+    this.pendingNotice = null
+    this.onStateChange = null
+  }
   protected matchesCheckpoint(next: LiveSpeechCursor): boolean {
     return this.active !== null && this.active.sessionId === next.sessionId && this.active.turn === next.turn && this.active.step === next.step
   }
@@ -146,7 +165,16 @@ export class LocalSpeechController extends SpeechController {
     if (status === 'playing') this.musicFocus.acquire(); else if (status === 'idle' || status === 'error' || status === 'paused') this.musicFocus.release()
     if (!this.ownsPlayback(revision, generation)) return; if (status === 'idle' || status === 'error') this.captions?.clear(this)
     if (status === 'paused' || status === 'playing') this.captions?.setPaused(this, status === 'paused'); if (!this.ownsPlayback(revision, generation)) return
-    if (this.status === status && this.error === error) return; this.status = status; this.error = status === 'error' ? error : null; this.reportStatus()
+    if (this.status === status && this.error === error) return
+    this.status = status
+    this.error = status === 'error' ? error : null
+    // A streamed turn may start speaking before it has a final message ID.
+    const notice = this.pendingNotice
+    if (status === 'playing' && notice && notice.sessionId === this.sessionId && notice.identity === (this.active?.turn ?? this.messageId)) {
+      this.pendingNotice = null
+      for (const listener of this.fallbackListeners) listener(notice.reason, this.localVoiceEngine)
+    }
+    this.reportStatus()
   }
   protected reportStatus(): void { if (this.sessionId !== null && this.messageId !== null) this.onStateChange?.(this.sessionId, this.messageId, this.status, this.error) }
 }

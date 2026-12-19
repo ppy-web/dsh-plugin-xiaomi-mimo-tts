@@ -59,7 +59,7 @@ export function ReadAloudAction({ sessionId, messageId, useSession, useSessionRe
   const request = { sessionId, messageId, text, playback, live, local, turn: partial?.turn ?? message.identity?.turn, settings: resolvedSettings, apiKeySupported }
   const latestRequest = () => {
     const current = resolvedSettingsSnapshot(settings.getSnapshot())
-    return { ...request, settings: current, canStart: () => {
+    return { ...request, settings: current, apiKeySupported: current.provider === request.settings.provider ? apiKeySupported : null, canStart: () => {
       const snapshot = settings.getSnapshot(); return snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).readScope === current.readScope && audioFocus.canPlay()
     } }
   }
