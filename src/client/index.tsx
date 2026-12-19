@@ -99,17 +99,22 @@ export function apply(ctx: Context): void {
   const voiceInput = new VoiceInputActivity(document); const hostReadAloud = new HostReadAloudActivity(document); const tabAudioFocus = new PluginAudioFocus(focusOwner, changes)
   const audioFocus = new PluginAudioFocus(new PluginAudioFocus(tabAudioFocus, voiceInput), hostReadAloud); const lazySound = createLazySoundEffects(audioFocus.canPlay, tabAudioFocus.canPlay)
   const soundEffects = lazySound.controller
+  const sessions = (ctx as unknown as { sessions: ISessions }).sessions
+  const entry = new CallEntry(sessions)
+  const automaticReading = new AutomaticReading()
+  const isCallActive = () => automaticReading.getCall() !== null || entry.getActiveSessionId() !== null
   const selectSoundSettings = (snapshot: ReturnType<typeof scope.getSnapshot>) => {
     const resolved = resolvedSettingsSnapshot(snapshot)
     return { enabled: resolved.soundEnabled, volume: resolved.soundVolume, pack: resolved.soundPack, taskSounds: resolved.taskSounds, clickSounds: resolved.clickSounds }
   }
-  const getSoundSettings = () => selectSoundSettings(scope.getSnapshot())
+  const getSoundSettings = () => {
+    const settings = selectSoundSettings(scope.getSnapshot())
+    return isCallActive() ? { ...settings, taskSounds: false } : settings
+  }
   ctx.effect(() => {
     const offRuntime = lazySound.start(ctx, getSoundSettings); const offSettings = observeSettingsSlice(scope, selectSoundSettings, lazySound.onSettings)
     const offTabAudio = tabAudioFocus.subscribe(() => { if (!tabAudioFocus.canPlay()) void soundEffects.dispose() }); return () => { offRuntime(); offSettings(); offTabAudio() }
   }, 'xiaomi-mimo-tts: sound effects')
-  const sessions = (ctx as unknown as { sessions: ISessions }).sessions
-  const entry = new CallEntry(sessions)
   ctx.effect(() => () => entry.dispose(), 'xiaomi-mimo-tts: active call')
   const history = new AudioHistory(); ctx.effect(() => () => history.dispose(), 'xiaomi-mimo-tts: audio history')
   ctx.effect(() => {
@@ -123,8 +128,6 @@ export function apply(ctx: Context): void {
   const local = new LocalSpeechController(captions); const speechActivity = new SpeechActivity()
   speechActivity.register(() => isSpeechBusy(playback.getSnapshot().status), () => { playback.resetAutomaticPlayback(); playback.interrupt() })
   speechActivity.register(live.isBusy, () => live.interrupt()); speechActivity.register(local.isBusy, () => local.interrupt()); let questionPlayback: QuestionTitlePlayback | undefined
-  const automaticReading = new AutomaticReading()
-  const isCallActive = () => automaticReading.getCall() !== null || entry.getActiveSessionId() !== null
   const pcmService = new XiaomiMimoTtsPcmService(ctx, scope, () => { questionPlayback?.stop(); live.interrupt(); local.interrupt(); playback.interrupt() }, history, () => audioFocus.canPlay() && !isCallActive())
   const automaticAudioFocus = new PluginAudioFocus(audioFocus, pcmService.priorityActivity)
   questionPlayback = new QuestionTitlePlayback(speechActivity, () => resolveTtsSettings(scope.getSnapshot().value), pcmService.isBusy)

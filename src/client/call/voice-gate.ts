@@ -11,6 +11,20 @@ const STEADY_NOISE_RATIO = 1.25
 const SENSITIVITY_GAIN = { veryLow: 2.4, low: 1.55, medium: 1, high: .64 } as const
 const SENSITIVITY_ONSET_FRAMES = { veryLow: 9, low: 6, medium: 6, high: 6 } as const
 
+// dsh-completion-notifier plays two overlapping sine notes. A Goertzel
+// projection measures their share of each 16 kHz frame, independent of phase.
+const CHIME_A = 2 * Math.cos(2 * Math.PI * 880 / 16000)
+const CHIME_D = 2 * Math.cos(2 * Math.PI * 1174.66 / 16000)
+function tonePower(frame: Int16Array, coefficient: number): number {
+  let previous = 0, older = 0
+  for (const sample of frame) {
+    const next = sample + coefficient * previous - older
+    older = previous
+    previous = next
+  }
+  return previous * previous + older * older - coefficient * previous * older
+}
+
 export class VoiceGate {
   constructor(private silenceMs: number = CALL_PAUSE_MS.normal) {}
   private gain = 1
@@ -52,6 +66,12 @@ export class VoiceGate {
   push(frame: Int16Array, playing: boolean): 'start' | 'cancel' | { chunk: ArrayBuffer } | ArrayBuffer | undefined {
     let sum = 0
     for (const sample of frame) sum += sample * sample
+    // Treat tone-dominated frames as silence, including in pre-roll. Keep
+    // advancing the pause clock and admit speech over the fading chime.
+    if (sum > 0 && 2 * (tonePower(frame, CHIME_A) + tonePower(frame, CHIME_D)) > .65 * frame.length * sum) {
+      frame = new Int16Array(frame.length)
+      sum = 0
+    }
     const rms = Math.sqrt(sum / frame.length) / 32768
     this.level = Math.min(1, rms * 9)
     const rawThreshold = this.gain * (this.active ? Math.max(.009, this.noise * 1.7)
