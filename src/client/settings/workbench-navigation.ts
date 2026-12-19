@@ -4,7 +4,6 @@ export const WORKBENCH_UTILITIES = ['appearance', 'settings', 'connections'] as 
 export const WORKBENCH_SECTIONS = ['overview', 'voices', 'providers', 'playback', 'call', 'studio', 'archive', ...WORKBENCH_UTILITIES] as const
 export type WorkbenchSection = typeof WORKBENCH_SECTIONS[number]
 export type WorkbenchPage = WorkbenchSection | 'api'
-export const MOBILE_PRIMARY_SECTIONS: readonly WorkbenchSection[] = ['overview', 'voices', 'playback', 'call']
 export type WorkbenchNavigate = (page: WorkbenchPage) => void
 
 export const SECTION_LABELS = {

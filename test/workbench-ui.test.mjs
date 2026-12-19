@@ -3,13 +3,15 @@ import test from 'node:test'
 import './support/host-fixtures.mjs'
 
 test('workbench navigation groups subpages and makes the archive conditional', async () => {
-  const { workbenchSections, workbenchSection, MOBILE_PRIMARY_SECTIONS, SECTION_LABELS, PAGE_DESCRIPTIONS } = await import('../src/client/settings/workbench-navigation.ts')
+  const { workbenchSections, workbenchSection, WORKBENCH_UTILITIES, SECTION_LABELS, PAGE_DESCRIPTIONS } = await import('../src/client/settings/workbench-navigation.ts')
   const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
   const { studioZh, studioEn } = await import('../src/client/studio/studio-copy.ts')
   const entries = workbenchSections(true)
   assert.deepEqual(entries, ['overview', 'voices', 'providers', 'playback', 'call', 'studio', 'archive', 'appearance', 'settings', 'connections'])
   assert.deepEqual(workbenchSections(false), entries.filter(section => section !== 'archive'))
-  assert.deepEqual(MOBILE_PRIMARY_SECTIONS, ['overview', 'voices', 'playback', 'call'])
+  for (const hasArchive of [true, false]) {
+    assert.deepEqual(workbenchSections(hasArchive).slice(-WORKBENCH_UTILITIES.length), WORKBENCH_UTILITIES)
+  }
   assert.equal(workbenchZh[SECTION_LABELS.connections], '开放与连接')
   assert.equal(workbenchZh[SECTION_LABELS.providers], '服务商配置')
   assert.equal(workbenchZh[SECTION_LABELS.playback], '语音播报')

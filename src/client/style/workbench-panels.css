@@ -358,7 +358,7 @@
   .xmimo-work-quick-heading [role="tab"] { min-width: 0; padding-inline: 8px; font-size: 13px; line-height: 20px; }
 }
 
-.xmimo-work-panel, .xmimo-work-bottom { corner-shape: round; }
+.xmimo-work-panel { corner-shape: round; }
 .xmimo-work-key h2 > svg { color: var(--work-muted); }
 .xmimo-work-quick .xmimo-work-row > .xmimo-work-link-title > span { gap: 2px; }
 .xmimo-work-panel:has(> .xmimo-work-link) .xmimo-work-row:has(+ .xmimo-work-link) { border-bottom: none; }
