@@ -39,6 +39,8 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   border: .5px solid var(--work-rule);
   border-radius: var(--dsw-radius-lg);
 }
+/* Keep the embedded header and bottom bar together on short landscape screens. */
+.xmimo-workbench[data-standalone="false"]:has(> .xmimo-work-frame[data-mobile="true"]) { max-height: 78dvh; }
 .xmimo-workbench :where(*, *::before, *::after) { box-sizing: border-box; }
 .xmimo-workbench [hidden] { display: none !important; }
 .xmimo-workbench :where(button, input, textarea, select) { font-family: inherit; }
