@@ -38,11 +38,11 @@ export class AutomaticReading implements SnapshotSource<FoldedReplies> {
     return typeof step === 'number' && step > interrupted.throughStep
   }
   getCall = (): string | null => this.call
-  setCall(id: string | null): void {
+  setCall(id: string | null, waitForGreeting = false): void {
     if (this.call === id) return
     this.call = id
-    // 刚接通时先按“收听”态拦住自动朗读，等用户开口后再由 holdForInput(false) 放行，避免打断接听问候。
-    this.floor = { listening: true, interrupted: null }
+    // Only an incoming call has a greeting to protect. Outgoing calls can start with typed input.
+    this.floor = { listening: waitForGreeting, interrupted: null }
     for (const listener of this.listeners) listener()
   }
   private automatic = false; getSnapshot = (): FoldedReplies => this.mode

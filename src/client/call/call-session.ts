@@ -115,6 +115,7 @@ export class CallSession {
     if (this.detached === value) return
     this.detached = value
     if (value) this.mute(true)
+    else this.onSessionChange()
   }
   async start() {
     if (this.started || this.life.signal.aborted) return
@@ -171,7 +172,7 @@ export class CallSession {
       if (!this.current() || automaticReading.getCall()) return this.fail('focus')
     }
     stopAllPlayback()
-    automaticReading.setCall(this.id)
+    automaticReading.setCall(this.id, !!this.options.incoming)
     this.update({ phase: 'idle', since: Date.now(), deviceId: this.mic.deviceId(), holding: this.turns.holding, transcript: this.combinedTranscript() })
     this.options.incoming?.greet()
     if (this.options.questionSource && this.options.speakQuestion) {
@@ -213,7 +214,8 @@ export class CallSession {
     this.flushQueued()
   }
   private flushQueued() {
-    if (!this.queued || this.life.signal.aborted || this.view.muted || this.editingDraft || !this.view.since) return
+    // Muting stops capture, not delivery of a turn already accepted for sending.
+    if (!this.queued || this.life.signal.aborted || this.detached || this.editingDraft || !this.view.since) return
     if (this.gate.speaking || this.pending || this.turns.holding || this.waiting.length || this.view.phase === 'waiting') return
     void this.process()
   }
@@ -269,7 +271,7 @@ export class CallSession {
       clearTimeout(this.defer)
       this.echo = this.tailFrames ? this.lastPlayback : ''
       const waitMode = this.settings.voiceCallWaitForReply && !!this.binding?.session.getSnapshot().running
-      this.interrupt(true, !waitMode && (playing || state.status === 'loading'))
+      if (!waitMode) this.interrupt(true, playing || state.status === 'loading')
       this.update({ phase: 'listening', transcript: this.combinedTranscript(), note: null })
     } else if (event === 'cancel') {
       this.echo = ''
@@ -286,7 +288,7 @@ export class CallSession {
   }
   private settle() {
     if (this.editingDraft || this.gate.speaking || this.pending) return
-    if (this.queued && !this.turns.holding && !this.waiting.length && (!this.settings.voiceCallWaitForReply || !this.binding?.session.getSnapshot().running)) {
+    if (this.queued && !this.detached && !this.turns.holding && !this.waiting.length && (!this.settings.voiceCallWaitForReply || !this.binding?.session.getSnapshot().running)) {
       void this.process()
       return
     }
@@ -486,9 +488,11 @@ export class CallSession {
     if (this.view.phase !== 'sending') { this.pending?.abort(); this.pending = undefined }
     this.gate.reset()
     this.options.automaticReading.holdForInput(this.id, false)
-    this.update({ muted: value, resting: false, phase: this.view.phase === 'sending' ? 'sending' : this.queued ? 'queued' : 'idle', transcript: this.combinedTranscript(), note: null })
+    const sending = this.view.phase === 'sending'
+    this.update({ muted: value, resting: false, phase: sending ? 'sending' : this.queued && !this.turns.holding ? 'queued' : 'idle', transcript: sending ? this.view.transcript : this.combinedTranscript(), note: null })
     if (value) this.questionSpeech?.abort()
     this.questionAnswers?.refresh()
+    if (!sending) this.onSessionChange()
   }
   private resetInput() {
     this.endDraftEdit()

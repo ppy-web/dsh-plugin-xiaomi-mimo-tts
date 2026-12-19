@@ -189,6 +189,68 @@ test('disabling calls aborts an in-flight recognizer without affecting the host 
   assert.equal((await fetch(url + CALL_ASR_ROUTE)).status, 200)
 })
 
+// Reproduce the two decaying sine notes of dsh-completion-notifier 0.1.0
+// through the same 16 kHz, 20 ms frames delivered by the microphone worklet.
+function completionChime(offset = 0, gain = 1) {
+  const note = (t, hz) => {
+    if (t < 0 || t >= .65) return 0
+    const envelope = .28 * (.0001 / .28) ** (t < .02 ? 1 - t / .02 : (t - .02) / .58)
+    return envelope * Math.sin(2 * Math.PI * hz * t)
+  }
+  return Array.from({ length: 42 }, (_, index) => Int16Array.from({ length: 320 }, (_, i) => {
+    const t = (index * 320 + i - offset) / 16000
+    return 32767 * gain * (note(t, 880) + note(t - .14, 1174.66))
+  }))
+}
+
+test('completion chimes never interrupt a reply or send phantom speech to recognition', async t => {
+  const { call, port, setRunning, requests, prompts, views, interrupts, speak, automaticReading } = mockCall(t)
+  await call.start()
+  await speak('开始')
+  call.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: 'low' })
+  const before = interrupts()
+  for (const running of [true, false]) {
+    setRunning(running)
+    for (const data of completionChime(93)) port.onmessage({ data })
+    for (let i = 0; i < 45; i++) port.onmessage({ data: frame(0) })
+    assert.equal(interrupts(), before)
+    assert.equal(requests.length, 1)
+    assert.equal(prompts.length, 1)
+    assert.equal(views.at(-1).phase, 'idle')
+    assert.equal(automaticReading.allowsReply('a', 1, 0), true)
+  }
+  await speak('好')
+  assert.equal(prompts.at(-1).content[0].text, '好')
+})
+
+test('chime suppression tolerates noise and does not impose a deaf period on real speech', () => {
+  for (const sensitivity of ['veryLow', 'low', 'medium', 'high']) {
+    for (const playing of [true, false]) {
+      const gate = new VoiceGate()
+      gate.configure({ ...DEFAULT_CALL_SETTINGS, voiceCallSensitivity: sensitivity })
+      for (const [i, data] of completionChime(241, 1.8).entries()) {
+        const noisy = data.map((value, j) => value + 100 * Math.sin((i * 320 + j) * 2.23))
+        assert.equal(gate.push(noisy, playing), undefined)
+      }
+      assert.equal(gate.speaking, false)
+    }
+  }
+  const gate = new VoiceGate()
+  const events = []
+  for (const [i, data] of completionChime(31).entries()) {
+    // A voiced vowel with several harmonics starts during the second note.
+    const mixed = data.map((value, j) => {
+      const phase = 2 * Math.PI * 185 * (i * 320 + j) / 16000
+      return i < 9 || i >= 23 ? value : value + 6000 * Math.sin(phase) + 3200 * Math.sin(3 * phase) + 1800 * Math.sin(4 * phase)
+    })
+    const event = gate.push(mixed, true)
+    if (event) events.push([i, event])
+  }
+  assert.equal(events.length, 1)
+  assert.equal(events[0][1], 'start')
+  assert.ok(events[0][0] >= 9 && events[0][0] < 23)
+})
+
 test('each pause preference ends a turn at its advertised delay', () => {
   for (const delay of Object.values(CALL_PAUSE_MS)) {
     const gate = new VoiceGate(delay)
@@ -451,6 +513,49 @@ test('microphone cycles through awake open, awake muted, resting, and awake open
   }
 })
 
+test('muting and resting do not strand or duplicate a recognized wait-for-reply turn', async t => {
+  const { call, setRunning, speak, say, requests, prompts, views, track } = mockCall(t)
+  await call.start()
+  setRunning(true)
+  await speak('已识别的内容')
+  say()
+  call.cycleMicrophone()
+  assert.equal(views.at(-1).transcript, '已识别的内容')
+  assert.equal(requests[1].signal.aborted, true)
+  requests[1].resolve(Response.json({ text: '关麦后才到的结果' }))
+  await tick()
+  assert.deepEqual(prompts, [])
+  call.cycleMicrophone()
+  setRunning(false)
+  await tick()
+  assert.deepEqual(prompts, [{ content: [{ type: 'text', text: '已识别的内容' }], mode: 'queue' }])
+  assert.equal(track.enabled, false)
+  assert.equal(views.at(-1).resting, true)
+  assert.equal(views.at(-1).transcript, '')
+  call.cycleMicrophone()
+  setRunning(false)
+  await tick()
+  assert.equal(prompts.length, 1)
+})
+
+test('switching away does not send a queued turn to a background session', async t => {
+  const { call, setRunning, speak, prompts, views, switchAway, switchBack } = mockCall(t, undefined, { keepOnSwitch: true })
+  await call.start()
+  setRunning(true)
+  await speak('等会儿发送')
+  switchAway()
+  call.setDetached(true)
+  setRunning(false)
+  await tick()
+  assert.deepEqual(prompts, [])
+  assert.equal(views.at(-1).transcript, '等会儿发送')
+  switchBack()
+  call.setDetached(false)
+  call.mute(false)
+  await tick()
+  assert.deepEqual(prompts.map(p => p.content[0].text), ['等会儿发送'])
+})
+
 test('automatic mute and session switches never activate rest and a closed call cannot cycle', async t => {
   const { call, views, switchAway, switchBack } = mockCall(t, undefined, { keepOnSwitch: true })
   await call.start()
@@ -507,8 +612,18 @@ test('an expired invitation releases the mic and never plays the greeting', asyn
   assert.ok(ended && track.stopped)
 })
 
+test('an outgoing call can read the first typed reply without a microphone turn', async t => {
+  const { call, automaticReading, setRunning, requests } = mockCall(t)
+  await call.start()
+  setRunning(true)
+  assert.equal(automaticReading.allowsReply('a', 3, 2), true)
+  setRunning(false)
+  assert.equal(automaticReading.allowsReply('a', 3, 2), true)
+  assert.deepEqual(requests, [])
+})
+
 test('a freshly answered call holds automatic reply speech until the user speaks', async t => {
-  const { call, speak, automaticReading } = mockCall(t)
+  const { call, speak, automaticReading } = mockCall(t, { async connected() {}, greet() {}, end() {} })
   await call.start()
   assert.equal(automaticReading.allowsReply('a', 3, 2), false)
   await speak('你好')
@@ -932,10 +1047,12 @@ test('rearmCallSteer lets a completed steer reply re-enter automatic playback tr
 })
 
 test('calls queue transcripts by default without steering until the running turn finishes', async t => {
-  const { call, speak, prompts, views, setRunning, automaticReading } = mockCall(t)
+  const { call, speak, prompts, views, setRunning, automaticReading, interrupts } = mockCall(t)
   await call.start()
   setRunning(true)
+  const before = interrupts()
   await speak('先记下第一点。')
+  assert.equal(interrupts(), before)
   assert.equal(prompts.length, 0)
   assert.equal(views.at(-1).phase, 'queued')
   assert.equal(views.at(-1).transcript, '先记下第一点。')
