@@ -223,4 +223,4 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 
 ## 开发与维护
 
-开发依赖锁定 DSH `0.3.0-rc.3`（标签 `dsh-v0.3.0-rc.3`）、Node.js 24.22.3+ / 26.13.1+、pnpm 11.28.5、TypeScript 6、React 19。运行 `pnpm install --frozen-lockfile` 后，`pnpm typecheck` 和 `pnpm test` 验证；`pnpm typecheck:host` 对照同级 `deepseek-harness` 源码检查宿主接口。依赖更新由 `.github/workflows/dependency-report.yml` 每月检查并维护同一个 issue；`node tools/scripts/dependency-report.mjs` 可本地预览。
+开发依赖锁定 DSH `0.3.0-rc.4`（标签 `dsh-v0.3.0-rc.4`）、Node.js 24.22.3+ / 26.13.1+、pnpm 11.28.5、TypeScript 6、React 19。运行 `pnpm install --frozen-lockfile` 后，`pnpm typecheck` 和 `pnpm test` 验证；`pnpm typecheck:host` 对照同级 `deepseek-harness` 源码检查宿主接口。依赖更新由 `.github/workflows/dependency-report.yml` 每月检查并维护同一个 issue；`node tools/scripts/dependency-report.mjs` 可本地预览。

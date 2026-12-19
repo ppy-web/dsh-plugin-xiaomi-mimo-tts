@@ -6,9 +6,13 @@ import semver from 'semver'
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 
 test('host and peer requirements accept the supported old and current DSH versions', () => {
+  const baseline = manifest.devDependencies['@deepseek-ai/dsh-session']
+  for (const [name, version] of Object.entries(manifest.devDependencies)) {
+    if (name.startsWith('@deepseek-ai/dsh-')) assert.equal(version, baseline, name)
+  }
   const ranges = [manifest.engines.dsh, ...Object.entries(manifest.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-')).map(([, range]) => range)]
   for (const range of ranges) {
-    for (const version of ['0.2.3-alpha.4', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.3', '0.3.0']) {
+    for (const version of ['0.2.3-alpha.4', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.3', baseline, '0.3.0']) {
       assert.equal(semver.satisfies(version, range), true, `${range} should accept ${version}`)
     }
     assert.equal(semver.satisfies('0.2.3-alpha.3', range), false, `${range} should reject older hosts`)
