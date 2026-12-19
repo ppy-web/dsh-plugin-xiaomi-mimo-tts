@@ -578,7 +578,7 @@ export function CallWindow(props: CallWindowProps) {
         </div>
       </>}
       <footer className="xmimo-call-footer">
-        <CallWindowActions t={t} controls={{ companion, hasCallError, micDisabled: !view.since, micActionLabel,
+        <CallWindowActions t={t} callsEnabled={!!onModeChange} controls={{ companion, hasCallError, micDisabled: !view.since, micActionLabel,
           muted: view.muted, resting: view.resting, canTransferDraft, showCaption, end,
           connect: canStartCall && onModeChange ? () => changeMode('call') : undefined,
           cycleMicrophone: () => call.current?.cycleMicrophone(),

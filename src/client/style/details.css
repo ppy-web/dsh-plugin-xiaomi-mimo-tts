@@ -18,3 +18,5 @@
   .xmimo-tts-maintenance-actions > button { min-height: 44px; }
 }
 .xmimo-tts-doubao-models button { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
+
+.xmimo-tts-model-selector { width: 100%; justify-content: space-between; }

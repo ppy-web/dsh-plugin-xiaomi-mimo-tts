@@ -96,7 +96,7 @@ export function BuiltInVoicePicker(props: BuiltInVoicePickerProps): ReactElement
   return <VoicePresetPicker {...props} presets={BUILT_IN_PRESETS} />
 }
 
-export function VoicePresetPicker(props: BuiltInVoicePickerProps & { presets: readonly VoicePickerPreset[] }): ReactElement {
+export function VoicePresetPicker(props: BuiltInVoicePickerProps & { presets: readonly VoicePickerPreset[]; copyId?: boolean }): ReactElement {
   return props.preview ? <VoiceCatalog {...props} preview={props.preview} /> : <VoicePresetDropdown {...props} />
 }
 

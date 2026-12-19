@@ -3,7 +3,7 @@ import type { CSSProperties, ReactElement } from 'react'
 import { WorkbenchInput } from '../settings/controls/workbench-input.js'
 import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiAddLine, RiArrowDownLine, RiArrowUpLine, RiClipboardLine, RiDeleteBinLine, RiErrorWarningLine, RiPlayList2Line, RiRecordCircleLine, RiSaveLine, RiSearchLine, RiStopMiniFill, RiVolumeUpLine } from '../icons.js'
-import { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT, STUDIO_MAX_PAUSE_MS, STUDIO_MAX_SCRIPT_TITLE_LENGTH, formatStudioScriptText } from '../../shared.js'
+import { audioTagProvider, STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT, STUDIO_MAX_PAUSE_MS, STUDIO_MAX_SCRIPT_TITLE_LENGTH, formatStudioScriptText } from '../../shared.js'
 import type { StudioLine, StudioRole, StudioRoleProvider, StudioScript } from '../../shared.js'
 import { StudioLibraryView } from './studio-library-view.js'
 import type { StudioTask } from '../../types/studio.js'
@@ -399,7 +399,7 @@ export function StudioScriptsTab({
             {indexedLines.map(({ line, index }) => {
               const role = roleMap.get(line.roleId)
               const avail = role ? resolveStudioRoleAvailability(role, keyStatuses, mossEnabled) : { available: false, reasonKey: 'studio.error.missingRole' as const }
-              const tagProvider = role?.provider === 'breeze' ? 'breeze' : role?.provider === 'xiaomi' && role.model === 'mimo-v2.5-tts' ? 'xiaomi' : undefined
+              const tagProvider = role ? audioTagProvider(role) : undefined
               return (
                 <div
                   key={line.id}
@@ -422,7 +422,9 @@ export function StudioScriptsTab({
                       />
                       {tagProvider ? (
                         <AudioTagPicker
+                          key={role?.model}
                           provider={tagProvider}
+                          multilingual={role?.model === 'breeze-tts-2-multilingual'}
                           disabled={busy}
                           textRef={{ current: lineRefs.current.get(line.id) ?? null }}
                           onInsert={(tag, placement) => insertAudioTag(line, tag, placement)}

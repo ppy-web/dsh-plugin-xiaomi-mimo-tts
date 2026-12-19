@@ -62,7 +62,6 @@
 }
 .xmimo-tts-moss-local .xmimo-tts-moss-voice-placeholder { width: 100%; height: auto; min-height: var(--work-control-height); white-space: normal; }
 .xmimo-tts-voice-id-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
-.xmimo-tts-voice-id-picker > small { font-size: 12px; line-height: 18px; color: var(--work-muted); overflow-wrap: anywhere; }
 .xmimo-tts-details-summary > span { overflow-wrap: anywhere; }
 .xmimo-tts-card-minimal .xmimo-tts-voice-id-picker .xmimo-tts-builtin-voice-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .xmimo-tts-card-minimal .xmimo-tts-voice-id-picker .xmimo-tts-builtin-voice-option-custom { grid-column: 1 / -1; }

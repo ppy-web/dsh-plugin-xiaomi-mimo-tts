@@ -95,15 +95,15 @@ export function nativeReadingText(value: string, settings: ResolvedTtsSettings, 
   let scoped = applyTtsPlaybackScope(externalText, settings.readScope, undefined, prepare)
   for (const { tag, token } of placeholders) scoped = scoped.split(token).join(tag); if (external && placeholders.length) scoped = prepareExternalTtsText(scoped, tags)
   const text = scoped.trim(); if (countTtsSpeechCharacters(text) <= MAX_SPEECH_CHARACTERS) return text
-  const segments = external ? synthesisChunks(text, external.provider, MAX_SPEECH_CHARACTERS, tags) : settings.provider === 'breeze' ? splitBreezeTtsSegments(text) : splitTtsSegments(text)
+  const segments = external ? synthesisChunks(text, external.provider, MAX_SPEECH_CHARACTERS, tags) : settings.provider === 'breeze' ? splitBreezeTtsSegments(text, undefined, true) : splitTtsSegments(text, undefined, undefined, value => value)
   let spoken = ''; for (const segment of segments) { if (countTtsSpeechCharacters(spoken + segment) > MAX_SPEECH_CHARACTERS) break; spoken += segment }
   if (spoken.trim().length === 0) spoken = [...text].slice(0, MAX_SPEECH_CHARACTERS).join(''); return appendTtsSmartTruncationOutro(text, spoken)
 }
 function synthesisChunks(text: string, provider: string, maximum: number, tags: readonly string[] = []): string[] {
   if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error('invalid-text-limit')
   if (provider.startsWith('external:')) return splitProviderText(text, maximum, tags)
-  if (provider === 'breeze') return splitBreezeTtsSegments(text, maximum)
-  return splitTtsSegments(text).flatMap(piece => splitProviderText(piece, maximum, provider === 'xiaomi' ? true : []))
+  if (provider === 'breeze') return splitBreezeTtsSegments(text, maximum, true)
+  return splitTtsSegments(text, undefined, undefined, value => value).flatMap(piece => splitProviderText(piece, maximum, true))
 }
 interface WavPcm { formatCode: number; channels: number; sampleRate: number; bytesPerSec: number; blockAlign: number; bitsPerSample: number; data: Buffer }
 function readWavPcm(audio: Buffer): WavPcm {

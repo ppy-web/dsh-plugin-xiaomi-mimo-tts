@@ -111,7 +111,15 @@
 }
 @position-try --xmimo-audio-tags-above { top: 12px; bottom: max(12px, calc(anchor(top) + 6px)); align-self: end; }
 @position-try --xmimo-audio-tags-window { top: 12px; bottom: 12px; align-self: safe start; }
-.xmimo-tts-breeze-audio-tags-panel > .xmimo-tts-settings-segmented-wrap { display: flex; gap: 6px; }
+.xmimo-tts-breeze-audio-tags-panel > .xmimo-tts-settings-segmented-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+@media (max-width: 360px) {
+  .xmimo-tts-breeze-audio-tags-panel > .xmimo-tts-settings-segmented-wrap > button[aria-pressed]:not(.xmimo-tts-audio-tags-continuous) {
+    padding-inline: 6px;
+  }
+}
+@media (pointer: coarse) {
+  .xmimo-tts-breeze-audio-tags-panel button { min-height: 36px; min-width: 32px; }
+}
 .xmimo-tts-breeze-audio-tags-panel .xmimo-tts-audio-tags-continuous { display: inline-flex; align-items: center; justify-content: center; width: 28px; margin-inline-start: auto; padding: 0; }
 .xmimo-tts-breeze-audio-tags-panel .xmimo-tts-audio-tags-continuous > svg { flex: none; }
 .xmimo-tts-breeze-audio-tag-group { display: flex; min-width: 0; flex-direction: column; gap: 4px; }

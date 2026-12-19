@@ -64,6 +64,9 @@ test('workbench search directs providers, calls, playback and API controls to th
     }
     assert.ok(search('call.modelSelect', false).visible.has('voiceCallAvatar'))
     assert.ok(search('call.immersive', false).visible.has('voiceCallImmersive'))
+    assert.ok(search('call.companionMode', false).visible.has('voiceCallCompanion'))
+    assert.ok(search('dsh-meme').visible.has('dsh-meme'))
+    assert.ok(search('dsh-meme').groups.has('integrations'))
     const api = search('workbench.api')
     assert.deepEqual(api.pages, ['api'])
     assert.ok(api.visible.has('openApi'))

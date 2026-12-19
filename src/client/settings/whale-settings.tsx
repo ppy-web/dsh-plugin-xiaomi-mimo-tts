@@ -44,20 +44,22 @@ function PersonaEditor({ value, t, disabled, edit }: WhalePersonaFieldsProps): R
     </div>
   </section>
 }
-export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: number | undefined }): ReactElement {
+export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: number | undefined; memesFirst?: boolean }): ReactElement {
   const { value, t, disabled, edit } = props
+  const memes = <section aria-label={t('whale.memes')}>
+    <div className="xmimo-qq-heading"><h4>{t('whale.memes')}<FieldInfo label={t('whale.memes')} text={t('qq.personaMemesHint')} /></h4>
+      <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
+    </div>
+    <WhaleMemePanel t={t} enabled={value.memes?.enabled ?? true} />
+  </section>
   return <>
+    {props.memesFirst && memes}
     <PersonaEditor key={props.revision} {...props} />
     <section aria-label={t('whale.memory')}>
       <div className="xmimo-qq-heading"><h4>{t('whale.memory')}<FieldInfo label={t('whale.memory')} text={t('qq.personaMemoryHint')} /></h4>
         <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
       </div>
     </section>
-    <section aria-label={t('whale.memes')}>
-      <div className="xmimo-qq-heading"><h4>{t('whale.memes')}<FieldInfo label={t('whale.memes')} text={t('qq.personaMemesHint')} /></h4>
-        <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
-      </div>
-      <WhaleMemePanel t={t} enabled={value.memes?.enabled ?? true} />
-    </section>
+    {!props.memesFirst && memes}
   </>
 }

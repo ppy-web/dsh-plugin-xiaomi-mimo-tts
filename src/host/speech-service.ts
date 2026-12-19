@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { encode, getDuration, getWavFileInfo } from 'silk-wasm'
-import { BREEZE_MAX_TEXT_LENGTH, prepareExternalTtsText, prepareProviderTtsText, supportsXiaomiAudioTags, resolveTtsSettings } from '../shared.js'
+import { BREEZE_MAX_TEXT_LENGTH, prepareExternalTtsText, prepareProviderTtsText, audioTagProvider, resolveTtsSettings } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import type { ExternalSpeechProvider, SpeechEngineState, SpeechAudio, SpeechArtifact, SpeechConversationCapability, SpeechDeliveryAdapter, SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
 import { prepareSpeechRequest, prepareSpeechText, synthesizeCompleteAudio } from './complete-synthesis.js'
@@ -173,7 +173,7 @@ export class HostSpeechService implements SpeechSynthesisService {
   }
   supportsAudioTags(): boolean {
     if (this.isExternalActive()) { const state = this.external.state(this.current()); return !!state?.models?.find(model => model.id === state.selection?.model)?.audioTags?.length }
-    const settings = this.current(); return settings.provider === 'breeze' || supportsXiaomiAudioTags(settings)
+    const settings = this.current(); return !!audioTagProvider(settings)
   }
   synthesize(request: SpeechRequest): Promise<SpeechAudio> { return this.track(this.synthesizeAudio(request)) }
   private validateDurationLimit(request: SpeechRequest, format: PreparedSpeechSynthesis['format']): void {
@@ -315,7 +315,7 @@ export class HostSpeechService implements SpeechSynthesisService {
       if (request.splitLongText && !text) throw new TtsProviderError('text-required', 'Enter text to synthesize.', 400); const configuredLimit = Math.floor(settings.maxTextLength)
       const limit = external ? Math.min(configuredLimit, external.maxTextLength) : settings.provider === 'breeze' ? Math.min(configuredLimit, BREEZE_MAX_TEXT_LENGTH) : configuredLimit
       if (request.splitLongText && (!Number.isFinite(limit) || limit < 1)) throw new TtsProviderError('invalid-text-limit')
-      const tags = external ? externalTags : settings.provider === 'breeze' || supportsXiaomiAudioTags(settings) ? true : []
+      const tags = external ? externalTags : audioTagProvider(settings) ? true : []
       let chunks: string[]
       try {
         chunks = request.splitLongText ? splitProviderText(text, limit, tags) : [text]

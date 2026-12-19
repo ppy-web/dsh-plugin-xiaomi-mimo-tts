@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import type { ReactElement, ReactNode } from 'react'
 import { Button, IconRefreshOutlineMedium, Modal, SegmentedControl, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { WorkbenchInput } from '../settings/controls/workbench-input.js'
-import { LuArrowLeft, LuChevronDown, LuDownload, LuSearch, LuTrash2 } from 'react-icons/lu'
+import { LuChevronDown, LuDownload, LuSearch, LuTrash2 } from 'react-icons/lu'
 import type { AudioHistory, AudioHistoryEntry } from './audio-history.js'
 import type { Translate } from '../localization.js'
 import { filterAudioHistory, HistoryDownloads, historyFileSize, historyTime } from './history-list.js'
@@ -30,7 +30,6 @@ export interface AudioHistoryPageProps {
   minimalMode: boolean
   speechActivity?: SpeechActivity | undefined
   beforePlayback: () => boolean | void
-  onBack: () => void
   playbackControls: ReactNode
   onMaintenance?: (() => void) | undefined
 }
@@ -120,7 +119,7 @@ const HistoryRow = memo(function HistoryRow({
 })
 
 const HISTORY_DICTS = { zh: historyZh, en: historyEn }
-export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalMode, speechActivity, beforePlayback, onBack,
+export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalMode, speechActivity, beforePlayback,
   playbackControls, onMaintenance }: AudioHistoryPageProps): ReactElement {
   const t = useMemo(() => extendTranslate(rawT, HISTORY_DICTS), [rawT])
   const view = useSyncExternalStore(history.subscribe, history.getSnapshot)
@@ -136,7 +135,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
   const [pending, setPending] = useState(false)
   const [downloadError, setDownloadError] = useState(false)
   const [showDeleteError, deleteErrorToast] = useWarningToast()
-  const backRef = useRef<HTMLButtonElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   useLayoutEffect(() => {
@@ -165,7 +164,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
       else await history.remove(confirm.id)
       if (confirm === 'all' || confirm.id === expanded) setExpanded(null)
       if (!history.getSnapshot().entries.length) { setQuery(''); setSource('all'); setStatus('all') }
-      requestAnimationFrame(() => (searchRef.current ?? backRef.current)?.focus({ preventScroll: true }))
+      requestAnimationFrame(() => (searchRef.current ?? headingRef.current)?.focus({ preventScroll: true }))
     } catch { showDeleteError(t('history.actionFailed')) }
     finally { setConfirm(null); setPending(false) }
   }
@@ -178,9 +177,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
   const toggleExpand = useCallback((id: string): void => { setExpanded(current => current === id ? null : id) }, [])
   return <div className="xmimo-work-columns xmimo-archive">
     <section className="xmimo-work-panel xmimo-archive-list" aria-label={t('history.title')}>
-      <h2>{t('history.readings')}<span className="xmimo-archive-count">{entries.length}</span>
-        <Button ref={backRef} size="sm" onClick={onBack}><LuArrowLeft size={15} aria-hidden="true" />{t('history.backToSettings')}</Button>
-      </h2>
+      <h2 ref={headingRef} tabIndex={-1}>{t('history.readings')}<span className="xmimo-archive-count">{entries.length}</span></h2>
       {hasEntries && <div className="xmimo-archive-toolbar">
         <WorkbenchInput type="search" ref={searchRef} aria-label={t('history.search')} placeholder={t('history.search')} value={query}
           icon={<LuSearch size={16} aria-hidden="true" />} onChange={event => setQuery(event.currentTarget.value)} />

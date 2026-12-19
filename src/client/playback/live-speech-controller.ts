@@ -1,4 +1,4 @@
-import { AbortableSentenceQueue, batchTtsStreamSegments, countTtsSpeechCharacters, DEFAULT_TTS_SEGMENT_CHARACTERS, makeReplyArchiveId, normalizeVoiceRate, splitCompletedTtsSentences, prepareProviderTtsText, supportsXiaomiAudioTags } from '../shared.js'
+import { AbortableSentenceQueue, batchTtsStreamSegments, countTtsSpeechCharacters, DEFAULT_TTS_SEGMENT_CHARACTERS, makeReplyArchiveId, normalizeVoiceRate, splitCompletedTtsSentences, prepareProviderTtsText, audioTagProvider } from '../shared.js'
 import type { LiveSpeechCursor } from '../shared.js'
 import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
@@ -359,7 +359,7 @@ export class LiveSpeechController extends SpeechController {
       if (countTtsSpeechCharacters(preparedRemainder) >= needed) {
         const engine = externalEngine()
         const tags = engine ? engine.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
-          : this.selection.provider === 'breeze' || supportsXiaomiAudioTags(this.selection)
+          : !!audioTagProvider(this.selection)
         const provisional = takeStreamChunk(remainder, needed, tags)
         if (provisional.length > 0) {
           this.stageSentences([provisional], false)

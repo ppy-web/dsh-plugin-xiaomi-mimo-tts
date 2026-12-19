@@ -3,7 +3,7 @@ import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
 import { memo, useCallback, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { DOUBAO_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
+import { audioTagProvider, doubaoVoiceField, doubaoVoicePresets, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
 import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, conflictingDraftFields, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type ApiKeyField, type DraftSettings } from './draft.js'
 import { useOpenApiTokenStatus } from './api-key-status-store.js'
@@ -67,7 +67,7 @@ export interface SettingsCardProps {
   maintenance?: boolean
 }
 const layerSettings = (value: unknown): TtsSettings | undefined => isRecord(value) ? value as TtsSettings : undefined
-const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction', 'voiceDesignPrompt', 'localSpeechMode', 'localVoiceEngine', 'localVoiceURI', 'mossBaseURL'])
+const VOICE_FIELDS = new Set<EditableSettingField>(['doubaoModel', 'doubaoVoice', 'doubaoV3Voice', 'doubaoClonedVoice', 'fishModel', 'fishVoice', 'breezeModel', 'breezeVoice', 'breezeInstruction', 'model', 'voice', 'doubaoInstruction', 'instruction', 'voiceDesignPrompt', 'localSpeechMode', 'localVoiceEngine', 'localVoiceURI', 'mossBaseURL'])
 function pickSettings<K extends EditableSettingField>(settings: DraftSettings, fields: readonly K[]): Pick<DraftSettings, K> {
   return Object.fromEntries(fields.map(field => [field, settings[field]])) as Pick<DraftSettings, K>
 }
@@ -128,7 +128,7 @@ function SettingsPageContainer(props: SettingsCardProps): ReactElement {
       onOpenProviderSettings={props.onOpenProviderSettings ? bundle => requestLeave({ bundle }) : undefined} />
     {component && props.componentSettings ? <Modal
       open
-      title={t(component === 'qqbot' ? 'settings.qqbotComponent' : 'settings.passportComponent')}
+      title={t(component === 'passport' ? 'settings.passportComponent' : 'settings.qqbotComponent')}
       closeLabel={t('settings.closeComponentSettings')}
       onClose={() => requestLeave('close')}
       className="xmimo-ui-scope xmimo-tts-component-modal"
@@ -170,9 +170,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const studioTab = useStudioOpenTab()
   const activePage = studioTab !== null ? 'studio' : page
   const historyOpen = activePage === 'archive' && !!history
-  const returnPage = useRef<WorkbenchPage>('overview')
-  const [openPanel, setOpenPanel] = useState<'studio' | 'history' | null>(null)
-  const togglePanel = (panel: NonNullable<typeof openPanel>): void => setOpenPanel(current => current === panel ? null : panel); const [query, setQuery] = useState('')
+  const [studioExpanded, setStudioExpanded] = useState(false)
+  const [historyExpanded, setHistoryExpanded] = useState(false)
+  const [query, setQuery] = useState('')
   const [callConflict, setCallConflict] = useState<{ field: CallField; mine: unknown; saved: unknown } | null>(null)
   useEffect(() => subscribeCallSettings(scope, () => {
     studioWorkspaceStore.setOpenTab(null)
@@ -210,7 +210,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const focusApiKey = useRef(false)
   const studioSetupReturnRef = useRef<HTMLButtonElement>(null)
   const [guideOpen, setGuideOpen] = useState(false)
-  const historyLinkRef = useRef<HTMLButtonElement>(null), historyWasOpen = useRef(false); const hasOverride = (field: EditableSettingField): boolean => snapshot.overrides.includes(field)
+  const hasOverride = (field: EditableSettingField): boolean => snapshot.overrides.includes(field)
   const fieldOverridden = (field: EditableSettingField): boolean => { const c = changes[field]; return c ? c.kind === 'set' : hasOverride(field) }; const raw = scope.getSnapshot().value
   const fieldDirty = (field: EditableSettingField): boolean => draftFieldDirty(changes[field], draft[field], raw?.[field] ?? snapshot[field], hasOverride(field))
   const apiKeyDirty = (Object.keys(API_KEY_STATE) as ApiKeyField[]).some(f => changes[f]?.kind === 'set' && apiKeys[API_KEY_STATE[f]].trim().length > 0)
@@ -230,7 +230,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     controller.update({ enabled: a.soundEnabled, volume: a.soundVolume, pack: a.soundPack, taskSounds: a.taskSounds, clickSounds: a.clickSounds })
   }, [controller, scope])
   useEffect(() => { previewPlayer.setVolume(voiceVolume) }, [previewPlayer, voiceVolume])
-  useEffect(() => { if (!historyOpen && historyWasOpen.current) historyLinkRef.current?.focus({ preventScroll: true }); historyWasOpen.current = historyOpen }, [historyOpen])
   useEffect(() => {
     if (state !== 'saved' || dirty) return
     const timer = setTimeout(() => { setState(current => current === 'saved' ? 'idle' : current) }, 2400)
@@ -298,9 +297,6 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const navigate = (target: WorkbenchPage, tab?: 'scripts' | 'roles' | 'tasks'): void => {
     setQuery('')
     setStudioSetupProvider(null)
-    if (target === 'studio' || target === 'archive') {
-      if (activePage !== 'studio' && activePage !== 'archive') returnPage.current = activePage
-    }
     if (target !== activePage && isSpeechBusy(previewPlayer.getView().status)) previewPlayer.stop()
     if (target === 'studio') {
       studioWorkspaceStore.setOpenTab(tab ?? studioTab ?? 'scripts')
@@ -319,13 +315,13 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     }
     const settings = { ...resolvedSettingsSnapshot(scope.getSnapshot()), ...draft, ...(external ? { externalSelection: externalDraft.value } : {}) }
     if (next) {
-      const field = ({ xiaomi: 'voice', doubao: 'doubaoVoice', fish: 'fishVoice', breeze: 'breezeVoice' } as const)[provider]
+      const field = ({ xiaomi: 'voice', doubao: doubaoVoiceField(settings.doubaoModel), fish: 'fishVoice', breeze: 'breezeVoice' } as const)[provider]
       settings[field] = next.value
       settings.localSpeechMode = 'disabled'
     }
     setSample(next ?? null)
     if (validationError !== null || (!external && hasPendingProviderKey(changes, apiKeys, provider))) {
-      previewPlayer.rejectPreview(provider === 'xiaomi' ? 'mimo' : provider, validationError !== null ? 'voice-required' : 'save-key-first')
+      previewPlayer.rejectPreview(provider === 'xiaomi' ? 'mimo' : provider, validationError ?? 'save-key-first')
       return
     }
     beforePreview?.()
@@ -368,7 +364,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     changeMossVoice(voiceId: string, voiceName: string) { previewPlayer.stop(); edit({ mossVoice: voiceId, mossVoiceName: voiceName }) },
     changeMossEnabled(next: boolean) { previewPlayer.stop(); edit(!next && localVoiceEngine === 'moss' ? { mossEnabled: next, localVoiceEngine: 'browser' } : { mossEnabled: next }) },
     changeProviderEnabled(target: keyof typeof TTS_PROVIDER_SWITCH, next: boolean) { previewPlayer.stop(); edit({ [TTS_PROVIDER_SWITCH[target]]: next, ...(!next && provider === target ? { provider: 'xiaomi' } : {}) }) },
-    toggleStudio() { togglePanel('studio') }, toggleHistory() { togglePanel('history') },
+    toggleStudio() { setStudioExpanded(open => !open) }, toggleHistory() { setHistoryExpanded(open => !open) },
     claimPlayback,
     navigate,
     openHistory() { navigate('archive') },
@@ -409,25 +405,26 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     }
     const providerLabel = t(provider === 'doubao' ? 'settings.providerDoubao' : provider === 'fish' ? 'settings.providerFish' : provider === 'breeze' ? 'settings.providerBreeze' : 'settings.providerXiaomi')
     const voiceDesignPreset = TTS_VOICE_DESIGN_PRESETS.find(item => item.prompt === draft.voiceDesignPrompt)
+    const doubaoVoice = draft[doubaoVoiceField(draft.doubaoModel)]
     const voiceLabel = provider === 'doubao'
-      ? (doubaoClone ? draft.doubaoClonedVoice || t('settings.doubaoVoiceId') : DOUBAO_VOICE_PRESETS.find(item => item.value === draft.doubaoVoice)?.name ?? draft.doubaoVoice)
+      ? (doubaoVoicePresets(draft.doubaoModel).find(item => item.value === doubaoVoice)?.name ?? (doubaoVoice || t('settings.doubaoVoiceId')))
       : provider === 'fish' ? (draft.fishVoice.trim() ? fishVoiceLabel(draft.fishVoice) : t('settings.fishDefaultVoice'))
         : provider === 'breeze' ? breezeVoiceLabel(draft.breezeVoice) : model === 'mimo-v2.5-tts-voicedesign' ? voiceDesignPreset?.label ?? t('settings.customVoiceOption') : draft.voice
-    const avatarId = provider === 'doubao' ? (doubaoClone ? draft.doubaoClonedVoice : draft.doubaoVoice)
+    const avatarId = provider === 'doubao' ? doubaoVoice
       : provider === 'fish' ? draft.fishVoice : provider === 'breeze' ? draft.breezeVoice
         : model === 'mimo-v2.5-tts-voicedesign' ? (voiceDesignPreset?.label ?? draft.voiceDesignPrompt) : draft.voice
     const supportsInstruction = (provider !== 'doubao' || !doubaoClone) && provider !== 'fish'
     const activeInstruction = provider === 'breeze' ? draft.breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : draft.instruction
     return {
       voiceLabel, providerLabel, rateLabel,
-      avatar: avatarId.trim() ? { provider, id: avatarId, model: provider === 'xiaomi' ? model : provider === 'doubao' ? draft.doubaoModel : provider === 'fish' ? draft.fishModel : undefined } : undefined,
+      avatar: avatarId.trim() ? { provider, id: avatarId, model: provider === 'xiaomi' ? model : provider === 'doubao' ? draft.doubaoModel : provider === 'fish' ? draft.fishModel : draft.breezeModel } : undefined,
       instructionLabel: supportsInstruction ? speechInstructionLabel(provider, activeInstruction, t) : null,
       instructionTitle: supportsInstruction && activeInstruction.trim() ? activeInstruction.trim() : undefined,
     }
   }, [doubaoClone, draft, external, externalDraft.value, localVoiceEngine, model, mossEnabled, provider, t, voiceRate])
   if (snapshot.status === 'unavailable') return <p className="xmimo-ui-scope xmimo-tts-plugin-status" role="status">{t('workbench.unavailable')}</p>
   const studioProgressVisible = isStudioProgressVisible({
-    changing, studioTab: search ? null : studioTab, historyOpen: historyOpen && !search, openPanel: page === 'overview' ? openPanel : null,
+    changing, studioTab: search ? null : studioTab, historyOpen: historyOpen && !search, studioExpanded: page === 'overview' && studioExpanded,
     minimalMode, searchActive: search !== null, searchShowsStudio: Boolean(search?.visible.has('studio')),
   })
   const switches: SwitchModuleProps = {
@@ -445,7 +442,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   }
   const preview: PreviewModuleProps = {
     ...previewView, external, t, externalSelection: externalDraft.value, enabled: !changing, text: previewText,
-    audioTagProvider: provider === 'breeze' ? 'breeze' : provider === 'xiaomi' && model === 'mimo-v2.5-tts' ? 'xiaomi' : undefined,
+    audioTagProvider: audioTagProvider(draft), multilingual: draft.breezeModel === 'breeze-tts-2-multilingual',
     onToggle: actions.togglePreview, onTextChange: actions.changePreviewText, recording: previewPlayer.getRecording(), voiceSummary: previewVoiceSummary,
     showAvatars: showAvatarStyle,
     sample: sample && (previewView.source || isSpeechBusy(previewView.status)) ? {
@@ -468,7 +465,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const saveDockMessage = !snapshot.writable
     ? t('settings.readOnly')
     : validationError !== null
-      ? t('settings.doubaoVoiceRequired')
+      ? t(validationError === 'voice-required' ? 'settings.doubaoVoiceRequired' : 'settings.doubaoVoiceMismatch')
       : state === 'failed'
         ? t(saveError === 'api-key-rejected' ? 'settings.apiKeyUnsupported' : saveError === 'host-rejected' ? 'settings.saveRejected' : 'settings.failed')
         : state === 'saving'
@@ -522,10 +519,10 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           studioReturn={studioSetupProvider && <Button ref={studioSetupReturnRef} variant="outline" onClick={() => navigate('studio', 'scripts')}>
             {t('studio.recording.returnToScript')}
           </Button>}
-          studioSummary={<SettingsStudio t={t} open={openPanel === 'studio'} volume={voiceVolume} onToggleOpen={actions.toggleStudio}
+          studioSummary={<SettingsStudio t={t} open={studioExpanded} speechActivity={speechActivity} volume={voiceVolume} onToggleOpen={actions.toggleStudio}
             onPreloadStudio={StudioPage.preload} beforePlayback={actions.claimPlayback} onOpenStudio={actions.openStudio} />}
-          archiveSummary={history && <SettingsHistory history={history} t={t} open={openPanel === 'history'} minimal={minimalMode}
-            volume={voiceVolume} voiceRate={voiceRate} speechActivity={speechActivity} enterButtonRef={historyLinkRef} onToggleOpen={actions.toggleHistory}
+          archiveSummary={history && <SettingsHistory history={history} t={t} open={historyExpanded}
+            volume={voiceVolume} voiceRate={voiceRate} speechActivity={speechActivity} onToggleOpen={actions.toggleHistory}
             onOpenHistory={actions.openHistory} onPreloadHistory={AudioHistoryPage.preload} beforePlayback={actions.claimPlayback} />}
         >
           {studioTab !== null && <StudioPage
@@ -550,7 +547,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
                 overrides={ANNOUNCEMENT_TOGGLE_FIELDS.filter(fieldOverridden)} onChange={actions.update} resetField={actions.resetField} />
               <VoiceSliders settings={details} />
             </>} onMaintenance={maintenance ? () => navigate('settings') : undefined}
-            minimalMode={minimalMode} speechActivity={speechActivity} beforePlayback={claimPlayback} onBack={() => navigate(returnPage.current)} />}
+            minimalMode={minimalMode} speechActivity={speechActivity} beforePlayback={claimPlayback} />}
         </WorkbenchPanels>}
       </WorkbenchShell>
     </SettingsSearchContext.Provider>

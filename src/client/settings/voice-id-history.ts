@@ -1,4 +1,5 @@
 const STORAGE_KEYS = {
+  doubaoV3: 'dsh-xiaomi-mimo-tts:doubao-v3-voice-history',
   standard: 'dsh-xiaomi-mimo-tts:standard-voice-history', cloned: 'dsh-xiaomi-mimo-tts:cloned-voice-history', fish: 'dsh-xiaomi-mimo-tts:fish-voice-history',
   breeze: 'dsh-xiaomi-mimo-tts:breeze-voice-history',
 } as const
@@ -82,4 +83,9 @@ export function writeVoiceIdNames(kind: VoiceIdHistoryKind, names: Record<string
   } catch {
     // Keep the in-memory names usable when browser storage is unavailable.
   }
+}
+
+export function readVoiceIdLibrary() {
+  const read = (kind: VoiceIdHistoryKind) => ({ history: readVoiceIdHistory(kind), names: readVoiceIdNames(kind) })
+  return { standard: read('standard'), doubaoV3: read('doubaoV3'), cloned: read('cloned'), fish: read('fish'), breeze: read('breeze') }
 }

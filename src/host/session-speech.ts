@@ -1,6 +1,6 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { prepareTtsText, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
+import { stripInlineAudioTags, prepareTtsText, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
 import type { SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest, SpeechSynthesisService } from '../host-api.js'
 import type { SpeechMode, SpeechModeStore } from './speech-mode-store.js'
 import { TtsProviderError } from './provider-error.js'
@@ -103,7 +103,7 @@ export class SessionSpeech {
     const resolution = request.provider === undefined ? await this.options.voiceForTurn?.(agent, turn, context.signal) : undefined; context.signal.throwIfAborted()
     const fallback = (): Promise<SpeechDeliveryResult> => {
       const { provider: _provider, model: _model, voice: _voice, voiceDesignPrompt: _design, speechInstruction: _instruction, ...base } = request; const source = resolution?.selection
-      const plain = source?.provider === 'xiaomi' && source.model === 'mimo-v2.5-tts' ? stripXiaomiAudioTags(request.text) : stripXiaomiAudioTags(stripBreezeAudioTags(request.text), true)
+      const plain = source?.provider === 'xiaomi' && source.model === 'mimo-v2.5-tts' ? stripXiaomiAudioTags(request.text) : stripXiaomiAudioTags(stripBreezeAudioTags(stripInlineAudioTags(request.text)), true)
       return this.service.deliver({ ...base, text: `所选音色暂不可用，接下来使用默认音色。${prepareTtsText(plain)}` }, this.options.delivery, context)
     }
     if (resolution?.fallback) return fallback(); if (!resolution?.selection) return this.service.deliver(request, this.options.delivery, context)

@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiClapperboardLine, RiExternalLinkLine, RiPauseMiniFill, RiPlayMiniFill, RiStopMiniFill } from '../icons.js'
-import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
 import type { StudioTask } from '../../types/studio.js'
-import { hostRoute } from '../host-route.js'
 import { historyFileSize, historyTime } from '../history/history-list.js'
 import type { Translate } from '../localization.js'
 import { CollapsibleModule } from './collapsible-module.js'
 import { SplitBar, type SplitSegment } from '../studio/split-bar.js'
 import { studioClient, studioErrorMessage, useStudioState } from '../studio/studio-client-store.js'
+import type { SpeechActivity } from '../announcements/speech-activity.js'
 import { releaseAudioElement } from '../playback/playback-helpers.js'
 const RECENT_ARCHIVE_COUNT = 6
 const ARCHIVE_CARD_MAX_ROLES = 3
@@ -19,7 +18,7 @@ function summarizeArchiveCast(task: StudioTask): ArchiveCastItem[] {
   for (const line of task.lines) if (!seen.has(line.roleId)) seen.set(line.roleId, { id: line.roleId, name: line.roleName, color: line.roleColor }); return [...seen.values()]
 }
 export interface StudioModuleProps {
-  t: Translate; open: boolean; volume: number; onToggleOpen: () => void; onOpenStudio: (tab?: 'scripts' | 'roles' | 'tasks') => void; onPreloadStudio?: () => void; beforePlayback?: () => boolean
+  t: Translate; open: boolean; speechActivity?: SpeechActivity | undefined; volume: number; onToggleOpen: () => void; onOpenStudio: (tab?: 'scripts' | 'roles' | 'tasks') => void; onPreloadStudio?: () => void; beforePlayback?: () => boolean
 }
 export function buildTaskProgressSegments(task: StudioTask, t: Translate): SplitSegment[] {
   const counts = { completed: 0, running: 0, failed: 0, pending: 0 }; for (const line of task.lines) counts[line.status] += 1
@@ -29,7 +28,7 @@ export function buildTaskProgressSegments(task: StudioTask, t: Translate): Split
   ]
   return defs.filter(([k]) => counts[k] > 0).map(([id, label, color]) => ({ id, label, value: counts[id], color }))
 }
-export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPreloadStudio, beforePlayback }: StudioModuleProps): ReactElement {
+export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, onOpenStudio, onPreloadStudio, beforePlayback }: StudioModuleProps): ReactElement {
   const studio = useStudioState(); const audioRef = useRef<HTMLAudioElement | null>(null); const [playingTaskId, setPlayingTaskId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const activeTask = useMemo(
@@ -42,7 +41,9 @@ export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPr
   }, [studio.tasks])
   const releaseAudio = useCallback((): void => { const audio = audioRef.current; if (!audio) return; audioRef.current = null; releaseAudioElement(audio) }, [])
   useEffect(() => { if (audioRef.current) audioRef.current.volume = Math.min(1, Math.max(0, volume)) }, [volume]); useEffect(() => releaseAudio, [releaseAudio])
-  useEffect(() => { if (!open) { releaseAudio(); setPlayingTaskId(null) } }, [open, releaseAudio])
+  const stopPlayback = useCallback(() => { releaseAudio(); setPlayingTaskId(null) }, [releaseAudio])
+  useEffect(() => speechActivity?.register(() => audioRef.current !== null, stopPlayback), [speechActivity, stopPlayback])
+  useEffect(() => { if (!open) stopPlayback() }, [open, stopPlayback])
   useEffect(() => { if (playingTaskId && !recentArchives.some(task => task.id === playingTaskId)) { releaseAudio(); setPlayingTaskId(null) } }, [playingTaskId, recentArchives, releaseAudio])
   const toggleQuickPlay = (task: StudioTask): void => {
     if (playingTaskId === task.id) { releaseAudio(); setPlayingTaskId(null); return } if (beforePlayback && !beforePlayback()) return; releaseAudio(); setActionError(null)
@@ -63,7 +64,6 @@ export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPr
     title={<span className="xmimo-ui-module-title">
       <RiClapperboardLine size={14} aria-hidden="true" focusable="false" />
       <span>{t('studio.title')}</span>
-      <span className="xmimo-ui-module-subtitle">{t('studio.cardSubtitle')}</span>
     </span>}
     summary={<span className="xmimo-ui-summary">
       <Button type="button" size="sm" variant="ghost" className="xmimo-tts-studio-enter-tag"
@@ -74,22 +74,17 @@ export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPr
       </Button>
       {activeTask ? <span>
         {t(activeTask.status === 'running' ? 'studio.summary.recording' : activeTask.status === 'queued' ? 'studio.summary.queued' : activeTask.status === 'failed' ? 'studio.summary.failed' : 'studio.summary.paused')} · {activeTask.completedLines}/{activeTask.totalLines}
-      </span> : null}
+      </span> : <>
       {studio.scripts.length > 0 ? <span>{studio.scripts.length} {t('studio.summary.scriptsCount')}</span> : <span>{t('studio.summary.empty')}</span>}
-      {studio.roles.length > 0 ? <span>{studio.roles.length} {t('studio.summary.rolesCount')}</span> : null}
       {completedCount > 0 ? <span>{completedCount} {t('studio.summary.completedCount')}</span> : null}
+      </>}
     </span>}
   >
     <div className="xmimo-tts-studio-card-body">
       {actionError ? <p className="xmimo-tts-failed" role="alert">{actionError}</p> : null}
-      {activeTask === null && recentArchives.length === 0 ? <div className="xmimo-tts-studio-empty" role="status">
-        <img className="xmimo-tts-studio-empty-whale" src={hostRoute(TTS_HISTORY_EMPTY_ASSET_ROUTE)} width={96} height={96} alt="" aria-hidden="true" />
-        <strong>{t('studio.card.emptyTitle')}</strong>
-        <p>{t('studio.card.emptyHint')}</p>
-        <Button type="button" variant="primary" size="sm" onPointerEnter={onPreloadStudio} onClick={() => onOpenStudio('scripts')}>
-          <RiClapperboardLine size={14} aria-hidden="true" /><span>{t('studio.enter')}</span>
-        </Button>
-      </div> : <>
+      {activeTask === null && recentArchives.length === 0 ? <p className="xmimo-tts-studio-empty" role="status">
+        {t('studio.card.emptyHint')}
+      </p> : <>
         {activeTask ? <div className="xmimo-tts-studio-task-strip">
           <div className="xmimo-tts-studio-strip-row">
             <div className="xmimo-tts-studio-strip-meta">

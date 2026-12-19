@@ -1,4 +1,4 @@
-import { prepareProviderTtsText, stripXiaomiAudioTags, splitTtsSegments, stripBreezeAudioTags } from '../shared.js'
+import { prepareProviderTtsText, stripXiaomiAudioTags, stripInlineAudioTags, splitTtsSegments, stripBreezeAudioTags } from '../shared.js'
 import { applyNonConciseTtsPlaybackScope } from '../../text/scope-light.js'
 import { getLoadedConciseText, loadConciseText } from './concise-loader.js'
 import type { ResolvedTtsSettings } from '../shared.js'
@@ -30,7 +30,7 @@ function nonConciseReadAloudText(text: string, settings: ResolvedTtsSettings): s
 }
 
 function fallbackText(text: string, settings: ResolvedTtsSettings): string {
-  return externalEngine() ? externalFallbackText(text) : settings.provider === 'breeze' ? stripBreezeAudioTags(text) : settings.provider === 'xiaomi' ? stripXiaomiAudioTags(text, true) : text
+  return externalEngine() ? externalFallbackText(text) : settings.provider === 'breeze' ? stripBreezeAudioTags(text) : settings.provider === 'xiaomi' ? stripXiaomiAudioTags(text, true) : stripInlineAudioTags(text)
 }
 
 export function startCompletedReply(request: ReadAloudRequest, automatic: boolean, scopedText: string): boolean {

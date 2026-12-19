@@ -1,5 +1,5 @@
 import type { ResolvedTtsSettings } from '../types/index.js'
-import { TTS_MODELS, TTS_VOICES, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, isSupportedTtsApiKey, ttsApiKey, ttsSelection, normalizeVoiceRate } from '../shared.js'
+import { TTS_MODELS, TTS_VOICES, DOUBAO_TTS_MODELS, doubaoVoiceField, doubaoVoiceMatchesModel, BREEZE_TTS_MODELS, FISH_TTS_MODELS, isSupportedTtsApiKey, ttsApiKey, ttsSelection, normalizeVoiceRate } from '../shared.js'
 import { TTS_PROVIDERS, usesCloudVoiceRate } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import { TtsProviderError } from './provider-error.js'
@@ -16,7 +16,11 @@ export function synthesisOptions(options: ResolvedTtsSettings, body: SynthesizeB
     if (body.model !== undefined && !DOUBAO_TTS_MODELS.includes(body.model as typeof DOUBAO_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Select a Doubao model.', 400)
     if (body.voice !== undefined && (typeof body.voice !== 'string' || body.voice.trim().length === 0)) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
     const doubaoModel = (body.model ?? options.doubaoModel) as typeof DOUBAO_TTS_MODELS[number]
-    return { ...options, provider, doubaoModel, ...rateOverride, ...(typeof body.speechInstruction === 'string' ? { doubaoInstruction: body.speechInstruction.trim() } : {}), ...(typeof body.voice === 'string' ? { [doubaoModel === 'seed-icl-2.0' ? 'doubaoClonedVoice' : 'doubaoVoice']: body.voice.trim() } : {}) }
+    const field = doubaoVoiceField(doubaoModel)
+    const voice = typeof body.voice === 'string' ? body.voice.trim() : options[field]
+    if (!doubaoVoiceMatchesModel(doubaoModel, voice)) throw new TtsProviderError('voice-unavailable', 'Select a voice for this Doubao model.', 400)
+    return { ...options, provider, doubaoModel, [field]: voice, ...rateOverride,
+      ...(typeof body.speechInstruction === 'string' ? { doubaoInstruction: body.speechInstruction.trim() } : {}) }
   }
   if (provider === 'fish') {
     if (body.model !== undefined && !FISH_TTS_MODELS.includes(body.model as typeof FISH_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Select a Fish Audio model.', 400)
@@ -26,7 +30,9 @@ export function synthesisOptions(options: ResolvedTtsSettings, body: SynthesizeB
   }
   if (provider === 'breeze') {
     if (body.voice !== undefined && (typeof body.voice !== 'string' || body.voice.trim().length === 0)) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
-    return { ...options, provider: 'breeze', ...rateOverride, ...(typeof body.speechInstruction === 'string' ? { breezeInstruction: body.speechInstruction.trim() } : {}), ...(typeof body.voice === 'string' ? { breezeVoice: body.voice.trim() } : {}) }
+    const breezeModel = (body.model ?? options.breezeModel) as typeof BREEZE_TTS_MODELS[number]
+    if (!BREEZE_TTS_MODELS.includes(breezeModel)) throw new TtsProviderError('invalid-model', 'Select a Breeze model.', 400)
+    return { ...options, provider: 'breeze', breezeModel, ...rateOverride, ...(typeof body.speechInstruction === 'string' ? { breezeInstruction: body.speechInstruction.trim() } : {}), ...(typeof body.voice === 'string' ? { breezeVoice: body.voice.trim() } : {}) }
   }
   if (body.model !== undefined && !TTS_MODELS.includes(body.model as typeof TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Select a Xiaomi model.', 400)
   const model = TTS_MODELS.includes(body.model as typeof TTS_MODELS[number]) ? body.model as typeof TTS_MODELS[number] : options.model
@@ -37,7 +43,9 @@ export function synthesisOptions(options: ResolvedTtsSettings, body: SynthesizeB
 export function validateSynthesisSettings(settings: ResolvedTtsSettings): void {
   const key = ttsApiKey(settings); if (!key) throw new TtsProviderError('api-key-not-configured', 'Configure the selected provider API key.', 409)
   if (!isSupportedTtsApiKey(key, settings.provider)) throw new TtsProviderError('api-key-rejected', 'Unsupported API key format.', 400)
-  if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
+  const selection = ttsSelection(settings)
+  if (selection.provider === 'doubao' && !doubaoVoiceMatchesModel(selection.model, selection.voice)) throw new TtsProviderError('voice-unavailable', 'Select a voice for this Doubao model.', 400)
+  if (settings.provider !== 'fish' && !selection.voice.trim()) throw new TtsProviderError('voice-required', 'Enter a voice ID.', 400)
 }
 export type CompleteAudioFormat = 'mp3' | 'wav'
 export function completeAudioFormat(options: ResolvedTtsSettings): CompleteAudioFormat { return options.format === 'wav' ? 'wav' : 'mp3' }

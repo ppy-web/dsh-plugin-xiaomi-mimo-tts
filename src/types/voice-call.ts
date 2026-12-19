@@ -2,10 +2,12 @@ export const CALL_TONES = ['connecting', 'loading', 'streaming', 'recording'] as
 export type CallTone = typeof CALL_TONES[number]
 
 export interface CallPreferences {
+  voiceCallCompanion: boolean
   voiceCallKeepOnSwitch: boolean
   voiceCallRingtone: CallTone
 }
 export const DEFAULT_CALL_PREFERENCES: CallPreferences = {
+  voiceCallCompanion: false,
   voiceCallKeepOnSwitch: false,
   voiceCallRingtone: 'connecting',
 }

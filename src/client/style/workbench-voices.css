@@ -76,6 +76,14 @@
     text-align: center;
   }
 }
+@container xmimo-providers (max-width: 350px) {
+  .xmimo-work-providers[data-count="4"] > button {
+    flex-basis: calc(50% - 4px);
+    flex-direction: row;
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+}
 .xmimo-work-fields .xmimo-tts-voice-avatar { flex: none; }
 .xmimo-work-catalog {
   display: grid;
@@ -83,6 +91,9 @@
   gap: 10px;
   min-width: 0;
 }
+.xmimo-work-catalog-tools { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.xmimo-work-catalog-tools .xmimo-work-input { flex: 1; }
+.xmimo-work-catalog-tools button { flex: none; gap: 4px; color: var(--work-muted); min-height: var(--work-control-height); }
 .xmimo-work-catalog > .xmimo-work-voices {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -91,7 +102,6 @@
   max-height: clamp(292px, 50dvh, 540px);
   position: relative;
   overflow: auto;
-  scrollbar-width: thin;
   padding: 2px;
   scroll-padding-block: 12px;
 }
@@ -174,3 +184,5 @@
   color: var(--work-link);
 }
 .xmimo-tts-preview-voice-heading .xmimo-work-initial { width: 28px; height: 28px; font-size: 13px; }
+
+.xmimo-tts-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

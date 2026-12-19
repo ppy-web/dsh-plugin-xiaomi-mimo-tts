@@ -1,5 +1,4 @@
 import type { ResolvedTtsSettings } from '../types/settings.js'
-import { BREEZE_TTS_MODEL } from '../types/providers.js'
 import { cancelResponseBody } from './http.js'
 import { TtsProviderError } from './provider-error.js'
 import { checkedProviderStream, readProviderAudio } from './provider-response.js'
@@ -10,7 +9,7 @@ function voiceEndpoint(settings: ResolvedTtsSettings, format: string, stream = f
 }
 function requestBody(settings: ResolvedTtsSettings, text: string): string {
   return JSON.stringify({
-    text, model_id: BREEZE_TTS_MODEL, ...(settings.breezeInstruction.trim() ? { instructions: settings.breezeInstruction.trim() } : {}), voice_settings: { speed: settings.voiceRate },
+    text, model_id: settings.breezeModel, ...(settings.breezeInstruction.trim() ? { instructions: settings.breezeInstruction.trim() } : {}), voice_settings: { speed: settings.voiceRate },
   })
 }
 export async function synthesizeBreeze(settings: ResolvedTtsSettings, text: string, format: CompleteAudioFormat, limit: number, signal: AbortSignal): Promise<Buffer> {

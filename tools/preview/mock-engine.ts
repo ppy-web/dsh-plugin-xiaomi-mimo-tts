@@ -11,7 +11,7 @@ function externalFixture(mode: string): ExternalSpeechEngineState {
     name: adapter ? 'SenseAudio · 预览演示' : '外部测试音（非语音）', ready: mode !== 'unready',
     formats: ['wav'], maxTextLength: 1000, streaming: mode === 'pcm',
     ...(adapter ? { configurable: true, configurationId: 'senseaudio',
-      configurations: [{ id: 'senseaudio', name: 'SenseAudio · 预览演示' }, { id: 'backup', name: '备用供应商 · 预览演示' }],
+      configurations: [{ id: 'senseaudio', name: 'SenseAudio · 预览演示' }, { id: 'backup', name: '备用服务商 · 预览演示' }],
       selection: { model: 'sensenova-tts-2.0', voice: 'female_0033_b', speechInstruction: '' },
       models: ['sensenova-tts-2.0', 'senseaudio-tts-1.5-260319'].map(id => ({ id, name: id, streaming: false, speechInstruction: false,
         voices: [{ id: 'female_0033_b', name: '女声 · 预览演示' }, { id: 'male_0004_a', name: '男声 · 预览演示' }], audioTags: [{ value: '<break time=500>', name: 'Pause' }] })) } : {}),

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { copyText } from '../copy-text.js'
 import { WorkbenchInput } from './workbench-input.js'
-import { LuCheck, LuSearch } from 'react-icons/lu'
+import { LuCheck, LuCopy, LuSearch } from 'react-icons/lu'
 import { PlaybackIcon } from '../../playback/playback-icon.js'
 import type { Translate } from '../../localization.js'
 import type { VoicePickerPreset } from './built-in-voice-picker.js'
@@ -17,6 +18,7 @@ export interface CatalogPreview {
 }
 
 interface CatalogProps {
+  copyId?: boolean
   value: string
   label: string
   disabled: boolean
@@ -25,7 +27,23 @@ interface CatalogProps {
   preview: CatalogPreview
 }
 
-export function VoiceCatalog({ presets, value, disabled, label, onChange, preview }: CatalogProps) {
+function CopyVoiceId({ value, t }: { value: string; t: Translate }) {
+  const [copied, setCopied] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (copied === null) return
+    const timer = window.setTimeout(() => setCopied(null), 2400)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  const action = t(copied === null ? 'workbench.copyVoiceId' : copied ? 'workbench.voiceIdCopied' : 'workbench.voiceIdCopyFailed')
+  const Icon = copied ? LuCheck : LuCopy
+  return <Tooltip label={action + ' · ' + value} openOnClick portal>
+    <Button size="sm" aria-label={action + ' · ' + value} onClick={async () => setCopied(await copyText(value))}>
+      <Icon size={14} aria-hidden="true" /><span aria-hidden="true">ID</span><span className="xmimo-tts-sr-only" role="status">{copied !== null && action}</span>
+    </Button>
+  </Tooltip>
+}
+
+export function VoiceCatalog({ copyId, presets, value, disabled, label, onChange, preview }: CatalogProps) {
   const { t } = preview
   const [query, setQuery] = useState('')
   const list = useRef<HTMLDivElement>(null)
@@ -59,12 +77,15 @@ export function VoiceCatalog({ presets, value, disabled, label, onChange, previe
   const firstPlayable = items.findIndex(item => !item.fullWidth)
   const sampleCursor = items[cursor]?.fullWidth ? firstPlayable : cursor
   return <div className="xmimo-work-catalog">
-    <WorkbenchInput type="search" value={query} aria-label={t('workbench.findVoice')} placeholder={t('workbench.findVoice')}
-      icon={<LuSearch size={15} aria-hidden="true" />} onChange={event => {
-        setQuery(event.currentTarget.value)
-        setFocusIndex(0)
-        if (list.current) list.current.scrollTop = 0
-      }} />
+    <div className="xmimo-work-catalog-tools">
+      <WorkbenchInput type="search" value={query} aria-label={t('workbench.findVoice')} placeholder={t('workbench.findVoice')}
+        icon={<LuSearch size={15} aria-hidden="true" />} onChange={event => {
+          setQuery(event.currentTarget.value)
+          setFocusIndex(0)
+          if (list.current) list.current.scrollTop = 0
+        }} />
+      {copyId && value && presets.some(item => item.value === value && !item.fullWidth) && <CopyVoiceId key={value} value={value} t={t} />}
+    </div>
     <div ref={list} role="group" aria-label={label} className="xmimo-work-voices">
       {items.length === 0 && <p role="status" className="xmimo-work-note">{t('workbench.noVoice')}</p>}
       {items.map((item, index) => {

@@ -1,4 +1,4 @@
-import { BREEZE_VOICE_PRESETS, DOUBAO_VOICE_PRESETS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
+import { BREEZE_VOICE_PRESETS, doubaoVoiceField, doubaoVoicePresets, DOUBAO_V3_MODEL, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
 import type { BuiltinVoice, ResolvedTtsSettings, TtsReadScope, VoiceGender } from '../shared.js'
 import type { LocaleKey } from '../localization.js'
 import type { VoiceIdHistoryKind } from './voice-id-history.js'
@@ -8,7 +8,7 @@ export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStat
   if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'; if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
   if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'; return null
 }
-export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
+export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoV3Voice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
 export interface VoiceReadingChoice { value: string; label: string; gender?: VoiceGender | undefined; avatarId?: string }
 type VoiceReadingWriteField = VoiceReadingField | 'voiceDesignCustomPrompt' | 'provider' | 'useExternalProvider' | 'autoPlay' | 'savingReplay'
   | 'readScope' | 'voiceVolume' | 'voiceRate' | 'soundEnabled' | 'taskSounds' | 'clickSounds'
@@ -29,7 +29,7 @@ function voiceChoices(presets: readonly BuiltinVoice[], current: string, library
 }
 export function buildVoiceReadingVoiceSource(
   settings: Pick<ResolvedTtsSettings, 'provider' | 'model' | 'voice' | 'voiceDesignPrompt' | 'doubaoModel'
-    | 'doubaoVoice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'>,
+    | 'doubaoVoice' | 'doubaoV3Voice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'>,
   clonedVoiceHistory: readonly string[] = [],
   library: VoiceIdLibrary = {},
 ): VoiceReadingVoiceSource {
@@ -49,9 +49,11 @@ export function buildVoiceReadingVoiceSource(
         hintKey: 'settings.voiceReadingHintDoubaoCloned',
       }
     }
+    const field = doubaoVoiceField(settings.doubaoModel)
+    const kind = settings.doubaoModel === DOUBAO_V3_MODEL ? 'doubaoV3' : 'standard'
     return {
-      field: 'doubaoVoice', value: settings.doubaoVoice,
-      choices: voiceChoices(DOUBAO_VOICE_PRESETS, settings.doubaoVoice, library, 'standard'),
+      field, value: settings[field],
+      choices: voiceChoices(doubaoVoicePresets(settings.doubaoModel), settings[field], library, kind),
       hintKey: 'settings.voiceReadingHintDoubaoStandard',
     }
   }

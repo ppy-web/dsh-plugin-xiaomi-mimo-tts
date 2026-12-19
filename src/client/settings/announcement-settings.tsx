@@ -1,5 +1,6 @@
 import { Button, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiSettings3Line } from '../icons.js'
+import { DSH_MEME_REPO_URL } from '../../types/meme-packs.js'
 import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/settings.js'
 import type { Translate } from '../localization.js'
 import { SettingFieldHeading } from './field-heading.js'
@@ -92,6 +93,16 @@ export function AnnouncementSettings({ t, sources, sourcesOverridden, onSourcesC
         </Button> : null}
       </span>
       <Switch checked={qqbotEnabled} disabled={!writable} label={t('settings.qqbotIntegration')} onChange={onQqbotChange} />
+    </div>
+    <div className="xmimo-tts-announcement-source" hidden={hide('dsh-meme')}>
+      <span className="xmimo-tts-announcement-heading">
+        <a href={DSH_MEME_REPO_URL} target="_blank" rel="noopener noreferrer">{t('settings.memeIntegration')} ↗</a>
+        <FieldInfo label={t('settings.memeIntegration')} text={t('settings.memeIntegrationHint')} />
+        {onOpenComponentSettings && <Button size="sm" className="xmimo-tts-component-link" aria-haspopup="dialog"
+          onClick={() => onOpenComponentSettings('qqbot-persona')}>
+          <RiSettings3Line size={15} aria-hidden="true" /><span>{t('settings.memeSettings')}</span>
+        </Button>}
+      </span>
     </div>
     <div className="xmimo-tts-announcement-source" hidden={hide('dsh-whale-musume')}>
       <span className="xmimo-tts-announcement-heading">

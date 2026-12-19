@@ -15,7 +15,7 @@ const ENTRIES = {
   autoPlay: { group: 'switches', terms: ['settings.autoPlay', 'settings.autoPlayHint', 'settings.autoPlayOnLabel', 'settings.autoPlayOffLabel'], aliases: '自动朗读 autoplay' },
   soundEnabled: { group: 'switches', terms: ['settings.soundEffectsEnabled', 'settings.soundEffectsOnLabel', 'settings.soundEffectsOffLabel', 'settings.soundEffectsTurnOn', 'settings.soundEffectsTurnOff'] },
   provider: { group: 'switches', terms: ['settings.switchProvider', 'settings.provider'] },
-  apiKey: { group: 'credentials', terms: ['settings.apiKey', 'settings.getApiKey'], aliases: '密钥 credential' }, model: { group: 'mixer', terms: ['settings.model'] },
+  apiKey: { group: 'credentials', terms: ['settings.apiKey', 'settings.getApiKey'], aliases: '密钥 credential' }, model: { group: 'mixer', terms: ['settings.model', 'settings.doubaoV3Model', 'settings.breezeMultilingualModel'], aliases: '豆包 3.0 doubao-seed-tts-3.0 s3-pro breeze-tts-2-multilingual' },
   voice: { group: 'mixer', terms: ['settings.voice'] }, externalVoice: { group: 'mixer', terms: ['settings.voiceReadingVoice'] },
   clonedVoice: { group: 'mixer', terms: ['settings.doubaoClonedVoiceLabel', 'settings.doubaoCloneHint'], aliases: '克隆 clone' },
   voiceDesign: { group: 'mixer', terms: ['settings.voiceDesignPrompt', 'settings.voiceDesignPromptHint'], aliases: '自定义音色 VoiceDesign' },
@@ -47,6 +47,7 @@ const ENTRIES = {
   voiceCallPause: { group: 'calls', terms: ['call.pause'], aliases: '发送停顿 pause' },
   voiceCallRingtone: { group: 'calls', terms: ['call.ringtone', 'call.ringtoneHint'] },
   voiceCallAvatar: { group: 'callWindow', terms: ['call.avatar', 'call.avatarWhale', 'call.avatarLive2dBust', 'call.avatarLive2dFull', 'call.modelSelect'], aliases: 'Live2D 模型' },
+  voiceCallCompanion: { group: 'callWindow', terms: ['call.companionMode', 'workbench.companionHint'], aliases: '桌面挂件 companion widget' },
   voiceCallImmersive: { group: 'callWindow', terms: ['call.immersive', 'workbench.immersiveHint'] },
   voiceCallKeepOnSwitch: { group: 'calls', terms: ['call.keepOnSwitch'], aliases: '切走 挂起 浮球 后台通话 floating orb exclusive' },
   voiceCallSmartPause: { group: 'calls', terms: ['call.smartPause'] },
@@ -62,6 +63,7 @@ const ENTRIES = {
   approvals: { group: 'sources', terms: ['settings.announcementsApprovals', 'settings.announcementsApprovalsHint'] },
   'job-results': { group: 'sources', terms: ['settings.announcementsJobs', 'settings.announcementsJobsHint'] },
   'subagent-results': { group: 'sources', terms: ['settings.announcementsSubagents', 'settings.announcementsSubagentsHint'] },
+  'dsh-meme': { group: 'integrations', terms: ['settings.memeIntegration', 'settings.memeIntegrationHint', 'settings.memeSettings'], aliases: 'dsh-meme QQ 表情包 图库 memes packs' },
   'dsh-pet': { group: 'integrations', terms: ['settings.announcementsPet', 'settings.announcementsPetHint'] },
   'dsh-whale-musume': { group: 'integrations', terms: ['settings.announcementsWhale', 'settings.announcementsWhaleHint'] },
   qqbot: { group: 'integrations', terms: ['settings.qqbotIntegration', 'settings.qqbotIntegrationHint', 'settings.qqbotComponent', 'workbench.qqSubtitle'], aliases: '记忆 人设 传声筒 persona memory' },
@@ -85,7 +87,7 @@ type SearchContext = {
 }
 const PAGE_TERMS: Partial<Record<WorkbenchPage, LocaleKey[]>> = {
   overview: ['workbench.quick', 'workbench.current', 'workbench.recent', 'workbench.cards'],
-  call: ['workbench.callLook', 'workbench.callStyle', 'workbench.callBehavior', 'call.avatar', 'call.modelSelect', 'call.immersive', 'workbench.microphone', 'workbench.incoming'],
+  call: ['workbench.callLook', 'workbench.callStyle', 'workbench.callBehavior', 'call.avatar', 'call.modelSelect', 'call.immersive', 'call.companionMode', 'workbench.microphone', 'workbench.incoming'],
   providers: ['workbench.voicePolicy'],
   connections: ['workbench.connectionTab', 'workbench.channels', 'workbench.host'],
   api: ['settings.openApiTokenLabel', 'settings.passportApiTitle'],
@@ -110,7 +112,7 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
   const { provider, externalName, voiceDesign, doubaoClone, soundEnabled, mossEnabled, mossSelected } = context; const providerName = externalName ?? t(PROVIDER_LABELS[provider])
   for (const [id, entry] of ROWS) {
     if (id === 'maintenance' && !context.maintenance || id === 'history' && context.hasArchive === false) continue
-    if (id === 'holoCards' && context.minimal) continue; if (id === 'model' && !externalName && provider === 'breeze') continue
+    if (id === 'holoCards' && context.minimal) continue
     if (id === 'voice' && (externalName || (provider === 'xiaomi' && voiceDesign) || (provider === 'doubao' && doubaoClone))) continue; if (id === 'externalVoice' && !externalName) continue
     if (id === 'clonedVoice' && (externalName || provider !== 'doubao')) continue; if (id === 'voiceDesign' && (externalName || provider !== 'xiaomi')) continue
     if (id === 'instruction' && !externalName && ((provider === 'doubao' && doubaoClone) || provider === 'fish')) continue

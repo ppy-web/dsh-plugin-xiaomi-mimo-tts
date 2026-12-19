@@ -47,6 +47,7 @@ const DENY_ACCESS = () => false
 function selectOverlaySettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
   const resolved = resolvedSettingsSnapshot(snapshot)
   return {
+    autoCompanion: snapshot.status === 'ready' && resolved.voiceCallCompanion,
     enabled: snapshot.status === 'ready' && resolved.voiceCallEnabled,
     keepOnSwitch: resolved.voiceCallKeepOnSwitch,
     audioResponseStyle: resolved.audioResponseStyle,
@@ -91,7 +92,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   const { id, mode, sessionId, incoming, reference } = active
   const companion = mode === 'companion'
   const launch = useMemo(() => ({ id }), [id])
-  const { enabled, keepOnSwitch, audioResponseStyle } = useSettingsSlice(scope, selectOverlaySettings)
+  const { enabled, autoCompanion, keepOnSwitch, audioResponseStyle } = useSettingsSlice(scope, selectOverlaySettings)
   const targetId = sessionId as SessionId
   const interactionSource = props.pendingInteractions
   const waiting = useSyncExternalStore(
@@ -150,8 +151,10 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
     finally { signal.removeEventListener('abort', stop); await player.dispose() }
   }, [audioFocus, scope, t])
 
-  const canStartCall = Boolean(binding && inMainView && canPrompt && !sessionSnapshot.removed)
-  const unavailable = !enabled || (!companion && (!binding || sessionSnapshot.removed || (!keepOnSwitch && detached)))
+  const canStartCall = Boolean(enabled && binding && inMainView && canPrompt && !sessionSnapshot.removed)
+  const unavailable = companion
+    ? !autoCompanion && (active.autoCompanion || !enabled)
+    : !enabled || !binding || sessionSnapshot.removed || (!keepOnSwitch && detached)
   useEffect(() => {
     if (unavailable) entry.end(id)
   }, [entry, id, unavailable])
@@ -179,7 +182,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       launch={launch}
       mode={mode}
       canStartCall={canStartCall}
-      onModeChange={next => { entry.setMode(next, id) }}
+      onModeChange={enabled ? next => { if (next === 'companion' || canStartCall) entry.setMode(next, id) } : undefined}
       sessionId={sessionId}
       incoming={incoming}
       ready={reference?.ready}

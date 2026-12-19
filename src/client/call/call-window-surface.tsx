@@ -74,13 +74,13 @@ interface HeaderControls {
 }
 
 // The settings preview renders the same surface, without session controls or audio input.
-export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, readLevel, controls }: {
+export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, readLevel, controls, previewCompanion = false, callsEnabled = true }: {
   t: Translate; state: OrbState; label: string; immersive: boolean; immersiveIdle: boolean
-  readLevel: () => number; controls?: HeaderControls
+  readLevel: () => number; controls?: HeaderControls; previewCompanion?: boolean; callsEnabled?: boolean
 }) {
-  const { companion = false, configuring = false, hasCallError = false, writable = true, ready = true,
+  const { companion = previewCompanion, configuring = false, hasCallError = false, writable = true, ready = true,
     canStartCall = true, showStopSpeech = false } = controls ?? {}
-  const showCompanionToggle = !configuring && (!controls || !!controls.toggleCompanion)
+  const showCompanionToggle = !configuring && callsEnabled && (!controls || !!controls.toggleCompanion)
   const islandActive = state !== 'idle' && state !== 'disabled'
   const immersiveActionLabel = t(immersive ? 'call.exitImmersive' : 'call.enterImmersive')
   const optionsTitle = t(companion ? 'call.companionOptions' : 'call.options')
@@ -166,12 +166,14 @@ interface CallActions {
   captionAction(): void
 }
 
-export function CallWindowActions({ t, controls }: { t: Translate; controls?: CallActions }) {
-  const { companion = false, hasCallError = false, micDisabled = false, micActionLabel = t('call.mute'),
+export function CallWindowActions({ t, controls, previewCompanion = false, callsEnabled = true }: {
+  t: Translate; controls?: CallActions; previewCompanion?: boolean; callsEnabled?: boolean
+}) {
+  const { companion = previewCompanion, hasCallError = false, micDisabled = false, micActionLabel = t('call.mute'),
     muted = false, resting = false, canTransferDraft = false, showCaption = true } = controls ?? {}
   const captionActionLabel = t(canTransferDraft ? 'call.toDraft' : showCaption ? 'call.hideCaptions' : 'call.showCaptions')
   return <div className="xmimo-call-actions">
-    {companion ? <Tooltip side="top" label={t('call.start')} portal>
+    {companion ? callsEnabled && <Tooltip side="top" label={t('call.start')} portal>
       <Button className="xmimo-call-circle xmimo-call-connect" disabled={!controls?.connect} aria-label={t('call.start')}
       data-xmimo-call-cue="open" onClick={controls?.connect}>
         <LuPhone size={16} aria-hidden="true" />

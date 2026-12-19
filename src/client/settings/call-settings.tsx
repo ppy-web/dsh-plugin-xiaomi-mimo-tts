@@ -225,7 +225,7 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
   useEffect(() => () => { void writes.flush() }, [writes])
   useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
   const saved = resolvedSettingsSnapshot(snapshot)
-  if (snapshot.status !== 'ready' || !saved.voiceCallEnabled) return null
+  if (snapshot.status !== 'ready' || !(saved.voiceCallEnabled || (companion && saved.voiceCallCompanion))) return null
   const value = { ...saved, ...writeState.patch }
   return <section className="xmimo-call-settings">
     <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />

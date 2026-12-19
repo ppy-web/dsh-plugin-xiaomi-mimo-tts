@@ -1,6 +1,6 @@
 import type { ReactElement, RefObject } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { DOUBAO_VOICE_PRESETS } from '../../../doubao-voices.js'
+import { DOUBAO_VOICE_PRESETS, DOUBAO_V3_VOICE_CATALOG } from '../../../doubao-voices.js'
 import { BREEZE_VOICE_PRESETS } from '../../../types/providers.js'
 import { subscribeVoiceIds, voiceIdRevision, forgetVoiceId, readVoiceIdHistory, readVoiceIdNames, rememberVoiceId, writeVoiceIdHistory, writeVoiceIdNames } from '../voice-id-history.js'
 import type { VoiceIdHistoryKind } from '../voice-id-history.js'
@@ -10,7 +10,7 @@ import { VoiceIdTag } from './voice-id-tag.js'
 import { VoicePresetPicker, type VoicePickerPreset } from './built-in-voice-picker.js'
 import type { CatalogPreview } from './voice-catalog.js'
 
-const STANDARD_VOICE_NAMES = new Map<string, string>([...DOUBAO_VOICE_PRESETS.map(voice => [voice.value, voice.name] as const), ...BREEZE_VOICE_PRESETS.map(voice => [voice.value, voice.name] as const)])
+const STANDARD_VOICE_NAMES = new Map([...DOUBAO_VOICE_PRESETS, ...DOUBAO_V3_VOICE_CATALOG.items, ...BREEZE_VOICE_PRESETS].map(voice => [voice.value, voice.name]))
 
 export const CUSTOM_VOICE = '__custom__'
 interface VoiceIdProps {
@@ -48,9 +48,8 @@ export function VoiceIdPicker({ preview, presets, known, minimal = false, ...fie
       setManualValue(next)
       field.onChange(next)
     }} />}
-    <VoicePresetPicker preview={preview} presets={presets} label={field.t('workbench.voiceLabel')} value={manual ? CUSTOM_VOICE : preset}
+    <VoicePresetPicker copyId preview={preview} presets={presets} label={field.t('workbench.voiceLabel')} value={manual ? CUSTOM_VOICE : preset}
       disabled={field.disabled} minimal={minimal} onChange={choose} />
-    {!manual && preset && <small>{preset}</small>}
   </div>
 }
 
@@ -78,7 +77,7 @@ export function VoiceIdInput({ value, disabled, onChange, kind, label, historyLa
       onKeyDown={event => { if (!disabled && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); initialValue.current = value.trim(); remember(value) } }} />
     {history.length > 0 ? <div className="xmimo-tts-voice-id-history" role="group" aria-label={historyLabel}>
       {history.map(voice => {
-        const officialName = kind === 'standard' ? STANDARD_VOICE_NAMES.get(voice) : undefined; const remark = Object.hasOwn(names, voice) ? names[voice] ?? '' : ''
+        const officialName = STANDARD_VOICE_NAMES.get(voice); const remark = Object.hasOwn(names, voice) ? names[voice] ?? '' : ''
         const name = remark.trim() || officialName
         return <VoiceIdTag key={voice} voice={voice} name={name} selected={value.trim() === voice} disabled={disabled} t={t}
           selectRef={element => { if (element) tagRefs.current.set(voice, element); else tagRefs.current.delete(voice) }}

@@ -14,6 +14,7 @@ export type CallMode = 'call' | 'companion'
 export interface ActiveCall {
   readonly id: number
   readonly mode: CallMode
+  readonly autoCompanion?: boolean
   readonly sessionId: string
   readonly incoming?: AnsweredCall | undefined
   readonly reference?: SessionReference | undefined
@@ -34,7 +35,7 @@ export class CallEntry {
   private readonly activeSessionListeners = new Set<() => void>()
   private nextId = 0
   private activeCall: ActiveCall | null = null
-  private docked: { sessionId: string } | null = null
+  private docked: { sessionId: string; calls: boolean } | null = null
   private snapshot: CallEntrySnapshot | null = null
   private activeSessionId: string | null = null
 
@@ -93,7 +94,7 @@ export class CallEntry {
       const targetSessionId = this.docked?.sessionId ?? call.sessionId
       // 陪伴模式不占用独占通话锁，保持各会话自动播报、朗读按钮与主动来电正常可用。
       this.activeSessionId = null
-      this.snapshot = {
+      this.snapshot = !this.docked?.calls ? null : {
         sessionId: targetSessionId,
         calling: false,
         companion: true,
@@ -101,7 +102,7 @@ export class CallEntry {
         openCompanion: () => {},
         close: () => this.end(call.id),
       }
-    } else if (this.docked !== null) {
+    } else if (this.docked?.calls) {
       const { sessionId } = this.docked
       this.activeSessionId = null
       this.snapshot = {
@@ -122,10 +123,14 @@ export class CallEntry {
     this.notify()
   }
 
-  registerDock(sessionId: string): () => void {
-    const entry = { sessionId }
+  registerDock(sessionId: string, { calls = true, companion = false } = {}): () => void {
+    const entry = { sessionId, calls }
     this.docked = entry
-    if (this.activeCall?.mode === 'companion' && this.activeCall.sessionId !== sessionId) {
+    // Only open on docking. Playback and renders must not reopen a dismissed companion.
+    if (this.activeCall?.autoCompanion && !companion) this.activeCall = null
+    if (companion && !this.activeCall) {
+      this.activeCall = { id: ++this.nextId, sessionId, mode: 'companion', autoCompanion: true }
+    } else if (this.activeCall?.mode === 'companion' && this.activeCall.sessionId !== sessionId) {
       // 陪伴模式跟随当前主会话切换，复用同一实例 id 以保留拖动位置与已加载模型。
       this.activeCall = { ...this.activeCall, sessionId }
     }
@@ -138,6 +143,7 @@ export class CallEntry {
   }
 
   start(sessionId: string, incoming?: AnsweredCall, mode: CallMode = 'call'): boolean {
+    if (mode === 'call' && (this.docked?.calls === false || (!this.docked && this.activeCall?.autoCompanion))) return false
     if (this.activeCall !== null) {
       if (this.activeCall.mode === 'call' || mode === 'companion') return false
       const retained = this.retainSession(sessionId)
@@ -163,6 +169,7 @@ export class CallEntry {
     if (current.mode === mode) return true
     const targetSessionId = this.docked?.sessionId ?? current.sessionId
     if (mode === 'call') {
+      if (this.docked?.calls === false || (!this.docked && current.autoCompanion)) return false
       const retained = this.retainSession(targetSessionId)
       if (!retained.ok) return false
       this.activeCall = { id: current.id, mode: 'call', sessionId: targetSessionId, reference: retained.reference }

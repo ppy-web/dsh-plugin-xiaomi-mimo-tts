@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ServerResponse } from 'node:http'
 import WebSocket, { WebSocketServer } from 'ws'
 import { TTS_ROUTE, TTS_STREAM_ROUTE, TTS_DUPLEX_ROUTE } from '../constants.js'
-import { prepareTtsText, resolveTtsSettings } from '../shared.js'
+import { prepareProviderTtsText, resolveTtsSettings } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { json, methodAllowed, readJsonBody, sameOriginRequest, isJsonContentType } from './http.js'
 import type { SynthesizeBody } from './synthesis.js'
@@ -146,7 +146,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
               }).catch(fail)
               void session.done.then(() => { if (state !== 'ended') { state = 'ended'; send({ type: 'done' }); close() } }).catch(fail)
             } else if (command.type === 'text' && state === 'ready' && typeof command.text === 'string') {
-              const text = prepareTtsText(command.text); if (text) session!.append((/^\s/u.test(command.text) ? ' ' : '') + text + (/\s$/u.test(command.text) ? ' ' : ''))
+              const text = prepareProviderTtsText(command.text, settings); if (text) session!.append((/^\s/u.test(command.text) ? ' ' : '') + text + (/\s$/u.test(command.text) ? ' ' : ''))
             } else if (command.type === 'finish' && state === 'ready') { state = 'finishing'; void session!.finish().catch(fail) } else throw new TtsProviderError('invalid-session-state', 'Invalid synthesis message order.', 400)
           } catch (error) { fail(error instanceof TtsProviderError ? error : new TtsProviderError('invalid-request', 'Invalid synthesis command.', 400)) }
         })

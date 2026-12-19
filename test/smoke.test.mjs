@@ -39,7 +39,10 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
-  assert.equal(resolved.voiceCallEnabled, true)
+  assert.equal(resolved.voiceCallEnabled, false)
+  assert.equal(resolved.voiceCallCompanion, false)
+  assert.throws(() => fakeCtx.voiceCall.invite({ sessionId: 'a', reason: 'test' }), /calls-disabled/)
+  fakeConfig.voiceCallEnabled = { get: () => true }
   assert.equal(resolved.voiceCallKeepOnSwitch, false)
   assert.equal(resolved.voiceCallIncoming, true)
   assert.equal(resolved.voiceCallExternal, false)
@@ -58,7 +61,8 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.equal(resolved.voiceCallSmartPause, true)
   assert.equal(resolved.voiceCallBargeIn, true)
   assert.equal(resolved.voiceCallWaitForReply, true)
-  for (const path of ['call-transcribe', 'call-whale.webp', 'call-live2d-models']) {
+  assert.ok(!registeredRoutes.some(route => route.path.endsWith('/call-transcribe')))
+  for (const path of ['call-whale.webp', 'call-live2d-models']) {
     assert.ok(registeredRoutes.some(route => route.path.endsWith('/' + path)), `expected ${path} to be available by default`)
   }
   assert.ok(Array.isArray(resolved.announcementSources))

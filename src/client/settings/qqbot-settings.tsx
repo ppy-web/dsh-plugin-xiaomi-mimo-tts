@@ -17,6 +17,7 @@ import { WhalePersonaFields } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
+  initialTab?: 'speech' | 'persona'
   scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined
 }
 
@@ -37,9 +38,9 @@ export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactEleme
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
   return <QqbotSpeechPage {...props} />
 }
-function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
+function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
   const formId = useId()
-  const tabs = useConnectorTabs(t('qq.settings'), 'speech', [
+  const tabs = useConnectorTabs(t('qq.settings'), initialTab, [
     { value: 'speech', label: t('qq.tabSpeech') }, { value: 'voices', label: t('qq.tabVoices') },
     { value: 'persona', label: t('qq.tabPersona') }, { value: 'memory', label: t('qq.tabMemory') },
   ])
@@ -164,7 +165,7 @@ function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES
       </div>
       <div {...tabs.panel('persona')}>
         {persona.status === 'ready' && personaValue
-          ? <WhalePersonaFields value={personaValue} revision={persona.revision} t={t} disabled={personaDisabled} edit={editPersona} />
+          ? <WhalePersonaFields memesFirst={initialTab === 'persona'} value={personaValue} revision={persona.revision} t={t} disabled={personaDisabled} edit={editPersona} />
           : <section aria-label={t('qq.persona')}><h4>{t('qq.persona')}</h4>
             <p role="status">{t(persona.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
           </section>}

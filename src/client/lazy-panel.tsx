@@ -52,7 +52,7 @@ function PanelStatus({ t, onBack, failed = false, onRetry }: PanelProps & { fail
     message={tr(failed ? 'panel.loadFailed' : 'panel.loading')}
     failed={failed}
     retryLabel={tr('panel.retry')}
-    backLabel={tr('history.backToSettings')}
+    backLabel={tr('panel.back')}
     onRetry={onRetry}
     onBack={onBack}
   />

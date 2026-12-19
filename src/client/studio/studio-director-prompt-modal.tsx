@@ -8,7 +8,7 @@ import { registeredExternalEngine } from '../engine-state.js'
 import { useEngineState } from '../use-engine-state.js'
 import type { Translate } from '../localization.js'
 import { copyText } from '../settings/copy-text.js'
-import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from '../settings/voice-id-history.js'
+import { readVoiceIdLibrary, subscribeVoiceIds, voiceIdRevision } from '../settings/voice-id-history.js'
 import { buildDirectorPrompt, inspectDirectorPromptRoles } from './director-prompt.js'
 import type { DirectorPromptCastScope, DirectorPromptLocale } from './director-prompt.js'
 import type { StudioVoiceIdLibrary } from './studio-voice-options.js'
@@ -20,10 +20,7 @@ export function StudioDirectorPromptModal({ t, roles, keyStatuses, mossEnabled, 
   const [selectedScope, setSelectedScope] = useState<DirectorPromptCastScope | null>(null); const [theme, setTheme] = useState(''); const [pacingAndTone, setPacingAndTone] = useState('')
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle'); const locale = detectPromptLocale(t); const externalName = registeredExternalEngine()?.name
   const voiceIdRev = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
-  const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(() => ({
-    cloned: { history: readVoiceIdHistory('cloned'), names: readVoiceIdNames('cloned') }, standard: { history: readVoiceIdHistory('standard'), names: readVoiceIdNames('standard') },
-    fish: { history: readVoiceIdHistory('fish'), names: readVoiceIdNames('fish') }, breeze: { history: readVoiceIdHistory('breeze'), names: readVoiceIdNames('breeze') },
-  }), [voiceIdRev])
+  const voiceIdLibrary = useMemo<StudioVoiceIdLibrary>(readVoiceIdLibrary, [voiceIdRev])
   const inspection = useMemo(() => inspectDirectorPromptRoles(roles, { keyStatuses, mossEnabled, ...(externalName ? { externalEngineName: externalName } : {}), voiceIdLibrary, locale }), [roles, keyStatuses, mossEnabled, externalName, voiceIdLibrary, locale])
   const hasReadyRoles = inspection.ready.length > 0; const hasMixedReadiness = hasReadyRoles && inspection.unavailable.length > 0
   const effectiveScope: DirectorPromptCastScope = selectedScope === 'all' ? 'all' : hasReadyRoles ? 'ready' : 'all'

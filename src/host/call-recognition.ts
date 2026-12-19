@@ -22,26 +22,32 @@ export function registerCallRoutes(
   live2d: URL = pathToFileURL(join(CALL_LIVE2D_DIRECTORY, 'kujira.livliv')),
 ): void {
   ctx.effect(() => {
-    let remove: (() => void) | undefined
+    // The workbench preview and companion widget need the avatar even when calls are off.
+    const directory = dirname(fileURLToPath(live2d))
+    const whaleAsset = { path: CALL_WHALE_ROUTE, fileUrl: whale, contentType: 'image/webp', description: 'WhaleTalk call expressions' }
+    const cleanups: Array<() => void> = []
+    let offRecognition: (() => void) | undefined
     const update = () => {
-      if (!enabled()) { remove?.(); remove = undefined; return }
-      if (remove) return
-      const whaleAsset = { path: CALL_WHALE_ROUTE, fileUrl: whale, contentType: 'image/webp', description: 'WhaleTalk call expressions' }
-      const offWhale = ctx.webServer.register({ kind: 'exact', path: whaleAsset.path, handler: createStaticAssetHandler(whaleAsset) })
-      let offLive2d: (() => void) | undefined
-      let offModels: (() => void) | undefined
-      let offDirectory: (() => void) | undefined
-      try {
-        offLive2d = ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_MODEL_ROUTE, handler: createCallModelHandler(live2d) })
-        offModels = ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_MODELS_ROUTE, handler: createCallModelsHandler(dirname(fileURLToPath(live2d))) })
-        offDirectory = ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_DIRECTORY_ROUTE, auth: 'required', handler: createCallModelDirectoryHandler({ directory: dirname(fileURLToPath(live2d)) }) })
-        const offRecognition = registerCallRecognition(ctx)
-        remove = () => { offRecognition(); offDirectory?.(); offModels?.(); offLive2d?.(); offWhale() }
-      } catch (error) { offDirectory?.(); offModels?.(); offLive2d?.(); offWhale(); throw error }
+      if (enabled()) offRecognition ??= registerCallRecognition(ctx)
+      else { offRecognition?.(); offRecognition = undefined }
     }
-    update()
-    const unsubscribe = subscribe(update)
-    return () => { unsubscribe(); remove?.() }
+    const dispose = () => {
+      for (const off of cleanups.splice(0).reverse()) off()
+      offRecognition?.()
+      offRecognition = undefined
+    }
+    try {
+      cleanups.push(ctx.webServer.register({ kind: 'exact', path: whaleAsset.path, handler: createStaticAssetHandler(whaleAsset) }))
+      cleanups.push(ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_MODEL_ROUTE, handler: createCallModelHandler(live2d) }))
+      cleanups.push(ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_MODELS_ROUTE, handler: createCallModelsHandler(directory) }))
+      cleanups.push(ctx.webServer.register({ kind: 'exact', path: CALL_LIVE2D_DIRECTORY_ROUTE, auth: 'required', handler: createCallModelDirectoryHandler({ directory }) }))
+      update()
+      cleanups.push(subscribe(update))
+      return dispose
+    } catch (error) {
+      dispose()
+      throw error
+    }
   }, 'xiaomi-mimo-tts: voice call routes')
 }
 

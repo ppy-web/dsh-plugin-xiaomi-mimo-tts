@@ -2,7 +2,7 @@ import { recognitionError } from './asr-error.js'
 import { readRecognitionBody } from './asr-response.js'
 import { pcmWave } from './audio.js'
 const FISH_ASR_ENDPOINT = 'https://api.fish.audio/v1/asr'
-const FISH_ASR_MODEL = 'transcribe-1-pro'
+const FISH_ASR_MODEL = 'transcribe-2-pro'
 export async function transcribeFish(
   apiKey: string,
   pcm: Buffer,

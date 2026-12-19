@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SpeechSynthesisError } from '@deepseek-ai/dsh-text-to-speech'
 import type { SynthesisFailureCode, SynthesisProvider, SynthesisProviderId } from '@deepseek-ai/dsh-text-to-speech/types'
 import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
-import { DOUBAO_VOICE_PRESETS } from '../doubao-voices.js'
+import { doubaoVoicePresets } from '../doubao-voices.js'
 import { playbackPcm } from '../passport/audio.js'
 import { TTS_VOICES } from '../types/models.js'
 import { BREEZE_VOICE_PRESETS, FISH_VOICE_PRESETS, ttsSelection } from '../types/providers.js'
@@ -35,7 +35,7 @@ async function synthesisFailure(error: unknown): Promise<SpeechSynthesisError> {
 function voices(settings: ResolvedTtsSettings): string[] {
   if (settings.provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign') return ['Voice Design']; const saved = ttsSelection(settings).voice.trim()
   const presets = settings.provider === 'xiaomi' ? [...TTS_VOICES]
-    : settings.provider === 'doubao' ? settings.doubaoModel === 'seed-icl-2.0' ? [] : DOUBAO_VOICE_PRESETS.map(voice => voice.value)
+    : settings.provider === 'doubao' ? doubaoVoicePresets(settings.doubaoModel).map(voice => voice.value)
       : settings.provider === 'fish' ? ['default', ...FISH_VOICE_PRESETS.map(voice => voice.value)] : BREEZE_VOICE_PRESETS.map(voice => voice.value)
   const offered = [...new Set([saved, ...presets].filter(Boolean))]; return offered.length ? offered : ['default']
 }

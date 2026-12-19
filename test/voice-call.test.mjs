@@ -23,19 +23,21 @@ const whale = new URL('../assets/ui/call-whale.webp', import.meta.url)
 const live2d = new URL('../assets/live2d/kujira.livliv', import.meta.url)
 
 const frame = value => new Int16Array(320).fill(value)
-test('saving a director draft preserves newer in-call preferences and inherits the default when switched on', async () => {
+test('saving a director draft preserves newer in-call preferences and inherits the default when switched off', async () => {
   const { resolveTtsSettings } = await import('../src/utils/settings.ts')
   const { editDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
   const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
   const base = resolveTtsSettings(undefined)
-  assert.equal(base.voiceCallEnabled, true)
+  assert.equal(base.voiceCallEnabled, false)
+  assert.equal(base.voiceCallCompanion, false)
+  assert.equal(resolveTtsSettings({ voiceCallCompanion: true }).voiceCallEnabled, false)
   const preferences = { voiceCallPause: 'longPause', voiceCallSensitivity: 'high', voiceCallSmartPause: false, voiceCallBargeIn: false }
   for (const enabled of [true, false]) {
     const value = { ...base, voiceCallEnabled: !enabled }
     const draft = editDraft(EMPTY_DRAFT, { voiceCallEnabled: enabled }, 'set', {
-      accepted: field => value[field], overridden: field => field === 'voiceCallEnabled' && enabled,
+      accepted: field => value[field], overridden: field => field === 'voiceCallEnabled' && !enabled,
     })
-    const user = enabled ? { ...preferences, voiceCallEnabled: false } : preferences
+    const user = enabled ? preferences : { ...preferences, voiceCallEnabled: true }
     const writes = []
     const scope = {
       getSnapshot: () => ({ value: { ...value, ...preferences }, base, user, revision: 2 }),
@@ -43,7 +45,7 @@ test('saving a director draft preserves newer in-call preferences and inherits t
     }
     await saveSettingsDraft(scope, { ...value, ...draft.values }, draft.changes, draft.keys, false, draft.openApiToken)
     const path = ['voiceCallEnabled']
-    assert.deepEqual(writes, [{ ops: [enabled ? { op: 'unset', path } : { op: 'set', path, value: false }], revision: 2 }])
+    assert.deepEqual(writes, [{ ops: [enabled ? { op: 'set', path, value: true } : { op: 'unset', path }], revision: 2 }])
   }
 })
 
@@ -54,6 +56,7 @@ test('the workbench saves incoming-call and input switches in one draft', async 
   const base = resolveTtsSettings(undefined)
   const changes = {
     voiceCallIncoming: false,
+    voiceCallCompanion: true,
     voiceCallSmartPause: false,
     voiceCallShowHoldButton: true,
     voiceCallKeepOnSwitch: true,
@@ -145,7 +148,9 @@ test('the saved host toggle controls call routes without remounting on preferenc
       return () => routes.delete(route.path)
     } },
   }, () => enabled, fn => { update = fn; return () => { update = null } }, whale)
-  assert.equal(routes.size, 0)
+  const preview = routes.get(CALL_LIVE2D_MODELS_ROUTE)
+  assert.ok(preview)
+  assert.equal(routes.has(CALL_ASR_ROUTE), false)
   enabled = true
   update()
   assert.deepEqual(new Set(routes.keys()), new Set([CALL_ASR_ROUTE, CALL_WHALE_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE, CALL_LIVE2D_DIRECTORY_ROUTE]))
@@ -155,7 +160,9 @@ test('the saved host toggle controls call routes without remounting on preferenc
   assert.equal(routes.get(CALL_ASR_ROUTE), asr)
   enabled = false
   update()
-  assert.equal(routes.size, 0)
+  assert.equal(routes.has(CALL_ASR_ROUTE), false)
+  assert.equal(routes.size, 4)
+  assert.equal(routes.get(CALL_LIVE2D_MODELS_ROUTE), preview)
   enabled = true
   update()
   assert.equal(routes.size, 5)
@@ -1719,4 +1726,29 @@ test('CallEntry companion mode stays non-exclusive, follows the active dock, and
   assert.equal(entry.getActiveCall(), null)
   undockC()
   off()
+})
+
+test('companion-only docks never expose a call or retain a microphone session', async () => {
+  const { CallEntry } = await import('../src/client/call/call-manager.ts')
+  let retained = 0
+  const entry = new CallEntry({ retain() { retained += 1; throw new Error('unexpected retention') } })
+  const off = entry.registerDock('a', { calls: false, companion: true })
+  const widget = entry.getActiveCall()
+  assert.equal(widget.mode, 'companion')
+  assert.equal(entry.getSnapshot(), null)
+  assert.equal(entry.start('a'), false)
+  assert.equal(entry.setMode('call', widget.id), false)
+  off()
+  assert.equal(entry.getSnapshot(), null)
+  assert.equal(entry.start('a'), false)
+  const unmount = entry.registerDock('b', { calls: false, companion: true })
+  assert.equal(entry.getActiveCall().id, widget.id)
+  assert.equal(entry.getActiveCall().sessionId, 'b')
+  assert.equal(entry.getActiveSessionId(), null)
+  assert.equal(retained, 0)
+  unmount()
+  entry.registerDock('b', { calls: true, companion: false })
+  assert.equal(entry.getActiveCall(), null)
+  assert.equal(entry.getSnapshot().companion, false)
+  entry.dispose()
 })

@@ -6,7 +6,7 @@ import type { Translate } from '../localization.js'
 import type { QqbotVoice, ResolvedTtsSettings, StudioRole, TtsProvider } from '../../types/index.js'
 import { buildQqVoiceCatalog, qqVoiceAvailable, qqVoiceKey, type QqVoiceCandidate } from './qqbot-voice-catalog.js'
 import { addQqVoices, removeQqVoices } from './qqbot-voice-transfer.js'
-import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
+import { readVoiceIdLibrary, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
 import { apiKeyStatusStore } from './api-key-status-store.js'
 function useLazyStudioRoles(): readonly StudioRole[] {
   const [roles, setRoles] = useState<readonly StudioRole[]>([])
@@ -32,7 +32,7 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
   const engineView = useSyncExternalStore(engineStateStore.subscribe, engineStateStore.getSnapshot, engineStateStore.getSnapshot)
   const engine = engineView.status === 'ready' ? engineView.engine : null; const studioRoles = useLazyStudioRoles()
   const xiaomi = useBuiltinKeyStatus('xiaomi'), doubao = useBuiltinKeyStatus('doubao'); const fish = useBuiltinKeyStatus('fish'), breeze = useBuiltinKeyStatus('breeze')
-  const library = useMemo(() => Object.fromEntries((['standard', 'cloned', 'fish', 'breeze'] as const).map(kind => [kind, { history: readVoiceIdHistory(kind), names: readVoiceIdNames(kind) }])), [revision])
+  const library = useMemo(readVoiceIdLibrary, [revision])
   const catalog = useMemo(() => buildQqVoiceCatalog(settings, engine, library, studioRoles), [settings, engine, library, studioRoles])
   const selected = useMemo(() => new Set(value.map(qqVoiceKey)), [value])
   const availableCatalog = useMemo(() => { const statuses = { xiaomi, doubao, fish, breeze }; return catalog.filter(item => qqVoiceAvailable(item, settings, engine, statuses)) }, [catalog, settings, engine, xiaomi, doubao, fish, breeze])

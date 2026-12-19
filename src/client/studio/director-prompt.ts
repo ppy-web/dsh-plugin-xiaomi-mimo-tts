@@ -1,4 +1,5 @@
 import { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT, STUDIO_MAX_PAUSE_MS } from '../../types/studio.js'
+import { audioTagProvider } from '../../text/provider-text.js'
 import type { StudioRole } from '../../types/studio.js'
 import { normalizeStudioRoleName } from '../../text/studio-script-parser.js'
 import { findVoiceDesignPresetByPrompt, resolveStudioRoleVoiceLabel } from './studio-voice-options.js'
@@ -8,7 +9,7 @@ import { registeredExternalEngine } from '../engine-state.js'
 import type { StudioProviderKeyMap } from './use-studio-provider-statuses.js'
 export type DirectorPromptCastScope = 'ready' | 'all'
 export type DirectorPromptLocale = 'zh' | 'en'
-export type DirectorPromptRoleCapability = | 'instruction-and-xiaomi-tags' | 'instruction-and-breeze-tags' | 'instruction-only' | 'external-tags' | 'text-and-pause'
+export type DirectorPromptRoleCapability = | 'instruction-and-xiaomi-tags' | 'instruction-and-breeze-tags' | 'instruction-and-doubao-tags' | 'fish-tags' | 'instruction-only' | 'external-tags' | 'text-and-pause'
 export interface DirectorPromptBrief { readonly theme?: string; readonly castPreference?: string; readonly pacingAndTone?: string }
 export interface BuildDirectorPromptOptions {
   readonly keyStatuses?: StudioProviderKeyMap; readonly mossEnabled?: boolean; readonly externalEngineName?: string; readonly voiceIdLibrary?: StudioVoiceIdLibrary
@@ -31,6 +32,9 @@ function resolveCapability(role: StudioRole): DirectorPromptRoleCapability {
     if (model?.audioTags?.length) return 'external-tags'; return model?.speechInstruction ? 'instruction-only' : 'text-and-pause'
   }
   if (role.provider === 'xiaomi') { return role.model === 'mimo-v2.5-tts-voicedesign' ? 'instruction-only' : 'instruction-and-xiaomi-tags' }
+  const tagProvider = audioTagProvider(role)
+  if (tagProvider === 'doubao') return 'instruction-and-doubao-tags'
+  if (tagProvider === 'fish') return 'fish-tags'
   if (role.provider === 'breeze') return 'instruction-and-breeze-tags'; if (role.provider === 'doubao') { return role.model === 'seed-icl-2.0' ? 'text-and-pause' : 'instruction-only' }
   return 'text-and-pause'
 }
@@ -39,12 +43,15 @@ function formatProviderLabel(role: StudioRole, locale: DirectorPromptLocale, ext
     if (role.model === 'mimo-v2.5-tts-voicedesign') { return locale === 'en' ? 'Xiaomi MiMo VoiceDesign' : '小米 MiMo 音色设计' } return locale === 'en' ? 'Xiaomi MiMo preset' : '小米 MiMo 预置'
   }
   if (role.provider === 'doubao') {
+    if (audioTagProvider(role) === 'doubao') return locale === 'en' ? 'Doubao Standard 3.0' : '豆包标准 3.0'
     if (role.model === 'seed-icl-2.0') { return locale === 'en' ? 'Doubao Voice Cloning' : '豆包声音复刻' } return locale === 'en' ? 'Doubao Standard 2.0' : '豆包标准 2.0'
   }
   if (role.provider === 'fish') return locale === 'en' ? `Fish Audio (${role.model})` : `Fish Audio 鱼声 (${role.model})`; if (role.provider === 'breeze') return 'Breeze'
   if (role.provider === 'moss') return locale === 'en' ? 'MOSS Local' : 'MOSS 本地'; return externalEngineName?.trim() || role.provider.slice('external:'.length)
 }
 function formatCapabilityLabel(capability: DirectorPromptRoleCapability, locale: DirectorPromptLocale): string {
+  if (capability === 'instruction-and-doubao-tags') return locale === 'en' ? 'emotion instructions and Doubao 3.0 inline tags' : '支持情绪指令和豆包 3.0 方括号标签'
+  if (capability === 'fish-tags') return locale === 'en' ? 'English inline cues in square brackets' : '支持英文方括号声音标签'
   if (capability === 'external-tags') return locale === 'en' ? 'use only the external model’s listed audio tags' : '仅使用外部模型目录列出的音频标签'
   if (locale === 'en') {
     if (capability === 'instruction-and-xiaomi-tags') return 'emotion instructions + MiMo inline audio tags'
@@ -96,11 +103,13 @@ function buildExampleLines(roles: readonly DirectorPromptRoleInfo[], locale: Dir
   const first = roles[0]; const second = roles[1] ?? first; const firstSpeaker = first?.speakerToken ?? (locale === 'en' ? 'Narrator' : '旁白')
   const secondSpeaker = second?.speakerToken ?? (locale === 'en' ? 'Heroine' : '主角')
   if (locale === 'en') {
-    const line1 = !first || first.capability !== 'text-and-pause' && !first.role.provider.startsWith('external:')
+    const line1 = !first || first.capability !== 'text-and-pause' && first.capability !== 'fish-tags' && !first.role.provider.startsWith('external:')
       ? `${firstSpeaker} (low, unhurried narration) [pause 0.8s]: Rain taps against the harbor glass, and the old radio booth is still lit.`
       : `${firstSpeaker} [pause 0.8s]: Rain taps against the harbor glass, and the old radio booth is still lit.`
     const line2 = second?.capability === 'instruction-and-xiaomi-tags'
       ? `${secondSpeaker} (surprised, brighter) [pause 200ms]: (chuckle) Wait—did you hear that? The tape is still rolling!`
+      : second?.capability === 'instruction-and-doubao-tags'
+        ? `${secondSpeaker} [pause 200ms]: [chuckles] Wait, did you hear that? The tape is still rolling!`
       : second?.capability === 'instruction-and-breeze-tags'
         ? `${secondSpeaker} (surprised, brighter) [pause 200ms]: (chuckles) Wait—did you hear that? The tape is still rolling!`
         : !second || second.capability === 'instruction-only' && !second.role.provider.startsWith('external:')
@@ -108,12 +117,12 @@ function buildExampleLines(roles: readonly DirectorPromptRoleInfo[], locale: Dir
           : `${secondSpeaker} [pause 200ms]: Wait—did you hear that? The tape is still rolling!`
     return [`  ${line1}`, `  ${line2}`]
   }
-  const line1 = !first || first.capability !== 'text-and-pause' && !first.role.provider.startsWith('external:')
+  const line1 = !first || first.capability !== 'text-and-pause' && first.capability !== 'fish-tags' && !first.role.provider.startsWith('external:')
     ? `${firstSpeaker}（低沉克制，语速放缓）[停顿 0.8s]：雨夜的码头空无一人，只有旧广播站还亮着灯。`
     : `${firstSpeaker}[停顿 0.8s]：雨夜的码头空无一人，只有旧广播站还亮着灯。`
   const line2 = second?.capability === 'instruction-and-xiaomi-tags'
     ? `${secondSpeaker}（惊喜，语调上扬）[停顿 200ms]：(轻笑)你听见了吗？那段录音居然还在播！`
-    : second?.capability === 'instruction-and-breeze-tags'
+    : second?.capability === 'instruction-and-breeze-tags' || second?.capability === 'instruction-and-doubao-tags'
       ? `${secondSpeaker}（惊喜，语调上扬）[停顿 200ms]：[轻笑]你听见了吗？那段录音居然还在播！`
       : !second || second.capability === 'instruction-only' && !second.role.provider.startsWith('external:')
         ? `${secondSpeaker}（惊喜，语速略快）[停顿 200ms]：你听见了吗？那段录音居然还在播！`
@@ -200,7 +209,9 @@ export function buildDirectorPrompt(
       '  - Xiaomi MiMo preset (`mimo-v2.5-tts`): supports line-level `(...)` emotion instructions AND restrained inline audible cues like `(chuckle)`, `(sigh)`, `(deep breath)` (only audible vocal cues, never silent body actions; singing requires `(sing)` at line start).',
       '  - Breeze: supports line-level `(...)` emotion instructions AND preset inline tags only—English parentheses like `(chuckles)`, `(sighs)`, `(whispers)`, `(inhales)`, `(clears throat)` or Chinese brackets like `[轻笑]`, `[叹气]`, `[耳语]`. Never invent non-preset bracket tags.',
       '  - Xiaomi VoiceDesign (`mimo-v2.5-tts-voicedesign`) & Doubao Standard (`seed-tts-2.0`): put emotion/delivery ONLY in the speaker `(...)` instruction before the colon; NEVER place inline tags inside spoken dialogue.',
-      '  - Fish Audio / Doubao Voice Cloning (`seed-icl-2.0`) / MOSS Local: focus on natural spoken phrasing, punctuation rhythm, and `[pause ...]` silence rather than emotion overrides or inline tags.',
+      '  - Doubao 3.0 uses line instructions and a fixed list of inline cues such as [happy], [whispering], [chuckles], [sighs] or [开心], [耳语], [轻笑], [叹气].',
+      '  - Fish S3 Pro and S2.1 Pro accept English inline cues like [happy], [whispering], [laughing], [sighing].',
+      '  - Fish Drama 3 / Doubao Voice Cloning (`seed-icl-2.0`) / MOSS Local: focus on natural spoken phrasing, punctuation rhythm, and `[pause ...]` silence rather than emotion overrides or inline tags.',
       '', '## 5. Audio-First Writing & Studio Plain-Text Syntax',
       '- Write natural spoken lines for original scripts. For faithful adaptations, keep the spoken text intact and put any added direction in the optional speaker instruction. Keep each line on one row.',
       `- Aim for 15–120 characters per line when writing original dialogue. Split long source lines at natural breaks. Hard limits are ${STUDIO_MAX_LINE_CHARACTERS} chars per line and ${STUDIO_MAX_LINES_PER_SCRIPT} lines per script.`,
@@ -226,7 +237,9 @@ export function buildDirectorPrompt(
     '  - 小米 MiMo 预置（`mimo-v2.5-tts`）：支持行首 `（）` 情绪指令，也可在台词正文克制点缀听得见的音频标签，如 `(轻笑)`、`[叹气]`、`（深呼吸）`、`（声音颤抖）`（绝不写无声肢体动作，不堆砌；唱歌须把 `(唱歌)` 放句首）。',
     '  - Breeze：支持行首 `（）` 情绪指令，正文仅可使用固定音频标签（中文方括号如 `[笑]`、`[轻笑]`、`[叹气]`、`[吸气]`、`[耳语]`、`[清嗓]`、`[抽泣]`、`[冷笑]`；英文圆括号如 `(chuckles)`、`(sighs)`、`(whispers)`），严禁编造清单外方括号标签。',
     '  - 小米音色设计（`mimo-v2.5-tts-voicedesign`）与豆包标准（`seed-tts-2.0`）：情绪与语气只写在角色名后的 `（）` 情绪指令中，严禁在台词正文内插入 `[轻笑]`、`(叹气)` 等括号标签。',
-    '  - Fish Audio 鱼声 / 豆包声音复刻（`seed-icl-2.0`） / 本地 MOSS：不依赖单句情绪覆盖与正文标签，专注打磨口语节奏、标点呼吸与 `[停顿 Xs]` 留白。', '', '## 五、录音棚纯文本格式', '- 原创台词保持口语自然。忠实改编时保留可朗读的原文，新增的表演提示放入情绪字段。单句正文内部不换行。',
+    '  - 豆包标准 3.0 支持单句指令和固定方括号标签，例如 [开心]、[耳语]、[轻笑]、[叹气]、[happy]、[chuckles]。',
+    '  - Fish S3 Pro 和 S2.1 Pro 支持英文方括号标签，例如 [happy]、[whispering]、[laughing]、[sighing]。',
+    '  - Fish Drama 3 / 豆包声音复刻（`seed-icl-2.0`） / 本地 MOSS：不依赖单句情绪覆盖与正文标签，专注打磨口语节奏、标点呼吸与 `[停顿 Xs]` 留白。', '', '## 五、录音棚纯文本格式', '- 原创台词保持口语自然。忠实改编时保留可朗读的原文，新增的表演提示放入情绪字段。单句正文内部不换行。',
     `- 原创台词建议每行 15–120 字。原文过长时在自然停顿处拆行。每行正文最多 ${STUDIO_MAX_LINE_CHARACTERS} 字，每份剧本最多 ${STUDIO_MAX_LINES_PER_SCRIPT} 句。`, '- 每行标准格式：`完整角色名（单句情绪指令）[停顿 0.6s]：台词正文`',
     '  - `（）` 覆盖单句情绪/语气（沿用角色默认风格时可省略；最多 300 字，内部不要再嵌套括号）。',
     `  - \`[停顿 Xs]\` 或 \`[停顿 Xms]\` 写在冒号前，控制句后留白（0–${maxPauseSec}s；默认 ${STUDIO_DEFAULT_PAUSE_MS}ms 时可省略）：紧凑抢话 \`100–250ms\`、普通对白 \`300–500ms\`、悬念/情绪沉淀/转场 \`0.8s–1.5s\`。`,

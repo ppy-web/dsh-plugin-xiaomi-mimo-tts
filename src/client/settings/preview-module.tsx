@@ -29,7 +29,8 @@ export interface PreviewModuleProps extends PreviewControls {
   showAvatars: boolean
   sample: { value: string; label: string; provider: string; providerLabel: string } | null
   onTextChange(value: string): void
-  audioTagProvider?: 'xiaomi' | 'breeze' | undefined
+  multilingual: boolean
+  audioTagProvider?: import('../../text/provider-text.js').AudioTagProvider | undefined
   externalSelection?: ExternalSpeechSelection | undefined
   voiceSummary: PreviewVoiceSummary
 }
@@ -139,7 +140,7 @@ export function PreviewModule(props: PreviewModuleProps): ReactElement {
                 onClick={() => changeText(t(preset.text))}>{t(preset.label)}</Button>)}
             </div>
             <div className="xmimo-tts-preview-actions">
-              {external ? externalTags?.length ? <AudioTagPicker provider="external" tags={externalTags} disabled={!enabled} textRef={textRef} onInsert={insertTag} t={t} /> : null : audioTagProvider ? <AudioTagPicker key={audioTagProvider} provider={audioTagProvider} disabled={!enabled || external !== null} textRef={textRef} onInsert={insertTag} t={t} /> : null}
+              {external ? externalTags?.length ? <AudioTagPicker provider="external" tags={externalTags} disabled={!enabled} textRef={textRef} onInsert={insertTag} t={t} /> : null : audioTagProvider ? <AudioTagPicker key={audioTagProvider} provider={audioTagProvider} multilingual={props.multilingual} disabled={!enabled || external !== null} textRef={textRef} onInsert={insertTag} t={t} /> : null}
               <div className="xmimo-tts-preview-playback-actions">
                 <PreviewAction {...props} onToggle={() => { setDownloadFailed(false); onToggle() }} />
                 <Tooltip label={downloadLabel} portal openOnClick side="top">

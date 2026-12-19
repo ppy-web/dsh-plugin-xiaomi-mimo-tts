@@ -16,7 +16,7 @@ export function ProviderPicker({ settings }: { settings: SwitchModuleProps }) {
   const { t, provider, writable, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, onProviderChange } = settings
   const choices: SelectableTtsProvider[] = [...availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled)]
   if (externalAvailable) choices.push('external')
-  return <div className="xmimo-work-providers" role="group" aria-label={t('settings.provider')}>
+  return <div className="xmimo-work-providers" data-count={choices.length} role="group" aria-label={t('settings.provider')}>
     {choices.map(choice => <Button key={choice} variant="outline" aria-pressed={provider === choice}
       disabled={!writable} data-xmimo-sound-toggle="provider" onClick={() => { if (provider !== choice) onProviderChange(choice) }}>
       {choice !== 'external' && <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES[choice])} width={18} height={18} alt="" />}

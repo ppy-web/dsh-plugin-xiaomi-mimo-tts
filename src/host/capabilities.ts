@@ -2,9 +2,9 @@ import type { SpeechCapabilities, SpeechModelCapabilities, SpeechVoiceCapabiliti
 import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 import { TTS_VOICES, XIAOMI_VOICE_CATALOG } from '../types/models.js'
 import type { BuiltinVoice } from '../types/voice-catalog.js'
-import { BREEZE_TTS_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
+import { BREEZE_TTS_MODELS, DOUBAO_V3_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
-import { DOUBAO_VOICE_PRESETS } from '../doubao-voices.js'
+import { doubaoVoicePresets } from '../doubao-voices.js'
 import { TtsProviderError } from './provider-error.js'
 import { validateSynthesisSettings } from './validation.js'
 
@@ -35,16 +35,16 @@ export function speechCapabilities(settings: ResolvedTtsSettings): SpeechCapabil
         }))
       } else if (id === 'doubao') {
         models = DOUBAO_TTS_MODELS.map(model => ({
-          id: model, voices: model === 'seed-tts-2.0' ? DOUBAO_VOICE_PRESETS.map(catalogVoice) : [], customVoice: true, voiceDesign: false, speechInstruction: model === 'seed-tts-2.0', audioTags: false, voiceRate: true, streaming: true, duplex: true,
+          id: model, voices: doubaoVoicePresets(model).map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: model !== 'seed-icl-2.0', audioTags: model === DOUBAO_V3_MODEL, voiceRate: true, streaming: true, duplex: true,
         }))
       } else if (id === 'fish') {
         models = FISH_TTS_MODELS.map(model => ({
-          id: model, voices: FISH_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: false, audioTags: false, voiceRate: true, streaming: true, duplex: false,
+          id: model, voices: FISH_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: false, audioTags: model !== 'drama-3', voiceRate: true, streaming: true, duplex: false,
         }))
       } else {
-        models = [{
-          id: BREEZE_TTS_MODEL, voices: BREEZE_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: false,
-        }]
+        models = BREEZE_TTS_MODELS.map(model => ({
+          id: model, voices: BREEZE_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: false,
+        }))
       }
       return {
         id, configured: ttsApiKey(selected).length > 0, ready: unavailableReason === undefined, ...(unavailableReason === undefined ? {} : { unavailableReason }),

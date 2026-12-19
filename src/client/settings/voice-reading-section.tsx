@@ -14,7 +14,7 @@ import { ReadScopeCards } from './controls/read-scope-cards.js'
 import { ReadingSettingLabel } from './controls/reading-setting-label.js'
 import { SavingReplayLabel } from './controls/saving-replay-label.js'
 import { LensSlider } from './controls/lens-slider.js'
-import { readVoiceIdHistory, readVoiceIdNames, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
+import { readVoiceIdLibrary, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
 import { VoiceReadingHeaderActions } from './voice-reading-links.js'
 import { autoPlayWriteOps, buildVoiceReadingVoiceSource, formatVoiceRate, formatVoiceVolume, rateWriteOps, readScopeWriteOps, savingReplayWriteOps, soundWriteOps, voiceChoiceWriteOps, volumeWriteOps, VOICE_RATE_RANGE } from './voice-reading-options.js'
 import type { VoiceReadingWriteOp } from './voice-reading-options.js'
@@ -66,25 +66,25 @@ const VoiceReadingRanges = memo(function VoiceReadingRanges({ t, volume, rate, d
   </>
 })
 function selectReadingSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
-  const { autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice,
-    doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
+  const { autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled, doubaoModel, doubaoVoice, doubaoV3Voice,
+    doubaoClonedVoice, fishModel, fishVoice, breezeModel, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate,
     avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds } = resolvedSettingsSnapshot(snapshot)
   return { status: snapshot.status, writable: snapshot.writable, autoPlay, savingReplay, provider, acceptExternalProviders, useExternalProvider, doubaoEnabled, fishEnabled, breezeEnabled,
-    doubaoModel, doubaoVoice, doubaoClonedVoice, fishModel, fishVoice, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
+    doubaoModel, doubaoVoice, doubaoV3Voice, doubaoClonedVoice, fishModel, fishVoice, breezeModel, breezeVoice, model, voice, voiceDesignPrompt, readScope, voiceVolume, voiceRate, avatarStyle, showAvatarStyle, soundEnabled, taskSounds, clickSounds }
 }
 function VoiceReadingPage({ scope, t: translate, localeRevision, openPluginSettings, changes = IDLE_PLUGIN_CHANGES }: VoiceReadingPageProps): ReactElement | null {
   useClientStyle('voice-reading', VOICE_READING_STYLES); const t = useSettingsTranslation(translate, localeRevision); useEngineState(); const registeredExternal = registeredExternalEngine()
   const minimalMode = useSyncExternalStore(subscribeMinimalMode, readMinimalMode, () => false); const snapshot = useSettingsSlice(scope, selectReadingSettings)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot); const voiceRevision = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
-  const library = useMemo(() => Object.fromEntries((['standard', 'cloned', 'fish', 'breeze'] as const).map(kind => [kind, { history: readVoiceIdHistory(kind), names: readVoiceIdNames(kind) }])), [voiceRevision])
+  const library = useMemo(readVoiceIdLibrary, [voiceRevision])
   const canWrite = useCallback(() => { const { status, writable } = scope.getSnapshot(); return status === 'ready' && writable && !changes.getSnapshot() }, [scope, changes])
   const writes = useMemo(() => createVoiceReadingWrites(scope, canWrite), [scope, canWrite]); useEffect(() => () => { void writes.flush() }, [writes])
   const writableNow = snapshot.status === 'ready' && snapshot.writable && !changing; useEffect(() => { if (writableNow) void writes.flush() }, [writableNow, writes])
   const { patch, failed } = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
   const settings = useMemo(() => resolveTtsSettings({ ...snapshot, ...patch }), [snapshot, patch]); const externalAvailable = settings.acceptExternalProviders && registeredExternal !== null
   const external = externalAvailable && settings.useExternalProvider ? registeredExternal : null
-  const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice } = settings
-  const source = useMemo(() => buildVoiceReadingVoiceSource({ provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice }, [], library), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoClonedVoice, fishVoice, breezeVoice, library])
+  const { provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoV3Voice, doubaoClonedVoice, fishVoice, breezeVoice } = settings
+  const source = useMemo(() => buildVoiceReadingVoiceSource({ provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoV3Voice, doubaoClonedVoice, fishVoice, breezeVoice }, [], library), [provider, model, voice, voiceDesignPrompt, doubaoModel, doubaoVoice, doubaoV3Voice, doubaoClonedVoice, fishVoice, breezeVoice, library])
   const voiceOptions = useMemo(() => {
     const voiceDesign = source.field === 'voiceDesignPrompt'; const voiceProvider = voiceDesign ? 'xiaomi-design' : provider; const customVoiceLabel = t('settings.voiceReadingCustomVoice')
     return [

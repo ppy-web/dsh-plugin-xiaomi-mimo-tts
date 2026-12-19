@@ -1,5 +1,6 @@
 .xmimo-work-home :is(.xmimo-tts-studio-module, .xmimo-tts-history-module) {
   --xmimo-ui-module-padding: var(--work-pad);
+  container: xmimo-recent / inline-size;
   padding: 0;
   border-color: var(--work-rule);
   border-radius: var(--dsw-radius-lg);
@@ -10,8 +11,8 @@
 .xmimo-work-home .xmimo-ui-module-title-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .xmimo-work-home .xmimo-ui-module-title > svg { border: 0; color: var(--work-link); background: var(--work-selection); }
 .xmimo-work-home .xmimo-ui-summary {
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  flex-wrap: nowrap;
+  gap: 8px;
   padding: 0;
   min-height: 0;
   overflow: visible;
@@ -20,8 +21,8 @@
 }
 .xmimo-work-home .xmimo-ui-summary > span {
   max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   padding: 0;
   border: 0;
   background: transparent;
@@ -41,14 +42,20 @@
   font-weight: 500;
   line-height: 18px;
 }
+@container xmimo-recent (max-width: 312px) {
+  .xmimo-work-home .xmimo-ui-summary > span + span { display: none; }
+}
 @container xmimo-panel (max-width: 720px) {
   .xmimo-work-home .xmimo-tts-studio-enter-tag { min-height: 40px; }
 }
 .xmimo-tts-studio-card-body { display: flex; flex-direction: column; gap: 12px; padding: 2px var(--xmimo-ui-module-padding) var(--xmimo-ui-module-padding); }
-.xmimo-tts-studio-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 204px; padding: 24px 16px; border-radius: var(--xmimo-ui-control-radius); border: 1px dashed color-mix(in srgb, var(--xmimo-ui-border) 82%, transparent); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-surface-subtle)); box-shadow: var(--xmimo-skeuo-well-shadow, none); text-align: center; }
-.xmimo-tts-studio-empty-whale { display: block; width: 96px; height: 96px; object-fit: contain; opacity: 0.94; }
-.xmimo-tts-studio-empty strong { font-size: 14px; font-weight: 600; color: var(--xmimo-ui-text); }
-.xmimo-tts-studio-empty p { margin: 0; max-width: 380px; font-size: 12.5px; line-height: 1.5; color: var(--xmimo-ui-text-muted); }
+.xmimo-tts-studio-empty {
+  margin: 0;
+  padding-block: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--xmimo-ui-text-muted);
+}
 .xmimo-tts-studio-card-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .xmimo-tts-studio-task-strip { padding: 12px; border-radius: var(--xmimo-ui-control-radius); border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 78%, transparent); background: var(--xmimo-skeuo-well-bg, var(--xmimo-ui-surface-subtle)); box-shadow: var(--xmimo-skeuo-well-shadow, none); display: flex; flex-direction: column; gap: 10px; }
 .xmimo-tts-studio-archive-strip { min-width: 0; container: xmimo-archives / inline-size; }
@@ -73,7 +80,6 @@
 .xmimo-work-home .xmimo-tts-studio-archive-play { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; corner-shape: round; color: var(--work-muted); background: var(--work-bg); }
 .xmimo-work-home .xmimo-tts-studio-archive-play[data-playing="true"] { color: var(--work-link); background: var(--work-surface); }
 :is(.xmimo-tts-studio-module, .xmimo-tts-history-module) .xmimo-tts-studio-archive-play:active { transform: scale(0.95); }
-.xmimo-tts-history-card-empty { min-height: 168px; }
 .xmimo-tts-history-card-source { display: inline-flex; align-items: center; padding: 0 6px; border-radius: var(--dsw-radius-xs); background: var(--work-bg); color: var(--work-muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
 .xmimo-tts-history-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-top: 2px; }
 .xmimo-tts-history-card-storage { color: var(--xmimo-ui-text-subtle); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.4; }
@@ -83,6 +89,9 @@
 }
 @media (pointer: coarse) {
   .xmimo-work-home .xmimo-tts-studio-archive-play { width: 44px; height: 44px; }
+}
+@container xmimo-recent (max-width: 312px) {
+  .xmimo-work-home .xmimo-ui-summary > span + span { display: none; }
 }
 @container xmimo-panel (max-width: 720px) {
   .xmimo-work-home .xmimo-tts-studio-archive-play { width: 44px; height: 44px; }

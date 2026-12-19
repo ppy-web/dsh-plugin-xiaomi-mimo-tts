@@ -1,18 +1,23 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../../types/providers.js'
+import { doubaoVoiceMatchesModel } from '../../doubao-voices.js'
+import { doubaoVoiceField, OPTIONAL_TTS_PROVIDERS, TTS_PROVIDER_SWITCH } from '../../types/providers.js'
 import { DEFAULT_TTS_SETTINGS, isSupportedTtsApiKey } from '../../types/settings.js'
 import type { TtsSettings } from '../../types/settings.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
 import type { DraftChanges, SettingsValues, EditableSettingField } from './types.js'
 import { inheritDefault, settingsValueEqual } from './scope.js'
-export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['readAloudWaveRainbow', 'customizeReadAloudWave', 'readAloudWaveStyle', 'showInSidebar', 'showInHostSettings', 'showFeatureGuide', 'acceptExternalProviders', 'useExternalProvider', 'avoidHostReadAloud', 'directorModeEnabled', 'voiceSynthesisService', 'voiceRecognitionService', 'voiceCallEnabled', 'voiceCallKeepOnSwitch', 'voiceCallIncoming', 'voiceCallExternal', 'voiceCallSmartPause', 'voiceCallShowHoldButton', 'voiceCallBargeIn', 'voiceCallWaitForReply', 'voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallAvatar', 'voiceCallModel', 'voiceCallImmersive', 'qqbotEnabled', 'announcementSources', 'provider', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'doubaoInstruction', 'doubaoEnabled', 'fishEnabled', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeVoice', 'breezeInstruction', 'instruction', 'autoPlay', 'savingReplay', 'showReadingCaptions', 'showAudioResponse', 'showHoloCards', 'showAvatarStyle', 'audioResponseStyle', 'importantAnnouncementsFirst', 'voiceVolume', 'voiceRate', 'readScope', 'avatarStyle', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'soundEnabled', 'soundVolume', 'soundPack', 'taskSounds', 'clickSounds']
+export const EDITABLE_SETTING_FIELDS: readonly EditableSettingField[] = ['readAloudWaveRainbow', 'customizeReadAloudWave', 'readAloudWaveStyle', 'showInSidebar', 'showInHostSettings', 'showFeatureGuide', 'acceptExternalProviders', 'useExternalProvider', 'avoidHostReadAloud', 'directorModeEnabled', 'voiceSynthesisService', 'voiceRecognitionService', 'voiceCallEnabled', 'voiceCallKeepOnSwitch', 'voiceCallIncoming', 'voiceCallExternal', 'voiceCallSmartPause', 'voiceCallShowHoldButton', 'voiceCallBargeIn', 'voiceCallWaitForReply', 'voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallAvatar', 'voiceCallModel', 'voiceCallImmersive', 'voiceCallCompanion', 'qqbotEnabled', 'announcementSources', 'provider', 'doubaoModel', 'doubaoVoice', 'doubaoV3Voice', 'doubaoClonedVoice', 'doubaoInstruction', 'doubaoEnabled', 'fishEnabled', 'fishModel', 'fishVoice', 'breezeEnabled', 'breezeModel', 'breezeVoice', 'breezeInstruction', 'instruction', 'autoPlay', 'savingReplay', 'showReadingCaptions', 'showAudioResponse', 'showHoloCards', 'showAvatarStyle', 'audioResponseStyle', 'importantAnnouncementsFirst', 'voiceVolume', 'voiceRate', 'readScope', 'avatarStyle', 'model', 'localSpeechMode', 'localVoiceURI', 'localVoiceEngine', 'mossEnabled', 'mossBaseURL', 'mossVoice', 'mossVoiceName', 'voice', 'voiceDesignPrompt', 'voiceDesignCustomPrompt', 'soundEnabled', 'soundVolume', 'soundPack', 'taskSounds', 'clickSounds']
 const PROVIDER_KEY_FIELDS = [['xiaomi', 'apiKey'], ['doubao', 'doubaoApiKey'], ['fish', 'fishApiKey'], ['breeze', 'breezeApiKey']] as const
-export type SaveSettingsErrorCode = 'voice-required' | 'api-key-rejected' | 'host-rejected'
+type VoiceValidationError = 'voice-required' | 'voice-unavailable'
+export type SaveSettingsErrorCode = VoiceValidationError | 'api-key-rejected' | 'host-rejected'
 export class SaveSettingsError extends Error {
   constructor(readonly code: SaveSettingsErrorCode) { super(code); this.name = 'SaveSettingsError' }
 }
-export function validateSettingsDraft(draft: SettingsValues): 'voice-required' | null {
-  return draft.provider === 'doubao' && !(draft.doubaoModel === 'seed-icl-2.0' ? draft.doubaoClonedVoice : draft.doubaoVoice).trim() ? 'voice-required' : null
+export function validateSettingsDraft(draft: SettingsValues): VoiceValidationError | null {
+  if (draft.provider !== 'doubao') return null
+  const voice = draft[doubaoVoiceField(draft.doubaoModel)].trim()
+  if (!voice) return 'voice-required'
+  return doubaoVoiceMatchesModel(draft.doubaoModel, voice) ? null : 'voice-unavailable'
 }
 export async function saveSettingsDraft(scope: ConfigForm<TtsSettings>, draft: SettingsValues, changes: DraftChanges, keys: { xiaomi: string; doubao: string; fish?: string; breeze: string }, external = false, openApiToken = '', baselines?: Partial<Record<EditableSettingField, unknown>>): Promise<void> {
   const invalid = external ? null : validateSettingsDraft(draft); if (invalid) throw new SaveSettingsError(invalid)

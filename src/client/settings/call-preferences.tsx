@@ -27,13 +27,14 @@ export const CALL_FIELD_LABELS = {
   voiceCallAvatar: 'call.avatar',
   voiceCallModel: 'call.modelSelect',
   voiceCallImmersive: 'call.immersive',
+  voiceCallCompanion: 'call.companionMode',
 } as const
 export type CallField = keyof typeof CALL_FIELD_LABELS
 export const CALL_FIELDS = Object.keys(CALL_FIELD_LABELS) as CallField[]
 const BEHAVIOR = ['voiceCallKeepOnSwitch', 'voiceCallSmartPause', 'voiceCallShowHoldButton'] as const
 const INCOMING = ['voiceCallIncoming', 'voiceCallExternal'] as const
 const AUDIO = ['voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallBargeIn', 'voiceCallWaitForReply'] as const
-const CALL_WINDOW = ['voiceCallEnabled', 'voiceCallAvatar', 'voiceCallModel', 'voiceCallImmersive'] as const
+const CALL_WINDOW = ['voiceCallEnabled', 'voiceCallAvatar', 'voiceCallModel', 'voiceCallImmersive', 'voiceCallCompanion'] as const
 const TOGGLES = {
   voiceCallEnabled: 'call.hint',
   voiceCallKeepOnSwitch: 'call.keepOnSwitchHint',
@@ -42,6 +43,7 @@ const TOGGLES = {
   voiceCallIncoming: 'call.incomingHint',
   voiceCallExternal: 'call.externalHint',
   voiceCallImmersive: 'workbench.immersiveHint',
+  voiceCallCompanion: 'workbench.companionHint',
 } as const
 
 export interface CallPreferencesProps extends Pick<ComponentProps<typeof CallAudioFields>, 'audioFocus' | 'onPreviewRingtone'> {
@@ -86,7 +88,7 @@ export function CallPreferencesPanel(settings: CallPreferencesProps) {
   useClientStyle('call-settings', settingsStyle)
   const { t, draft, writable, onSettingChange, audioFocus, onPreviewRingtone } = settings
   const { hide, result } = useSettingsSearch()
-  const showWindow = !hide('voiceCallEnabled', 'voiceCallAvatar', 'voiceCallImmersive')
+  const showWindow = !hide('voiceCallEnabled', 'voiceCallAvatar', 'voiceCallImmersive', 'voiceCallCompanion')
   const showAudio = draft.voiceCallEnabled && !hide(...AUDIO)
   const showBehavior = draft.voiceCallEnabled && !hide(...BEHAVIOR)
   const showIncoming = draft.voiceCallEnabled && !hide(...INCOMING)
@@ -96,7 +98,7 @@ export function CallPreferencesPanel(settings: CallPreferencesProps) {
         <CallHeading settings={settings} fields={CALL_WINDOW} label={t('workbench.callStyle')} />
         <ToggleRows settings={settings} fields={['voiceCallEnabled']} />
         {!hide('voiceCallAvatar') && <CallAppearanceFields size="md" t={t} value={draft} disabled={!writable} change={onSettingChange} />}
-        <ToggleRows settings={settings} fields={['voiceCallImmersive']} />
+        <ToggleRows settings={settings} fields={['voiceCallImmersive', 'voiceCallCompanion']} />
       </section>
       {!result && <CallPreviewPanel draft={draft} t={t} />}
     </div>}

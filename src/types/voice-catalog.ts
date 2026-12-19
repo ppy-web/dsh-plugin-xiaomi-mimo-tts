@@ -5,7 +5,7 @@ export type VoiceGender = typeof VOICE_GENDERS[number]
 export type VoiceLanguageCode = typeof VOICE_LANGUAGES[number]
 export type VoiceAgeGroup = typeof VOICE_AGE_GROUPS[number]
 export type BuiltinVoiceProvider = 'xiaomi' | 'xiaomi-design' | 'doubao' | 'fish' | 'breeze'
-export type DoubaoVoiceScene = '通用' | '角色' | '配音' | '阅读'
+export type DoubaoVoiceScene = '通用' | '角色' | '配音' | '阅读' | '客服' | '教学' | '陪聊' | '口音'
 
 export interface VoiceDisplayMeta {
   gender?: VoiceGender | undefined
@@ -112,12 +112,13 @@ export class XiaomiDesignVoice extends BuiltinVoice {
 
 export class DoubaoBuiltinVoice extends BuiltinVoice {
   readonly scene: DoubaoVoiceScene
-  readonly resourceId = 'seed-tts-2.0' as const
+  readonly resourceId: 'seed-tts-2.0' | 'doubao-seed-tts-3.0'
   readonly bidirectional = true as const
 
-  constructor(init: Omit<BuiltinVoiceInit, 'provider'> & { scene: DoubaoVoiceScene }) {
+  constructor(init: Omit<BuiltinVoiceInit, 'provider'> & { scene: DoubaoVoiceScene; resourceId?: DoubaoBuiltinVoice['resourceId'] }) {
     super({ ...init, provider: 'doubao' })
     this.scene = init.scene
+    this.resourceId = init.resourceId ?? 'seed-tts-2.0'
   }
 
   override toDisplayMeta(sceneLabel?: string): VoiceDisplayMeta {
