@@ -19,6 +19,7 @@ import { SessionPlaybackObserver } from './conversation/session-playback-observe
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { IncomingCall } from '../types/call-invitation.js'
 import { IncomingOverlay } from './call/incoming-overlay.js'
+import { SpeechFallbackToast } from './conversation/speech-fallback-toast.js'
 import { CallOverlay } from './call/call-overlay.js'
 import { connectCallPresence } from './call/call-presence.js'
 import { voiceCallGreetingMessageId } from './call/call-greeting.js'
@@ -295,6 +296,9 @@ export function apply(ctx: Context): void {
       playback, live, local,
     }, false, text)
   }
+  registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'xiaomi-mimo-tts-speech-fallback', locale: NS, inject: () => ({ local, t }),
+  }, SpeechFallbackToast))
   registerSlotContribution(ctx, 'shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'xiaomi-mimo-tts-active-call', locale: NS,
     inject: () => ({

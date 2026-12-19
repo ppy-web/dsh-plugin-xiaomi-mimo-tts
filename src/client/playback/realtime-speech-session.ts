@@ -6,6 +6,7 @@ import type { LiveSpeechController } from './live-speech-controller.js'
 import type { LocalSpeechController } from './local-speech-controller.js'
 import type { LiveMessageIdentity } from './types.js'
 import { externalEngine, externalFallbackText } from '../engine-state.js'
+import type { FallbackReason } from './cloud-synthesis.js'
 interface SpeechOptions { localSpeechMode: TtsLocalSpeechMode; apiKeySupported: boolean | null; readScope: TtsReadScope }
 interface SpeechStep {
   cursor: LiveSpeechCursor; limiter: TtsFirstSegmentLimiter; plain: PlainChineseSpeechCache; text: string; lastMarkdown?: string; lastPrepared?: string; checkpoint: string | null
@@ -65,6 +66,7 @@ export class RealtimeSpeechSession {
     this.turn = {
       turn, backend: localFirst ? 'system' : 'live', scope: readScope, steps: new Map(), fallback: localSpeechMode === 'local-first' || (localSpeechMode === 'auto' && !localFirst),
     }
+    if (localFirst && this.sessionId) this.local.setLiveFallback(this.sessionId, turn, localSpeechMode === 'auto' ? externalEngine() ? 'service' : 'credentials' : null)
     this.installFallback()
   }
   private backendText(backend: SpeechBackend, text: string): string {
@@ -74,8 +76,9 @@ export class RealtimeSpeechSession {
   private scopeText(prepared: string, message: SpeechStep, final = false): string { return applyTtsLivePlaybackScope(prepared, this.turn!.scope, message.limiter, final, Math.random, false) }
   private installFallback(): void {
     this.live.setFallbackHandler(null); this.local.setFallbackHandler(null); const current = this.turn; if (current === null || !current.fallback) return; const revision = this.revision
-    this.controller(current.backend).setFallbackHandler(cursor => {
+    this.controller(current.backend).setFallbackHandler((cursor, _text, reason?: FallbackReason) => {
       if (revision !== this.revision || this.turn !== current || cursor.sessionId !== this.sessionId || cursor.turn !== current.turn) return
+      if (current.backend === 'live') this.local.setLiveFallback(cursor.sessionId, cursor.turn, reason ?? 'failed')
       current.backend = current.backend === 'live' ? 'system' : 'live'; current.fallback = false; this.installFallback(); const target = this.controller(current.backend)
       for (const message of current.steps.values()) {
         const { sessionId, turn, step } = message.cursor; if (message.checkpoint !== null) target.prime(sessionId, turn, step, this.backendText(current.backend, message.checkpoint), true)

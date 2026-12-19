@@ -1,7 +1,7 @@
 import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
 import { ExternalSpeechFields } from './external-speech-fields.js'
 import type { ReactElement } from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { RiArrowDownSLine, RiEqualizerLine } from '../icons.js'
 import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TTS_LOCAL_SPEECH_MODES, DOUBAO_VOICE_PRESETS, FISH_TTS_MODELS, fishVoiceLabel, breezeVoiceLabel, TTS_MODELS, TTS_VOICE_DESIGN_PRESETS } from '../shared.js'
@@ -42,7 +42,7 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
   const showMore = search !== null && (search.groups.has('playback') || search.groups.has('local')); const moreSettings = useNestedDisclosure(open, showMore)
   const onLocalVoicesAvailabilityChange = useCallback((available: boolean): void => { setLocalVoicesAvailable(available) }, [])
   const localVoiceAvailable = localVoiceEngine === 'browser' ? localVoicesAvailable !== false : true
-  useEffect(() => { if (!localVoiceAvailable && localSpeechMode !== 'auto') onChange('localSpeechMode', 'auto') }, [localSpeechMode, localVoiceAvailable, onChange])
+  const strategyHint = localSpeechMode === 'auto' ? 'settings.localSpeechAutoHint' : localSpeechMode === 'local-first' ? 'settings.localSpeechFirstHint' : 'settings.localSpeechDisabledHint'
   const summaryModel = provider === 'doubao' ? t(doubaoModel === 'seed-icl-2.0' ? 'settings.doubaoCloneModel' : 'settings.doubaoStandardModel')
     : provider === 'fish' ? fishModel : t(model === 'mimo-v2.5-tts-voicedesign' ? 'settings.summaryVoiceDesignModel' : 'settings.summaryPresetModel')
   const voiceDesignPreset = TTS_VOICE_DESIGN_PRESETS.find(item => item.prompt === voiceDesignPrompt)
@@ -155,18 +155,18 @@ export function DetailsModule({ draft, external = null, externalSelection, onExt
             <ReadScopeCards value={readScope} disabled={!writable} t={t} onChange={next => onChange('readScope', next)} />
           </div>
           {!minimal || search?.visible.has('localSpeechMode') ? <div className="xmimo-tts-format" hidden={hide('localSpeechMode')}>
-            {heading(t('settings.localSpeechMode'), 'localSpeechMode', !writable)}
+            {heading(t('settings.localSpeechMode'), 'localSpeechMode', !writable, <FieldInfo label={t('settings.localSpeechMode')} text={t(strategyHint)} />)}
             <div className="xmimo-tts-settings-segmented-wrap" data-xmimo-select-option="true">
               <SegmentedControl
                 id="xmimo-tts-local-speech-mode" value={localSpeechMode} label={t('settings.localSpeechMode')} disabled={!writable}
                 onChange={next => onChange('localSpeechMode', next)} className="xmimo-tts-settings-segmented xmimo-tts-speech-policy"
                 options={TTS_LOCAL_SPEECH_MODES.map(item => ({
                   value: item, label: t(item === 'auto' ? 'settings.localSpeechAuto' : item === 'local-first' ? 'settings.localSpeechFirst' : 'settings.localSpeechDisabled'),
-                  disabled: !localVoiceAvailable && item !== 'auto',
+                  disabled: !localVoiceAvailable && item === 'local-first',
                 }))}
               />
             </div>
-            <small>{t(!localVoiceAvailable ? 'settings.localSpeechUnavailableHint' : localSpeechMode === 'auto' ? 'settings.localSpeechAutoHint' : localSpeechMode === 'local-first' ? 'settings.localSpeechFirstHint' : 'settings.localSpeechDisabledHint')}</small>
+            {!localVoiceAvailable && <small role="status">{t('settings.localSpeechUnavailableHint')}</small>}
           </div> : null}
         </div>
       </details>

@@ -694,9 +694,10 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
   playback.interrupt()
   const lookup = t.mock.method(history, 'lookupReply')
   failSynthesis = true
+  const beforeFailure = ttsCalls
   handleReadAloudClick(regenerate, playback.getSnapshot())
   await waitFor(() => playback.getSnapshot().status === 'error')
-  assert.equal(ttsCalls, 5)
+  assert.equal(ttsCalls - beforeFailure, 2, '503 retries once before surfacing the failure')
   assert.equal(lookup.mock.callCount(), 0)
   assert.equal(remove.mock.callCount(), 0)
   assert.equal((await store.lookupCompleteReply('s1:m1'))?.text, regenerate.text)
@@ -704,7 +705,7 @@ test('End-to-end savingReplay: off re-synthesizes and overwrites; on hits archiv
   handleReadAloudClick({ ...regenerate, bypassArchive: false }, playback.getSnapshot())
   await waitFor(() => playback.getSnapshot().status === 'playing')
   assert.equal(playback.getSnapshot().fromArchive, true)
-  assert.equal(ttsCalls, 5)
+  assert.equal(ttsCalls - beforeFailure, 2, 'replaying the previous recording makes no further requests')
 
   playback.dispose()
   await history.dispose()

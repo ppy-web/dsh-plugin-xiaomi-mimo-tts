@@ -1,6 +1,6 @@
 import { pcmDeltaFromSse } from './utils/pcm-delta.js'
-import { TTS_DESKTOP_WRITE_HEADER, TTS_STREAM_ROUTE } from './constants.js'
-import { hostRoute } from './client/host-route.js'
+import { TTS_STREAM_ROUTE } from './constants.js'
+import { requestCloudAudio } from './client/playback/cloud-synthesis.js'
 import { SseRecordBuffer } from './utils/sse-records.js'
 import type { TtsSelection } from './types/providers.js'
 import { speechRequestBody } from './client/engine-state.js'
@@ -99,10 +99,13 @@ export async function drainPcmResponse(
 }
 export async function streamPcmAudio(text: string, signal: AbortSignal, consume: PcmChunkConsumer, selection?: TtsSelection): Promise<void> {
   if (signal.aborted) return
-  const response = await fetch(hostRoute(TTS_STREAM_ROUTE), {
-    method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/octet-stream, text/event-stream', [TTS_DESKTOP_WRITE_HEADER]: '1' },
-    body: JSON.stringify(speechRequestBody({ text, ...(selection ?? {}) })), signal,
-  })
-  if (signal.aborted) { cancelBody(response.body); return } if (!response.ok) { cancelBody(response.body); throw new Error(`stream-request-${response.status}`) }
-  const receivedPcm = await drainPcmResponse(response, signal, consume); if (!signal.aborted && !receivedPcm) throw new Error('stream-audio-empty')
+  let started = false
+  await requestCloudAudio(TTS_STREAM_ROUTE, speechRequestBody({ text, ...selection }), signal, async response => {
+    if (signal.aborted) { cancelBody(response.body); return }
+    const receivedPcm = await drainPcmResponse(response, signal, pcm => {
+      started = true
+      return consume(pcm)
+    })
+    if (!signal.aborted && !receivedPcm) throw new Error('stream-audio-empty')
+  }, { started: () => started })
 }

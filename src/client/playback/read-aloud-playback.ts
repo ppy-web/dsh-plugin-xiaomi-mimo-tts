@@ -7,6 +7,7 @@ import type { LocalSpeechController } from './local-speech-controller.js'
 import type { PlaybackController } from './playback-controller.js'
 import type { PlaybackView } from './types.js'
 import { engineSupportsRealtime, externalEngine, externalText, externalFallbackText } from '../engine-state.js'
+import type { FallbackReason } from './cloud-synthesis.js'
 
 export interface ReadAloudRequest {
   sessionId: string
@@ -38,7 +39,8 @@ export function startCompletedReply(request: ReadAloudRequest, automatic: boolea
   live.configure(settings)
   playback.configure(settings)
   const localText = fallbackText(scopedText, settings)
-  const localFallback = settings.localSpeechMode === 'auto' ? () => local.playCompleted(sessionId, messageId, localText) : undefined
+  const localFallback = settings.localSpeechMode === 'auto'
+    ? (reason: FallbackReason) => local.playCompleted(sessionId, messageId, localText, undefined, reason) : undefined
   const playRemote = (): void => {
     local.cancelSession(sessionId)
     if (!engineSupportsRealtime(settings)) {
@@ -47,15 +49,14 @@ export function startCompletedReply(request: ReadAloudRequest, automatic: boolea
       else void playback.toggle(sessionId, messageId, scopedText, automatic, localFallback, 'mp3')
     } else {
       playback.cancelPlayback(sessionId)
-      live.playCompleted(sessionId, messageId, scopedText, () => {
-        if (localFallback !== undefined) localFallback(); else void playback.toggle(sessionId, messageId, scopedText, automatic, undefined, 'mp3')
-      }, automatic)
+      live.playCompleted(sessionId, messageId, scopedText, localFallback, automatic)
     }
   }
-  if (settings.localSpeechMode === 'local-first' || (settings.localSpeechMode === 'auto' && apiKeySupported === false)) {
+  if (settings.localSpeechMode === 'local-first' || (settings.localSpeechMode === 'auto' && apiKeySupported === false && !request.bypassArchive)) {
     live.cancelSession(sessionId)
     playback.cancelPlayback(sessionId)
-    local.playCompleted(sessionId, messageId, localText, settings.localSpeechMode === 'local-first' ? playRemote : undefined)
+    if (localFallback) localFallback(externalEngine() ? 'service' : 'credentials')
+    else local.playCompleted(sessionId, messageId, localText, playRemote)
   } else {
     playRemote()
   }
@@ -134,7 +135,8 @@ export function handleReadAloudClick(request: ReadAloudRequest, view: PlaybackVi
     } else {
       withScopedText(request, scopedText => {
         const localText = fallbackText(scopedText, settings)
-        void playback.segmented(sessionId, messageId, scopedText, false, settings.localSpeechMode === 'auto' ? () => local.playCompleted(sessionId, messageId, localText) : undefined)
+        void playback.segmented(sessionId, messageId, scopedText, false, settings.localSpeechMode === 'auto'
+          ? reason => local.playCompleted(sessionId, messageId, localText, undefined, reason) : undefined)
       })
     }
     return
