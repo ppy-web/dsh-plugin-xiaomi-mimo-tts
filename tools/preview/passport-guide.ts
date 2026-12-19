@@ -98,7 +98,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
           ['passport-asr-unavailable', '宿主识别 provider 是否选定、模型是否准备好；先在宿主完成语音转文字测试。'],
           ['passport-session-unavailable / passport-preset-unavailable', '默认对话模型与 Agent 预设是否可用；检查会话恢复错误，不要先删除状态文件。'],
           ['passport-preset-changed', '已保存的会话与新填写的预设不同，恢复原预设配置后再连接。'],
-          ['passport-recognition-failed / passport-speech-failed', '先单独测试宿主识别与已保存的 TTS，检查供应商、音色和脱敏错误日志。'],
+          ['passport-recognition-failed / passport-speech-failed', '先单独测试宿主识别与已保存的 TTS，检查服务商、音色和脱敏错误日志。'],
           ['passport-request-timeout / 长回复无声', '识别、模型和合成耗时，以及整轮上限和最长回复时长；先用短句验证。'],
         ] }, items: [
           { label: '验收与反馈', detail: '真实设备上检查两轮连续对话、DOWN 取消和 Wi-Fi 断开重连。记录错误代码、组件开关、固件版本及所用识别／TTS 服务，隐去令牌、密钥和私人对话。模拟预览不能代替硬件音质与按键验收。' },
