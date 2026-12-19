@@ -148,8 +148,9 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
     '--work-song': artworkImage(TTS_WORKBENCH_ART.song),
   } as CSSProperties
 
-  return <section className="xmimo-ui-scope xmimo-workbench" aria-label={t('settings.voiceSettingsNav')} data-standalone={standalone}>
-    <div className="xmimo-work-frame" data-mobile={mobile} data-minimal={minimal} data-search-open={searchOpen || searching} style={artwork}>
+  return <section className="xmimo-ui-scope xmimo-workbench" aria-label={t('settings.voiceSettingsNav')}
+    data-standalone={standalone} data-mobile={mobile}>
+    <div className="xmimo-work-frame" data-minimal={minimal} data-search-open={searchOpen || searching} style={artwork}>
       {!mobile && <aside className="xmimo-work-rail">
         <WorkbenchBrand t={t} />
         <nav aria-label={t('workbench.nav')}>

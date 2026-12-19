@@ -40,7 +40,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   border-radius: var(--dsw-radius-lg);
 }
 /* Keep the embedded header and bottom bar together on short landscape screens. */
-.xmimo-workbench[data-standalone="false"]:has(> .xmimo-work-frame[data-mobile="true"]) { max-height: 78dvh; }
+.xmimo-workbench[data-standalone="false"][data-mobile="true"] { max-height: 78dvh; }
 .xmimo-workbench :where(*, *::before, *::after) { box-sizing: border-box; }
 .xmimo-workbench [hidden] { display: none !important; }
 .xmimo-workbench :where(button, input, textarea, select) { font-family: inherit; }
@@ -321,7 +321,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   .xmimo-work-frame { --work-gutter: 12px; --work-pad: 12px; }
 }
 
-.xmimo-work-frame[data-mobile="true"] { grid-template-columns: minmax(0, 1fr); }
+.xmimo-workbench[data-mobile="true"] > .xmimo-work-frame { grid-template-columns: minmax(0, 1fr); }
 .xmimo-work-bottom {
   --nav-inset: 5px;
   position: relative;
