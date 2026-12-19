@@ -1,3 +1,4 @@
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReactElement } from 'react'
 import type { LocaleKey, Translate } from '../../localization.js'
 import type { TtsProvider } from '../../../types/providers.js'
@@ -21,34 +22,27 @@ function speechInstructionPresets(provider: TtsProvider, t: Translate) {
 export function speechInstructionLabel(provider: TtsProvider, value: string, t: Translate): string {
   return speechInstructionPresets(provider, t).find(preset => preset.prompt === value.trim())?.label ?? t('settings.speechInstructionCustom')
 }
-export function SpeechInstructionPicker({ provider, value, disabled, minimal = false, onChange, t, options }: { provider: TtsProvider | 'external'; value: string; disabled: boolean; minimal?: boolean; onChange: (value: string) => void; t: Translate; options?: { id: string; name: string }[] | undefined }): ReactElement {
+export function speechInstructionHint(provider: TtsProvider | 'external', t: Translate): string {
+  return t(provider === 'external' ? 'settings.externalOptionsHint' : provider === 'xiaomi' ? 'settings.mimoInstructionHint' : provider === 'breeze' ? 'settings.breezeInstructionHint' : 'settings.doubaoInstructionHint')
+}
+export function SpeechInstructionPicker({ provider, value, disabled, onChange, t, options }: { provider: TtsProvider | 'external'; value: string; disabled: boolean; onChange: (value: string) => void; t: Translate; options?: { id: string; name: string }[] | undefined }): ReactElement {
   const presets = provider === 'external' ? [{ preset: '', prompt: '', label: t('settings.speechInstructionNatural') }, ...(options ?? []).map(item => ({ preset: item.id, prompt: item.id, label: item.name }))] : speechInstructionPresets(provider, t)
-  const hint = t(provider === 'external' ? 'settings.externalOptionsHint' : provider === 'xiaomi' ? 'settings.mimoInstructionHint' : provider === 'breeze' ? 'settings.breezeInstructionHint' : 'settings.doubaoInstructionHint')
-  return <>
-    <div className="xmimo-tts-instruction-editor">
-      <textarea
-        value={value}
-        rows={3}
-        disabled={disabled}
-        readOnly={provider === 'external' && options !== undefined}
-        aria-label={t('settings.speechInstruction')}
-        placeholder={t('settings.speechInstructionPlaceholder')}
-        onChange={event => onChange(event.target.value)}
-      />
-      <div className="xmimo-tts-instruction-presets" role="group" aria-label={t('settings.speechInstructionPresets')}>
-        {presets.map(({ preset, prompt, label }) => {
-          return <button
-            key={preset}
-            type="button"
-            className="xmimo-tts-instruction-tag"
-            disabled={disabled}
-            aria-pressed={value.trim() === prompt}
-            title={prompt || hint}
-            onClick={() => onChange(prompt)}
-          >{label}</button>
-        })}
-      </div>
+  const hint = speechInstructionHint(provider, t)
+  return <div className="xmimo-tts-instruction-editor">
+    <textarea
+      value={value}
+      rows={3}
+      disabled={disabled}
+      readOnly={provider === 'external' && options !== undefined}
+      aria-label={t('settings.speechInstruction')}
+      placeholder={t('settings.speechInstructionPlaceholder')}
+      onChange={event => onChange(event.target.value)}
+    />
+    <div className="xmimo-tts-instruction-presets" role="group" aria-label={t('settings.speechInstructionPresets')}>
+      {presets.map(({ preset, prompt, label }) => <Tooltip key={preset} label={prompt || hint} side="top" openOnClick portal>
+        <button type="button" className="xmimo-tts-instruction-tag" disabled={disabled}
+          aria-pressed={value.trim() === prompt} onClick={() => onChange(prompt)}>{label}</button>
+      </Tooltip>)}
     </div>
-    {minimal ? null : <small>{hint}</small>}
-  </>
+  </div>
 }

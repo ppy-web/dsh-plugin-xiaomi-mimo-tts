@@ -1,6 +1,8 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FieldInfo } from './controls/field-info.js'
+import { useConnectorTabs } from './connector-tabs.js'
 import { icon } from '../core-icons.js'
 const FiCheck = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},[["polyline",{"points":"20 6 9 17 4 12"}]]])
 const FiCopy = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"none","stroke":"currentColor","strokeWidth":"2","strokeLinecap":"round","strokeLinejoin":"round"},[["rect",{"x":"9","y":"9","width":"13","height":"13","rx":"2","ry":"2"}],["path",{"d":"M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"}]]])
@@ -38,6 +40,23 @@ const GROUPS = [
 ] as const
 interface Draft { base: PassportSettings; value: PassportSettings; revision: number }
 type RecognitionChoices = PassportConnectionStatus['recognitionChoices']
+function DeviceCallout({ part, label, help }: {
+  part: 'power' | 'indicator' | 'usb' | 'up' | 'down' | 'ok'
+  label: string
+  help?: string
+}) {
+  return <div className={'xmimo-passport-callout xmimo-passport-callout-' + part}
+    data-side={part === 'power' || part === 'indicator' || part === 'usb' ? 'left' : 'right'}>
+    <strong>{label}</strong>
+    {help && <>
+      <span>{help}</span>
+      <Tooltip label={help} openOnClick portal side="top">
+        <Button type="button" variant="ghost" size="sm" aria-label={label + ' · ' + help}>{label}</Button>
+      </Tooltip>
+    </>}
+  </div>
+}
+
 const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenSource, snapshotStatus, snapshotRevision, changing, connectionStatus, pairingCode, hasToken, t, onMetaChange }: {
   scope: ConfigForm<PassportSettings>; hasTokenSource: boolean; snapshotStatus: string; snapshotRevision: number | undefined; changing: boolean
   connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
@@ -77,39 +96,9 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
   const statusTone = statusKey === 'passport.deviceConnected' ? 'connected'
     : statusKey === 'passport.deviceWaiting' ? 'waiting' : ['passport.statusLoading', 'passport.notListening'].includes(statusKey) ? 'idle' : 'warning'
   return <>
-    <div className="xmimo-passport-overview">
-      <figure className="xmimo-passport-device">
-        <div className="xmimo-passport-device-art">
-          <img src={hostRoute(PASSPORT_DEVICE_ASSET_ROUTE)} alt={t('passport.deviceDiagram')} />
-          <img className="xmimo-passport-device-screen" src={hostRoute(PASSPORT_SCREEN_ASSET_ROUTE)} alt="" aria-hidden="true" />
-          <div className="xmimo-passport-device-reply" aria-label={t('passport.replyText')}>
-            <span>{t('passport.replyText')}</span>
-            <p>{status?.connected && status.activity?.reply || t('passport.noReply')}</p>
-          </div>
-        </div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-power"><strong>{t('passport.powerButton')}</strong><span>{t('passport.powerHelp')}</span></div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-indicator"><strong>{t('passport.indicator')}</strong></div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-usb"><strong>{t('passport.usbPort')}</strong></div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-up"><strong>{t('passport.upButton')}</strong><span>{t('passport.upHelp')}</span></div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-down"><strong>{t('passport.downButton')}</strong><span>{t('passport.downHelp')}</span></div>
-        <div className="xmimo-passport-callout xmimo-passport-callout-ok"><strong>{t('passport.okButton')}</strong><span>{t('passport.okHelp')}</span></div>
-      </figure>
-      <div className="xmimo-passport-live">
-        <h4>{t('passport.liveStatus')}</h4>
-        <div className="xmimo-passport-status" data-tone={statusTone} role="status"> <span className="xmimo-passport-status-dot" aria-hidden="true" /> <span>{t(statusKey)}</span> </div>
-        <dl className="xmimo-passport-facts">
-          <div><dt>{t('passport.microphone')}</dt><dd>{status?.connected && status.activity ? t(status.activity.microphone === 'open' ? 'passport.micOpen' : 'passport.micMuted') : t('passport.unknown')}</dd></div>
-          <div><dt>{t('passport.activity')}</dt><dd>{status?.connected && status.activity ? t(`passport.phase.${status.activity.phase}`) : t('passport.unknown')}</dd></div>
-          <div><dt>{t('passport.port')}</dt><dd>{status?.listening ? status.port : '—'}</dd></div>
-        </dl>
-        <div className="xmimo-passport-live-text"><h5>{t('passport.transcript')}</h5><p>{status?.connected && status.activity?.transcript || t('passport.noTranscript')}</p></div>
-        <p className="xmimo-qq-hint xmimo-passport-live-hint">{t('passport.textHint')}</p>
-      </div>
-    </div>
     <div className="xmimo-passport-transfer">
       <div className="xmimo-passport-ip-field">
-        <h4>{t('passport.computerIp')}</h4>
-        <p className="xmimo-qq-hint">{t('passport.networkHint')}</p>
+        <h4>{t('passport.computerIp')}<FieldInfo label={t('passport.computerIp')} text={t('passport.networkHint')} /></h4>
         {status?.addresses?.length ? <ul className="xmimo-passport-addresses">{status.addresses.map(item => <li key={item.address}>
           <div><strong>{item.address}</strong><span>{item.name}</span></div>
           <Button type="button" variant="outline" size="sm" onClick={() => { void copyText(item.address).then(ok => setCopied(ok ? item.address : 'failed')) }} aria-label={`${t(copied === item.address ? 'passport.copied' : 'passport.copyAddress')} ${item.address}`}>
@@ -119,13 +108,40 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
         {copied ? <span className="xmimo-passport-copy-feedback" role="status">{t(copied === 'failed' ? 'passport.copyFailed' : 'passport.copied')}</span> : null}
       </div>
       <div className="xmimo-passport-pair-field">
-        <h4>{t('passport.codeLabel')}</h4>
+        <h4>{t('passport.codeLabel')}<FieldInfo label={t('passport.codeLabel')} text={t('passport.devScope')} /></h4>
         <p className="xmimo-qq-hint">{t(pairingCode ? 'passport.matchCode' : hasToken ? 'passport.codeSaved' : 'passport.codeEmpty')}</p>
         <div className="xmimo-passport-digits" aria-label={t('passport.codeLabel')}>
           {Array.from(pairingCode || '----', (digit, index) => <span key={index} aria-hidden="true">{digit === '-' ? '–' : digit}</span>)}
           <span className="xmimo-passport-sr-only">{pairingCode || t(hasToken ? 'passport.codeSaved' : 'passport.codeEmpty')}</span>
         </div>
-        <p className="xmimo-qq-hint">{t('passport.devScope')}</p>
+      </div>
+    </div>
+    <div className="xmimo-passport-overview">
+      <figure className="xmimo-passport-device">
+        <div className="xmimo-passport-device-art">
+          <img width={480} height={739} src={hostRoute(PASSPORT_DEVICE_ASSET_ROUTE)} alt={t('passport.deviceDiagram')} />
+          <img className="xmimo-passport-device-screen" src={hostRoute(PASSPORT_SCREEN_ASSET_ROUTE)} alt="" aria-hidden="true" />
+          <div className="xmimo-passport-device-reply" aria-label={t('passport.replyText')}>
+            <span>{t('passport.replyText')}</span>
+            <p>{status?.connected && status.activity?.reply || t('passport.noReply')}</p>
+          </div>
+        </div>
+        <DeviceCallout part="power" label={t('passport.powerButton')} help={t('passport.powerHelp')} />
+        <DeviceCallout part="indicator" label={t('passport.indicator')} />
+        <DeviceCallout part="usb" label={t('passport.usbPort')} />
+        <DeviceCallout part="up" label={t('passport.upButton')} help={t('passport.upHelp')} />
+        <DeviceCallout part="down" label={t('passport.downButton')} help={t('passport.downHelp')} />
+        <DeviceCallout part="ok" label={t('passport.okButton')} help={t('passport.okHelp')} />
+      </figure>
+      <div className="xmimo-passport-live">
+        <h4>{t('passport.liveStatus')}</h4>
+        <div className="xmimo-passport-status" data-tone={statusTone} role="status"> <span className="xmimo-passport-status-dot" aria-hidden="true" /> <span>{t(statusKey)}</span> </div>
+        <dl className="xmimo-passport-facts">
+          <div><dt>{t('passport.microphone')}</dt><dd>{status?.connected && status.activity ? t(status.activity.microphone === 'open' ? 'passport.micOpen' : 'passport.micMuted') : t('passport.unknown')}</dd></div>
+          <div><dt>{t('passport.activity')}</dt><dd>{status?.connected && status.activity ? t(`passport.phase.${status.activity.phase}`) : t('passport.unknown')}</dd></div>
+          <div><dt>{t('passport.port')}</dt><dd>{status?.listening ? status.port : '—'}</dd></div>
+        </dl>
+        <div className="xmimo-passport-live-text"><h5>{t('passport.transcript')}<FieldInfo label={t('passport.transcript')} text={t('passport.textHint')} /></h5><p>{status?.connected && status.activity?.transcript || t('passport.noTranscript')}</p></div>
       </div>
     </div>
   </>
@@ -136,6 +152,10 @@ export function PassportSettingsPage(props: PassportSettingsProps): ReactElement
   return <PassportForm {...props} t={t} />
 }
 function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
+  const tabs = useConnectorTabs(t('passport.title'), 'device', [
+    { value: 'device', label: t('passport.tabDevice') }, { value: 'speech', label: t('passport.tabSpeech') },
+    { value: 'advanced', label: t('passport.tabAdvanced') },
+  ])
   const id = useId(); useClientStyle('passport', PASSPORT_CLIENT_STYLES); const snapshot = useSettingsSnapshot(scope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot); const source = tokenConfigured ?? IDLE_PLUGIN_CHANGES
   const savedToken = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot)
@@ -199,114 +219,115 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
   }
   const activeChoices = connectionStatus?.recognitionChoices ?? recognitionChoices
   if (snapshot.status !== 'ready') return <p role="status">{t(snapshot.status === 'loading' ? 'passport.loading' : 'passport.unavailable')}</p>
-  return <form className="xmimo-ui-scope xmimo-qq-settings xmimo-passport-settings" aria-label={t('passport.title')} onSubmit={event => { event.preventDefault(); void save() }}>
-    <header className="xmimo-passport-intro">
-      <p>{t('passport.requirements')}</p>
-      <a href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')}</a>
-    </header>
+  return <form noValidate className="xmimo-ui-scope xmimo-qq-settings xmimo-passport-settings" aria-label={t('passport.title')} onSubmit={event => { event.preventDefault(); void save() }}>
+    {tabs.bar}
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
-    <section className="xmimo-passport-quick" aria-labelledby={`${id}-quick`}>
-      <div className="xmimo-passport-heading">
-        <div><h4 id={`${id}-quick`}>{t('passport.quickTitle')}</h4><p className="xmimo-qq-hint">{t('passport.quickHint')}</p></div>
-        <Button type="button" variant="primary" size="sm" disabled={disabled || conflict} onClick={() => { void quickConnect() }}>
-          {pairingCode ? <FiRefreshCw aria-hidden="true" /> : <FiLink aria-hidden="true" />}
-          {t(state === 'saving' ? 'settings.saving' : 'passport.quickEnable')}
-        </Button>
-      </div>
-      <PassportLiveSection
-        scope={scope}
-        hasTokenSource={tokenConfigured !== undefined}
-        snapshotStatus={snapshot.status}
-        snapshotRevision={snapshot.revision}
-        changing={changing}
-        connectionStatus={connectionStatus}
-        pairingCode={pairingCode}
-        hasToken={hasToken}
-        t={t}
-        onMetaChange={(configured, choices) => { setLiveToken({ scope, configured }); setRecognitionChoices(choices) }}
-      />
-    </section>
-    <div className="xmimo-passport-options">
-    <section aria-labelledby={`${id}-preset`}>
-      <h4 id={`${id}-preset`}>{t('passport.session')}</h4>
-      <p className="xmimo-qq-hint xmimo-passport-section-hint">{t('passport.sessionHint')}</p>
-      <div className="xmimo-qq-field">
-        <label htmlFor={`${id}-agentPreset`}>{t('passport.agentPreset')}</label>
-        <div className="xmimo-passport-control-row">
-          <select id={`${id}-agentPreset`} name="agentPreset" disabled={disabled || !roster} value={value.agentPreset}
-            aria-describedby={`${id}-preset-hint`} onChange={event => edit('agentPreset', event.currentTarget.value)}>
-            <option value="">{t('passport.hostDefault')}</option>
-            {value.agentPreset && !roster?.some(item => item.id === value.agentPreset) ? <option value={value.agentPreset} disabled>{value.agentPreset} — {t('passport.presetUnavailable')}</option> : null}
-            {roster?.map(item => <option key={item.id} value={item.id} disabled={item.unavailable}>{item.name ? `${item.name} · ${item.id}` : item.id}{item.unavailable ? ` — ${t('passport.presetUnavailable')}` : ''}</option>)}
-          </select>
-          <Button type="button" variant="ghost" size="sm" disabled={disabled} aria-label={t('passport.reloadPresets')} title={t('passport.reloadPresets')}
-            onClick={() => setRosterVersion(version => version + 1)}><FiRefreshCw aria-hidden="true" /></Button>
+    <div {...tabs.panel('device')}>
+      <section className="xmimo-passport-quick" aria-labelledby={`${id}-quick`}>
+        <div className="xmimo-passport-heading">
+          <h4 id={`${id}-quick`}>{t('passport.quickTitle')}<FieldInfo label={t('passport.quickTitle')} text={t('passport.quickHint') + ' ' + t('passport.requirements')} /></h4>
+          <Button type="button" variant="primary" size="sm" disabled={disabled || conflict} onClick={() => { void quickConnect() }}>
+            {pairingCode ? <FiRefreshCw aria-hidden="true" /> : <FiLink aria-hidden="true" />}
+            {t(state === 'saving' ? 'settings.saving' : 'passport.quickEnable')}
+          </Button>
         </div>
-        <small id={`${id}-preset-hint`}>{t('passport.agentPresetHint')}</small>
-      </div>
-      <div className="xmimo-passport-option-actions">
-        <div className="xmimo-passport-prompt-action">
-          <Button type="button" variant="outline" size="sm" onClick={() => { void copyText(PASSPORT_PRESET_PROMPT).then(success => setPromptCopy(success ? 'copied' : 'failed')) }}><FiCopy aria-hidden="true" />{t('passport.copyPrompt')}</Button>
-          <span>{t('passport.promptAfter')}</span>
-        </div>
-        <Button type="button" variant="outline" size="sm" disabled={disabled || conflict || !!invalid || !roster || !knownPreset} onClick={() => { void renewSession() }}><FiRefreshCw aria-hidden="true" />{t(state === 'saving' ? 'settings.saving' : 'passport.newSession')}</Button>
-      </div>
-      <span className="xmimo-passport-option-feedback" role="status">{promptCopy === 'idle' ? '' : t(promptCopy === 'copied' ? 'passport.copied' : 'passport.promptCopyFailed')}</span>
-      <p role="status" className="xmimo-qq-hint">{rosterFailed ? t('passport.presetsFailed') : !roster ? t('passport.presetsLoading')
-        : !knownPreset ? t('passport.presetUnavailable') : state === 'renewed' ? t('passport.sessionRenewed') : ''}</p>
-    </section>
-    <section aria-labelledby={`${id}-recognition`}>
-      <h4 id={`${id}-recognition`}>{t('passport.asrProvider')}</h4>
-      <p className="xmimo-qq-hint xmimo-passport-section-hint">{t('passport.asrSectionHint')}</p>
-      <div className="xmimo-qq-field">
-        <label htmlFor={`${id}-asr`}>{t('passport.asrService')}</label>
-        <select id={`${id}-asr`} name="asrProvider" value={value.asrProvider} disabled={disabled}
-          aria-describedby={`${id}-asr-hint`} onChange={event => edit('asrProvider', event.currentTarget.value)}>
-          <option value="host">{t('passport.asr.host')}</option>
-          {value.asrProvider !== 'host' && !activeChoices?.some(choice => choice.id === value.asrProvider)
-            ? <option value={value.asrProvider} disabled>{value.asrProvider} · {t('passport.asrNotReady')}</option> : null}
-          {activeChoices?.map(choice => <option key={choice.id} value={choice.id} disabled={!choice.configured}>
-            {choice.name} · {t(choice.configured ? 'passport.asrReady' : 'passport.asrNotReady')}
-          </option>)}
-        </select>
-        <small id={`${id}-asr-hint`}>{t('passport.asrHostHint')}</small>
-        <div className="xmimo-passport-option-actions">
-          {openHostAsrSettings ? <Button type="button" variant="outline" size="sm" onClick={openHostAsrSettings}><FiKey aria-hidden="true" />{t('passport.configureHostAsr')}</Button> : null}
-          <Button type="button" variant="outline" size="sm" disabled={changing || asrTest === 'testing'} onClick={() => { void testAsr() }}><FiWifi aria-hidden="true" />{t(asrTest === 'testing' ? 'passport.asrTesting' : 'passport.asrTest')}</Button>
-        </div>
-        <small>{t('passport.asrTestHint')}</small>
-        <small role="status">{asrTest === 'success' ? t('passport.asrTestSuccess') : asrTest === 'failed' && asrTestError ? passportAsrTestError(asrTestError, t) : ''}</small>
-      </div>
-    </section>
+        <PassportLiveSection
+          scope={scope}
+          hasTokenSource={tokenConfigured !== undefined}
+          snapshotStatus={snapshot.status}
+          snapshotRevision={snapshot.revision}
+          changing={changing}
+          connectionStatus={connectionStatus}
+          pairingCode={pairingCode}
+          hasToken={hasToken}
+          t={t}
+          onMetaChange={(configured, choices) => { setLiveToken({ scope, configured }); setRecognitionChoices(choices) }}
+        />
+        <a className="xmimo-passport-guide" href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')} ↗</a>
+      </section>
     </div>
-    <details className="xmimo-passport-advanced"><summary>{t('passport.advanced')}</summary>
-    {GROUPS.map(group => <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
-      <h4 id={`${id}-${group.id}`}>{t(`passport.${group.id}`)}</h4>
-      <p className="xmimo-qq-hint">{t(`passport.${group.id}Hint`)}</p>
-      <div className="xmimo-qq-grid">
-        {group.fields.map(field => {
-          const numeric = field in PASSPORT_NUMBER_FIELDS; const range = numeric ? PASSPORT_NUMBER_FIELDS[field as PassportNumberField] : undefined; const fieldId = `${id}-${field}`
-          return <label className="xmimo-qq-field" key={field} htmlFor={fieldId}>
-            <span>{t(`passport.${field}`)}</span>
-            <input id={fieldId} name={field} type={numeric ? 'number' : field === 'accessToken' ? 'password' : 'text'}
-              autoComplete="off" spellCheck={false} disabled={disabled} required={field === 'host' || (field === 'accessToken' && !hasToken)}
-              min={range?.min} max={range?.max} step={range?.step} minLength={field === 'accessToken' ? 4 : undefined} maxLength={field === 'accessToken' ? 192 : undefined}
-              placeholder={field === 'accessToken' && hasToken ? t('passport.tokenSaved') : undefined}
-              aria-describedby={`${fieldId}-hint`} aria-invalid={dirty && invalid === field ? true : undefined}
-              value={typeof value[field] === 'number' && Number.isNaN(value[field]) ? '' : value[field]}
-              onChange={event => edit(field, numeric ? event.currentTarget.valueAsNumber : event.currentTarget.value)} />
-            <small id={`${fieldId}-hint`}>{t(`passport.${field}Hint` as LocaleKey)}</small>
-          </label>
-        })}
+    <div {...tabs.panel('speech')}>
+      <div className="xmimo-passport-options">
+        <section aria-labelledby={`${id}-preset`}>
+          <h4 id={`${id}-preset`}>{t('passport.session')}<FieldInfo label={t('passport.session')} text={t('passport.sessionHint') + ' ' + t('passport.agentPresetHint')} /></h4>
+          <div className="xmimo-qq-field">
+            <label htmlFor={`${id}-agentPreset`}>{t('passport.agentPreset')}</label>
+            <div className="xmimo-passport-control-row">
+              <select id={`${id}-agentPreset`} name="agentPreset" disabled={disabled || !roster} value={value.agentPreset}
+                onChange={event => edit('agentPreset', event.currentTarget.value)}>
+                <option value="">{t('passport.hostDefault')}</option>
+                {value.agentPreset && !roster?.some(item => item.id === value.agentPreset) ? <option value={value.agentPreset} disabled>{value.agentPreset} — {t('passport.presetUnavailable')}</option> : null}
+                {roster?.map(item => <option key={item.id} value={item.id} disabled={item.unavailable}>{item.name ? `${item.name} · ${item.id}` : item.id}{item.unavailable ? ` — ${t('passport.presetUnavailable')}` : ''}</option>)}
+              </select>
+              <Tooltip label={t('passport.reloadPresets')} side="top" portal>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled} aria-label={t('passport.reloadPresets')}
+                  onClick={() => setRosterVersion(version => version + 1)}><FiRefreshCw aria-hidden="true" /></Button>
+              </Tooltip>
+            </div>
+          </div>
+          <div className="xmimo-passport-option-actions">
+            <div className="xmimo-passport-prompt-action">
+              <Button type="button" variant="outline" size="sm" onClick={() => { void copyText(PASSPORT_PRESET_PROMPT).then(success => setPromptCopy(success ? 'copied' : 'failed')) }}><FiCopy aria-hidden="true" />{t('passport.copyPrompt')}</Button>
+              <FieldInfo label={t('passport.copyPrompt')} text={t('passport.promptAfter')} />
+            </div>
+            <Button type="button" variant="outline" size="sm" disabled={disabled || conflict || !!invalid || !roster || !knownPreset} onClick={() => { void renewSession() }}><FiRefreshCw aria-hidden="true" />{t(state === 'saving' ? 'settings.saving' : 'passport.newSession')}</Button>
+          </div>
+          <span className="xmimo-passport-option-feedback" role="status">{promptCopy === 'idle' ? '' : t(promptCopy === 'copied' ? 'passport.copied' : 'passport.promptCopyFailed')}</span>
+          <p role="status" className="xmimo-qq-hint">{rosterFailed ? t('passport.presetsFailed') : !roster ? t('passport.presetsLoading')
+            : !knownPreset ? t('passport.presetUnavailable') : state === 'renewed' ? t('passport.sessionRenewed') : ''}</p>
+        </section>
+        <section aria-labelledby={`${id}-recognition`}>
+          <h4 id={`${id}-recognition`}>{t('passport.asrProvider')}<FieldInfo label={t('passport.asrProvider')} text={t('passport.asrSectionHint') + ' ' + t('passport.asrHostHint')} /></h4>
+          <div className="xmimo-qq-field">
+            <label htmlFor={`${id}-asr`}>{t('passport.asrService')}</label>
+            <select id={`${id}-asr`} name="asrProvider" value={value.asrProvider} disabled={disabled}
+              onChange={event => edit('asrProvider', event.currentTarget.value)}>
+              <option value="host">{t('passport.asr.host')}</option>
+              {value.asrProvider !== 'host' && !activeChoices?.some(choice => choice.id === value.asrProvider)
+                ? <option value={value.asrProvider} disabled>{value.asrProvider} · {t('passport.asrNotReady')}</option> : null}
+              {activeChoices?.map(choice => <option key={choice.id} value={choice.id} disabled={!choice.configured}>
+                {choice.name} · {t(choice.configured ? 'passport.asrReady' : 'passport.asrNotReady')}
+              </option>)}
+            </select>
+            <div className="xmimo-passport-option-actions">
+              {openHostAsrSettings ? <Button type="button" variant="outline" size="sm" onClick={openHostAsrSettings}><FiKey aria-hidden="true" />{t('passport.configureHostAsr')}</Button> : null}
+              <div className="xmimo-passport-prompt-action">
+                <Button type="button" variant="outline" size="sm" disabled={changing || asrTest === 'testing'} onClick={() => { void testAsr() }}><FiWifi aria-hidden="true" />{t(asrTest === 'testing' ? 'passport.asrTesting' : 'passport.asrTest')}</Button>
+                <FieldInfo label={t('passport.asrTest')} text={t('passport.asrTestHint')} />
+              </div>
+            </div>
+            <small role="status">{asrTest === 'success' ? t('passport.asrTestSuccess') : asrTest === 'failed' && asrTestError ? passportAsrTestError(asrTestError, t) : ''}</small>
+          </div>
+        </section>
       </div>
-      {group.id === 'connection' && ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(value.host) ? <p className="xmimo-qq-hint" role="note">{t('passport.loopback')}</p> : null}
-    </section>)}
-    </details>
-    <p className="xmimo-qq-hint">{t('passport.savedHint')}</p>
+    </div>
+    <div {...tabs.panel('advanced')}>
+      {GROUPS.map(group => <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
+        <h4 id={`${id}-${group.id}`}>{t(`passport.${group.id}`)}<FieldInfo label={t(`passport.${group.id}`)} text={t(`passport.${group.id}Hint`)} /></h4>
+        <div className="xmimo-qq-grid">
+          {group.fields.map(field => {
+            const numeric = field in PASSPORT_NUMBER_FIELDS; const range = numeric ? PASSPORT_NUMBER_FIELDS[field as PassportNumberField] : undefined; const fieldId = `${id}-${field}`
+            const label = t(`passport.${field}`)
+            return <div className="xmimo-qq-field" key={field}>
+              <div className="xmimo-connector-label"><label htmlFor={fieldId}>{label}</label><FieldInfo label={label} text={t(`passport.${field}Hint` as LocaleKey)} /></div>
+              <input id={fieldId} name={field} type={numeric ? 'number' : field === 'accessToken' ? 'password' : 'text'}
+                autoComplete="off" spellCheck={false} disabled={disabled} required={field === 'host' || (field === 'accessToken' && !hasToken)}
+                min={range?.min} max={range?.max} step={range?.step} minLength={field === 'accessToken' ? 4 : undefined} maxLength={field === 'accessToken' ? 192 : undefined}
+                placeholder={field === 'accessToken' && hasToken ? t('passport.tokenSaved') : undefined}
+                aria-invalid={dirty && invalid === field ? true : undefined}
+                value={typeof value[field] === 'number' && Number.isNaN(value[field]) ? '' : value[field]}
+                onChange={event => edit(field, numeric ? event.currentTarget.valueAsNumber : event.currentTarget.value)} />
+            </div>
+          })}
+        </div>
+        {group.id === 'connection' && ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(value.host) ? <p className="xmimo-qq-hint" role="note">{t('passport.loopback')}</p> : null}
+      </section>)}
+    </div>
     <div className="xmimo-tts-card-footer xmimo-qq-footer"><div className="xmimo-tts-card-actions">
       <span role="status">{!snapshot.writable ? t('settings.readOnly') : conflict ? t('whale.conflict')
         : dirty && invalid ? `${t('passport.error')}${t(`passport.${invalid}`)}` : state === 'failed' ? t('settings.failed') : state === 'saved' && !dirty ? t('settings.saved') : ''}</span>
       <div className="xmimo-tts-card-action-buttons">
+        <FieldInfo label={t('settings.save')} text={t('passport.savedHint')} />
         <Button type="button" variant="outline" size="sm" disabled={!draft || state === 'saving'} onClick={() => { setDraft(null); setState('idle') }}>{t('settings.discard')}</Button>
         <Button type="submit" variant="primary" size="sm" className="xmimo-tts-save" disabled={disabled || !dirty || conflict || invalid !== null}>{t(state === 'saving' ? 'settings.saving' : 'settings.save')}</Button>
       </div>

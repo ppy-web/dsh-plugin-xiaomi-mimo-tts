@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
+import { LuChevronDown } from 'react-icons/lu'
 export interface ModuleShellProps {
   className: string; title: ReactNode; summary?: ReactNode; interactiveSummary?: boolean; action?: ReactNode; children: ReactNode; collapsible?: boolean; open?: boolean
   onToggle?: () => void; toggleClassName?: string; headingClassName?: string; ariaLabel?: string | undefined; toggleId?: string; controlsId?: string; hidden?: boolean
@@ -13,7 +14,12 @@ export function ModuleShell({ className, title, summary, interactiveSummary = fa
       {collapsible && interactiveSummary
         ? <div className={`xmimo-ui-module-toggle ${toggleClassName}`.trim()}>
           <div className={`xmimo-ui-module-head xmimo-ui-module-heading ${headingClassName}`.trim()}>
-            <h3 className="xmimo-ui-accordion-heading xmimo-ui-interactive-heading"> <button {...toggleProps} className="xmimo-ui-module-title-toggle"><strong>{title}</strong></button> </h3>
+            <h3 className="xmimo-ui-accordion-heading xmimo-ui-interactive-heading">
+              <button {...toggleProps} className="xmimo-ui-module-title-toggle">
+                <strong>{title}</strong>
+                <LuChevronDown size={16} aria-hidden="true" />
+              </button>
+            </h3>
             {summary}
           </div>
         </div>

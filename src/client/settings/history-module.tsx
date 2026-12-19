@@ -9,7 +9,6 @@ import { HistoryReplay } from '../history/history-replay.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { CollapsibleModule } from './collapsible-module.js'
-import { TactileButton } from './controls/tactile-button.js'
 
 const RECENT_HISTORY_COUNT = 6
 const SOURCE_ORDER = ['conversation', 'preview', 'service'] as const
@@ -90,18 +89,16 @@ export function HistoryModule({
       <span className="xmimo-ui-module-subtitle">{t('archive.subtitle')}</span>
     </span>}
     summary={<span className="xmimo-ui-summary">
-      <TactileButton
+      <Button type="button" size="sm" variant="ghost"
         ref={enterButtonRef}
         className="xmimo-tts-studio-enter-tag xmimo-tts-history-enter-tag"
-        title={t('archive.enter')}
-        aria-label={t('archive.enter')}
         onPointerEnter={onPreloadHistory}
         onFocus={onPreloadHistory}
         onClick={event => { event.stopPropagation(); openArchive() }}
       >
         <RiExternalLinkLine size={12} aria-hidden="true" />
         <span>{t('archive.enter')}</span>
-      </TactileButton>
+      </Button>
       {view.status === 'loading'
         ? <span>{t('archive.loading')}</span>
         : view.entries.length === 0
@@ -138,7 +135,7 @@ export function HistoryModule({
                     <div className="xmimo-tts-studio-archive-card-head">
                       <div className="xmimo-tts-studio-archive-title-row">
                         <strong title={label}>{label}</strong>
-                        {index === 0 ? <span className="xmimo-tts-studio-new-tag">NEW</span> : null}
+                        {index === 0 ? <span className="xmimo-tts-studio-new-tag">{t('workbench.latest')}</span> : null}
                         {entry.status !== 'complete' ? <Tag tone="warning">{t('archive.partialTag')}</Tag> : null}
                       </div>
                       <Button
@@ -160,7 +157,7 @@ export function HistoryModule({
               </ul>
             </section>
             <div className="xmimo-tts-history-card-foot">
-              <span className="xmimo-tts-history-card-storage">{view.entries.length} {t('archive.summaryCount')} · {historyFileSize(totalBytes)} · {t('archive.limitHint')}</span>
+              <span className="xmimo-tts-history-card-storage">{view.entries.length} {t('archive.summaryCount')} · {historyFileSize(totalBytes)} · {history.getCapacity().entries} {t('archive.summaryCount')} / {historyFileSize(history.getCapacity().bytes)}</span>
               <Button
                 type="button" variant="outline" size="sm" className="xmimo-tts-history-card-more"
                 onPointerEnter={onPreloadHistory} onFocus={onPreloadHistory} onClick={openArchive}

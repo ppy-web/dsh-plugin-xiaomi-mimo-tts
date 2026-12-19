@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { Button, Input, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { RiAddLine, RiArrowDownLine, RiArrowRightSLine, RiArrowUpLine, RiClipboardLine, RiDeleteBinLine, RiErrorWarningLine, RiPlayList2Line, RiRecordCircleLine, RiSaveLine, RiSearchLine, RiStopMiniFill, RiVolumeUpLine } from '../icons.js'
+import { WorkbenchInput } from '../settings/controls/workbench-input.js'
+import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { RiAddLine, RiArrowDownLine, RiArrowUpLine, RiClipboardLine, RiDeleteBinLine, RiErrorWarningLine, RiPlayList2Line, RiRecordCircleLine, RiSaveLine, RiSearchLine, RiStopMiniFill, RiVolumeUpLine } from '../icons.js'
 import { STUDIO_DEFAULT_PAUSE_MS, STUDIO_MAX_LINE_CHARACTERS, STUDIO_MAX_LINES_PER_SCRIPT, STUDIO_MAX_PAUSE_MS, STUDIO_MAX_SCRIPT_TITLE_LENGTH, formatStudioScriptText } from '../../shared.js'
 import type { StudioLine, StudioRole, StudioRoleProvider, StudioScript } from '../../shared.js'
-import { STUDIO_BUILTIN_SCRIPT_IDS } from '../../studio-presets.js'
+import { StudioLibraryView } from './studio-library-view.js'
+import type { StudioTask } from '../../types/studio.js'
 import { invalidateApiKeyStatus } from '../conversation/api-key-status.js'
 import { registeredExternalEngine } from '../engine-state.js'
 import type { Translate } from '../localization.js'
@@ -22,6 +24,7 @@ import type { StudioScriptDraft } from './studio-workspace-store.js'
 import { resolveStudioRoleAvailability } from './use-studio-provider-statuses.js'
 import type { StudioProviderKeyMap } from './use-studio-provider-statuses.js'
 export interface StudioScriptsTabProps {
+  tasks: readonly StudioTask[]; onOpenTasks(id?: string): void; stopRehearsal(): void
   t: Translate; roles: readonly StudioRole[]; scripts: readonly StudioScript[]; keyStatuses: StudioProviderKeyMap; mossEnabled: boolean; rehearsingLineId: string | null
   rehearsingSequence: boolean; onPreviewLine: (line: StudioLine, role: StudioRole) => void; onToggleRehearseAll: (lines: readonly StudioLine[]) => void
   onTaskStarted: (taskId: string) => void; onConfigureProvider: (provider: StudioRoleProvider) => void; onOpenRoles: () => void; onDeleteError: (message: string) => void
@@ -38,6 +41,9 @@ export function StudioScriptsTab({
   t,
   roles,
   scripts,
+  tasks,
+  stopRehearsal,
+  onOpenTasks,
   keyStatuses,
   mossEnabled,
   rehearsingLineId,
@@ -50,6 +56,7 @@ export function StudioScriptsTab({
   onDeleteError,
 }: StudioScriptsTabProps): ReactElement {
   const { script, scriptDrafts, scriptOperation } = useStudioWorkspaceState(); const { selectedId, description, lines, editorMode, rawText, textDirty, dirty, syncedUpdatedAt } = script
+  const [showLibrary, setShowLibrary] = useState(false)
   const activeKey = studioScriptKey(script); const savedScript = scripts.find(item => item.id === selectedId); const hasEditsToSave = savedScript && studioScriptHasEdits(script, savedScript)
   const deletableScript = dirty ? undefined : savedScript
   const copyTitleFor = (draft: StudioScriptDraft): string => {
@@ -111,6 +118,9 @@ export function StudioScriptsTab({
   }
   useEffect(focusEditor, [activeKey, editorMode, indexedLines])
   const selectScript = (id: string): void => {
+    setShowLibrary(false)
+    if (id === activeKey) return
+    stopRehearsal()
     setError(null); setLineQuery(''); if (lineListRef.current && id !== activeKey) lineListRef.current.scrollTop = 0; const found = scripts.find(item => item.id === id)
     if (found) {
       const formatted = formatStudioScriptText(found.lines, roles, narratorName); const forceBlocks = found.lines.some(line => !roleMap.has(line.roleId))
@@ -118,6 +128,8 @@ export function StudioScriptsTab({
     } else studioWorkspaceStore.openScriptDraft(id)
   }
   const createNewScript = (mode: 'blocks' | 'text'): void => {
+    setShowLibrary(false)
+    stopRehearsal()
     setError(null); setLineQuery('')
     const line = mode === 'blocks' && firstReadyRoleId ? { id: makeLineId(), roleId: firstReadyRoleId, text: '', pauseAfterMs: STUDIO_DEFAULT_PAUSE_MS } : null
     pendingFocus.current = line ? { lineId: line.id, chooseRole: false } : 'text'; studioWorkspaceStore.newScript(t('studio.scripts.untitled'), line ? 'blocks' : 'text', line ? [line] : [])
@@ -210,58 +222,13 @@ export function StudioScriptsTab({
       <span>{t('studio.scripts.paste')}</span>
     </Button>
   )
-  if (!activeKey) {
-    const untouchedExample = (item: StudioScript): boolean => item.createdAt === item.updatedAt && STUDIO_BUILTIN_SCRIPT_IDS.includes(item.id)
-    const recentScripts = [...scripts].sort((a, b) => { return Number(untouchedExample(a)) - Number(untouchedExample(b)) || b.updatedAt - a.updatedAt }).slice(0, 6)
-    return (
-      <div className="xmimo-studio-panel xmimo-studio-script-start">
-        <div className="xmimo-studio-toolbar-group">
-          {pasteScriptButton}
-          {newScriptButton}
-          {scriptOptions.some(option => !STUDIO_BUILTIN_SCRIPT_IDS.includes(option.id)) ? scriptSelector : null}
-        </div>
-        {recentScripts.length > 0 ? (
-          <section className="xmimo-studio-samples" aria-label={t('studio.scripts.recentScripts')}>
-            <ul className="xmimo-studio-samples-grid">
-              {recentScripts.map(sample => {
-                const castIds: string[] = []; for (const line of sample.lines) { if (!castIds.includes(line.roleId)) castIds.push(line.roleId) }
-                const castRoles = castIds.map(id => roleMap.get(id)).filter((role): role is StudioRole => role !== undefined); const visibleCast = castRoles.slice(0, 3)
-                const extraCast = castRoles.length - visibleCast.length; const charCount = sample.lines.reduce((sum, line) => sum + [...line.text].length, 0)
-                return (
-                  <li key={sample.id}>
-                    <button type="button" className="xmimo-studio-sample-card" disabled={busy} onClick={() => selectScript(sample.id)} >
-                      <div className="xmimo-studio-sample-card-head">
-                        <strong>{sample.title}</strong>
-                        <RiArrowRightSLine size={16} className="xmimo-studio-sample-arrow" aria-hidden="true" />
-                      </div>
-                      {sample.description ? ( <p className="xmimo-studio-sample-desc">{sample.description}</p> ) : null}
-                      <div className="xmimo-studio-sample-foot">
-                        {visibleCast.length > 0 ? (
-                          <span className="xmimo-studio-sample-cast">
-                            {visibleCast.map(role => (
-                              <span key={role.id} className="xmimo-studio-sample-role">
-                                <span className="xmimo-studio-sample-role-dot" style={{ '--role-color': role.color } as CSSProperties} aria-hidden="true" />
-                                <span>{role.name.split('·')[0]!.trim()}</span>
-                              </span>
-                            ))}
-                            {extraCast > 0 ? <span className="xmimo-studio-sample-role-more">+{extraCast}</span> : null}
-                          </span>
-                        ) : <span />}
-                        <span className="xmimo-studio-sample-stats">
-                          <small>{t('studio.scripts.lineCount').replace('{count}', String(sample.lines.length))}</small>
-                          <small>{charCount.toLocaleString()} {t('studio.splitBar.charsUnit')}</small>
-                        </span>
-                      </div>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ) : null}
-        {error ? <p className="xmimo-tts-failed" role="alert">{error}</p> : null}
-      </div>
-    )
+  if (!activeKey || showLibrary) {
+    return <>
+      <StudioLibraryView t={t} scripts={scripts} roles={roles} tasks={tasks} drafts={scriptDrafts} current={script} busy={busy}
+        actions={<>{pasteScriptButton}{newScriptButton}</>} selectScript={selectScript}
+        openRoles={onOpenRoles} openTasks={onOpenTasks} providerName={role => engineLabel(role.provider, t)} />
+      {error && <p className="xmimo-tts-failed" role="alert">{error}</p>}
+    </>
   }
   const deleteLabel = t(deletableScript ? 'studio.scripts.delete' : 'studio.scripts.discard')
   const saveStatus = textDirty && editorMode === 'blocks' ? 'pendingText' : !savedScript || hasEditsToSave ? 'unsaved' : 'saved'
@@ -270,9 +237,10 @@ export function StudioScriptsTab({
     <div className="xmimo-studio-panel">
       <div className="xmimo-studio-toolbar xmimo-studio-script-toolbar">
         <div className="xmimo-studio-toolbar-group">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => { stopRehearsal(); setShowLibrary(true) }}>{t('studio.library.list')}</Button>
           {scriptSelector}
           {newScriptButton}
-          <Button type="button" variant="ghost" size="sm" className="xmimo-danger-action" title={deleteLabel} disabled={busy} onClick={() => setConfirmDelete(true)}>
+          <Button type="button" variant="ghost" size="sm" className="xmimo-danger-action" aria-label={deleteLabel} disabled={busy} onClick={() => setConfirmDelete(true)}>
             <RiDeleteBinLine size={15} aria-hidden="true" />
           </Button>
         </div>
@@ -290,7 +258,7 @@ export function StudioScriptsTab({
         <div className="xmimo-studio-field-grid">
           <div className="xmimo-studio-field">
             <label htmlFor={editorId + '-title'}>{t('studio.scripts.titleLabel')}</label>
-            <Input
+            <WorkbenchInput
               id={editorId + '-title'}
               type="text"
               maxLength={STUDIO_MAX_SCRIPT_TITLE_LENGTH}
@@ -302,7 +270,7 @@ export function StudioScriptsTab({
           </div>
           <div className="xmimo-studio-field">
             <label htmlFor={editorId + '-description'}>{t('studio.scripts.descLabel')}</label>
-            <Input
+            <WorkbenchInput
               id={editorId + '-description'}
               type="text"
               maxLength={240}
@@ -410,7 +378,7 @@ export function StudioScriptsTab({
             <div className="xmimo-studio-blocks-toolbar">
               <StudioCastReplacement key={activeKey} t={t} lines={lines} roles={roleOptions} disabled={busy} onReplace={replaceRole} />
               <div className="xmimo-studio-line-search">
-                <Input
+                <WorkbenchInput
                   className="xmimo-studio-line-search-input"
                   type="search"
                   icon={<RiSearchLine size={14} aria-hidden="true" />}

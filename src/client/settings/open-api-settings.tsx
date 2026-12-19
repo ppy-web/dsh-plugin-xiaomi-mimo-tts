@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactElement } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiCheckLine, RiDeleteBin6Line, RiEyeLine, RiEyeOffLine, RiFileCopyLine, RiKey2Line, RiLink, RiRefreshLine, RiTerminalBoxLine } from '../icons.js'
 import { DEFAULT_PASSPORT_SETTINGS, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, type PassportConnectionStatus } from '../../types/passport.js'
 import { TTS_CAPABILITIES_ROUTE, TTS_DESKTOP_WRITE_HEADER } from '../shared.js'
@@ -8,6 +8,7 @@ import type { Translate } from '../localization.js'
 import type { ApiKeyStatus } from './api-key-state.js'
 import { copyText } from './copy-text.js'
 import { SettingFieldHeading } from './field-heading.js'
+import { WorkbenchInput } from './controls/workbench-input.js'
 import { FieldInfo } from './controls/field-info.js'
 import { useSettingsSearch } from './settings-search-context.js'
 export interface OpenApiSettingsProps {
@@ -55,7 +56,8 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
     void fetch(hostRoute(PASSPORT_STATUS_ROUTE), { cache: 'no-store', credentials: 'same-origin', signal: request.signal })
       .then(async response => {
         if (!response.ok) throw new Error('passport-status-unavailable'); const body = await response.json() as PassportConnectionStatus
-        if (!request.signal.aborted && typeof body.configured === 'boolean') { setPassportStatus(body); setPassportPhase('ready') }
+        if (typeof body.configured !== 'boolean') throw new Error('passport-status-unavailable')
+        if (!request.signal.aborted) { setPassportStatus(body); setPassportPhase('ready') }
       })
       .catch(() => { if (!request.signal.aborted) { setPassportStatus(null); setPassportPhase('unavailable') } })
     return () => request.abort()
@@ -67,18 +69,27 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
     : status === 'loading' ? 'settings.openApiStatusLoading' : savedConfigured ? 'settings.openApiStatusEnabled'
       : status === 'unavailable' ? 'settings.openApiStatusUnavailable' : 'settings.openApiStatusDisabled'
   const badgeTone = pendingClear || hasDraft ? 'pending' : savedConfigured ? 'enabled' : 'disabled'
-  const passportBadgeKey = passportPhase === 'loading' ? 'settings.openApiStatusLoading' : passportListening ? 'settings.passportApiStatusListening' : 'settings.passportApiStatusStopped'
+  const passportBadgeKey = passportPhase === 'loading' ? 'settings.openApiStatusLoading'
+    : passportPhase === 'unavailable' ? 'settings.openApiStatusUnavailable'
+      : passportListening ? 'settings.passportApiStatusListening' : 'settings.passportApiStatusStopped'
+  const passportHint = passportPhase === 'ready'
+    ? t('settings.passportApiHint') + ' ' + t(passportListening ? 'settings.passportApiListeningHint' : 'settings.passportApiStoppedHint')
+    : t('settings.passportApiHint')
+  const revealLabel = t(revealed ? 'settings.openApiHideToken' : 'settings.openApiShowToken')
   const triggerCopy = (kind: Exclude<CopyKind, 'idle' | 'failed'>, text: string): void => { void copyText(text).then(ok => setCopied(ok ? kind : 'failed')) }
   const triggerPassportCopy = (kind: 'passportConfig' | 'passportCurl', build: (token: string) => string): void => {
     void fetchPassportCopyToken().then(token => copyText(build(token))).then(ok => setCopied(ok ? kind : 'failed'))
   }
   const endpointRow = (id: string, label: string, url: string, kind: 'endpoint' | 'passportUrl') => <div className="xmimo-tts-open-api-endpoint">
-    <small id={id}>{label}：</small>
-    <button type="button" className="xmimo-tts-open-api-endpoint-copy" title={t('settings.openApiCopyEndpointHint')} onClick={() => triggerCopy(kind, url)}>
-      <code>{url}</code>
-      {copied === kind ? <RiCheckLine size={13} aria-hidden="true" /> : <RiFileCopyLine size={13} aria-hidden="true" />}
-      {copied === kind ? <span>{t('settings.openApiCopied')}</span> : null}
-    </button>
+    <small id={id}>{label}</small>
+    <Tooltip label={t('settings.openApiCopyEndpointHint')} side="top" openOnClick portal>
+      <Button type="button" variant="ghost" size="sm" className="xmimo-tts-open-api-endpoint-copy" aria-label={t('settings.openApiCopyEndpointHint') + ' ' + url}
+        onClick={() => triggerCopy(kind, url)}>
+        <code>{url}</code>
+        {copied === kind ? <RiCheckLine size={13} aria-hidden="true" /> : <RiFileCopyLine size={13} aria-hidden="true" />}
+        {copied === kind ? <span role="status">{t('settings.openApiCopied')}</span> : null}
+      </Button>
+    </Tooltip>
   </div>
   return <section className="xmimo-tts-format xmimo-tts-open-api" aria-label={t('settings.openApiTitle')} hidden={hide('openApi')}>
     <SettingFieldHeading
@@ -91,7 +102,7 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
     <div className="xmimo-tts-open-api-grid">
       <div className="xmimo-tts-open-api-main">
         <div className="xmimo-tts-open-api-input-wrap">
-          <input
+          <WorkbenchInput icon={<RiKey2Line size={16} aria-hidden="true" />}
             id={inputId} type={revealed ? 'text' : 'password'} value={value} name="xmimo-tts-open-api-token"
             autoComplete="new-password" autoCorrect="off" spellCheck={false}
             aria-label={t('settings.openApiTokenLabel')} aria-describedby={hintId}
@@ -99,14 +110,12 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
             placeholder={t(pendingClear ? 'settings.openApiPendingClearPlaceholder' : savedConfigured ? 'settings.openApiConfiguredPlaceholder' : 'settings.openApiPlaceholder')}
             disabled={!writable} onChange={event => { onChange(event.target.value); setCopied('idle') }}
           />
-          <button
-            type="button" className="xmimo-tts-open-api-eye"
-            aria-label={t(revealed ? 'settings.openApiHideToken' : 'settings.openApiShowToken')}
-            title={t(revealed ? 'settings.openApiHideToken' : 'settings.openApiShowToken')}
-            disabled={!writable} onClick={() => setRevealed(current => !current)}
-          >
-            {revealed ? <RiEyeOffLine size={15} aria-hidden="true" /> : <RiEyeLine size={15} aria-hidden="true" />}
-          </button>
+          <Tooltip label={revealLabel} side="top" openOnClick portal>
+            <Button variant="ghost" size="sm" type="button" className="xmimo-tts-open-api-eye" aria-label={revealLabel}
+              disabled={!writable} onClick={() => setRevealed(current => !current)}>
+              {revealed ? <RiEyeOffLine size={15} aria-hidden="true" /> : <RiEyeLine size={15} aria-hidden="true" />}
+            </Button>
+          </Tooltip>
         </div>
         {endpointRow(hintId, t('settings.openApiEndpointLabel'), endpointUrl, 'endpoint')}
       </div>
@@ -120,14 +129,14 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
           </Button>
         </div>
         <div className="xmimo-tts-open-api-copy-actions">
-          <Button
-            type="button" variant="ghost" size="sm" disabled={!copyableToken}
-            title={t(copyableToken ? 'settings.openApiCopyTokenHint' : 'settings.openApiCopyTokenDisabledHint')}
-            onClick={() => triggerCopy('token', copyableToken)}
-          >
-            {copied === 'token' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiFileCopyLine size={14} aria-hidden="true" />}
-            <span>{t(copied === 'token' ? 'settings.openApiCopied' : 'settings.openApiCopyToken')}</span>
-          </Button>
+          <Tooltip label={t(copyableToken ? 'settings.openApiCopyTokenHint' : 'settings.openApiCopyTokenDisabledHint')} side="top" openOnClick portal>
+            <Button type="button" variant="ghost" size="sm" aria-disabled={!copyableToken} onClick={() => {
+              if (copyableToken) triggerCopy('token', copyableToken)
+            }}>
+              {copied === 'token' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiFileCopyLine size={14} aria-hidden="true" />}
+              <span>{t(copied === 'token' ? 'settings.openApiCopied' : 'settings.openApiCopyToken')}</span>
+            </Button>
+          </Tooltip>
           <Button type="button" variant="ghost" size="sm" onClick={() => triggerCopy('snippet', buildOpenApiQuickSnippet(endpointUrl, copyableToken))}>
             {copied === 'snippet' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiTerminalBoxLine size={14} aria-hidden="true" />}
             <span>{t(copied === 'snippet' ? 'settings.openApiCopied' : 'settings.openApiCopySnippet')}</span>
@@ -139,30 +148,29 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
       <SettingFieldHeading
         label={t('settings.passportApiTitle')} resettable={false} disabled={!writable}
         suffix={<>
-          <FieldInfo label={t('settings.passportApiTitle')} text={t('settings.passportApiHint')} />
+          <FieldInfo label={t('settings.passportApiTitle')} text={passportHint} />
           <span className={`xmimo-tts-open-api-badge xmimo-tts-open-api-badge-${passportListening ? 'enabled' : 'disabled'}`} role="status">{t(passportBadgeKey)}</span>
         </>}
       />
       <div className="xmimo-tts-open-api-grid">
         <div className="xmimo-tts-open-api-main">
           {endpointRow(passportHintId, t('settings.passportApiEndpointLabel'), passportUrl, 'passportUrl')}
-          <small className="xmimo-tts-open-api-note">{t(passportListening ? 'settings.passportApiListeningHint' : 'settings.passportApiStoppedHint')}</small>
         </div>
         <div className="xmimo-tts-open-api-side">
           <div className="xmimo-tts-open-api-copy-actions">
-            <Button
-              type="button" variant="outline" size="sm" title={t('settings.openApiCopyHttpConfigHint')}
-              onClick={() => triggerPassportCopy('passportConfig', token => buildPassportSynthesizeHttpConfig(passportUrl, passportLan, token))}
-            >
-              {copied === 'passportConfig' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiLink size={14} aria-hidden="true" />}
-              <span>{t(copied === 'passportConfig' ? 'settings.openApiCopied' : 'settings.openApiCopyHttpConfig')}</span>
-            </Button>
+            <Tooltip label={t('settings.openApiCopyHttpConfigHint')} side="top" openOnClick portal>
+              <Button type="button" variant="outline" size="sm"
+                onClick={() => triggerPassportCopy('passportConfig', token => buildPassportSynthesizeHttpConfig(passportUrl, passportLan, token))}>
+                {copied === 'passportConfig' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiLink size={14} aria-hidden="true" />}
+                <span>{t(copied === 'passportConfig' ? 'settings.openApiCopied' : 'settings.openApiCopyHttpConfig')}</span>
+              </Button>
+            </Tooltip>
             <Button type="button" variant="ghost" size="sm" onClick={() => triggerPassportCopy('passportCurl', token => buildPassportSynthesizeCurl(passportUrl, token))}>
               {copied === 'passportCurl' ? <RiCheckLine size={14} aria-hidden="true" /> : <RiTerminalBoxLine size={14} aria-hidden="true" />}
               <span>{t(copied === 'passportCurl' ? 'settings.openApiCopied' : 'settings.openApiCopySnippet')}</span>
             </Button>
             <Button
-              type="button" variant="ghost" size="sm" aria-label={t('settings.passportApiRefresh')} title={t('settings.passportApiRefresh')}
+              type="button" variant="ghost" size="sm"
               disabled={passportPhase === 'loading'} onClick={() => setPassportRefresh(v => v + 1)}
             >
               <RiRefreshLine size={14} aria-hidden="true" /><span>{t('settings.passportApiRefresh')}</span>

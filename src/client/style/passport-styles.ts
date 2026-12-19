@@ -1,3 +1,3 @@
-import cardActions from './card-actions.css?raw'
+import connector from './connector.css?raw'
 import passportSettings from './passport-settings.css?raw'
-export const PASSPORT_CLIENT_STYLES = [ cardActions, passportSettings].join('\n')
+export const PASSPORT_CLIENT_STYLES = [connector, passportSettings].join('\n')

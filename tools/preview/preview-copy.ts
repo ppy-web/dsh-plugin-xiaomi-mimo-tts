@@ -105,5 +105,5 @@ export function previewViewFromHash(hash: string): PreviewView {
   if (/^components-(desktop|qqbot|passport)$/.test(value)) return 'components'
   const sectionId = previewDocumentSectionId(hash)
   if (sectionId) return sectionId.split('-')[0] as PreviewView
-  return Object.hasOwn(PREVIEW_COPY.zh.pages, value) ? value as PreviewView : 'settings'
+  return Object.hasOwn(PREVIEW_COPY.zh.pages, value) ? value as PreviewView : 'workbench'
 }

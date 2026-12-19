@@ -1,13 +1,11 @@
-import voiceStudioTitle from './voice-studio-title.css?raw'
 import volume from './volume.css?raw'
 import voiceReading from './voice-reading.css?raw'
 import readScope from './read-scope.css?raw'
-import apiKey from './api-key.css?raw'
 import card from './card.css?raw'
 import fields from './fields.css?raw'
 import voice from './voice.css?raw'
-import cardActions from './card-actions.css?raw'
 import character from './character.css?raw'
+import characterFoil from './character-foil.css?raw'
 import details from './details.css?raw'
 import tactileControl from './tactile-control.css?raw'
 import preview from './preview.css?raw'
@@ -17,6 +15,9 @@ import minimal from './minimal.css?raw'
 import responsive from './responsive.css?raw'
 import splitBar from './split-bar.css?raw'
 import studioCard from './studio-card.css?raw'
+import layout from './workbench-layout.css?raw'
+import voices from './workbench-voices.css?raw'
+import panels from './workbench-panels.css?raw'
 export const WORKBENCH_CLIENT_STYLES = [
-  voiceStudioTitle, volume, voiceReading, readScope, apiKey, card, fields, voice, cardActions, character, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard,
+  volume, voiceReading, readScope, card, fields, voice, character, characterFoil, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard, layout, panels, voices,
 ].join('\n')

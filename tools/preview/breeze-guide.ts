@@ -50,10 +50,10 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'breeze-configure', title: '在 DSH 配置并验证',
         summary: '本 preview 使用模拟配置和演示音频，不会验证真实密钥、积分或网络。请在真实 DSH 完成以下操作。',
         steps: [
-          { title: '启用 Breeze 并保存密钥', detail: '在插件设置的“播报台 → 语音服务商”开启 Breeze 并保存，再将当前服务商切换为 Breeze，粘贴 API Key 并保存。各供应商的密钥与音色独立保留；新密钥须先保存才能用于试听。' },
-          { title: '先选预置音色', detail: '在调音台选择一个 Breeze 预置音色，语速保持 1×、语音指令留空。使用其他音色时选择自定义并填写完整的 voc_ Voice ID；可在官网音色库或个人音色中取得 ID，不要填写音色显示名称。' },
-          { title: '关闭本地兜底，播放短句', detail: '将本地语音策略设为“关闭本地语音”并保存，在播报台输入“你好，这是一条 Breeze 语音测试。”后播放。确认来源显示 Breeze、实际声音符合所选音色且播放完成；密钥格式识别成功不代表鉴权成功。' },
-          { title: '保存后再开启自动朗读', detail: '试听满意后保存模型、音色和语音设置，按需恢复本地兜底。开启“语音播放”和“自动播放”并保存，再发一条新消息验证。浏览器可能需要先手动播放一次；“仅最终回答”会等回复结束后再读。' },
+          { title: '启用 Breeze 并保存密钥', detail: '在插件设置的“服务商配置”开启 Breeze 并保存，再将当前服务商切换为 Breeze，粘贴 API Key 并保存。各供应商的密钥与音色独立保留；新密钥须先保存才能用于试听。' },
+          { title: '先选预置音色', detail: '在“声音与试听”选择一个 Breeze 预置音色，语速保持 1×、语音指令留空。使用其他音色时选择自定义并填写完整的 voc_ Voice ID；可在官网音色库或个人音色中取得 ID，不要填写音色显示名称。' },
+          { title: '关闭本地兜底，播放短句', detail: '在“服务商配置”将语音策略设为“关闭本地”并保存，在“声音与试听”输入“你好，这是一条 Breeze 语音测试。”后播放。确认来源显示 Breeze、实际声音符合所选音色且播放完成；密钥格式识别成功不代表鉴权成功。' },
+          { title: '保存后再开启自动朗读', detail: '试听满意后保存模型、音色和语音设置，按需恢复本地兜底。开启“自动播报”并保存，再发一条新消息验证。浏览器可能需要先手动播放一次；“仅最终回答”会等回复结束后再读。' },
         ], items: [],
         links: [{ label: 'Breeze 官方音色库', href: VOICES }, { label: '官方流式合成说明', href: STREAMING }],
       },
@@ -115,10 +115,10 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
       {
         id: 'breeze-configure', title: 'Configure and verify in DSH', summary: 'This preview uses mock settings and sample audio. It cannot verify a key, credits, or connectivity.',
         steps: [
-          { title: 'Enable Breeze and save the key', detail: 'Enable Breeze under Broadcast Desk → Speech providers and save. Switch the active provider to Breeze, paste the API key, and save again. Provider settings remain independent; a new key must be saved before testing.' },
-          { title: 'Start with a built-in voice', detail: 'Choose a Breeze voice in Console, keep speed at 1×, and leave instructions blank. For another voice, select Custom and enter the full voc_ ID from the voice library or your saved voices, rather than a display name.' },
-          { title: 'Disable fallback and play a short sentence', detail: 'Save Disable local speech, then play a short sentence in Broadcast Desk. Confirm Breeze is shown as the source and speech completes in the selected voice. Recognizing a key’s format does not verify authentication.' },
-          { title: 'Save before enabling automatic reading', detail: 'Save the voice and delivery you tested, then restore fallback if wanted. Enable and save speech playback and autoplay; send a new message. You may need a manual playback first for browser permission. Final answer only waits until the response finishes.' },
+          { title: 'Enable Breeze and save the key', detail: 'Enable Breeze under Providers and save. Switch the active provider to Breeze, paste the API key, and save again. Provider settings remain independent; a new key must be saved before testing.' },
+          { title: 'Start with a built-in voice', detail: 'Choose a Breeze voice in Voices & preview, keep speed at 1×, and leave instructions blank. For another voice, select Custom and enter the full voc_ ID from the voice library or your saved voices, rather than a display name.' },
+          { title: 'Disable fallback and play a short sentence', detail: 'Save Disable local in Providers, then play a short sentence in Voices & preview. Confirm Breeze is shown as the source and speech completes in the selected voice. Recognizing a key’s format does not verify authentication.' },
+          { title: 'Save before enabling automatic reading', detail: 'Save the voice and delivery you tested, then restore fallback if wanted. Enable and save Automatic playback; send a new message. You may need a manual playback first for browser permission. Final answer only waits until the response finishes.' },
         ], items: [], links: [{ label: 'Official voice library', href: VOICES }, { label: 'Official streaming guide', href: STREAMING }],
       },
       {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactElement } from 'react'
-import { Button, Input, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { WorkbenchInput } from '../settings/controls/workbench-input.js'
+import { Button, Modal, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiCheckLine, RiFileCopyLine } from '../icons.js'
 import type { StudioRole } from '../../shared.js'
 import { registeredExternalEngine } from '../engine-state.js'
@@ -86,7 +87,7 @@ export function StudioDirectorPromptModal({ t, roles, keyStatuses, mossEnabled, 
         <div className="xmimo-studio-prompt-brief-grid">
           <div className="xmimo-studio-field">
             <label htmlFor={`${modalId}-theme`}>{t('studio.directorPrompt.themeLabel')}</label>
-            <Input
+            <WorkbenchInput
               id={`${modalId}-theme`}
               type="text"
               maxLength={240}
@@ -97,7 +98,7 @@ export function StudioDirectorPromptModal({ t, roles, keyStatuses, mossEnabled, 
           </div>
           <div className="xmimo-studio-field">
             <label htmlFor={`${modalId}-tone`}>{t('studio.directorPrompt.toneLabel')}</label>
-            <Input
+            <WorkbenchInput
               id={`${modalId}-tone`}
               type="text"
               maxLength={120}

@@ -1,7 +1,8 @@
 import type { ReactElement, RefObject } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FieldInfo } from './field-info.js'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiArrowDownSLine, RiPushpinFill, RiPushpinLine } from '../../icons.js'
 import { BREEZE_AUDIO_TAG_GROUPS, type BreezeAudioTagLanguage } from '../breeze-audio-tags.js'
 import { XIAOMI_AUDIO_TAG_GROUPS } from '../../../text/xiaomi-audio-tags.js'
@@ -46,13 +47,16 @@ export function AudioTagPicker({ provider, disabled, textRef, onInsert, t, tags 
     </button>
     {expanded ? createPortal(<div ref={panelRef} id={panelId} className="xmimo-ui-scope xmimo-tts-breeze-audio-tags-panel"
       role="dialog" data-window-drag-exclude aria-label={t('settings.breezeAudioTags')} style={{ positionAnchor: anchorName }}>
-      <small>{t(provider === 'external' ? 'settings.externalOptionsHint' : provider === 'xiaomi' ? 'settings.xiaomiAudioTagsHint' : 'settings.breezeAudioTagsHint')}</small>
       <div className="xmimo-tts-settings-segmented-wrap">
         {provider !== 'external' ? <><Button type="button" aria-pressed={language === 'zh'} variant={language === 'zh' ? 'primary' : 'ghost'} size="sm" disabled={disabled} onClick={() => setLanguage('zh')}>{t('settings.breezeAudioTagsChinese')}</Button>
         <Button type="button" aria-pressed={language === 'en'} variant={language === 'en' ? 'primary' : 'ghost'} size="sm" disabled={disabled} onClick={() => setLanguage('en')}>{t('settings.breezeAudioTagsEnglish')}</Button></> : null}
-        <Button type="button" className="xmimo-tts-audio-tags-continuous" aria-label={t('settings.audioTagsContinuous')} aria-pressed={continuous} title={t('settings.audioTagsContinuousHint')} variant={continuous ? 'primary' : 'ghost'} size="sm" disabled={disabled} onClick={() => setContinuous(value => !value)}>
-          {continuous ? <RiPushpinFill size={14} aria-hidden="true" /> : <RiPushpinLine size={14} aria-hidden="true" />}
-        </Button>
+        <FieldInfo label={t('settings.breezeAudioTags')} text={t(provider === 'external' ? 'settings.externalOptionsHint' : provider === 'xiaomi' ? 'settings.xiaomiAudioTagsHint' : 'settings.breezeAudioTagsHint')} />
+        <Tooltip label={t('settings.audioTagsContinuousHint')} side="top" openOnClick portal>
+          <Button type="button" className="xmimo-tts-audio-tags-continuous" aria-label={t('settings.audioTagsContinuous')}
+            aria-pressed={continuous} variant={continuous ? 'primary' : 'ghost'} size="sm" disabled={disabled} onClick={() => setContinuous(value => !value)}>
+            {continuous ? <RiPushpinFill size={14} aria-hidden="true" /> : <RiPushpinLine size={14} aria-hidden="true" />}
+          </Button>
+        </Tooltip>
       </div>
       {groups.map(group => <div key={group.label} className="xmimo-tts-breeze-audio-tag-group">
         <strong>{group.label}</strong>

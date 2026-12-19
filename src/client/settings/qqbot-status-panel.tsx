@@ -1,3 +1,4 @@
+import { FieldInfo } from './controls/field-info.js'
 import { useEffect, useState, type ReactElement } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { QqbotStatus, QqToolStatus } from '../../types/qqbot-status.js'
@@ -24,7 +25,7 @@ export function QqbotStatusPanel({ t }: { t: Translate }): ReactElement {
     if (value.lastTurn?.sender === 'unknown' || value.lastTurn?.voice === 'unknown') hints.push('qq.statusLastUnknownHint'); if (!hints.length) hints = ['qq.statusReadyHint']
   }
   return <div className="xmimo-qq-route-status" aria-label={t('qq.statusTitle')}>
-    <div className="xmimo-qq-heading"><strong>{t('qq.statusTitle')}</strong>
+    <div className="xmimo-qq-heading"><h4>{t('qq.statusTitle')}<FieldInfo label={t('qq.statusTitle')} text={t('qq.statusScopeHint')} /></h4>
       <Button type="button" variant="outline" size="sm" disabled={view.status === 'loading'} onClick={recheck}>{t('qq.statusRecheck')}</Button>
     </div>
     {view.status === 'loading' ? <p role="status">{t('qq.statusChecking')}</p> : null}
@@ -39,7 +40,6 @@ export function QqbotStatusPanel({ t }: { t: Translate }): ReactElement {
       {view.value.lastTurn ? <p className="xmimo-qq-route-status-time">{t('qq.statusLastTurn')}: <time dateTime={new Date(view.value.lastTurn.time).toISOString()}>{new Date(view.value.lastTurn.time).toLocaleString()}</time></p>
         : <p className="xmimo-qq-route-status-time">{t('qq.statusNoTurn')}</p>}
       {hints.map(key => <p className="xmimo-qq-route-status-hint" key={key}>{t(key)}</p>)}
-      <small>{t('qq.statusScopeHint')}</small>
     </> : null}
   </div>
 }

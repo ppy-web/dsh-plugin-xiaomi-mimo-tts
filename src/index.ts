@@ -18,6 +18,7 @@ import {
   TTS_MOSS_LOGO_ASSET_ROUTE,
   TTS_API_KEY_WHALE_ASSET_ROUTE,
   TTS_HISTORY_EMPTY_ASSET_ROUTE,
+  TTS_WORKBENCH_ART,
   TTS_UPDATE_CELEBRATION_ASSET_ROUTE,
   TTS_QQ_GROUP_ASSET_ROUTE,
 } from './constants.js'
@@ -216,6 +217,8 @@ export function apply(ctx: Context, config: Config): void {
     [TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE, '../assets/ui/provider-external-takeover.webp', 'image/webp', 'External speech provider takeover character'],
     [TTS_UPDATE_CELEBRATION_ASSET_ROUTE, '../assets/ui/update-celebration-whale.webp', 'image/webp', 'version highlights celebration mascot'],
     [TTS_HISTORY_EMPTY_ASSET_ROUTE, '../assets/plugin-icons/avatar.webp', 'image/webp', 'history empty illustration'],
+    ...Object.values(TTS_WORKBENCH_ART).flat().map(route =>
+      [route, `../assets/ui/${route.slice(route.lastIndexOf('/') + 1)}`, 'image/webp', 'voice studio artwork'] as const),
     [TTS_QQ_GROUP_ASSET_ROUTE, '../assets/ui/qq-group.webp', 'image/webp', 'QQ discussion group QR code'],
     [TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, '../assets/ui/sound-effects-toggle-characters.webp', 'image/webp', 'sound effects character asset'],
     [TTS_MIMO_LOGO_ASSET_ROUTE, '../assets/mimo.svg', 'image/svg+xml', 'MiMo logo asset'],

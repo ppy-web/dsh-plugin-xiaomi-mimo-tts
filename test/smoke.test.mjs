@@ -284,10 +284,15 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     const staged = path.join(temp, 'package')
     execFileSync(process.execPath, [path.join(ROOT, 'tools/scripts/pack-package.mjs'), '--out', staged])
     const manifest = JSON.parse(fs.readFileSync(path.join(staged, 'package.json'), 'utf8'))
-    const { TTS_VERSION } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
+    const { TTS_VERSION, TTS_WORKBENCH_ART } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
     assert.equal(manifest.version, TTS_VERSION)
     assert.ok(manifest.files.includes('lib/studio-worker.js'))
     assert.ok(manifest.files.includes('assets/ui/call-whale.webp'))
+    for (const route of Object.values(TTS_WORKBENCH_ART).flat()) {
+      const file = `assets/ui/${path.basename(route)}`
+      assert.ok(manifest.files.includes(file), `Missing workbench artwork: ${file}`)
+      assert.ok(fs.statSync(path.join(staged, file)).size > 0)
+    }
     assert.ok(!manifest.files.includes('assets/live2d/kujira.livliv'))
     assert.equal(fs.existsSync(path.join(staged, 'assets/live2d/kujira.livliv')), false)
     assert.ok(!manifest.files.some(file => /^(lib\/voice-call\.(js|d\.ts)|assets\/plugin-icons\/voice-call\.svg|locale\/voice-call\/)/.test(file)))

@@ -1,1 +1,85 @@
-.xmimo-ui-scope, .xmimo-voice-reading { --xmimo-ui-space-1: 4px; --xmimo-ui-space-2: 6px; --xmimo-ui-space-3: 8px; --xmimo-ui-space-4: 10px; --xmimo-ui-module-gap: 12px; --xmimo-ui-module-padding: var(--xmimo-ui-space-4); --xmimo-ui-module-radius: 16px; --xmimo-ui-control-radius: 10px; --xmimo-ui-control-height: 34px; --xmimo-ui-summary-height: 34px; --xmimo-ui-mascot-size: 56px; --xmimo-ui-text: var(--dsw-alias-label-primary, #1f2328); --xmimo-ui-text-muted: var(--dsw-alias-label-secondary, #5f6875); --xmimo-ui-text-subtle: var(--dsw-alias-label-tertiary, #8b93a1); --xmimo-ui-brand: var(--dsw-alias-brand-primary, #4f6ef7); --xmimo-ui-border: var(--dsw-alias-border-l2, #d7dbe2); --xmimo-ui-border-soft: var(--dsw-alias-border-l2, #e5e7eb); --xmimo-ui-surface: var(--dsw-alias-bg-layer-1, #fff); --xmimo-ui-surface-subtle: var(--dsw-alias-bg-layer-2, #f3f4f6); --xmimo-ui-control-surface: var(--dsw-alias-bg-layer-2, #f3f4f6); --xmimo-ui-chip-surface: var(--dsw-alias-bg-module-platform, #eef0f3); --xmimo-ui-hover: var(--dsw-alias-interactive-bg-hover, #f3f4f6); --xmimo-ui-focus: 2px solid var(--xmimo-ui-brand); --xmimo-skeuo-specular: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 11%)); --xmimo-skeuo-specular-soft: light-dark(rgb(255 255 255 / 58%), rgb(255 255 255 / 6%)); --xmimo-skeuo-bevel-low: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 8%, transparent), rgb(0 0 0 / 36%)); --xmimo-skeuo-drop-tight: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 9%, transparent), rgb(0 0 0 / 44%)); --xmimo-skeuo-drop-ambient: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 11%, transparent), rgb(0 0 0 / 38%)); --xmimo-skeuo-inset-top: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 13%, transparent), rgb(0 0 0 / 50%)); --xmimo-skeuo-inset-tight: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 7%, transparent), rgb(0 0 0 / 30%)); --xmimo-skeuo-rim-bottom: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 6%)); --xmimo-skeuo-panel-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, #fff 82%, var(--xmimo-ui-surface)), color-mix(in srgb, #fff 7%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-control-surface) 58%, var(--xmimo-ui-surface)), color-mix(in srgb, #000 14%, var(--xmimo-ui-surface))) ); --xmimo-skeuo-key-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, #fff 74%, var(--xmimo-ui-surface)), color-mix(in srgb, #fff 8%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-control-surface) 64%, var(--xmimo-ui-surface)), color-mix(in srgb, #000 14%, var(--xmimo-ui-surface))) ); --xmimo-skeuo-key-hover-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, #fff 88%, var(--xmimo-ui-surface)), color-mix(in srgb, #fff 12%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-hover) 72%, var(--xmimo-ui-surface)), color-mix(in srgb, #000 6%, var(--xmimo-ui-surface))) ); --xmimo-skeuo-key-active-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-ui-text) 5%, var(--xmimo-ui-control-surface)), color-mix(in srgb, #000 26%, var(--xmimo-ui-surface))), var(--xmimo-ui-control-surface) ); --xmimo-skeuo-well-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-ui-text) 4%, var(--xmimo-ui-control-surface)), color-mix(in srgb, #000 22%, var(--xmimo-ui-control-surface))), light-dark(color-mix(in srgb, #fff 28%, var(--xmimo-ui-control-surface)), color-mix(in srgb, #000 8%, var(--xmimo-ui-control-surface))) ); --xmimo-skeuo-chip-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, #fff 68%, var(--xmimo-ui-surface)), color-mix(in srgb, #fff 7%, var(--xmimo-ui-chip-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-chip-surface) 78%, var(--xmimo-ui-surface)), color-mix(in srgb, #000 14%, var(--xmimo-ui-chip-surface))) ); --xmimo-skeuo-brand-bg: linear-gradient( 180deg, color-mix(in srgb, #fff 16%, var(--xmimo-ui-brand)), color-mix(in srgb, #000 14%, var(--xmimo-ui-brand)) ); --xmimo-skeuo-brand-hover-bg: linear-gradient( 180deg, color-mix(in srgb, #fff 22%, var(--xmimo-ui-brand)), color-mix(in srgb, #000 8%, var(--xmimo-ui-brand)) ); --xmimo-skeuo-panel-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 2px 8px -3px var(--xmimo-skeuo-drop-tight); --xmimo-skeuo-panel-hover-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 4px 12px -4px var(--xmimo-skeuo-drop-ambient); --xmimo-skeuo-key-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 1px 2px var(--xmimo-skeuo-drop-tight); --xmimo-skeuo-key-hover-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 2px 4px var(--xmimo-skeuo-drop-tight); --xmimo-skeuo-pressed-shadow: inset 0 1px 3px var(--xmimo-skeuo-inset-top); --xmimo-skeuo-well-shadow: inset 0 1px 3px var(--xmimo-skeuo-inset-top); --xmimo-skeuo-chip-shadow: 0 1px 1px var(--xmimo-skeuo-drop-tight); --xmimo-skeuo-popover-shadow: 0 8px 20px -6px light-dark(color-mix(in srgb, var(--xmimo-ui-text) 16%, transparent), rgb(0 0 0 / 50%)); --xmimo-skeuo-brand-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 2px 6px color-mix(in srgb, var(--xmimo-ui-brand) 28%, transparent); }
+.xmimo-ui-scope, .xmimo-voice-reading {
+  --xmimo-ui-space-1: 4px;
+  --xmimo-ui-space-2: 6px;
+  --xmimo-ui-space-3: 8px;
+  --xmimo-ui-space-4: 10px;
+  --xmimo-ui-module-gap: 12px;
+  --xmimo-ui-module-padding: var(--xmimo-ui-space-4);
+  --xmimo-ui-module-radius: var(--dsw-radius-lg);
+  --xmimo-ui-control-radius: 10px;
+  --xmimo-ui-control-height: 34px;
+  --xmimo-ui-summary-height: 34px;
+  --xmimo-ui-mascot-size: 56px;
+  --xmimo-ui-text: var(--dsw-alias-label-primary);
+  --xmimo-ui-text-muted: var(--dsw-alias-label-secondary);
+  --xmimo-ui-text-subtle: var(--dsw-alias-label-tertiary);
+  --xmimo-ui-brand: var(--dsw-alias-state-business-primary);
+  --xmimo-ui-border: var(--dsw-alias-border-l2);
+  --xmimo-ui-border-soft: var(--dsw-alias-border-l2);
+  --xmimo-ui-surface: var(--dsw-alias-bg-layer-1);
+  --xmimo-ui-surface-subtle: var(--dsw-alias-bg-layer-2);
+  --xmimo-ui-control-surface: var(--dsw-alias-bg-layer-2);
+  --xmimo-ui-chip-surface: var(--dsw-alias-bg-module-platform);
+  --xmimo-ui-hover: var(--dsw-alias-interactive-bg-hover);
+  --xmimo-ui-focus: 2px solid var(--xmimo-ui-brand);
+}
+
+.xmimo-ui-scope {
+  --xmimo-skeuo-specular: transparent;
+  --xmimo-skeuo-specular-soft: transparent;
+  --xmimo-skeuo-bevel-low: transparent;
+  --xmimo-skeuo-drop-tight: transparent;
+  --xmimo-skeuo-drop-ambient: transparent;
+  --xmimo-skeuo-inset-top: transparent;
+  --xmimo-skeuo-inset-tight: transparent;
+  --xmimo-skeuo-rim-bottom: transparent;
+  --xmimo-skeuo-panel-bg: var(--xmimo-ui-surface);
+  --xmimo-skeuo-key-bg: var(--xmimo-ui-surface);
+  --xmimo-skeuo-key-hover-bg: var(--xmimo-ui-hover);
+  --xmimo-skeuo-key-active-bg: var(--xmimo-ui-control-surface);
+  --xmimo-skeuo-well-bg: var(--xmimo-ui-control-surface);
+  --xmimo-skeuo-chip-bg: var(--xmimo-ui-chip-surface);
+  --xmimo-skeuo-brand-bg: var(--xmimo-ui-brand);
+  --xmimo-skeuo-brand-hover-bg: var(--xmimo-ui-brand);
+  --xmimo-skeuo-panel-shadow: none;
+  --xmimo-skeuo-panel-hover-shadow: none;
+  --xmimo-skeuo-key-shadow: none;
+  --xmimo-skeuo-key-hover-shadow: none;
+  --xmimo-skeuo-pressed-shadow: none;
+  --xmimo-skeuo-well-shadow: none;
+  --xmimo-skeuo-chip-shadow: none;
+  --xmimo-skeuo-brand-shadow: none;
+  --xmimo-skeuo-popover-shadow: var(--dsw-elevation-prominent);
+}
+
+/* Keep the host reading page, lens sliders and character cards on their original materials. */
+.xmimo-voice-reading, .xmimo-tts-slider, .xmimo-tts-character-toggle {
+  --xmimo-ui-brand: var(--dsw-alias-brand-primary);
+  --xmimo-skeuo-light: var(--dsw-static-neutral-00);
+  --xmimo-skeuo-shade: var(--dsw-static-neutral-1000);
+  --xmimo-skeuo-specular: light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 90%, transparent), color-mix(in srgb, var(--xmimo-skeuo-light) 11%, transparent));
+  --xmimo-skeuo-specular-soft: light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 58%, transparent), color-mix(in srgb, var(--xmimo-skeuo-light) 6%, transparent));
+  --xmimo-skeuo-bevel-low: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 8%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 36%, transparent));
+  --xmimo-skeuo-drop-tight: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 9%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 44%, transparent));
+  --xmimo-skeuo-drop-ambient: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 11%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 38%, transparent));
+  --xmimo-skeuo-inset-top: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 13%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 50%, transparent));
+  --xmimo-skeuo-inset-tight: light-dark(color-mix(in srgb, var(--xmimo-ui-text) 7%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 30%, transparent));
+  --xmimo-skeuo-rim-bottom: light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 72%, transparent), color-mix(in srgb, var(--xmimo-skeuo-light) 6%, transparent));
+  --xmimo-skeuo-panel-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 82%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-light) 7%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-control-surface) 58%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 14%, var(--xmimo-ui-surface))) );
+  --xmimo-skeuo-key-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 74%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-light) 8%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-control-surface) 64%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 14%, var(--xmimo-ui-surface))) );
+  --xmimo-skeuo-key-hover-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 88%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-light) 12%, var(--xmimo-ui-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-hover) 72%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 6%, var(--xmimo-ui-surface))) );
+  --xmimo-skeuo-key-active-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-ui-text) 5%, var(--xmimo-ui-control-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 26%, var(--xmimo-ui-surface))), var(--xmimo-ui-control-surface) );
+  --xmimo-skeuo-well-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-ui-text) 4%, var(--xmimo-ui-control-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 22%, var(--xmimo-ui-control-surface))), light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 28%, var(--xmimo-ui-control-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 8%, var(--xmimo-ui-control-surface))) );
+  --xmimo-skeuo-chip-bg: linear-gradient( 180deg, light-dark(color-mix(in srgb, var(--xmimo-skeuo-light) 68%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-light) 7%, var(--xmimo-ui-chip-surface))), light-dark(color-mix(in srgb, var(--xmimo-ui-chip-surface) 78%, var(--xmimo-ui-surface)), color-mix(in srgb, var(--xmimo-skeuo-shade) 14%, var(--xmimo-ui-chip-surface))) );
+  --xmimo-skeuo-brand-bg: linear-gradient( 180deg, color-mix(in srgb, var(--xmimo-skeuo-light) 16%, var(--xmimo-ui-brand)), color-mix(in srgb, var(--xmimo-skeuo-shade) 14%, var(--xmimo-ui-brand)) );
+  --xmimo-skeuo-brand-hover-bg: linear-gradient( 180deg, color-mix(in srgb, var(--xmimo-skeuo-light) 22%, var(--xmimo-ui-brand)), color-mix(in srgb, var(--xmimo-skeuo-shade) 8%, var(--xmimo-ui-brand)) );
+  --xmimo-skeuo-panel-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 2px 8px -3px var(--xmimo-skeuo-drop-tight);
+  --xmimo-skeuo-panel-hover-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 4px 12px -4px var(--xmimo-skeuo-drop-ambient);
+  --xmimo-skeuo-key-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 1px 2px var(--xmimo-skeuo-drop-tight);
+  --xmimo-skeuo-key-hover-shadow: inset 0 1px 0 var(--xmimo-skeuo-specular), 0 2px 4px var(--xmimo-skeuo-drop-tight);
+  --xmimo-skeuo-pressed-shadow: inset 0 1px 3px var(--xmimo-skeuo-inset-top);
+  --xmimo-skeuo-well-shadow: inset 0 1px 3px var(--xmimo-skeuo-inset-top);
+  --xmimo-skeuo-chip-shadow: 0 1px 1px var(--xmimo-skeuo-drop-tight);
+  --xmimo-skeuo-popover-shadow: 0 8px 20px -6px light-dark(color-mix(in srgb, var(--xmimo-ui-text) 16%, transparent), color-mix(in srgb, var(--xmimo-skeuo-shade) 50%, transparent));
+  --xmimo-skeuo-brand-shadow: inset 0 1px 0 color-mix(in srgb, var(--xmimo-skeuo-light) 28%, transparent), 0 2px 6px color-mix(in srgb, var(--xmimo-ui-brand) 28%, transparent);
+}

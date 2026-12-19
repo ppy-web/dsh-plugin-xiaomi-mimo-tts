@@ -12,7 +12,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         summary: '需要一个运行中的 DSH、可用的 QQBot，以及可用的云端语音配置。',
         items: [
           { label: '使用同一个 DSH 实例', detail: 'dsh-xiaomi-tts 与 @tencent-connect/dsh-qqbot 必须安装、启用在同一个实例／profile。多个 profile 的插件、服务和预设互不共享；在桌面版配置好语音，不代表另一个终端启动的 profile 也配置好了。' },
-          { label: '先验证云端合成', detail: '打开本插件设置，选择已启用的云端供应商，保存 API Key 和音色。将调音台的本地语音策略设为“关闭本地语音”，在播报台试听一句短话，确认状态显示所选云端来源并能听到声音。QQ 发送在宿主完成，不能使用浏览器本地语音兜底。' },
+          { label: '先验证云端合成', detail: '在“服务商配置”选择已启用的云端服务商，填写 API Key，将语音策略设为“关闭本地”并保存。在“声音与试听”选择并保存音色，试听一句短话，确认状态显示所选云端来源并能听到声音。QQ 发送在宿主完成，不能使用浏览器本地语音兜底。' },
           { label: '保持宿主运行', detail: '配置完成后可以关闭网页，不需要让浏览器自动播放一直开启；DSH 进程、QQBot 连接和语音服务必须继续运行。建议先用一个 QQ 私聊测试，成功后再为目标群配置。' },
         ],
         links: [{ label: '先完成豆包语音配置', href: '#doubao' }, { label: '查看通用设置说明', href: '#manual' }],
@@ -33,7 +33,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         summary: '启用传声筒后，当前 QQ 预设即可接入语音。',
         steps: [
           { title: '开启 QQ Bot 传声筒组件', detail: '在“设置 → 插件 → 本插件 → 包含的组件”开启“QQ Bot 传声筒”。该组件注册 QQ 语音助手（qq-speech-assistant），并提供自定义人设、记忆、表情包开关和语音发送。' },
-          { title: '开启自动发送来源并保存', detail: '打开本插件“播报台 → 插件联动”，打开“QQ Bot”来源开关，再点击底部“保存”。来源默认关闭；希望每轮普通回复都带语音时才打开。浏览器“语音播放”“自动播放”和音效开关不控制 QQ 发送。' },
+          { title: '开启自动发送来源并保存', detail: '打开本插件“开放与连接 → 插件联动”，打开“QQ Bot”来源开关，再点击底部“保存”。来源默认关闭；希望每轮普通回复都带语音时才打开。浏览器“自动播报”和音效开关不控制 QQ 发送。' },
           { title: '查看可选预设', detail: '想更换预设时，在目标私聊或群发送 /preset，查看宿主已有预设。', command: '/preset' },
           { title: '按 ID 选择预设', detail: '发送 /preset 和预设 ID。下面以传声筒内置的 QQ 语音助手为例。', command: '/preset qq-speech-assistant' },
           { title: '应用新选的预设', detail: '在同一个 QQ 私聊或群发送 /new，新会话就会使用所选预设。继续使用当前预设时，可直接发消息测试。', command: '/new' },
@@ -94,7 +94,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'qqbot-start', title: 'Before you begin', summary: 'Use one running DSH instance with QQBot and a working cloud voice.',
         items: [
           { label: 'One instance and profile', detail: 'Install and enable dsh-xiaomi-tts and @tencent-connect/dsh-qqbot in the same DSH instance/profile. Separate profiles do not share plugins, services, presets, or saved speech settings.' },
-          { label: 'Verify real cloud synthesis', detail: 'Choose an enabled cloud provider in plugin settings and save the key and voice. Disable local speech fallback and play a short preview in Broadcast Desk. Confirm the status names your cloud provider and you hear its voice. QQ delivery runs on the host and cannot use browser speech fallback.' },
+          { label: 'Verify real cloud synthesis', detail: 'Under Providers, select a cloud provider, enter its API key, disable local speech fallback and save. In Voices & preview, choose and save a voice, then play a short preview. Confirm the status names your cloud provider and you hear its voice. QQ delivery runs on the host and cannot use browser speech fallback.' },
           { label: 'Keep the host running', detail: 'You may close the web page after configuration, but DSH, the bot connection, and the speech service must stay running. Start with a private QQ chat before setting up groups.' },
         ],
         links: [{ label: 'Set up Doubao first', href: '#doubao' }, { label: 'General settings', href: '#manual' }],
@@ -112,7 +112,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'qqbot-configure', title: 'Enable delivery and select a preset', summary: 'Megaphone adds speech to the preset already selected in QQ.',
         steps: [
           { title: 'Enable QQ Bot Megaphone', detail: 'Open Settings → Plugins → this plugin → Included components. Turn on QQ Bot Megaphone (QQ Bot 传声筒). It registers the qq-speech-assistant preset with its own persona, memory, meme and voice delivery settings.' },
-          { title: 'Enable and save automatic delivery', detail: 'In Broadcast Desk → Plugin integrations, turn QQ Bot on and click Save. It starts off. Browser speech, autoplay, and sound effect switches do not control QQ delivery.' },
+          { title: 'Enable and save automatic delivery', detail: 'In API & connections → Plugin integrations, turn QQ Bot on and click Save. It starts off. Browser speech, autoplay, and sound effect switches do not control QQ delivery.' },
           { title: 'List available presets', detail: 'If you want a different preset, send /preset in the target private chat or group to list the Host presets.', command: '/preset' },
           { title: 'Select by preset ID', detail: 'Send /preset followed by the preset ID. This example selects the built-in QQ voice assistant.', command: '/preset qq-speech-assistant' },
           { title: 'Apply the new preset', detail: 'Send /new in the same QQ chat to start a conversation with the newly selected preset. If you kept your current preset, you can send a test message now.', command: '/new' },

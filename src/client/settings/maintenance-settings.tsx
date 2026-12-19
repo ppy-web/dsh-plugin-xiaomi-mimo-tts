@@ -5,39 +5,15 @@ import type { ArchiveStats } from '../../types/archive.js'
 import type { AudioHistory } from '../history/audio-history.js'
 import { historyFileSize } from '../history/history-list.js'
 import { hostRoute } from '../host-route.js'
-import { RiArrowDownSLine, RiDeleteBin6Line, RiEqualizerLine, RiFileList2Line, RiRefreshLine } from '../icons.js'
+import { RiDeleteBin6Line, RiFileList2Line, RiRefreshLine } from '../icons.js'
 import type { LocaleKey, Translate } from '../localization.js'
-import { OpenApiSettings, type OpenApiSettingsProps } from './open-api-settings.js'
-import { useSettingsSearch } from './settings-search-context.js'
-import { useNestedDisclosure } from './use-nested-disclosure.js'
+import { FieldInfo } from './controls/field-info.js'
 import { SettingFieldHeading } from './field-heading.js'
 
 type Action = 'compact' | 'reset' | 'clear-data' | 'clear-archive'
 export interface MaintenanceControlsProps { disabled: boolean; onReset: () => void; history?: AudioHistory | undefined }
 
-export function MaintenanceSettings({ t, parentOpen, openApi, controls }: {
-  t: Translate; parentOpen: boolean; openApi: OpenApiSettingsProps; controls?: MaintenanceControlsProps | undefined
-}) {
-  const { result, hide } = useSettingsSearch()
-  const showInSearch = result?.groups.has('maintenance') ?? false
-  const disclosure = useNestedDisclosure(parentOpen, showInSearch)
-  return <details {...disclosure} className="xmimo-tts-more-settings" hidden={result !== null && !showInSearch}>
-    <summary hidden={showInSearch}>
-      <RiEqualizerLine className="xmimo-tts-more-settings-icon" size={20} aria-hidden="true" />
-      <span className="xmimo-tts-more-settings-copy">
-        <span>{t('maintenance.title')}</span>
-        {controls ? <span className="xmimo-tts-more-settings-hint">{t('maintenance.summary')}</span> : null}
-      </span>
-      <RiArrowDownSLine className="xmimo-tts-voice-picker-chevron" size={16} aria-hidden="true" />
-    </summary>
-    <div className="xmimo-tts-more-settings-body">
-      <OpenApiSettings {...openApi} />
-      {controls ? <MaintenanceControls {...controls} t={t} hidden={hide('maintenance')} /> : null}
-    </div>
-  </details>
-}
-
-function MaintenanceControls({ t, disabled, onReset, history, hidden }: MaintenanceControlsProps & { t: Translate; hidden: boolean }) {
+export function MaintenanceSettings({ t, disabled, onReset, history }: MaintenanceControlsProps & { t: Translate }) {
   const id = useId()
   const [confirm, setConfirm] = useState<'reset' | 'clear-data' | 'clear-archive' | null>(null)
   const [working, setWorking] = useState(false)
@@ -127,11 +103,11 @@ function MaintenanceControls({ t, disabled, onReset, history, hidden }: Maintena
       .replace('{max}', historyFileSize(archiveStats.maxBytes))
     : null
 
-  return <div className="xmimo-tts-maintenance-controls" hidden={hidden}>
+  return <div className="xmimo-tts-maintenance-controls xmimo-work-panel">
+    <h2>{t('workbench.maintenance')}</h2>
     <section className="xmimo-tts-maintenance-row" aria-labelledby={`${id}-settings`}>
       <div className="xmimo-tts-format">
-        <SettingFieldHeading label={<span id={`${id}-settings`}>{t('maintenance.settingsTitle')}</span>} resettable={false} disabled={unavailable} />
-        <p className="xmimo-tts-maintenance-note">{t('maintenance.settingsHint')}</p>
+        <SettingFieldHeading label={<span id={`${id}-settings`}>{t('maintenance.settingsTitle')}</span>} suffix={<FieldInfo label={t('maintenance.settingsTitle')} text={t('maintenance.settingsHint')} />} resettable={false} disabled={unavailable} />
       </div>
       <div className="xmimo-tts-maintenance-actions">
         <Button type="button" size="sm" variant="outline" disabled={unavailable} onClick={() => { void run('compact') }}>
@@ -144,8 +120,7 @@ function MaintenanceControls({ t, disabled, onReset, history, hidden }: Maintena
     </section>
     <section className="xmimo-tts-maintenance-row" aria-labelledby={`${id}-archive`}>
       <div className="xmimo-tts-format">
-        <SettingFieldHeading label={<span id={`${id}-archive`}>{t('maintenance.archiveTitle')}</span>} resettable={false} disabled={unavailable} />
-        <p className="xmimo-tts-maintenance-note">{t('maintenance.archiveHint')}</p>
+        <SettingFieldHeading label={<span id={`${id}-archive`}>{t('maintenance.archiveTitle')}</span>} suffix={<FieldInfo label={t('maintenance.archiveTitle')} text={t('maintenance.archiveHint')} />} resettable={false} disabled={unavailable} />
         {archiveStats ? <>
           <p className="xmimo-tts-maintenance-note">{archiveStatsSummary}</p>
           <p className="xmimo-tts-maintenance-note xmimo-tts-archive-path">{t('maintenance.archivePath').replace('{path}', archiveStats.directory)}</p>
@@ -159,8 +134,7 @@ function MaintenanceControls({ t, disabled, onReset, history, hidden }: Maintena
     </section>
     <section className="xmimo-tts-maintenance-row" aria-labelledby={`${id}-data`}>
       <div className="xmimo-tts-format">
-        <SettingFieldHeading label={<span id={`${id}-data`}>{t('maintenance.dataTitle')}</span>} resettable={false} disabled={unavailable} />
-        <p className="xmimo-tts-maintenance-note">{t('maintenance.dataHint')}</p>
+        <SettingFieldHeading label={<span id={`${id}-data`}>{t('maintenance.dataTitle')}</span>} suffix={<FieldInfo label={t('maintenance.dataTitle')} text={t('maintenance.dataHint')} />} resettable={false} disabled={unavailable} />
       </div>
       <div className="xmimo-tts-maintenance-actions">
         <Button type="button" size="sm" variant="outline" className="xmimo-danger-action" aria-haspopup="dialog" disabled={unavailable || cleanup !== 'idle'} onClick={() => setConfirm('clear-data')}>

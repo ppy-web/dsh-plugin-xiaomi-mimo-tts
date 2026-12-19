@@ -8,7 +8,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 }
 export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.switch", "启用实时通话", "Enable voice calls"],
-  ["call.searchEnable", "先在「导播台 → 语音通话」开启实时通话。", "Enable voice calls under Control Desk → Voice call first."],
+  ["call.searchEnable", "请先在「实时通话」中开启语音通话。", "Enable calling on the Voice calls page first."],
   ["call.moreSettings", "更多通话设置", "More call settings"],
   ["call.conflict", "通话设置已在别处修改", "Call setting changed elsewhere"],
   ["call.useSaved", "采用已保存值", "Use saved value"],
@@ -113,7 +113,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["onboarding.title", "鲸鲸的通话日记", "Whale Maid’s Call Diary"],
   ["onboarding.summary", `${TTS_VERSION} 悄悄话：通话草稿能编辑，问题也能开口回答啦。`, `${TTS_VERSION} whispers: edit call drafts and answer questions out loud.`],
   ["onboarding.details", "日记内容", "Diary note"],
-  ["onboarding.diary", "主人，长段口述和排队草稿现在能在通话窗里直接修改，编辑时我会先停下收音，等你手动发送。麦克风点一下关麦，再点让我休息，想聊天时再叫醒我。\n\n遇到普通问题，我能一题题听答案、读回来等你确认；审批和计划确认还得去原界面。等处理的事搁久了，有合适的客户端时我也会来提醒。\n\n通话设置搬到导播台啦，接听时的问候也不会被自动朗读抢话。咳，这回该轮到我好好说完了。", "Master, you can now edit long dictations and queued drafts right in the call window. I’ll pause the mic while you edit and wait for you to send. Tap the mic to mute me, tap again to let me rest, and wake me when you want to talk.\n\nFor ordinary questions, I can listen to each answer and read it back for your confirmation. Approvals and plans still need the original interface. If something waits too long, I can remind you when a suitable client is available.\n\nCall settings have moved to the Control Desk, and automatic reading won’t talk over my greeting anymore. Ahem, now let me finish!"],
+  ["onboarding.diary", "主人，长段口述和排队草稿现在能在通话窗里直接修改，编辑时我会先停下收音，等你手动发送。麦克风点一下关麦，再点让我休息，想聊天时再叫醒我。\n\n遇到普通问题，我能一题题听答案、读回来等你确认；审批和计划确认还得去原界面。等处理的事搁久了，有合适的客户端时我也会来提醒。\n\n通话设置搬到「实时通话」啦，接听时的问候也不会被自动朗读抢话。咳，这回该轮到我好好说完了。", "Master, you can now edit long dictations and queued drafts right in the call window. I’ll pause the mic while you edit and wait for you to send. Tap the mic to mute me, tap again to let me rest, and wake me when you want to talk.\n\nFor ordinary questions, I can listen to each answer and read it back for your confirmation. Approvals and plans still need the original interface. If something waits too long, I can remind you when a suitable client is available.\n\nCall settings have moved to Voice calls, and automatic reading won’t talk over my greeting anymore. Ahem, now let me finish!"],
   ["onboarding.starNote", "要是聊得顺心，给项目点颗 Star 吧？本鲸先把白米饭盛好，等你好消息。", "Enjoying our chats? Give the project a Star, please. I’ll get my bowl of rice ready while I wait for the good news."],
   ["onboarding.externalSpeechTitle", "接入外部语音供应商", "Connect external speech providers"], ["onboarding.externalVoicesTitle", "在音色工坊挑选声音", "Find your voice in Voice Workbench"],
   ["onboarding.externalSwitchTitle", "轻松切换供应商", "Switch providers with ease"], ["onboarding.configure", "打开工坊", "Open Studio"], ["onboarding.acknowledge", "我知道了", "Got it"],

@@ -114,6 +114,12 @@ export interface AudioHistoryView {
   totalBytes: number
 }
 
+export function audioHistoryCapacity(status: AudioHistoryView['status']): { entries: number; bytes: number } {
+  return status === 'fallback' || status === 'memory'
+    ? { entries: FALLBACK_MAX_ENTRIES, bytes: FALLBACK_MAX_BYTES }
+    : { entries: AUDIO_HISTORY_MAX_ENTRIES, bytes: AUDIO_HISTORY_MAX_BYTES }
+}
+
 export interface AudioHistoryOptions {
   storage?: AudioHistoryStorage
   remote?: RemoteArchiveClient
@@ -565,6 +571,15 @@ export class AudioHistory {
   }
 
   getSnapshot = (): AudioHistoryView => this.view
+
+  get storageLocation(): 'temporary' | 'browser' | 'host' {
+    if (this.mode === 'memory' || this.customStorage) return 'temporary'
+    return this.mode === 'remote' ? 'host' : 'browser'
+  }
+
+  getCapacity(): { entries: number; bytes: number } {
+    return audioHistoryCapacity(this.mode === 'remote' ? 'ready' : 'fallback')
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)

@@ -13,8 +13,7 @@ import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
 import {
-  ARCHIVE_MAX_BYTES,
-  ARCHIVE_MAX_ENTRIES,
+  TTS_MAINTENANCE_ROUTE,
   TTS_ARCHIVE_ALL_ROUTE,
   TTS_ARCHIVE_AUDIO_ROUTE,
   TTS_ARCHIVE_ENTRY_AUDIO_ROUTE,
@@ -26,11 +25,18 @@ import {
   TTS_DUPLEX_ROUTE,
   TTS_ENGINE_SELECTION_ROUTE,
   TTS_QQ_MEME_PACKS_ROUTE,
+  TTS_QQ_MEMORY_ROUTE,
   TTS_QQ_STATUS_ROUTE,
   CALL_LIVE2D_MODELS_ROUTE,
   TTS_STUDIO_PREVIEW_ROUTE,
 } from '../../src/constants.js'
 import type { ArchiveRecord } from '../../src/types/archive.js'
+import {
+  PASSPORT_ASR_TEST_ROUTE, PASSPORT_PRESETS_ROUTE, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE,
+  DEFAULT_PASSPORT_SETTINGS, type PassportSettings, type PassportConnectionStatus,
+} from '../../src/types/passport.js'
+import type { QqMemoryPeer } from '../../src/client/settings/qqbot-memory.js'
+import type { AudioHistory } from '../../src/client/history/audio-history.js'
 import { DEFAULT_RECOMMENDED_MEME_PACK_ID, type MemePackCatalogEntry, type MemePacksSnapshot } from '../../src/types/meme-packs.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
@@ -90,6 +96,18 @@ export class PreviewSettingsScope implements ConfigForm<TtsSettings> {
     if (this.writable === writable) return
     this.writable = writable
     this.publish()
+  }
+
+  compact(): number {
+    const fields = Object.keys(this.user) as (keyof TtsSettings)[]
+    const defaults = fields.filter(key => JSON.stringify(this.user[key]) === JSON.stringify(this.base[key]))
+    if (defaults.length) {
+      const remaining = { ...this.user }
+      for (const field of defaults) delete remaining[field]
+      this.user = remaining
+      this.publish()
+    }
+    return defaults.length
   }
 
   reset(): void {
@@ -332,7 +350,36 @@ function createPreviewMemeState(): { handle: (method: string, bodyText?: string)
   }
 }
 
-export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
+function createMemoryPreview() {
+  const now = Date.now()
+  const peer: QqMemoryPeer = {
+    key: 'demo', appId: 'preview', scope: 'c2c', peerId: 'Demo', memoryEnabled: true,
+    entries: [{ id: '1', kind: 'preference', text: '喜欢用茉莉的声音听故事', updatedAt: now }],
+    topics: [{ id: '2', title: '下次继续聊海洋', updatedAt: now, expiresAt: now + 86400000 }],
+  }
+  return (method: string, body?: BodyInit | null): Response => {
+    if (method === 'GET') return jsonResponse({ peers: [peer] })
+    if (method !== 'POST' || typeof body !== 'string') return jsonResponse({}, 400)
+    const { key, action, id, text } = JSON.parse(body)
+    if (key !== peer.key) return jsonResponse({}, 404)
+    if (action === 'pause' || action === 'resume') peer.memoryEnabled = action === 'resume'
+    if (action === 'clear' || action === 'delete') {
+      peer.entries = peer.entries.filter(item => action !== 'clear' && item.id !== id)
+      peer.topics = peer.topics.filter(item => action !== 'clear' && item.id !== id)
+    }
+    if (action === 'save') {
+      for (const entry of peer.entries) if (entry.id === id) entry.text = text
+      for (const topic of peer.topics) if (topic.id === id) topic.title = text
+    }
+    return jsonResponse(peer)
+  }
+}
+
+export function installPreviewFetch(
+  scope: PreviewSettingsScope, history: AudioHistory, passport: ConfigForm<PassportSettings>, resetComponents: () => void,
+): () => void {
+  const memory = createMemoryPreview()
+  let cleanupPending = false
   const originalFetch = globalThis.fetch.bind(globalThis)
   const restoreSockets = installPreviewSockets()
   const previewMemes = createPreviewMemeState()
@@ -350,14 +397,28 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
       return jsonResponse({ entries, total: entries.length, bytes: entries.reduce((sum, item) => sum + item.bytes, 0) })
     }
     if (pathname === TTS_ARCHIVE_STATS_ROUTE && method === 'GET') {
-      const entries = [...previewArchive.values()].map(item => item.record)
+      const view = history.getSnapshot()
+      const capacity = history.getCapacity()
       return jsonResponse({
-        count: entries.length,
-        bytes: entries.reduce((sum, item) => sum + item.bytes, 0),
-        directory: '~/.dsh-xiaomi-tts/archive',
-        maxEntries: ARCHIVE_MAX_ENTRIES,
-        maxBytes: ARCHIVE_MAX_BYTES,
+        count: view.entries.length, bytes: view.totalBytes, directory: 'preview/',
+        maxEntries: capacity.entries, maxBytes: capacity.bytes,
       })
+    }
+    if (pathname === TTS_MAINTENANCE_ROUTE) {
+      if (method === 'GET') return jsonResponse({ pending: cleanupPending })
+      if (method !== 'POST' || typeof init?.body !== 'string') return jsonResponse({ error: 'invalid-method' }, 405)
+      const { action } = JSON.parse(init.body)
+      if (action === 'clear-data') {
+        cleanupPending = true
+        return jsonResponse({ pending: true })
+      }
+      if (action === 'reset') {
+        scope.reset()
+        resetComponents()
+        return jsonResponse({ changed: 3, failed: 0 })
+      }
+      if (action === 'compact') return jsonResponse({ changed: scope.compact(), failed: 0 })
+      return jsonResponse({ error: 'invalid-action' }, 400)
     }
     if (pathname === TTS_ARCHIVE_ALL_ROUTE && method === 'DELETE') {
       previewArchive.clear()
@@ -436,6 +497,22 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
         headers: { 'content-type': found.record.format === 'mp3' ? 'audio/mpeg' : 'audio/wav', 'content-length': String(found.blob.size) },
       })
     }
+    if (pathname === TTS_QQ_MEMORY_ROUTE) return memory(method, init?.body)
+    if (pathname === PASSPORT_STATUS_ROUTE && method === 'GET') {
+      const { accessToken, host, port } = passport.getSnapshot().value ?? DEFAULT_PASSPORT_SETTINGS
+      const demo: PassportConnectionStatus = {
+        configured: !!accessToken, listening: !!accessToken, connected: false, servicesReady: true, recognitionReady: true,
+        host, port, addresses: [{ name: document.documentElement.lang.startsWith('zh') ? '演示电脑' : 'Demo computer', address: '192.168.1.10' }],
+        recognitionChoices: [{ id: 'deepseek-asr', name: 'DeepSeek', configured: true }, { id: 'sensevoice', name: 'SenseVoice', configured: true },
+          { id: 'xiaomi-mimo-tts-asr', name: 'Xiaomi MiMo ASR', configured: true }, { id: 'xiaomi-mimo-tts-doubao-asr', name: 'Doubao ASR', configured: true }],
+      }
+      return jsonResponse(demo)
+    }
+    if (pathname === PASSPORT_PRESETS_ROUTE && method === 'GET') {
+      return jsonResponse({ presets: [{ id: 'standard', name: document.documentElement.lang.startsWith('zh') ? '通用助手' : 'General assistant' }] })
+    }
+    if (pathname === PASSPORT_ASR_TEST_ROUTE && method === 'POST') return jsonResponse({ ok: true })
+    if (pathname === PASSPORT_TOKEN_COPY_ROUTE && method === 'POST') return jsonResponse({ token: passport.getSnapshot().value?.accessToken ?? '' })
     if (pathname === TTS_QQ_MEME_PACKS_ROUTE) {
       return previewMemes.handle(method, typeof init?.body === 'string' ? init.body : undefined)
     }
@@ -464,6 +541,11 @@ export function installPreviewFetch(scope: PreviewSettingsScope): () => void {
         if (init?.signal?.aborted) abort()
         else init?.signal?.addEventListener('abort', abort, { once: true })
       })
+      if (url.searchParams.get('provider') === 'open-api') {
+        const saved = scope.getSnapshot().value
+        const configured = Boolean(saved && 'openApiToken' in saved && saved.openApiToken)
+        return jsonResponse({ configured, supported: configured })
+      }
       const provider = TTS_PROVIDERS.find(item => item === url.searchParams.get('provider'))
       return jsonResponse(scope.apiKeyStatus(provider))
     }

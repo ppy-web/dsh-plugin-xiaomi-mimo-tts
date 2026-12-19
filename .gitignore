@@ -9,7 +9,10 @@ coverage/
 output/
 /lib/
 .agents/
+.archify
+
+# Local UI designs and development artifacts
+/ui/
 canvas/
 tmp/
 tools/doc/
-.archify

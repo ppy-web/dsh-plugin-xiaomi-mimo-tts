@@ -1,8 +1,15 @@
 import { bilingual } from '../bilingual.js'
 export const { zh: historyZh, en: historyEn } = bilingual([
-  ["history.title", "资料馆", "Audio Archive"], ["history.shortTitle", "资料馆", "Archive"], ["history.backToSettings", "返回设置页", "Back to settings"],
+  ["history.readings", "朗读归档", "Saved audio"], ["history.status", "录音状态", "Recording status"],
+  ["history.status.complete", "完整", "Complete"], ["history.details", "录音信息", "Recording details"],
+  ["history.created", "录制时间", "Recorded"], ["history.engine", "语音引擎", "Engine"],
+  ["history.voice", "声音配置", "Voice settings"], ["history.file", "音频文件", "Audio file"],
+  ["history.parts", "音频分段", "Audio segments"], ["history.content", "朗读内容", "Transcript"],
+  ["history.storage", "归档存储", "Storage"], ["history.location", "保存位置", "Location"],
+  ["history.recordings", "归档条数", "Recordings"], ["history.bytes", "占用空间", "Space used"],
+  ["history.title", "资料馆", "Audio Archive"], ["history.shortTitle", "资料馆", "Archive"], ["history.backToSettings", "返回", "Back"],
   ["history.search", "搜索音频摘要或音色", "Search audio summaries or voices"], ["history.source", "来源", "Source"], ["history.all", "全部", "All"], ["history.untitled", "未命名音频", "Untitled audio"],
-  ["history.characters", "字符", "characters"], ["history.expand", "展开或收起摘要", "Expand or collapse summary"], ["history.noResults", "没有匹配的音频。", "No matching audio."],
+  ["history.characters", "字符", "characters"], ["history.expand", "查看或收起录音详情", "Show or hide recording details"], ["history.noResults", "没有匹配的音频。", "No matching audio."],
   ["history.resetFilters", "重置查找条件", "Reset filters"], ["history.savedHere", "已保存", "Saved"], ["history.savedHost", "宿主磁盘归档", "Saved on host"], ["history.savedBrowser", "浏览器缓存回退", "Browser fallback"],
   ["history.temporary", "仅本次打开有效", "Available for this visit only"],
   ["history.clearConfirm", "清空全部音频历史？不受查找条件影响，且无法撤销。", "Clear all audio history? Includes filtered-out entries and cannot be undone."], ["history.confirmDelete", "确认删除", "Confirm delete"],

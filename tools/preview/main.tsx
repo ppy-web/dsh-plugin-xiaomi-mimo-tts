@@ -32,7 +32,7 @@ import { FilterLab } from './filter-lab.js'
 import { resolvedSettingsSnapshot, useSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { TTS_VERSION } from '../../src/shared.js'
 import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
-import { AudioHistory } from '../../src/client/history/audio-history.js'
+import { AudioHistory, type AudioHistoryEntry } from '../../src/client/history/audio-history.js'
 import { ConversationPreview } from './conversation-preview.js'
 import { CallPreview } from './call-preview.js'
 import { VoiceReadingPreview } from './voice-reading-preview.js'
@@ -67,11 +67,21 @@ const removePreviewStyles = [
 ]
 // Development-only takeover fixture; production activation belongs to the external Host plugin.
 const externalTakeover = new PreviewExternalTakeover(scope, new URL(window.location.href).searchParams.get('external'))
-const restorePreviewFetch = installPreviewFetch(scope)
+// Native audio and download links bypass the preview fetch mock. Keep the preview files in memory
+// so that both use real blob URLs and never request audio from the static site.
+let previewClips: AudioHistoryEntry[] = []
+const history = new AudioHistory({
+  async load() { return previewClips },
+  async replace(entries) { previewClips = [...entries] },
+  close() { previewClips = [] },
+})
+const restorePreviewFetch = installPreviewFetch(scope, history, passportScope, () => {
+  qqbotScope.reset()
+  passportScope.reset()
+})
 const restorePreviewHostIcons = installPreviewHostIcons()
 const unbindApiKeyStatus = bindApiKeyStatus(scope, previewPluginChanges)
 const soundEffects = createSoundEffectsController()
-const history = new AudioHistory()
 const localeOptions = [
   { id: 'zh', label: '中文' }, { id: 'en', label: 'English' },
 ] as const
@@ -88,7 +98,7 @@ function translator(locale: PreviewLocale): Translate {
 function PreviewApp() {
   const [locale, setLocale] = useState<PreviewLocale>('zh')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  const [palette, setPalette] = useState<PreviewPalette>('vintage-paper')
+  const [palette, setPalette] = useState<PreviewPalette>('original')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [activeView, setActiveView] = useState<PreviewView>(() => previewViewFromHash(window.location.hash))
   const [collapsed, setCollapsed] = useState(false)
@@ -101,6 +111,8 @@ function PreviewApp() {
   const t = useMemo(() => translator(locale), [locale])
   const copy = PREVIEW_COPY[locale]
   const page = copy.pages[activeView]
+  const workbench = activeView === 'workbench'
+  const drawer = mobile || workbench
 
   useEffect(() => {
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : locale
@@ -139,7 +151,7 @@ function PreviewApp() {
   const openActivation = (): void => { setNavigationOpen(false); setActivationOpen(true) }
   const savedSettings = useSettingsSnapshot(scope)
   const openWorkbench = (): void => { window.location.hash = 'workbench' }
-  const settingsPageProps = { scope, t, controller: soundEffects, history,
+  const settingsPageProps = { scope, t, controller: soundEffects, history, maintenance: true,
     onSidebarChange: (mounted: boolean) => { window.location.hash = mounted ? 'workbench' : 'detail' },
     componentSettings: {
       qqbotScope, passportScope,
@@ -154,21 +166,21 @@ function PreviewApp() {
     onNavigate: () => setNavigationOpen(false), onActivation: openActivation,
   }
 
-  return <div className="preview-app" data-collapsed={collapsed && !mobile}>
+  return <div className="preview-app" data-collapsed={collapsed && !drawer} data-workbench={workbench}>
     <a className="preview-skip-link" href="#preview-main" onClick={event => {
       event.preventDefault()
       const target = headingRef.current ?? mainRef.current
       target?.focus()
     }}>{copy.skipContent}</a>
-    <aside className="preview-sidebar" id="preview-sidebar" hidden={mobile}>
+    <aside className="preview-sidebar" id="preview-sidebar" hidden={drawer}>
       <PreviewSidebar {...sidebarProps} />
     </aside>
     <div className="preview-main-column">
       <header className="preview-topbar">
         <div className="preview-topbar-location">
           <button type="button" className="preview-icon-button" aria-label={copy.toggleNavigation}
-            aria-expanded={mobile ? navigationOpen : !collapsed} aria-controls={mobile ? 'preview-mobile-navigation' : 'preview-sidebar'}
-            onClick={() => mobile ? setNavigationOpen(open => !open) : setCollapsed(value => !value)}><LuPanelLeft aria-hidden="true" /></button>
+            aria-expanded={drawer ? navigationOpen : !collapsed} aria-controls={drawer ? 'preview-mobile-navigation' : 'preview-sidebar'}
+            onClick={() => drawer ? setNavigationOpen(open => !open) : setCollapsed(value => !value)}><LuPanelLeft aria-hidden="true" /></button>
           <nav aria-label={copy.workspace} className="preview-breadcrumb"><ol>
             <li className="preview-breadcrumb-root">{copy.workspace}</li><li className="preview-breadcrumb-root" aria-hidden="true"><LuChevronRight /></li>
             <li aria-current="page">{page.title}</li>
@@ -176,7 +188,7 @@ function PreviewApp() {
         </div>
         <div className="preview-topbar-actions">
           <div className="preview-locale-select">
-            <VoiceReadingSelect label={copy.language} value={locale} options={localeOptions} disabled={false} buttonVariant="tactile"
+            <VoiceReadingSelect label={copy.language} value={locale} options={localeOptions} disabled={false} buttonVariant="outline"
               onSelect={id => setLocale(id as PreviewLocale)} />
           </div>
           <Menu open={paletteOpen} align="end" portal selectedId={palette}
@@ -227,8 +239,8 @@ function PreviewApp() {
         </div>
       </main>
     </div>
-    {activeView !== 'live2d' && activeView !== 'components' && activeView !== 'call' ? <Live2dWidget locale={locale} /> : null}
-    {mobile && navigationOpen ? <Modal open headless title={copy.navigation} onClose={() => setNavigationOpen(false)} className="preview-mobile-sidebar">
+    {!workbench && activeView !== 'live2d' && activeView !== 'components' && activeView !== 'call' ? <Live2dWidget locale={locale} /> : null}
+    {drawer && navigationOpen ? <Modal open headless title={copy.navigation} onClose={() => setNavigationOpen(false)} className="preview-mobile-sidebar">
       <div id="preview-mobile-navigation"><PreviewSidebar {...sidebarProps} onClose={() => setNavigationOpen(false)} /></div>
     </Modal> : null}
     {activationOpen ? <ActivationGuide packageName="dsh-xiaomi-tts" t={t} scope={scope} preview

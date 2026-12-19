@@ -1,3 +1,5 @@
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { FieldInfo } from './controls/field-info.js'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { engineStateStore } from '../engine-state.js'
 import type { Translate } from '../localization.js'
@@ -64,8 +66,7 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
     </label>
   }
   return <section aria-label={t('qq.voiceList')}>
-    <div className="xmimo-qq-heading"><h4>{t('qq.voiceList')}</h4><span>{t('qq.voiceSelected')}: {selectedVoices.length}</span></div>
-    <p className="xmimo-qq-hint">{t('qq.voiceListHint')}</p>
+    <div className="xmimo-qq-heading"><h4>{t('qq.voiceList')}<FieldInfo label={t('qq.voiceList')} text={t('qq.voiceListHint')} /></h4><span>{t('qq.voiceSelected')}: {selectedVoices.length}</span></div>
     <div className="xmimo-qq-voice-transfer">
       <div className="xmimo-qq-transfer-panel" role="group" aria-label={t('qq.voiceAvailable')}>
         <div className="xmimo-qq-transfer-title"><h5>{t('qq.voiceAvailable')}</h5><span>{markedAvailable.length ? `${t('qq.voiceMarked')} ${markedAvailable.length} / ` : ''}{availableVoices.length}</span></div>
@@ -86,8 +87,12 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
         </ul>
       </div>
       <div className="xmimo-qq-transfer-actions">
-        <button type="button" disabled={disabled || markedAvailable.length === 0} onClick={addVoices} aria-label={t('qq.voiceMoveToSelected')} title={t('qq.voiceMoveToSelected')}><span aria-hidden="true">→</span></button>
-        <button type="button" disabled={disabled || markedSelected.length === 0} onClick={removeVoices} aria-label={t('qq.voiceMoveToAvailable')} title={t('qq.voiceMoveToAvailable')}><span aria-hidden="true">←</span></button>
+        <Tooltip label={t('qq.voiceMoveToSelected')} side="top" portal>
+          <Button type="button" variant="outline" disabled={disabled || markedAvailable.length === 0} onClick={addVoices} aria-label={t('qq.voiceMoveToSelected')}><span aria-hidden="true">→</span></Button>
+        </Tooltip>
+        <Tooltip label={t('qq.voiceMoveToAvailable')} side="top" portal>
+          <Button type="button" variant="outline" disabled={disabled || markedSelected.length === 0} onClick={removeVoices} aria-label={t('qq.voiceMoveToAvailable')}><span aria-hidden="true">←</span></Button>
+        </Tooltip>
       </div>
       <div className="xmimo-qq-transfer-panel" role="group" aria-label={t('qq.voiceSelectedList')}>
         <div className="xmimo-qq-transfer-title"><h5>{t('qq.voiceSelectedList')}</h5><span>{markedSelected.length ? `${t('qq.voiceMarked')} ${markedSelected.length} / ` : ''}{selectedVoices.length}</span></div>

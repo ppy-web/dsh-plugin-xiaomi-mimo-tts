@@ -106,6 +106,10 @@ export class PreviewPlayer {
       if (generation === this.generation) this.publish('idle', 'local')
     } catch (error) { if (generation === this.generation) this.publish('error', 'local', previewError(error)) } finally { if (generation === this.generation) this.musicFocus.release() }
   }
+  rejectPreview(source: PreviewSource, reason: 'voice-required' | 'save-key-first'): void {
+    this.stop()
+    this.publish('error', source, reason)
+  }
   stop(): void {
     this.remoteStarted = false; this.generation += 1; this.request?.abort(); this.playPending = false; this.resetStreamState(); this.finishAudio?.(); this.finishAudio = null
     if (this.audio !== null) { releaseAudioElement(this.audio, this.audioUrl); this.audio = null; this.audioUrl = null } else if (this.audioUrl !== null) { URL.revokeObjectURL(this.audioUrl); this.audioUrl = null }

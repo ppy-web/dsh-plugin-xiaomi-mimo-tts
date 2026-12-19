@@ -8,7 +8,6 @@ import { hostRoute } from '../host-route.js'
 import { historyFileSize, historyTime } from '../history/history-list.js'
 import type { Translate } from '../localization.js'
 import { CollapsibleModule } from './collapsible-module.js'
-import { TactileButton } from './controls/tactile-button.js'
 import { SplitBar, type SplitSegment } from '../studio/split-bar.js'
 import { studioClient, studioErrorMessage, useStudioState } from '../studio/studio-client-store.js'
 import { releaseAudioElement } from '../playback/playback-helpers.js'
@@ -67,13 +66,12 @@ export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPr
       <span className="xmimo-ui-module-subtitle">{t('studio.cardSubtitle')}</span>
     </span>}
     summary={<span className="xmimo-ui-summary">
-      <TactileButton
-        className="xmimo-tts-studio-enter-tag" title={t('studio.enter')} aria-label={t('studio.enter')}
+      <Button type="button" size="sm" variant="ghost" className="xmimo-tts-studio-enter-tag"
         onPointerEnter={onPreloadStudio} onFocus={onPreloadStudio}
         onClick={event => { event.stopPropagation(); onOpenStudio('scripts') }}
       >
         <RiExternalLinkLine size={12} aria-hidden="true" /><span>{t('studio.enter')}</span>
-      </TactileButton>
+      </Button>
       {activeTask ? <span>
         {t(activeTask.status === 'running' ? 'studio.summary.recording' : activeTask.status === 'queued' ? 'studio.summary.queued' : activeTask.status === 'failed' ? 'studio.summary.failed' : 'studio.summary.paused')} · {activeTask.completedLines}/{activeTask.totalLines}
       </span> : null}
@@ -128,7 +126,7 @@ export function StudioModule({ t, open, volume, onToggleOpen, onOpenStudio, onPr
                 <div className="xmimo-tts-studio-archive-card-head">
                   <div className="xmimo-tts-studio-archive-title-row">
                     <strong title={archive.title}>{archive.title}</strong>
-                    {index === 0 ? <span className="xmimo-tts-studio-new-tag">NEW</span> : null}
+                    {index === 0 ? <span className="xmimo-tts-studio-new-tag">{t('workbench.latest')}</span> : null}
                   </div>
                   <Button
                     type="button" variant="ghost" size="sm" className="xmimo-tts-studio-archive-play"

@@ -2,10 +2,13 @@ import { archiveAudioUrl, type AudioHistoryEntry } from './audio-history.js'
 
 export type HistorySource = AudioHistoryEntry['source'] | 'all'
 
-export function filterAudioHistory(entries: readonly AudioHistoryEntry[], query: string, source: HistorySource): AudioHistoryEntry[] {
+export type HistoryStatus = 'all' | 'complete' | 'incomplete'
+
+export function filterAudioHistory(entries: readonly AudioHistoryEntry[], query: string, source: HistorySource, status: HistoryStatus = 'all'): AudioHistoryEntry[] {
   const needle = query.trim().toLocaleLowerCase()
   return entries
     .filter(entry => (source === 'all' || entry.source === source)
+      && (status === 'all' || (status === 'complete') === (entry.status === 'complete'))
       && (entry.text.toLocaleLowerCase().includes(needle)
         || (entry.configLabel?.toLocaleLowerCase().includes(needle) ?? false)))
     .sort((a, b) => b.createdAt - a.createdAt)

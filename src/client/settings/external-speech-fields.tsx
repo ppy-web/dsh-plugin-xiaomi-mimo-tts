@@ -1,3 +1,5 @@
+import { WorkbenchInput } from './controls/workbench-input.js'
+import { FieldInfo } from './controls/field-info.js'
 import type { ReactElement } from 'react'
 import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
 import type { Translate } from '../localization.js'
@@ -14,8 +16,8 @@ function CatalogPicker({ items, value, label, disabled, onChange, voiceScope }: 
     avatar: <VoiceAvatar voice={voiceScope && { ...voiceScope, id: item.id }} label={item.name} />,
   }))} />
 }
-export function ExternalSpeechFields({ engine, selection = engine.selection, writable, minimal, t, onChange }: {
-  engine: SpeechEngineState; selection?: ExternalSpeechSelection | undefined; writable: boolean; minimal: boolean; t: Translate; onChange: (selection: ExternalSpeechSelection) => void
+export function ExternalSpeechFields({ engine, selection = engine.selection, writable, t, onChange }: {
+  engine: SpeechEngineState; selection?: ExternalSpeechSelection | undefined; writable: boolean; t: Translate; onChange: (selection: ExternalSpeechSelection) => void
 }): ReactElement {
   const model = engine.models?.find(item => item.id === selection?.model); const disabled = !writable || !engine.configurable || !selection; const { hide } = useSettingsSearch()
   return <>
@@ -24,17 +26,18 @@ export function ExternalSpeechFields({ engine, selection = engine.selection, wri
       {engine.models?.length ? <CatalogPicker value={selection?.model ?? ''} items={engine.models} label={t('settings.model')} disabled={disabled} onChange={id => {
         const next = engine.models!.find(item => item.id === id)!
         onChange({ model: id, voice: next.voices.some(voice => voice.id === selection?.voice) ? selection!.voice : next.voices[0]?.id ?? '', speechInstruction: '' })
-      }} /> : <input aria-label={t('settings.model')} value={engine.modelName ?? ''} disabled />}
+      }} /> : <WorkbenchInput aria-label={t('settings.model')} value={engine.modelName ?? ''} disabled />}
     </div>
     <div className="xmimo-tts-voice xmimo-tts-external-catalog" hidden={hide('externalVoice')}>
       <SettingFieldHeading label={t('settings.voiceReadingVoice')} resettable={false} disabled={disabled} />
       {model?.voices.length ? <CatalogPicker value={selection?.voice ?? ''} items={model.voices} label={t('settings.voiceReadingVoice')} disabled={disabled}
         voiceScope={{ provider: engine.provider, model: model.id }} onChange={voice => onChange({ ...selection!, voice })} />
-        : <input aria-label={t('settings.voiceReadingVoice')} value={engine.voiceName ?? ''} disabled />}
+        : <WorkbenchInput aria-label={t('settings.voiceReadingVoice')} value={engine.voiceName ?? ''} disabled />}
     </div>
     <div className="xmimo-tts-voice xmimo-tts-speech-instruction" hidden={hide('instruction')}>
-      <SettingFieldHeading label={t('settings.speechInstruction')} resettable={false} disabled={disabled || !model?.speechInstruction} />
-      <SpeechInstructionPicker provider="external" value={selection?.speechInstruction ?? ''} disabled={disabled || !model?.speechInstruction} minimal={minimal} t={t}
+      <SettingFieldHeading label={t('settings.speechInstruction')} resettable={false} disabled={disabled || !model?.speechInstruction}
+        suffix={<FieldInfo label={t('settings.speechInstruction')} text={t('settings.externalOptionsHint')} />} />
+      <SpeechInstructionPicker provider="external" value={selection?.speechInstruction ?? ''} disabled={disabled || !model?.speechInstruction} t={t}
         options={model?.instructions} onChange={speechInstruction => onChange({ ...selection!, speechInstruction })} />
     </div>
   </>
