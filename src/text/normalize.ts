@@ -1,6 +1,7 @@
 import { findFencedCodeRegions, removeFencedCode, removeIndentedCode } from './fenced-code.js'
 import { removeExtensionIds, removeExtensionNotes } from './extension-id.js'
 import { isKnownXiaomiAudioTag, stripXiaomiAudioTags, XIAOMI_AUDIO_TAG_PATTERN } from './xiaomi-audio-tags.js'
+import { isInlineAudioTag, stripInlineAudioTags } from './inline-audio-tags.js'
 import { findSpeechMarkup, removeCitationMarkup, removeEmoteMarkup } from './markup.js'
 import type { SpeechTag } from './markup.js'
 import { PLAIN_CHINESE_SPEECH, TTS_PUNCTUATION } from './plain-speech.js'
@@ -100,7 +101,8 @@ function normalizeTtsPunctuation(value: string): string {
     .replace(/\.{2,}/gu, '.')
     .replace(/^\.+/u, '')
 }
-export function prepareTtsText(value: string): string { return normalizeSpeech(value, undefined, tag => BREEZE_AUDIO_TAGS.has(tag)) }
+function isCatalogTag(tag: string): boolean { return isBreezeTag(tag) || isInlineAudioTag(tag) }
+export function prepareTtsText(value: string): string { return normalizeSpeech(value, stripInlineAudioTags, isCatalogTag) }
 export function prepareExternalTtsText(value: string, allowedTags: readonly string[] = []): string {
   const tags = new Set(allowedTags.filter(Boolean))
   return normalizeSpeech(value, (text, save) => { for (const tag of [...tags].sort((a, b) => b.length - a.length)) text = text.split(tag).join(save(tag)); return text }, tag => tags.has(tag), true, tags.size === 0)
@@ -108,7 +110,7 @@ export function prepareExternalTtsText(value: string, allowedTags: readonly stri
 export function prepareXiaomiTtsText(value: string, isTag: SpeechTag = () => true): string {
   return normalizeSpeech(value, (text, save) => text.replace(XIAOMI_AUDIO_TAG_PATTERN, tag => isTag(tag) ? save(tag) : tag), isKnownXiaomiAudioTag, false)
 }
-export function prepareXiaomiVoiceDesignText(value: string): string { return normalizeSpeech(value, text => stripXiaomiAudioTags(text, true), isKnownXiaomiAudioTag) }
+export function prepareXiaomiVoiceDesignText(value: string): string { return normalizeSpeech(value, text => stripXiaomiAudioTags(stripInlineAudioTags(text), true), isKnownXiaomiAudioTag) }
 function normalizeSpeech(value: string, protect?: (text: string, save: (tag: string) => string) => string, isTag?: SpeechTag, stripBreeze = true, allowPlain = true): string {
   if (allowPlain && PLAIN_CHINESE_SPEECH.test(value)) return value.replace(/[，。！？；：、]/gu, character => TTS_PUNCTUATION[character]!); const tags: string[] = []
   const cleaned = removeTtsMarkup(value.replace(/[\uE000-\uE002]/gu, ' '), text => {
@@ -118,24 +120,94 @@ function normalizeSpeech(value: string, protect?: (text: string, save: (tag: str
   const text = normalizeTtsPunctuation(removeTtsSymbols(cleaned .replace(/\\\\|\\[rn]/gu, escape => escape === '\\\\' ? escape : ' ') .replace(/\r\n?|\n/g, '.')))
   return text.replace(/\s+/gu, ' ').trim().replace(/\uE001(\d+)\uE002/gu, (_match, index: string) => tags[Number(index)] ?? '')
 }
-export interface BreezeAudioTagGroup { label: string; zh: readonly string[]; en: readonly string[] }
+// Canonical event names for the four languages in the built-in catalog.
+// https://docs.breezeblue.ai/guides/audio-tags
+export interface BreezeAudioTagGroup {
+  label: string; englishLabel: string
+  zh: readonly string[]; en: readonly string[]; ja: readonly string[]; ko: readonly string[]
+}
 export const BREEZE_AUDIO_TAG_GROUPS: readonly BreezeAudioTagGroup[] = [
-  { label: '笑声', zh: ['[笑]', '[轻笑]', '[咯咯笑]'], en: ['(laughs)', '(chuckles)', '(giggles)'] },
-  { label: '哭泣与疼痛', zh: ['[哭声]', '[抽泣]', '[呜咽]', '[呻吟]', '[哀号]'], en: ['(cries)', '(sobs)', '(whimpers)', '(groans)', '(moans)'] },
-  { label: '呼吸', zh: ['[叹气]', '[惊呼]', '[吸气]', '[呼气]', '[喘息]'], en: ['(sighs)', '(gasps)', '(inhales)', '(exhales)', '(breathes heavily)'] },
-  { label: '发声', zh: ['[耳语]', '[喊叫]', '[惨叫]'], en: ['(whispers)', '(shouts)', '(screams)'] }, { label: '唱歌', zh: ['[唱歌]', '[哼歌]'], en: ['(sings)', '(hums)'] },
-  { label: '说话', zh: ['[结巴]', '[停顿]', '[清嗓]'], en: ['(stutters)', '(pauses)', '(clears throat)'] },
-  { label: '喉部', zh: ['[咳嗽]', '[吸鼻子]', '[咂嘴]', '[啧嘴]'], en: ['(coughs)', '(sniffles)', '(lip smacks)', '(clicks tongue)'] },
-  { label: '其他', zh: ['[打哈欠]', '[打喷嚏]', '[打嗝]', '[打饱嗝]', '[吞咽]', '[干呕]', '[闷哼]', '[冷笑]', '[哼鼻子]'], en: ['(yawns)', '(sneezes)', '(hiccups)', '(burps)', '(gulps)', '(gags)', '(grunts)', '(scoffs)', '(snorts)'] },
+  {
+    label: '笑声', englishLabel: 'Laughter',
+    zh: ['[笑]', '[轻笑]', '[咯咯笑]'],
+    en: ['(laughs)', '(chuckles)', '(giggles)'],
+    ja: ['[笑い]', '[含み笑い]', '[くすくす笑い]'],
+    ko: ['[웃음]', '[가벼운 웃음]', '[킥킥거림]'],
+  },
+  {
+    label: '哭声与疼痛', englishLabel: 'Crying & pain',
+    zh: ['[哭声]', '[抽泣]', '[呜咽]', '[呻吟]', '[哀号]'],
+    en: ['(crying)', '(sobs)', '(whimpers)', '(groans)', '(moans)'],
+    ja: ['[泣く]', '[むせび泣き]', '[すすり泣く]', '[うなる]', '[うめく]'],
+    ko: ['[울음]', '[흐느낌]', '[울먹임]', '[신음]', '[앓는 소리]'],
+  },
+  {
+    label: '呼吸', englishLabel: 'Breathing',
+    zh: ['[叹气]', '[惊呼]', '[吸气]', '[呼气]', '[喘息]'],
+    en: ['(sighs)', '(gasps)', '(inhales)', '(exhales)', '(breathing heavily)'],
+    ja: ['[ため息]', '[息をのむ]', '[息を吸う]', '[息を吐く]', '[荒い息遣い]'],
+    ko: ['[한숨]', '[헉]', '[들숨]', '[날숨]', '[거친 숨소리]'],
+  },
+  {
+    label: '发声方式', englishLabel: 'Vocal delivery',
+    zh: ['[耳语]', '[喊叫]', '[惨叫]', '[唱歌]', '[哼歌]', '[结巴]', '[停顿]'],
+    en: ['(whispers)', '(shouts)', '(screams)', '(singing)', '(humming)', '(stutters)', '(pause)'],
+    ja: ['[ささやき]', '[叫ぶ]', '[悲鳴]', '[歌う]', '[鼻歌]', '[どもる]', '[間]'],
+    ko: ['[속삭임]', '[외침]', '[비명]', '[노래]', '[콧노래]', '[말더듬]', '[일시 정지]'],
+  },
+  {
+    label: '喉咙与鼻音', englishLabel: 'Throat & nose',
+    zh: ['[清嗓]', '[咳嗽]', '[吸鼻子]'],
+    en: ['(clears throat)', '(coughs)', '(sniffs)'],
+    ja: ['[咳払い]', '[咳]', '[鼻をすする]'],
+    ko: ['[헛기침]', '[기침]', '[훌쩍임]'],
+  },
+  {
+    label: '口腔动作', englishLabel: 'Mouth sounds',
+    zh: ['[咂嘴]', '[啧嘴]'],
+    en: ['(smacks lips)', '(clicks tongue)'],
+    ja: ['[唇を鳴らす]', '[舌打ち]'],
+    ko: ['[입맛 다심]', '[혀 차는 소리]'],
+  },
+  {
+    label: '身体反应', englishLabel: 'Body reflexes',
+    zh: ['[打哈欠]', '[打喷嚏]', '[打嗝]', '[打饱嗝]', '[吞咽]', '[干呕]'],
+    en: ['(yawns)', '(sneezes)', '(hiccups)', '(burps)', '(gulps)', '(gags)'],
+    ja: ['[あくび]', '[くしゃみ]', '[しゃっくり]', '[げっぷ]', '[ごくりと飲む]', '[えづく]'],
+    ko: ['[하품]', '[재채기]', '[딸꾹질]', '[트림]', '[침 삼킴]', '[구역질]'],
+  },
+  {
+    label: '情绪反应', englishLabel: 'Emotional reactions',
+    zh: ['[闷哼]', '[冷笑]', '[哼鼻子]'],
+    en: ['(grunts)', '(scoffs)', '(snorts)'],
+    ja: ['[力む声]', '[鼻で笑う]', '[鼻を鳴らす]'],
+    ko: ['[끙]', '[비웃음]', '[코웃음]'],
+  },
 ]
-export const BREEZE_AUDIO_TAGS: ReadonlySet<string> = new Set( BREEZE_AUDIO_TAG_GROUPS.flatMap(group => [...group.zh, ...group.en]))
+const BREEZE_TAG_ALIASES = new Map([
+  ['(cries)', '(crying)'], ['(breathes heavily)', '(breathing heavily)'], ['(sings)', '(singing)'],
+  ['(hums)', '(humming)'], ['(pauses)', '(pause)'], ['(sniffles)', '(sniffs)'], ['(lip smacks)', '(smacks lips)'],
+])
+export const BREEZE_AUDIO_TAGS: ReadonlySet<string> = new Set(BREEZE_AUDIO_TAG_GROUPS.flatMap(group => [...group.zh, ...group.en, ...group.ja, ...group.ko]))
+const isBreezeTag = (tag: string) => BREEZE_AUDIO_TAGS.has(tag) || BREEZE_TAG_ALIASES.has(tag)
 export const BREEZE_AUDIO_TAG_GUIDANCE = ' Breeze audio tags (use only when the active provider is Breeze, and only in this tool\'s text argument, never in a normal chat reply): '
   + BREEZE_AUDIO_TAG_GROUPS.map(group => `${group.label} ${group.zh.join(' ')} / ${group.en.join(' ')}`).join('; ')
   + '. Chinese text uses the bracketed Chinese tag and English text the parenthesized English tag; never mix forms. Add only a few tags where the emotion or action naturally occurs, keep the exact spelling, and never read a tag aloud as words.'
-export function prepareBreezeTtsText(value: string): string {
-  return normalizeSpeech(value, (text, save) => text.replace(/\[[^\[\]\r\n]+\]|\([^()\r\n]+\)/gu, tag => BREEZE_AUDIO_TAGS.has(tag) ? save(tag) : tag.startsWith('[') ? ' ' : tag), tag => BREEZE_AUDIO_TAGS.has(tag))
+// Resolve Markdown links first. Only remove recognized cues from other models,
+// so bracketed prose such as a UI label or a version name stays audible.
+export function prepareInlineTtsText(value: string, tags?: ReadonlySet<string>): string {
+  return normalizeSpeech(value, (text, save) => text.replace(/\[[^\[\]\r\n]+\]/gu, tag => {
+    if (tags?.has(tag)) return save(tag)
+    return isInlineAudioTag(tag) || isKnownXiaomiAudioTag(tag) ? ' ' : tag
+  }), isCatalogTag)
 }
-export function stripBreezeAudioTags(value: string): string { return value.replace(/\[[^\[\]\r\n]+\]|\([^()\r\n]+\)/gu, tag => BREEZE_AUDIO_TAGS.has(tag) ? ' ' : tag) }
+export function prepareBreezeTtsText(value: string): string {
+  return normalizeSpeech(value, (text, save) => text.replace(/\[[^\[\]\r\n]+\]|\([^()\r\n]+\)/gu, tag => {
+    if (isBreezeTag(tag)) return save(BREEZE_TAG_ALIASES.get(tag) ?? tag)
+    return isInlineAudioTag(tag) || (tag.startsWith('[') && isKnownXiaomiAudioTag(tag)) ? ' ' : tag
+  }), isCatalogTag)
+}
+export function stripBreezeAudioTags(value: string): string { return value.replace(/\[[^\[\]\r\n]+\]|\([^()\r\n]+\)/gu, tag => isBreezeTag(tag) ? ' ' : tag) }
 export interface TtsSentenceSplit { sentences: string[]; remainder: string; consumed: number; inCode: boolean }
 function blankMarkup(value: string): string { return value.replace(/[^\r\n]/gu, character => ' '.repeat(character.length)) }
 export function maskCode(value: string, regions: readonly [number, number][]): string {
@@ -145,7 +217,7 @@ export function maskCode(value: string, regions: readonly [number, number][]): s
 export function stableSpeechMarkdown(value: string): string {
   if (PLAIN_CHINESE_SPEECH.test(value)) return value; const { regions, pendingStart } = findFencedCodeRegions(value)
   const source = maskCode(value.slice(0, pendingStart ?? value.length), regions) .replace(MARKDOWN_REFERENCE_DEFINITION_RE, blankMarkup)
-  let end = findSpeechMarkup(source, true, tag => isKnownXiaomiAudioTag(tag) || BREEZE_AUDIO_TAGS.has(tag)).pending; const lineStart = source.lastIndexOf('\n', end - 1) + 1
+  let end = findSpeechMarkup(source, true, tag => isKnownXiaomiAudioTag(tag) || isCatalogTag(tag)).pending; const lineStart = source.lastIndexOf('\n', end - 1) + 1
   if (/^[ \t]{0,3}(?:[~`*_=-][ \t]*)+$/u.test(source.slice(lineStart, end))) end = lineStart
   if (source[end - 1] === '!' && end === value.length && (end === 1 || /[\s\w]/u.test(source[end - 2]!))) end -= 1; return value.slice(0, end)
 }
@@ -155,7 +227,7 @@ export function splitCompletedTtsSentences(value: string, prepared = false): Tts
   for (const tag of source.matchAll(XIAOMI_AUDIO_TAG_PATTERN)) hide(tag.index, tag.index + tag[0].length)
   for (const entity of source.matchAll(HTML_ENTITY)) hide(entity.index, entity.index + entity[0].length)
   if (!prepared) {
-    const { spans } = findSpeechMarkup(source.slice(0, limit), false, tag => isKnownXiaomiAudioTag(tag) || BREEZE_AUDIO_TAGS.has(tag)); for (const { start, end } of spans) hide(start, end)
+    const { spans } = findSpeechMarkup(source.slice(0, limit), false, tag => isKnownXiaomiAudioTag(tag) || isCatalogTag(tag)); for (const { start, end } of spans) hide(start, end)
     for (const pattern of [MARKDOWN_REFERENCE_DEFINITION_RE, ...ADDRESS_PATTERNS]) {
       for (const match of source.matchAll(pattern)) {
         const start = match.index + (pattern === MARKDOWN_REFERENCE_DEFINITION_RE ? match[1]!.length : 0)

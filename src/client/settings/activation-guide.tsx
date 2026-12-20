@@ -5,7 +5,7 @@ import type { CSSProperties, ReactElement } from 'react'
 import type { PluginActivationOwnerProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { Button, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuAudioLines } from '../core-icons.js'
-import { TTS_UPDATE_CELEBRATION_ASSET_ROUTE, TTS_VERSION } from '../shared.js'
+import { TTS_UPDATE_CELEBRATION_ASSET_ROUTE } from '../shared.js'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { resolveTtsSettings, type TtsSettings } from '../shared.js'
 import { useSettingsSnapshot } from './scope.js'
@@ -16,9 +16,9 @@ import { SOURCE_URL } from './plugin-links.js'
 const CONFETTI = [-116, -90, -60, -28, 28, 60, 90, 116].map((x, index) => ({ '--confetti-x': `${x}px`, '--confetti-y': `${-58 - (index % 3) * 24}px`, '--confetti-turn': `${x * 2}deg` }) as CSSProperties)
 function splitDiaryParagraphs(text: string): string[] { return text.split(/\r?\n+/).map(line => line.trim()).filter(Boolean) }
 export interface ActivationGuideProps extends PluginActivationOwnerProps {
-  t: Translate; scope: ConfigForm<TtsSettings>; preview?: boolean; onOpenWorkbench: () => void; onNeverRemind?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined
+  t: Translate; scope: ConfigForm<TtsSettings>; preview?: boolean; onOpenWorkbench: () => void; openWorkbenchLabel?: string; onNeverRemind?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined
 }
-export function ActivationGuide({ t, scope, preview = false, onOpenWorkbench, onNeverRemind, onDismiss, changes = IDLE_PLUGIN_CHANGES }: ActivationGuideProps): ReactElement | null {
+export function ActivationGuide({ t, scope, preview = false, onOpenWorkbench, openWorkbenchLabel = t('onboarding.configure'), onNeverRemind, onDismiss, changes = IDLE_PLUGIN_CHANGES }: ActivationGuideProps): ReactElement | null {
   useClientStyle('activation-guide', activationGuideCss); const dismissed = useRef(false); const dismiss = (): void => { if (!dismissed.current) { dismissed.current = true; onDismiss() } }
   const [artReady, setArtReady] = useState(false); const [saving, setSaving] = useState(false); const [failed, setFailed] = useState(false)
   const enabled = resolveTtsSettings(useSettingsSnapshot(scope).value).showFeatureGuide; useEffect(() => { if (!preview && !enabled) dismiss() }, [preview, enabled, onDismiss])
@@ -33,18 +33,18 @@ export function ActivationGuide({ t, scope, preview = false, onOpenWorkbench, on
       <IconCloseOutlineRegular size={16} />
     </Button>
     <div className="xmimo-tts-activation-layout">
-      <a className="xmimo-tts-activation-art" href={SOURCE_URL} target="_blank" rel="noopener noreferrer" aria-label={t('settings.source')} title={t('settings.source')} data-ready={artReady}>
+      <a className="xmimo-tts-activation-art" href={SOURCE_URL} target="_blank" rel="noopener noreferrer" aria-label={t('onboarding.project')} title={t('onboarding.project')} data-ready={artReady}>
         <img src={hostRoute(TTS_UPDATE_CELEBRATION_ASSET_ROUTE)} alt="" width={176} height={176} onLoad={() => setArtReady(true)} />
         <div className="xmimo-tts-activation-confetti" aria-hidden="true"> {CONFETTI.map((style, index) => <i key={index} style={style} />)} </div>
       </a>
-      <header className="xmimo-tts-activation-heading"> <h2>{t('onboarding.title')} <span>v{TTS_VERSION}</span></h2> <p>{t('onboarding.summary')}</p> </header>
+      <header className="xmimo-tts-activation-heading"> <h2>{t('onboarding.title')}</h2> <p>{t('onboarding.summary')}</p> </header>
       <div className="xmimo-tts-activation-note" role="region" aria-label={t('onboarding.details')} tabIndex={0}>
         <div className="xmimo-tts-activation-note-body"> {diaryParagraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)} </div>
         {starNote ? <p className="xmimo-tts-activation-note-ps">{starNote}</p> : null}
       </div>
       <div className="xmimo-tts-activation-footer">
         <div className="xmimo-tts-activation-actions">
-          <Button type="button" variant="outline" onClick={openWorkbench} disabled={changing}><LuAudioLines size={16} aria-hidden="true" />{t('onboarding.configure')}</Button>
+          <Button type="button" variant="outline" onClick={openWorkbench} disabled={changing}><LuAudioLines size={16} aria-hidden="true" />{openWorkbenchLabel}</Button>
           <Button type="button" variant="outline" onClick={dismiss}>{t('onboarding.acknowledge')}</Button>
           <Button type="button" variant="outline" disabled={saving} onClick={() => void neverRemind()}>{t('onboarding.never')}</Button>
         </div>

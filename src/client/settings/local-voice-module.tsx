@@ -1,14 +1,17 @@
 import type { ReactElement } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { LuActivity, LuCheck, LuCopy, LuServer } from 'react-icons/lu'
+import { Button, SegmentedControl, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_MOSS_BASE_URL, mossVoiceChoices } from '../shared.js'
 import type { MossVoice, TtsLocalSpeechMode, TtsLocalVoiceEngine } from '../shared.js'
 import type { Translate } from '../localization.js'
 import type { LocaleKey } from '../localization.js'
 import { MossRequestError, probeMossService } from '../moss-service.js'
 import type { MossProbeSuccess } from '../moss-service.js'
+import { FieldInfo } from './controls/field-info.js'
 import { copyText } from './copy-text.js'
 import { MOSS_DEPLOY_PROMPT } from './moss-deploy-prompt.js'
+import { WorkbenchInput } from './controls/workbench-input.js'
 import { LocalVoicePicker } from './controls/local-voice-picker.js'
 import { VoicePresetPicker } from './controls/built-in-voice-picker.js'
 import type { VoicePickerPreset } from './controls/built-in-voice-picker.js'
@@ -39,6 +42,8 @@ export function LocalVoiceModule({
   fieldOverridden, resetField, onEngineChange, onBrowserVoiceChange,
   onMossBaseURLChange, onMossVoiceChange, onBrowserAvailabilityChange,
 }: LocalVoiceModuleProps): ReactElement {
+  const addressId = useId()
+  const statusId = useId()
   const { result: search, hide } = useSettingsSearch(); const engine = mossEnabled ? selectedEngine : 'browser'; const [probe, setProbe] = useState<ProbeState>({ status: 'idle' })
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle'); const probeAbort = useRef<AbortController | null>(null); const copyTimer = useRef<number | null>(null)
   const mossVoiceRef = useRef(mossVoice); mossVoiceRef.current = mossVoice; const disabled = !writable || localSpeechMode === 'disabled'
@@ -69,6 +74,9 @@ export function LocalVoiceModule({
     : probe.status === 'ready'
       ? probe.result.warmup !== null && !probe.result.warmup.ready ? `${t('settings.mossWarming')} ${Math.round(probe.result.warmup.progress * 100)}%` : t('settings.mossOnlineReady')
       : probe.status === 'error' ? t(errorKey(probe.code)) : t('settings.mossNotProbed')
+  const localHint = engine === 'moss' && localSpeechMode !== 'local-first'
+    ? t(localSpeechMode === 'disabled' ? 'settings.mossLocalDisabledHint' : 'settings.mossLocalFirstHint')
+    : t(localSpeechMode === 'disabled' ? 'settings.localSpeechDisabledHint' : localSpeechMode === 'local-first' ? 'settings.localSpeechFirstHint' : 'settings.localSpeechAutoHint')
   const probeState = probe.status === 'ready' ? 'online' : probe.status === 'error' ? 'offline' : probe.status
   return <div className="xmimo-tts-voice xmimo-tts-local-voice" hidden={hide('browserVoice', 'localEngine', 'mossBaseURL', 'mossVoice')}>
     {search === null || !hide('browserVoice', 'mossVoice') ? <SettingFieldHeading
@@ -79,7 +87,7 @@ export function LocalVoiceModule({
       resettable
       disabled={!writable}
       onReset={() => { resetField(activeReset); if (activeReset === 'mossVoice') resetField('mossVoiceName') }}
-      suffix={<small className="xmimo-tts-hint xmimo-tts-local-voice-engine-note" style={{ fontSize: '11px' }}>{engine === 'moss' ? 'MOSS' : 'Microsoft Edge – Better'}</small>}
+      suffix={<FieldInfo label={t('settings.localVoice')} text={localHint} />}
     /> : null}
     {mossEnabled ? <div className="xmimo-tts-settings-segmented-wrap xmimo-tts-local-voice-tabs" hidden={hide('localEngine')} data-xmimo-select-option="true">
       <SegmentedControl
@@ -106,43 +114,34 @@ export function LocalVoiceModule({
     /></div> : <div className="xmimo-tts-moss-local" hidden={hide('mossBaseURL', 'mossVoice')}>
       <div className="xmimo-tts-moss-field" hidden={hide('mossBaseURL')}>
         <div className="xmimo-tts-moss-field-heading">
-          <span className="xmimo-tts-moss-field-title">{t('settings.mossBaseURL')}</span>
-          <button type="button" className="xmimo-tts-moss-text-button" disabled={probe.status === 'loading'} onClick={() => { void probeService() }} >{probe.status === 'loading' ? t('settings.mossProbingShort') : t('settings.mossProbe')}</button>
-          <button
-            type="button"
-            className="xmimo-tts-moss-deploy-hint"
-            data-state={copyState}
-            title={t('settings.mossCopyDeployHint')}
-            aria-label={t('settings.mossCopyDeployHint')}
-            onClick={() => { void copyDeployPrompt() }}
-          >{copyState === 'copied'
-            ? t('settings.mossDeployCopied')
-            : copyState === 'failed'
-              ? t('settings.mossDeployCopyFailed')
-              : <>
-                <span>{t('settings.mossDeployHintBefore')}</span>
-                <span className="xmimo-tts-moss-deploy-action">{t('settings.mossDeployHintAction')}</span>
-                <span>{t('settings.mossDeployHintAfter')}</span>
-              </>}</button>
+          <label htmlFor={addressId}>{t('settings.mossBaseURL')}</label>
+          <Tooltip label={t('settings.mossDeployHelp')} side="top" openOnClick portal>
+            <Button type="button" variant="ghost" size="sm" className="xmimo-tts-moss-deploy-hint" data-state={copyState}
+              onClick={() => { void copyDeployPrompt() }}>
+              {copyState === 'copied' ? <LuCheck size={14} aria-hidden="true" /> : <LuCopy size={14} aria-hidden="true" />}
+              {t(copyState === 'copied' ? 'settings.mossDeployCopied' : copyState === 'failed' ? 'settings.mossDeployCopyFailed' : 'settings.mossCopyDeployHint')}
+            </Button>
+          </Tooltip>
         </div>
-        <input
-          type="url"
-          className="xmimo-tts-moss-baseurl"
-          value={mossBaseURL}
-          spellCheck={false}
-          disabled={!writable}
-          aria-label={t('settings.mossBaseURL')}
-          placeholder={DEFAULT_MOSS_BASE_URL}
-          onChange={(event) => { onMossBaseURLChange(event.target.value) }}
-        />
+        <div className="xmimo-tts-moss-address">
+          <WorkbenchInput id={addressId} type="url" icon={<LuServer size={16} aria-hidden="true" />}
+            value={mossBaseURL} disabled={!writable} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            aria-describedby={statusId} aria-invalid={probe.status === 'error' && probe.code === 'moss-invalid-url'}
+            placeholder={DEFAULT_MOSS_BASE_URL} onChange={event => onMossBaseURLChange(event.currentTarget.value)} />
+          <Button type="button" variant="outline" disabled={probe.status === 'loading'} onClick={() => { void probeService() }}>
+            <LuActivity size={16} aria-hidden="true" />
+            {t(probe.status === 'loading' ? 'settings.mossProbingShort' : 'settings.mossProbe')}
+          </Button>
+        </div>
       </div>
-      <div className="xmimo-tts-moss-status" data-state={probeState} role="status" title={probe.status === 'error' ? probe.message : undefined}>
+      <div id={statusId} className="xmimo-tts-moss-status" data-state={probeState} role="status">
         <span aria-hidden="true" className="xmimo-tts-moss-status-dot" />
         <span>{probeText}</span>
+        {probe.status === 'error' && probe.message && <FieldInfo label={probeText} text={probe.message} />}
         {probe.status === 'ready' && probe.result.health.device !== undefined ? <small>{probe.result.health.device}</small> : null}
       </div>
       <div hidden={hide('mossVoice')}>{selected === undefined
-        ? <button type="button" className="xmimo-tts-builtin-voice-trigger xmimo-tts-moss-voice-placeholder" disabled>{t('settings.mossVoiceProbeFirst')}</button>
+        ? <Button variant="outline" type="button" className="xmimo-tts-moss-voice-placeholder" disabled>{t('settings.mossVoiceProbeFirst')}</Button>
         : <VoicePresetPicker
           value={mossVoice}
           disabled={disabled}
@@ -151,7 +150,6 @@ export function LocalVoiceModule({
           presets={presets}
           onChange={(value) => { const voice = choices.find(item => item.id === value); if (voice !== undefined) onMossVoiceChange(voice.id, voice.name) }}
         />}</div>
-      {localSpeechMode !== 'local-first' ? <small className="xmimo-tts-hint">{t(localSpeechMode === 'disabled' ? 'settings.mossLocalDisabledHint' : 'settings.mossLocalFirstHint')}</small> : null}
     </div>}
   </div>
 }

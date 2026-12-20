@@ -1,5 +1,5 @@
 export const TTS_SETTINGS_NAMESPACE = 'xiaomi-mimo-tts'
-export const TTS_VERSION = '5.9.3'
+export const TTS_VERSION = '5.10.0'
 export const BREEZE_MAX_TEXT_LENGTH = 1000
 export const TTS_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize'
 export const TTS_STREAM_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize-stream'
@@ -47,6 +47,10 @@ export const CALL_PRESENCE_ROUTE = '/plugins/xiaomi-mimo-tts/call-presence'
 export const CALL_PRESENCE_HEARTBEAT_MS = 10_000
 export const CALL_MAX_SECONDS = 30
 export const TTS_HISTORY_EMPTY_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/history-empty-whale.webp'
+export const TTS_WORKBENCH_ART = {
+  song: ['/plugins/xiaomi-mimo-tts/whale-song.webp', '/plugins/xiaomi-mimo-tts/whale-song-night.webp'],
+  coast: ['/plugins/xiaomi-mimo-tts/coast.webp', '/plugins/xiaomi-mimo-tts/coast-night.webp'],
+} as const
 export const TTS_UPDATE_CELEBRATION_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/update-celebration-whale.webp'
 export const TTS_QQ_GROUP_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qq-group.webp'
 export const TTS_STUDIO_STATE_ROUTE = '/plugins/xiaomi-mimo-tts/studio/state'

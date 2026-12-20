@@ -46,6 +46,6 @@ test('call setting search finds moved controls and explains when calls must be e
     assert.ok(disabled.visible.has('voiceCallEnabled'))
     assert.equal(disabled.visible.has('voiceCallSmartPause'), false)
     assert.ok(disabled.unavailable.some(item => item.id === 'voiceCallSmartPause' && item.message === 'call.searchEnable'))
-    assert.match(translate('call.searchEnable'), /导播台|Control Desk/)
+    assert.match(translate('call.searchEnable'), /实时通话|Voice calls/)
   }
 })

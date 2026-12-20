@@ -1,14 +1,65 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, RefObject } from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { DOUBAO_VOICE_PRESETS } from '../../../doubao-voices.js'
+import { DOUBAO_VOICE_PRESETS, DOUBAO_V3_VOICE_CATALOG } from '../../../doubao-voices.js'
 import { BREEZE_VOICE_PRESETS } from '../../../types/providers.js'
 import { subscribeVoiceIds, voiceIdRevision, forgetVoiceId, readVoiceIdHistory, readVoiceIdNames, rememberVoiceId, writeVoiceIdHistory, writeVoiceIdNames } from '../voice-id-history.js'
 import type { VoiceIdHistoryKind } from '../voice-id-history.js'
 import type { Translate } from '../../localization.js'
+import { VoiceIdField } from './workbench-input.js'
 import { VoiceIdTag } from './voice-id-tag.js'
-const STANDARD_VOICE_NAMES = new Map<string, string>([...DOUBAO_VOICE_PRESETS.map(voice => [voice.value, voice.name] as const), ...BREEZE_VOICE_PRESETS.map(voice => [voice.value, voice.name] as const)])
-export function VoiceIdInput({ value, disabled, onChange, kind, label, historyLabel, t }: { value: string; disabled: boolean; onChange: (value: string) => void; kind: VoiceIdHistoryKind; label: string; historyLabel: string; t: Translate }): ReactElement {
-  const [history, setHistory] = useState(() => readVoiceIdHistory(kind)); const [names, setNames] = useState(() => readVoiceIdNames(kind)); const inputRef = useRef<HTMLInputElement>(null)
+import { VoicePresetPicker, type VoicePickerPreset } from './built-in-voice-picker.js'
+import type { CatalogPreview } from './voice-catalog.js'
+
+const STANDARD_VOICE_NAMES = new Map([...DOUBAO_VOICE_PRESETS, ...DOUBAO_V3_VOICE_CATALOG.items, ...BREEZE_VOICE_PRESETS].map(voice => [voice.value, voice.name]))
+
+export const CUSTOM_VOICE = '__custom__'
+interface VoiceIdProps {
+  kind: VoiceIdHistoryKind
+  value: string
+  disabled: boolean
+  label: string
+  historyLabel: string
+  t: Translate
+  onChange(value: string): void
+}
+
+export function VoiceIdPicker({ preview, presets, known, minimal = false, ...field }: VoiceIdProps & {
+  preview?: CatalogPreview | undefined
+  presets: readonly VoicePickerPreset[]
+  known: boolean
+  minimal?: boolean
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [manualValue, setManualValue] = useState<string | null>(null)
+  const manual = !known || manualValue === field.value
+  const preset = field.kind === 'fish' ? field.value.trim() : field.value
+
+  function choose(next: string) {
+    if (next === CUSTOM_VOICE) {
+      setManualValue(field.value)
+      requestAnimationFrame(() => inputRef.current?.select())
+    } else {
+      setManualValue(null)
+      field.onChange(next)
+    }
+  }
+  return <div className="xmimo-tts-voice-id-picker">
+    {manual && <VoiceIdInput {...field} fieldRef={inputRef} onChange={next => {
+      setManualValue(next)
+      field.onChange(next)
+    }} />}
+    <VoicePresetPicker copyId preview={preview} presets={presets} label={field.t('workbench.voiceLabel')} value={manual ? CUSTOM_VOICE : preset}
+      disabled={field.disabled} minimal={minimal} onChange={choose} />
+  </div>
+}
+
+export function VoiceIdInput({ value, disabled, onChange, kind, label, historyLabel, t, fieldRef }: VoiceIdProps & {
+  fieldRef?: RefObject<HTMLInputElement | null>
+}): ReactElement {
+  const [history, setHistory] = useState(() => readVoiceIdHistory(kind))
+  const [names, setNames] = useState(() => readVoiceIdNames(kind))
+  const localRef = useRef<HTMLInputElement>(null)
+  const inputRef = fieldRef ?? localRef
   const initialValue = useRef(value.trim()); const tagRefs = useRef(new Map<string, HTMLButtonElement>()); const revision = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
   useEffect(() => { setHistory(readVoiceIdHistory(kind)); setNames(readVoiceIdNames(kind)) }, [kind, revision])
   const remember = (voice: string): void => { const next = rememberVoiceId(readVoiceIdHistory(kind), voice); setHistory(next); writeVoiceIdHistory(kind, next) }
@@ -18,15 +69,15 @@ export function VoiceIdInput({ value, disabled, onChange, kind, label, historyLa
     requestAnimationFrame(() => { (next ? tagRefs.current.get(next) : inputRef.current)?.focus() })
   }
   return <>
-    <input ref={inputRef} type="text" value={value} disabled={disabled} spellCheck={false}
-      aria-label={label} placeholder={label} aria-invalid={!value.trim()}
+    <VoiceIdField ref={inputRef} value={value} disabled={disabled}
+      aria-label={label} placeholder={label} aria-invalid={kind !== 'fish' && !value.trim()}
       onFocus={() => { initialValue.current = value.trim() }}
       onChange={event => onChange(event.target.value)}
       onBlur={() => { if (!disabled && initialValue.current !== value.trim()) remember(value) }}
       onKeyDown={event => { if (!disabled && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); initialValue.current = value.trim(); remember(value) } }} />
     {history.length > 0 ? <div className="xmimo-tts-voice-id-history" role="group" aria-label={historyLabel}>
       {history.map(voice => {
-        const officialName = kind === 'standard' ? STANDARD_VOICE_NAMES.get(voice) : undefined; const remark = Object.hasOwn(names, voice) ? names[voice] ?? '' : ''
+        const officialName = STANDARD_VOICE_NAMES.get(voice); const remark = Object.hasOwn(names, voice) ? names[voice] ?? '' : ''
         const name = remark.trim() || officialName
         return <VoiceIdTag key={voice} voice={voice} name={name} selected={value.trim() === voice} disabled={disabled} t={t}
           selectRef={element => { if (element) tagRefs.current.set(voice, element); else tagRefs.current.delete(voice) }}

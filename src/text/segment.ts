@@ -1,9 +1,14 @@
 import { splitProviderText } from './split-provider-text.js'
-import { prepareBreezeTtsText, prepareTtsText } from './normalize.js'
-import { XIAOMI_AUDIO_TAG_PATTERN, stripXiaomiAudioTags } from './xiaomi-audio-tags.js'
+import { isInlineAudioTag } from './inline-audio-tags.js'
+import { BREEZE_AUDIO_TAGS, prepareBreezeTtsText, prepareTtsText } from './normalize.js'
+import { XIAOMI_AUDIO_TAG_PATTERN, isKnownXiaomiAudioTag } from './xiaomi-audio-tags.js'
 import { DEFAULT_TTS_SEGMENT_CHARACTERS, MAX_TTS_SEGMENT_CHARACTERS, MIN_TTS_SEGMENT_CHARACTERS, MIN_TTS_STREAM_CHARACTERS, BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 export { MIN_TTS_STREAM_CHARACTERS }
-export function countTtsSpeechCharacters(value: string): number { return (stripXiaomiAudioTags(value, true).match(/[\p{L}\p{N}]/gu) ?? []).length }
+export function countTtsSpeechCharacters(value: string): number {
+  const prose = value.replace(XIAOMI_AUDIO_TAG_PATTERN, tag =>
+    isInlineAudioTag(tag) || BREEZE_AUDIO_TAGS.has(tag) || isKnownXiaomiAudioTag(tag) ? ' ' : tag)
+  return (prose.match(/[\p{L}\p{N}]/gu) ?? []).length
+}
 function splitPreparedTtsSentences(text: string, final = true): { sentences: string[]; remainder: string } {
   const sentences: string[] = []; let consumed = 0; const tags = [...text.matchAll(XIAOMI_AUDIO_TAG_PATTERN)]; let tagIndex = 0
   for (const match of text.matchAll(/[.!?;]+/gu)) {

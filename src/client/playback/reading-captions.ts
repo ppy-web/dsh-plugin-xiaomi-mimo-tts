@@ -1,4 +1,4 @@
-import { stripBreezeAudioTags, stripXiaomiAudioTags, supportsXiaomiAudioTags } from '../shared.js'
+import { stripBreezeAudioTags, stripInlineAudioTags, stripXiaomiAudioTags, supportsXiaomiAudioTags } from '../shared.js'
 import type { TtsSelection } from '../../types/providers.js'
 import { externalEngine, externalFallbackText } from '../engine-state.js'
 import { captionLineAt, splitCaptionLines, type CaptionLine } from './caption-lines.js'
@@ -60,6 +60,6 @@ export class ReadingCaptions {
 }
 export function readingCaptionText(text: string, selection?: TtsSelection): string {
   const value = externalEngine() ? externalFallbackText(text)
-    : selection?.provider === 'breeze' ? stripBreezeAudioTags(text) : selection && supportsXiaomiAudioTags(selection) ? stripXiaomiAudioTags(text, true) : text
+    : selection?.provider === 'breeze' ? stripBreezeAudioTags(text) : selection && supportsXiaomiAudioTags(selection) ? stripXiaomiAudioTags(text, true) : stripInlineAudioTags(text)
   return value.replace(/\s+/gu, ' ').trim()
 }

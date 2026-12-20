@@ -2,7 +2,9 @@ import type { StudioProgress } from '../types/studio.js'
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import {
-  BREEZE_TTS_MODEL,
+  BREEZE_TTS_MODELS,
+  doubaoVoiceField,
+  doubaoVoiceMatchesModel,
   DOUBAO_TTS_MODELS,
   FISH_TTS_MODELS,
   STUDIO_DEFAULT_PAUSE_MS,
@@ -204,14 +206,17 @@ export class HostSpeechStudioService {
     } else if (provider === 'doubao') {
       if (!model) model = settings.doubaoModel
       if (!DOUBAO_TTS_MODELS.includes(model as typeof DOUBAO_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Invalid Doubao model.', 400)
-      voice = selectVoice(model === 'seed-icl-2.0' ? settings.doubaoClonedVoice : settings.doubaoVoice)
+      voice = selectVoice(settings[doubaoVoiceField(model as typeof DOUBAO_TTS_MODELS[number])])
+      if (!doubaoVoiceMatchesModel(model, voice)) throw new TtsProviderError('voice-unavailable', 'Select a voice for this Doubao model.', 400)
       if (!voice) throw new TtsProviderError('voice-required', 'Select or enter a Doubao voice ID.', 400)
     } else if (provider === 'fish') {
       if (!model) model = settings.fishModel
       if (!FISH_TTS_MODELS.includes(model as typeof FISH_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Invalid Fish Audio model.', 400)
       voice = selectVoice(settings.fishVoice)
     } else if (provider === 'breeze') {
-      model = BREEZE_TTS_MODEL; voice = selectVoice(settings.breezeVoice); if (!voice) throw new TtsProviderError('voice-required', 'Select a Breeze voice.', 400)
+      if (!model) model = settings.breezeModel
+      if (!BREEZE_TTS_MODELS.includes(model as typeof BREEZE_TTS_MODELS[number])) throw new TtsProviderError('invalid-model', 'Invalid Breeze model.', 400)
+      voice = selectVoice(settings.breezeVoice); if (!voice) throw new TtsProviderError('voice-required', 'Select a Breeze voice.', 400)
     } else if (provider === 'moss') {
       model = 'moss-tts-nano'; voice = selectVoice(settings.mossVoice); if (!voice) throw new TtsProviderError('moss-voice-required', 'Select a MOSS voice.', 400)
     } else {

@@ -39,8 +39,15 @@ export function findSpeechMarkup(value: string, streaming = false, isTag?: Speec
         const label = value.slice(bracket, labelEnd); const next = value[labelEnd]
         if (next === '(' || next === '[') {
           const destinationEnd = closingBracket(value, labelEnd, next, next === '(' ? ')' : ']')
-          if (destinationEnd < 0) { pending = labelEnd > lastLineBreak } else if (!(mark === '[' && isTag?.(label) && isTag(value.slice(labelEnd, destinationEnd)))) {
-            end = destinationEnd; kind = mark === '![' ? 'omit' : 'link'; speech = label.slice(1, -1)
+          if (destinationEnd < 0) { pending = labelEnd > lastLineBreak } else {
+            // Keep adjacent cues separate from Markdown reference links, even if one cue is unsupported.
+            const destination = value.slice(labelEnd, destinationEnd)
+            const cues = mark === '[' && isTag && (next === '['
+              ? isTag(label) || isTag(destination)
+              : isTag(label) && isTag(destination))
+            if (!cues) {
+              end = destinationEnd; kind = mark === '![' ? 'omit' : 'link'; speech = label.slice(1, -1)
+            }
           }
         } else if (labelEnd === value.length) { pending = true }
         if (end < 0 && CITATION_LABEL.test(label)) end = labelEnd

@@ -20,9 +20,13 @@ export function availableSelectableProviders(doubaoEnabled: boolean, fishEnabled
 export function nextSelectableProvider(provider: SelectableTtsProvider, doubaoEnabled: boolean, fishEnabled: boolean, breezeEnabled: boolean, externalAvailable: boolean): SelectableTtsProvider {
   const options = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, externalAvailable); return options[(options.indexOf(provider) + 1) % options.length]!
 }
-export const DOUBAO_TTS_MODELS = ['seed-tts-2.0', 'seed-icl-2.0'] as const
+export const DOUBAO_V3_MODEL = 'doubao-seed-tts-3.0' as const
+export const DOUBAO_TTS_MODELS = ['seed-tts-2.0', 'seed-icl-2.0', DOUBAO_V3_MODEL] as const
 export type DoubaoTtsModel = typeof DOUBAO_TTS_MODELS[number]
-export const FISH_TTS_MODELS = ['s2.1-pro-free', 's2.1-pro', 'drama-3'] as const
+export function doubaoVoiceField(model: DoubaoTtsModel) {
+  return model === DOUBAO_V3_MODEL ? 'doubaoV3Voice' : model === 'seed-icl-2.0' ? 'doubaoClonedVoice' : 'doubaoVoice'
+}
+export const FISH_TTS_MODELS = ['s3-pro-free', 's3-pro', 's2.1-pro-free', 's2.1-pro', 'drama-3'] as const
 export type FishTtsModel = typeof FISH_TTS_MODELS[number]
 export const FISH_VOICE_CATALOG = new VoiceCatalog('fish', [
   new FishBuiltinVoice({ value: '74c6aba5cbf94a15bbdc547ffce5cb38', name: '雨桐', gender: 'female', ageGroup: 'young', language: 'zh', description: '温柔清甜的自然女声' }),
@@ -66,6 +70,8 @@ export function fishVoiceLabel(voiceId: string): string {
   return FISH_VOICE_CATALOG.labelOf(voiceId, '默认声线')
 }
 export const BREEZE_TTS_MODEL = 'breeze-tts-2' as const
+export const BREEZE_TTS_MODELS = [BREEZE_TTS_MODEL, 'breeze-tts-2-multilingual'] as const
+export type BreezeTtsModel = typeof BREEZE_TTS_MODELS[number]
 export const BREEZE_VOICE_CATALOG = new VoiceCatalog('breeze', [
   new BreezeBuiltinVoice({ value: 'voc_8yud7hz7c9q2', name: '大肥鱼（迷糊版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '软糯迷糊的二次元少女声' }),
   new BreezeBuiltinVoice({ value: 'voc_u3nxkd5578wc', name: '大肥鱼（机灵版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '古灵精怪的轻快少女声' }),
@@ -106,11 +112,11 @@ export type TtsSelection =
   | { provider: 'xiaomi'; model: TtsModel; voice: string; voiceDesignPrompt: string; speechInstruction?: string }
   | { provider: 'doubao'; model: DoubaoTtsModel; voice: string; voiceRate?: number; speechInstruction?: string }
   | { provider: 'fish'; model: FishTtsModel; voice: string; voiceRate?: number }
-  | { provider: 'breeze'; model: typeof BREEZE_TTS_MODEL; voice: string; voiceRate?: number; speechInstruction?: string }
+  | { provider: 'breeze'; model: BreezeTtsModel; voice: string; voiceRate?: number; speechInstruction?: string }
 export function ttsSelection(settings: ResolvedTtsSettings): TtsSelection {
-  if (settings.provider === 'doubao') return { provider: 'doubao', model: settings.doubaoModel, voice: settings.doubaoModel === 'seed-icl-2.0' ? settings.doubaoClonedVoice : settings.doubaoVoice, voiceRate: normalizeVoiceRate(settings.voiceRate), ...(settings.doubaoModel === 'seed-tts-2.0' ? { speechInstruction: settings.doubaoInstruction.trim() } : {}) }
+  if (settings.provider === 'doubao') return { provider: 'doubao', model: settings.doubaoModel, voice: settings[doubaoVoiceField(settings.doubaoModel)], voiceRate: normalizeVoiceRate(settings.voiceRate), ...(settings.doubaoModel !== 'seed-icl-2.0' ? { speechInstruction: settings.doubaoInstruction.trim() } : {}) }
   if (settings.provider === 'fish') return { provider: 'fish', model: settings.fishModel, voice: settings.fishVoice, voiceRate: normalizeVoiceRate(settings.voiceRate) }
-  if (settings.provider === 'breeze') return { provider: 'breeze', model: BREEZE_TTS_MODEL, voice: settings.breezeVoice, voiceRate: normalizeVoiceRate(settings.voiceRate), speechInstruction: settings.breezeInstruction.trim() }
+  if (settings.provider === 'breeze') return { provider: 'breeze', model: settings.breezeModel, voice: settings.breezeVoice, voiceRate: normalizeVoiceRate(settings.voiceRate), speechInstruction: settings.breezeInstruction.trim() }
   return { provider: 'xiaomi', model: settings.model, voice: settings.voice, voiceDesignPrompt: settings.voiceDesignPrompt, speechInstruction: settings.instruction.trim() }
 }
 export function selectionKey(selection: TtsSelection): string { return JSON.stringify({ ...selection, voiceRate: undefined }) }

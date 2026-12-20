@@ -5,6 +5,7 @@ import type { BuiltinVoice, VoiceDisplayMeta, VoiceGender } from '../../shared.j
 import { XIAOMI_VOICE_CATALOG } from '../../shared.js'
 import { usePresetDropdown } from './use-preset-dropdown.js'
 import { VoiceAvatar } from './voice-avatar.js'
+import { VoiceCatalog, type CatalogPreview } from './voice-catalog.js'
 import { VoiceGenderIcon } from './voice-gender-icon.js'
 
 export interface VoicePickerPreset {
@@ -89,13 +90,17 @@ function SelectedCheck(): ReactElement {
   return <svg className="xmimo-tts-builtin-voice-check" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" /><path d="m4.8 8.1 2 2 4.4-4.5" /></svg>
 }
 
-interface BuiltInVoicePickerProps { value: string; disabled: boolean; label: string; minimal?: boolean; onChange: (value: string) => void }
+interface BuiltInVoicePickerProps { preview?: CatalogPreview | undefined; value: string; disabled: boolean; label: string; minimal?: boolean; onChange: (value: string) => void }
 
-export function BuiltInVoicePicker({ value, disabled, label, minimal = false, onChange }: BuiltInVoicePickerProps): ReactElement {
-  return <VoicePresetPicker value={value} disabled={disabled} label={label} minimal={minimal} onChange={onChange} presets={BUILT_IN_PRESETS} />
+export function BuiltInVoicePicker(props: BuiltInVoicePickerProps): ReactElement {
+  return <VoicePresetPicker {...props} presets={BUILT_IN_PRESETS} />
 }
 
-export function VoicePresetPicker({ value, disabled, label, minimal = false, onChange, presets }: BuiltInVoicePickerProps & { presets: readonly VoicePickerPreset[] }): ReactElement {
+export function VoicePresetPicker(props: BuiltInVoicePickerProps & { presets: readonly VoicePickerPreset[]; copyId?: boolean }): ReactElement {
+  return props.preview ? <VoiceCatalog {...props} preview={props.preview} /> : <VoicePresetDropdown {...props} />
+}
+
+function VoicePresetDropdown({ value, disabled, label, minimal = false, onChange, presets }: BuiltInVoicePickerProps & { presets: readonly VoicePickerPreset[] }): ReactElement {
   const { open, setOpen, rootRef } = usePresetDropdown(minimal, disabled)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])

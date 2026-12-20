@@ -4,7 +4,7 @@ import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { Session } from '@deepseek-ai/dsh-session'
 import z from '@deepseek-ai/schemastery'
 import type { SpeechDeliveryResult, SpeechRequest } from './host-api.js'
-import { BREEZE_AUDIO_TAG_GUIDANCE, TTS_PROVIDERS, XIAOMI_AUDIO_TAG_GUIDANCE } from './shared.js'
+import { INLINE_TAG_GUIDANCE, BREEZE_AUDIO_TAG_GUIDANCE, TTS_PROVIDERS, XIAOMI_AUDIO_TAG_GUIDANCE } from './shared.js'
 import { SessionSpeech, type SessionSpeechOptions } from './host/session-speech.js'
 import { SpeechModeStore } from './host/speech-mode-store.js'
 import { TtsProviderError } from './host/provider-error.js'
@@ -74,7 +74,7 @@ export function registerSpeak(
       + (qq
         ? ' QQ uses the voice selected with qqbot_voice, or the saved Host voice by default. If the user requests a particular available voice, select it with qqbot_voice before calling speak; speechInstruction describes delivery style, not voice selection. It applies only to this call. If synthesis fails before audio delivery, you may retry once with provider set to another configured provider (xiaomi, doubao or breeze), keeping speechInstruction when supported. Do not export and resend to bypass speak. Delivery reads all text in order and remains available when automatic speech is off. When automatic speech is on, use speak for an explicitly requested style so the automatic copy is suppressed. Put the full spoken reply in text, with no chat preamble. Successful delivery ends the turn unless replyWithText is true. If the retry also fails, reply in text and report the failure.'
         : ' Use the saved provider and voice unless the user explicitly requests a change. If synthesis fails before audio delivery, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings.')
-      + BREEZE_AUDIO_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE
+      + BREEZE_AUDIO_TAG_GUIDANCE + INLINE_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE
       + ' Do not retry a canceled request, denied delivery, partially delivered passage or an uncertain send outcome.',
     parameters: { type: 'object', properties: { ...properties, replyWithText }, required: ['text'], additionalProperties: false },
     output: {
@@ -95,7 +95,7 @@ export function apply(ctx: Context, config: Config): void {
   ctx.tools.register({
     name: 'synthesize_speech',
     description: 'Generate an audio file using the configured Host speech provider. Returns a local path for download, present or another delivery tool. Does not send it to a chat. Credentials stay on the Host. If synthesis fails, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings. Do not retry a canceled request.'
-      + BREEZE_AUDIO_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE,
+      + BREEZE_AUDIO_TAG_GUIDANCE + INLINE_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE,
     parameters: { type: 'object', properties: { ...selection, format: { type: 'string', enum: ['mp3', 'wav', 'silk'] } }, required: ['text'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { path: { type: 'string' }, format: { type: 'string' }, size: { type: 'integer' } }, required: ['path', 'format', 'size'], additionalProperties: false },

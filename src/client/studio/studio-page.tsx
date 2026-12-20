@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { RiArrowLeftSLine, RiErrorWarningLine, RiFileTextLine, RiRefreshLine, RiSparkling2Line } from '../icons.js'
+import { RiErrorWarningLine, RiFileTextLine, RiRefreshLine, RiSparkling2Line } from '../icons.js'
 import { TTS_STUDIO_PREVIEW_ROUTE } from '../../constants.js'
 import type { ResolvedTtsSettings, StudioLine, StudioRole, StudioRoleProvider } from '../../shared.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
@@ -21,12 +21,12 @@ import type { StudioTabId } from './studio-workspace-store.js'
 import { useStudioProviderKeyStatuses } from './use-studio-provider-statuses.js'
 export interface StudioPageProps {
   t: Translate; volume: number; settings: ResolvedTtsSettings; savedMossEnabled?: boolean; savedDirectorModeEnabled?: boolean; sampleText?: string | undefined; tab?: StudioTabId; initialTab?: StudioTabId; onTabChange?: (tab: StudioTabId) => void; onWriteWithDsh?: (() => Promise<boolean> | boolean | void) | undefined
-  onConfigureProvider: (provider: StudioRoleProvider) => void; speechActivity?: SpeechActivity | undefined; beforePlayback: () => boolean; onBack: () => void
+  onConfigureProvider: (provider: StudioRoleProvider) => void; speechActivity?: SpeechActivity | undefined; beforePlayback: () => boolean
 }
 const STUDIO_DICTS = { zh: studioZh, en: studioEn }
 export function StudioPage({
   t: rawT, volume, settings, savedMossEnabled = settings.mossEnabled, savedDirectorModeEnabled = settings.directorModeEnabled,
-  sampleText, tab: controlledTab, initialTab = 'scripts', onTabChange, onWriteWithDsh, onConfigureProvider, speechActivity, beforePlayback, onBack,
+  sampleText, tab: controlledTab, initialTab = 'scripts', onTabChange, onWriteWithDsh, onConfigureProvider, speechActivity, beforePlayback,
 }: StudioPageProps): ReactElement {
   const t = useMemo(() => extendTranslate(rawT, STUDIO_DICTS), [rawT]); useClientStyle('studio-page', STUDIO_PAGE_STYLES); const studio = useStudioState()
   const keyStatuses = useStudioProviderKeyStatuses(true); const [uncontrolledTab, setUncontrolledTab] = useState<StudioTabId>(initialTab); const tab = controlledTab ?? uncontrolledTab
@@ -41,6 +41,7 @@ export function StudioPage({
   useEffect(() => { if (previewStatus === 'error' && previousPreviewStatus.current !== 'error') showPreviewError(t('studio.error.preview')); previousPreviewStatus.current = previewStatus }, [previewStatus, showPreviewError, t])
   useEffect(() => { player.setVolume(volume) }, [player, volume])
   const stopRehearsal = useCallback(() => { rehearsalRunRef.current += 1; player.stop(); setRehearsingLineId(null); setRehearsingSequence(false); setSamplingRoleId(null) }, [player])
+  useEffect(() => { stopRehearsal() }, [tab, stopRehearsal])
   useEffect(() => speechActivity?.register(() => isSpeechBusy(player.getView().status) || rehearsingSequence, stopRehearsal), [speechActivity, player, rehearsingSequence, stopRehearsal])
   useEffect(() => () => { rehearsalRunRef.current += 1; void player.dispose() }, [player]); const roleMap = useMemo(() => new Map(studio.roles.map(r => [r.id, r])), [studio.roles])
   const playOneUtterance = useCallback((text: string, role: StudioRole, speechInstruction?: string): Promise<void> =>
@@ -72,25 +73,18 @@ export function StudioPage({
   }
   return <div className="xmimo-ui-scope xmimo-studio-page">
     <div className="xmimo-studio-header">
-      <div className="xmimo-studio-header-row">
-        <h2 className="xmimo-studio-title" aria-label={t('studio.title')}>
-          <Button type="button" variant="ghost" size="sm" className="xmimo-studio-title-back" aria-label={t('studio.back')} title={t('studio.back')} onClick={() => { stopRehearsal(); onBack() }}>
-            <RiArrowLeftSLine size={18} aria-hidden="true" focusable="false" /><span>{t('studio.title')}</span>
-          </Button>
-        </h2>
-        {tab === 'scripts' ? <div className="xmimo-studio-writing-actions">
-          <Button type="button" variant="outline" size="sm" className="xmimo-studio-outline-button" disabled={studio.status === 'loading' && studio.revision === 0} title={t('studio.directorPrompt.tooltip')} onClick={() => setPromptModalOpen(true)}>
-            <RiFileTextLine size={15} aria-hidden="true" /><span>{t('studio.copyDirectorPrompt')}</span>
-          </Button>
-          {savedDirectorModeEnabled ? <Button type="button" variant="primary" size="sm" disabled={launchingDirector} onClick={() => { void writeWithDsh() }}>
-            <RiSparkling2Line size={15} aria-hidden="true" /><span>{t(launchingDirector ? 'studio.writingWithDsh' : 'studio.writeWithDsh')}</span>
-          </Button> : null}
-        </div> : null}
-      </div>
       <SegmentedControl<StudioTabId>
         id={tabsId} value={tab} label={t('studio.title')} onChange={setTab} className="xmimo-tts-settings-segmented xmimo-studio-main-tabs"
         options={[ { value: 'scripts', label: t('studio.tab.scripts') }, { value: 'roles', label: t('studio.tab.roles') }, { value: 'tasks', label: t('studio.tab.tasks') }]}
       />
+      {tab === 'scripts' && <div className="xmimo-studio-writing-actions">
+        <Button type="button" variant="outline" size="sm" className="xmimo-studio-outline-button" disabled={studio.status === 'loading' && studio.revision === 0} title={t('studio.directorPrompt.tooltip')} onClick={() => setPromptModalOpen(true)}>
+          <RiFileTextLine size={15} aria-hidden="true" /><span>{t('studio.copyDirectorPrompt')}</span>
+        </Button>
+        {savedDirectorModeEnabled ? <Button type="button" variant="primary" size="sm" disabled={launchingDirector} onClick={() => { void writeWithDsh() }}>
+          <RiSparkling2Line size={15} aria-hidden="true" /><span>{t(launchingDirector ? 'studio.writingWithDsh' : 'studio.writeWithDsh')}</span>
+        </Button> : null}
+      </div>}
     </div>
     {directorNotice ? <div className="xmimo-studio-banner" role="status">{directorNotice}</div> : null}
     {studio.status === 'demo' ? <div className="xmimo-studio-banner" role="status">{t('studio.previewDemoBanner')}</div> : null}
@@ -107,6 +101,7 @@ export function StudioPage({
     {previewErrorToast}{deleteErrorToast}
     {studio.revision === 0 ? null : <div role="tabpanel" id={tabsId + '-' + tab + '-panel'} aria-labelledby={tabsId + '-' + tab}>
       {tab === 'scripts' ? <StudioScriptsTab
+        tasks={studio.tasks} stopRehearsal={stopRehearsal} onOpenTasks={id => { setFocusedTaskId(id); setTab('tasks') }}
         t={t} roles={studio.roles} scripts={studio.scripts} keyStatuses={keyStatuses} mossEnabled={savedMossEnabled}
         rehearsingLineId={rehearsingLineId} rehearsingSequence={rehearsingSequence}
         onPreviewLine={handlePreviewLine} onToggleRehearseAll={handleToggleRehearseAll}

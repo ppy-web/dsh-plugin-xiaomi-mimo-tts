@@ -36,9 +36,9 @@ export async function apply(ctx: Context) {
 
 | 方法 | 契约 |
 | --- | --- |
-| `capabilities()` | 读取当前保存的供应商、模型、音色及功能支持情况，不发起上游请求。返回结构见下方能力查询。 |
-| `currentProvider()` | 返回当前有效供应商 ID；用户可在内置供应商与已注册外部供应商之间选择。 |
-| `supportsAudioTags()` | 当前供应商与模型是否支持正文内音频标签。 |
+| `capabilities()` | 读取当前保存的服务商、模型、音色及功能支持情况，不发起上游请求。返回结构见下方能力查询。 |
+| `currentProvider()` | 返回当前有效服务商 ID；用户可在内置服务商与已注册外部服务商之间选择。 |
+| `supportsAudioTags()` | 当前服务商与模型是否支持正文内音频标签。 |
 | `prepareSynthesis(options?)` | 在宿主内解析完整音频合成选项，返回实际 `provider`、`format`、`engineRevision`、`configFingerprint`，以及可确定的 `model` 和 `voice`。不接收正文，也不调用上游。 |
 | `synthesize(request)` | 返回 `SpeechAudio`：`data: Buffer`、`text`、`provider`、`format`、`contentType`、可选 `durationMs`。不写文件。 |
 | `exportAudio(request)` | 返回 `SpeechArtifact`：`path`、`size`、`format`、`contentType`、可选 `durationMs` 与幂等的 `remove()`。不会自动生成下载 URL。 |
@@ -51,22 +51,42 @@ export async function apply(ctx: Context) {
 
 | 字段 | 类型与含义 |
 | --- | --- |
-| `text` | 必填字符串，按所选供应商规则清理后合成。 |
-| `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎。显式指定供应商时使用其保存配置，与日常选择无关。 |
+| `text` | 必填字符串，按所选服务商规则清理后合成。 |
+| `provider` | 可选 `xiaomi` / `doubao` / `fish` / `breeze` / 已注册的 `external:*` ID；省略时使用当前有效引擎。显式指定服务商时使用其保存配置，与日常选择无关。 |
 | `engineRevision` | 可选引擎状态版本。浏览器请求携带此值；过期返回 `speech-engine-changed`，不会改用其他引擎执行。 |
 | `expectedConfigFingerprint` | 可选，仅宿主完整音频合成使用。传入 `prepareSynthesis()` 返回的指纹，配置不匹配时在查缓存和请求上游前返回 `speech-engine-changed`（409）。 |
-| `model` / `voice` | 可选模型或音色覆盖；省略时使用所选供应商保存的值。Fish Audio 支持 `s2.1-pro-free`（默认）、`s2.1-pro` 与 `drama-3`，`voice` 留空时使用默认声线。Breeze 固定为 `breeze-tts-2`。 |
+| `model` / `voice` | 按请求覆盖模型或音色。省略 `voice` 时读取所选模型对应的已保存音色。模型和音色列表见 `capabilities().providers[].models`。 |
 | `speechInstruction` | 本次语气、情绪、方言等自然语言指令，不写回设置；支持小米、豆包标准音色和 Breeze（Fish Audio 不使用此字段）。空字符串清除本次请求的默认指令。 |
 | `voiceDesignPrompt` | 小米 VoiceDesign 的本次声音描述。 |
 | `voiceRate` | 豆包、Fish Audio、Breeze 的服务端语速，范围 0.5–2。 |
-| `format` | `mp3` / `wav` / `silk`。内置供应商沿用宿主配置。 |
+| `format` | `mp3` / `wav` / `silk`。内置服务商沿用宿主配置。 |
 | `maxDurationMs` | 可选正数，要求 WAV / SILK；在交付前检查真实时长，超限拒绝，不截断。 |
 | `signal` | 宿主插件传入的 `AbortSignal`，用于取消。 |
-| `splitLongText` | 仅渠道 `deliver()` 使用；设为 `true` 后按供应商单次限制分段，依次合成并发送。不合并成一个文件。 |
 
-请求不接受供应商密钥、上游地址或输出路径。单次覆盖不改变保存的配置。托管文件位于宿主用户目录下的 `.dsh-xiaomi-tts/audio`，超过 24 小时后由启动及每小时清理任务删除；应及时取走需要长期保留的文件。
+#### 内置模型与声音标签
 
-`configFingerprint` 是按实际合成配置生成的不透明值，不含凭据、上游地址、正文或提示词原文。调用方可把它和正文一起作为音频缓存键。普通整段合成会合并配置、正文和限制相同的并发请求。每个调用方可独立取消，所有等待者都取消时才会终止上游请求。传入 `bypassCache: true` 可跳过缓存和并发复用。外部供应商的指纹仅在当前服务实例内复用。预读和合成应传相同的覆盖项，例如指定的 `format`、`voice` 和 `voiceRate`。
+- 豆包的 `seed-tts-2.0`、`seed-icl-2.0` 和 `doubao-seed-tts-3.0` 分别对应标准、复刻和 3.0 音色。3.0 使用[专属音色](https://docs.volcengine.com/docs/doubao-voice/voice-list-3-0-1?lang=zh)。已知的跨模型音色 ID 返回 `voice-unavailable`。3.0 双向流式合成支持[中英文方括号标签](https://docs.volcengine.com/docs/doubao-voice/audio-emotion-tag-inline-best-practices?lang=zh)，例如 `[开心]` 和 `[chuckles]`。复刻 2.0 不发送 `speechInstruction`。
+- Fish Audio 默认使用 `s3-pro-free`，也可选择 `s3-pro`、S2.1 系列或 `drama-3`。留空 `voice` 使用默认声线。S3 Pro 和 S2.1 Pro 支持 `[happy]`、`[sighing]` 等英文标签。
+- Breeze 支持 `breeze-tts-2` 和 `breeze-tts-2-multilingual`，后者可用于日语和韩语等语种。使用与正文语言匹配的[固定标签](https://docs.breezeblue.ai/guides/audio-tags)。
+- 小米 `mimo-v2.5-tts` 支持内联声音标签。音色设计模型使用 `voiceDesignPrompt` 和 `speechInstruction`。
+
+以下请求使用已配置的豆包密钥，指定 3.0 音色和本次表达方式。
+
+```json
+{
+  "provider": "doubao",
+  "model": "doubao-seed-tts-3.0",
+  "voice": "multi_female_tuanzi_v3_uranus_bigtts",
+  "speechInstruction": "语气轻松自然",
+  "text": "[开心]欢迎回来！[轻笑]准备好了吗？",
+  "format": "wav"
+}
+```
+| `splitLongText` | 仅渠道 `deliver()` 使用；设为 `true` 后按服务商单次限制分段，依次合成并发送。不合并成一个文件。 |
+
+请求不接受服务商密钥、上游地址或输出路径。单次覆盖不改变保存的配置。托管文件位于宿主用户目录下的 `.dsh-xiaomi-tts/audio`，超过 24 小时后由启动及每小时清理任务删除；应及时取走需要长期保留的文件。
+
+`configFingerprint` 是按实际合成配置生成的不透明值，不含凭据、上游地址、正文或提示词原文。调用方可把它和正文一起作为音频缓存键。普通整段合成会合并配置、正文和限制相同的并发请求。每个调用方可独立取消，所有等待者都取消时才会终止上游请求。传入 `bypassCache: true` 可跳过缓存和并发复用。外部服务商的指纹仅在当前服务实例内复用。预读和合成应传相同的覆盖项，例如指定的 `format`、`voice` 和 `voiceRate`。
 
 ```ts
 const options = { format: 'wav' } as const
@@ -108,13 +128,13 @@ Agent 集成还会发出 `speech/delivered` 和 `speech/failed` 事件，载荷�
 
 以下新增接口使用同一组前缀：`/plugins/xiaomi-mimo-tts`。若 DSH 部署在 `/dsh/` 等子路径，需在前面加部署前缀。
 
-在音色工坊的「导播台 → 开放与数据维护 → 开放接口（Open API）」中可直接输入或点击「生成令牌」，点击底部「保存」后立即热生效，无需重启；卡片内也提供接口地址、令牌复制和 `curl` 示例命令。若无网页访问，仍可在宿主 profile 的 `cordis.patch.yml` 中找到默认 Web 插件条目并设置 `openApiToken`，重载或保存配置后生效：
+在音色工坊的「开放与连接 → 开放接口」中可直接输入或点击「生成令牌」，点击底部「保存」后立即热生效，无需重启；卡片内也提供接口地址、令牌复制和 `curl` 示例命令。若无网页访问，仍可在宿主 profile 的 `cordis.patch.yml` 中找到默认 Web 插件条目并设置 `openApiToken`，重载或保存配置后生效：
 
 ```yaml
 openApiToken: '替换为自行生成的长随机访问令牌'
 ```
 
-它独立于供应商 API Key，默认空值表示 HTTP 能力查询、音频导出和 `/open-studio` 开放接口关闭（可在网页设置点击「清空关闭」后保存，或将配置置空）；宿主插件接口不受影响。
+它独立于服务商 API Key，默认空值表示 HTTP 能力查询、音频导出和 `/open-studio` 开放接口关闭（可在网页设置点击「清空关闭」后保存，或将配置置空）；宿主插件接口不受影响。
 
 能力查询和导出请求都必须携带 `Authorization: Bearer <openApiToken>`，包括同源浏览器请求。来自其他 Origin 的浏览器请求会被拒绝，接口不提供跨域 CORS。无 Origin 的独立程序可携带令牌调用。接口沿用 DSH Web 的监听地址和部署访问控制，不会另开端口；远程设备需要能够访问该地址。通过网络传输令牌时使用 HTTPS。
 
@@ -131,17 +151,17 @@ Authorization: Bearer <openApiToken>
 
 | 字段 | 含义 |
 | --- | --- |
-| `provider` | 保存的当前供应商。 |
+| `provider` | 保存的当前服务商。 |
 | `formats` | 当前有效引擎支持的完整音频格式，以及由 WAV 转换的 `silk`。 |
-| `providers[]` | 各供应商的本地配置与模型能力。 |
+| `providers[]` | 各服务商的本地配置与模型能力。 |
 | `providers[].id` | `xiaomi` / `doubao` / `breeze`，以及当前已注册的 `external:*`。 |
 | `providers[].configured` | 是否保存了非空密钥。 |
 | `providers[].ready` | 当前保存的密钥格式、音色等是否通过本地校验。 |
 | `providers[].unavailableReason` | 未就绪时的稳定错误码，例如 `api-key-not-configured`、`api-key-rejected`、`voice-required`。 |
-| `providers[].selectedModel` / `selectedVoice` | 该供应商保存的模型与音色 ID。 |
+| `providers[].selectedModel` / `selectedVoice` | 该服务商保存的模型与音色 ID。 |
 | `providers[].maxTextLength` | 清理后单次文本上限；Breeze 还会取插件上限与 1000 的较小值。 |
 | `providers[].models[]` | 模型能力清单，结构见下表。 |
-| `http.formats` | 当前引擎完整二进制 `/synthesize` 支持的格式。内置供应商为 MP3 / WAV，外部必需 WAV、可选 MP3。 |
+| `http.formats` | 当前引擎完整二进制 `/synthesize` 支持的格式。内置服务商为 MP3 / WAV，外部必需 WAV、可选 MP3。 |
 | `http.exportFormats` | 当前引擎可导出的格式，包含其完整音频格式及基于 WAV 转换的 SILK。 |
 | `http.downloadTtlMs` | 下载 URL 的有效期，当前为 86400000 毫秒（24 小时）。 |
 
@@ -154,12 +174,12 @@ Authorization: Bearer <openApiToken>
 | `customVoice` | 是否支持传入自定义或复刻音色 ID。豆包复刻模型的清单为空，需使用自己的复刻 ID。 |
 | `voiceDesign` | 是否支持声音描述生成。 |
 | `speechInstruction` | 是否支持自然语言语音指令。 |
-| `audioTags` | 是否支持正文内供应商特定的音频标签。 |
+| `audioTags` | 是否支持正文内服务商特定的音频标签。 |
 | `voiceRate` | 是否支持服务端语速参数。 |
 | `streaming` | 现有 Web SSE 接口是否支持该模型的流式输出。 |
 | `duplex` | 现有 WebSocket 接口是否支持持续输入文字，支持豆包。 |
 
-查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。豆包、Fish Audio 与 Breeze 的显示开关控制选择界面，宿主与 Open API 中显式指定的供应商使用独立保存的配置。浏览器本地语音和 MOSS 由客户端提供。
+查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。豆包、Fish Audio 与 Breeze 的显示开关控制选择界面，宿主与 Open API 中显式指定的服务商使用独立保存的配置。浏览器本地语音和 MOSS 由客户端提供。
 
 小米的 `selectedModel` 可能是用于浏览器策略的 `browser-local-fallback`；它不是独立云端模型，不列入 `models`。宿主完整合成会按现有逻辑使用 MiMo 预置模型，调用方也可显式选择清单中的模型。
 
@@ -193,7 +213,7 @@ Content-Type: application/json
 {"text":"欢迎回来。","format":"wav"}
 ```
 
-接受前述请求字段中的 `text`、`provider`、`engineRevision`、`model`、`voice`、`voiceDesignPrompt`、`speechInstruction`、`voiceRate`、`format`、`maxDurationMs`。其他字段拒绝；不接受文件路径、密钥、上游地址、`signal` 或 `splitLongText`。正文上限为 128 KiB，文本另受供应商单次限制。超长的单次导出返回 `text-too-long`。客户端断开会取消待处理合成。
+接受前述请求字段中的 `text`、`provider`、`engineRevision`、`model`、`voice`、`voiceDesignPrompt`、`speechInstruction`、`voiceRate`、`format`、`maxDurationMs`。其他字段拒绝；不接受文件路径、密钥、上游地址、`signal` 或 `splitLongText`。正文上限为 128 KiB，文本另受服务商单次限制。超长的单次导出返回 `text-too-long`。客户端断开会取消待处理合成。
 
 成功返回 `201`，以下为结构示例：
 
@@ -238,7 +258,7 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 
 ### 错误
 
-新增管理接口的错误响应为 `{ "error": "稳定错误码" }`，不暴露供应商原始错误正文。
+新增管理接口的错误响应为 `{ "error": "稳定错误码" }`，不暴露服务商原始错误正文。
 
 | 状态码 | 常见错误码 |
 | --- | --- |
@@ -253,7 +273,7 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 | `503` | `open-api-disabled`：尚未设置访问令牌。 |
 | `5xx` | 合成、上游、超时或存储失败；依据 `error` 判断。 |
 
-供应商错误码可能随能力增加而扩展。取消、发送受限、部分交付或发送结果不明时不要自动重发。
+服务商错误码可能随能力增加而扩展。取消、发送受限、部分交付或发送结果不明时不要自动重发。
 
 ## 现有 Web 音频路由
 
@@ -264,7 +284,7 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 | `POST /synthesize` | 返回完整 MP3 / WAV 二进制，参数为通用合成选择字段。 |
 | `POST /synthesize-stream` | 默认返回 SSE，每个音频事件的 Base64 位于 `choices[0].delta.audio.data`，成功流以 `data: [DONE]` 结束。请求头 `Accept: application/octet-stream` 可直接获取二进制音频。两种响应都使用 24 kHz 单声道 PCM16 小端格式，超过 `maxWavAudioBytes` 会中止。 |
 | WebSocket `/synthesize-duplex` | 仅豆包；必须发送匹配宿主的 Origin。依次发送 `start`（可带 `selection`）、等待 `ready`、发送多条 `text`、发送 `finish`；二进制消息为 PCM，`done` 表示完成，`cancel` 取消。 |
-| `GET /api-key-status?provider=...` | 查询供应商密钥配置状态，不返回密钥。 |
+| `GET /api-key-status?provider=...` | 查询服务商密钥配置状态，不返回密钥。 |
 | `POST /moss/probe`、`POST /moss/synthesize` | 探测本地 MOSS 服务、合成 WAV，详见用户手册。 |
 | `GET /studio/state`、`GET /studio/events`、`POST/DELETE /studio/roles`、`POST/DELETE /studio/scripts`、`POST/DELETE /studio/tasks`、`GET /studio/audio?taskId=...` | 录音棚同源管理与实时 SSE 状态推送，音频路由支持 HTTP `Range` 分段拖拽回放与 `?download=1` 下载。纯文本导入超限返回 HTTP 413，响应中的 `lineNumber` 是原文行号。 |
 | `GET /studio/events?progress=1&instance=…&revision=…` | 用 `/studio/state` 的 `instanceId` 和 `revision` 订阅增量。初始版本一致时 `progress` 为 `null`。同一任务的进度事件携带 `instanceId`、`revision`、`storageBytes` 和 `progress`，其中任务的 `lines` 只含状态、错误和时间字段，按原下标合并。跨任务、剧本变更或实例更换时发送完整快照。 |
@@ -328,9 +348,9 @@ Content-Type: application/json
 | `speech_mode` | `mode` 为 `manual` / `auto` / `status`，控制当前会话的通用自动语音。QQ 自动发送使用宿主的 QQ Bot 来源开关。 |
 | `studio_inspect` / `studio_save_role` / `studio_save_script` / `studio_import_script` / `studio_task_control` | 通过宿主 `/director` 斜杠指令按会话渐进披露（亦可通过 `dsh-xiaomi-tts/studio-agent` 单独组合），用于查询已配置引擎与录音棚状态、维护全局角色库与多角色剧本，以及启停或查询常驻后台合成任务。 |
 
-QQ 的 `speak` 接受 `text` 和可选的 `provider`、`speechInstruction`、`replyWithText`。语音发送成功后默认结束本轮；用户同时要求文字时，传 `replyWithText: true` 留出文字回复。其他会话的工具还允许模型、音色等参数。切换供应商重试需使用另一供应商已保存的凭据，不能借导出接口绕过渠道权限。
+QQ 的 `speak` 接受 `text` 和可选的 `provider`、`speechInstruction`、`replyWithText`。语音发送成功后默认结束本轮；用户同时要求文字时，传 `replyWithText: true` 留出文字回复。其他会话的工具还允许模型、音色等参数。切换服务商重试需使用另一服务商已保存的凭据，不能借导出接口绕过渠道权限。
 
-QQ 的 `speak` 和自动发送使用 `qqbot_voice` 在该回合或私聊／群选定的音色，否则使用宿主默认音色。工具只返回管理员允许的名称、ID、供应商和模型，不返回密钥或音色设计提示词；音色无法使用且尚未开始发送时，会尝试默认音色并在语音中说明。
+QQ 的 `speak` 和自动发送使用 `qqbot_voice` 在该回合或私聊／群选定的音色，否则使用宿主默认音色。工具只返回管理员允许的名称、ID、服务商和模型，不返回密钥或音色设计提示词；音色无法使用且尚未开始发送时，会尝试默认音色并在语音中说明。
 
 ## 宿主会话语音能力
 
@@ -356,15 +376,15 @@ tts?.play('欢迎回来')
 // tts?.stop()
 ```
 
-动态获取可选服务，插件未安装或未就绪时跳过。`play(text)` 尽力播放并立即返回，不向调用方抛错；新的播放会中断当前朗读。播放使用当前保存的供应商、模型和音色，小米音色设计模型通过完整音频合成，较长文本分段播放。播放不受播报来源开关控制，仍受插件启用状态及播放条件限制。`stop()` 幂等停止此服务的播放。两者都不返回音频或播放结果；需要音频内容时使用宿主合成或 HTTP 导出接口。
+动态获取可选服务，插件未安装或未就绪时跳过。`play(text)` 尽力播放并立即返回，不向调用方抛错；新的播放会中断当前朗读。播放使用当前保存的服务商、模型和音色，小米音色设计模型通过完整音频合成，较长文本分段播放。播放不受播报来源开关控制，仍受插件启用状态及播放条件限制。`stop()` 幂等停止此服务的播放。两者都不返回音频或播放结果；需要音频内容时使用宿主合成或 HTTP 导出接口。
 
 可视化插件可以通过 `tts?.getPcmPlaybackSource?.()` 获取当前网页正在输出的流式 PCM 分析节点。等待首帧、暂停、播完或停止时返回 `null`。使用节点所属的 `AudioContext` 接入分析器，关闭分析器到扬声器的连接。撤销接入时只断开自己的分析分支，无需关闭播放方的 `AudioContext`。旧版本可不提供此方法，浏览器内置朗读和媒体文件播放无 PCM 节点。
 
-## 外部供应商插件接管
+## 外部服务商插件接管
 
-供应商插件负责配置和调用上游，本插件负责播放、历史、下载、取消和渠道交付。
+服务商插件负责配置和调用上游，本插件负责播放、历史、下载、取消和渠道交付。
 
-外部插件注入 `speechSynthesis`，仅在用户打开其接管开关时注册；默认关闭。`registerProvider(adapter, { activate })` 返回幂等注销函数，用 `ctx.effect()` 绑定生命周期。用户主动开启接管时传 `activate: true`，恢复已开启的插件时传 `activate: false` 以尊重上次手动选择。仅允许一个外部注册者，冲突返回 `external-provider-conflict`。已选外部供应商但未就绪时不会静默切回内置服务。
+外部插件注入 `speechSynthesis`，仅在用户打开其接管开关时注册；默认关闭。`registerProvider(adapter, { activate })` 返回幂等注销函数，用 `ctx.effect()` 绑定生命周期。用户主动开启接管时传 `activate: true`，恢复已开启的插件时传 `activate: false` 以尊重上次手动选择。仅允许一个外部注册者，冲突返回 `external-provider-conflict`。已选外部服务商但未就绪时不会静默切回内置服务。
 
 ```ts
 import type { ExternalSpeechProvider } from 'dsh-xiaomi-tts/host-api'
@@ -390,7 +410,7 @@ ctx.effect(() => ctx.speechSynthesis.registerProvider(adapter, { activate: false
 
 `formats` 必须包含 `wav`，可额外包含 `mp3`。WAV 必须是有效的未压缩 PCM，允许有效采样率及 8/16/24/32 位采样。SILK 由本插件基于 WAV 转换，外部插件无需实现。默认合成有 MP3 则使用 MP3，否则使用 WAV；显式请求不支持的格式返回 `audio-format-unsupported`。
 
-声明模型目录及当前选择的适配器支持本次 `model`、`voice`、`speechInstruction` 覆盖；模型和音色必须存在且匹配，指令必须符合模型能力及可选枚举。无目录的旧适配器仍拒绝这些覆盖。`voiceDesignPrompt`、`voiceRate` 始终返回 `external-option-unsupported`；音量与播放语速在播放端应用。单次覆盖不写回配置。默认 Agent 调用应省略覆盖及 `provider`；显式内置供应商保持原契约。
+声明模型目录及当前选择的适配器支持本次 `model`、`voice`、`speechInstruction` 覆盖；模型和音色必须存在且匹配，指令必须符合模型能力及可选枚举。无目录的旧适配器仍拒绝这些覆盖。`voiceDesignPrompt`、`voiceRate` 始终返回 `external-option-unsupported`；音量与播放语速在播放端应用。单次覆盖不写回配置。默认 Agent 调用应省略覆盖及 `provider`；显式内置服务商保持原契约。
 
 外部插件可抛出公开的 `TtsProviderError('external-auth-failed', undefined, 401)` 等稳定错误。外部错误只透传合法错误码及状态码，不透传错误说明、请求 ID、上游正文或任意异常内容。取消信号应传入网络请求并终止读取；主插件同时约束超时和音频大小。
 
@@ -447,22 +467,22 @@ async function configure(selection: ExternalSpeechSelection, { signal }: { signa
 }
 ```
 
-目录由适配器提供，本插件不直接访问上游目录。`models` 最多 200 项，每个模型音色最多 2000 项；ID、显示名最多 200 字符，不能重复。`selection` 必须指向目录中存在的模型、音色。`configurationId` 标识当前供应商配置；在 供应商适配器 切换供应商时更换该值，防止 音色工坊 把另一套配置的草稿写入当前供应商。`managementBundle` 为已安装插件的 npm 包名，音色工坊通过 DSH 内部插件导航打开其设置，不新建标签页；未声明该字段的插件仍可提供 `managementPath`。`managementPath` 只接受同源 `/plugins/` 路径，不得放入上游地址、查询参数或密钥。
+目录由适配器提供，本插件不直接访问上游目录。`models` 最多 200 项，每个模型音色最多 2000 项；ID、显示名最多 200 字符，不能重复。`selection` 必须指向目录中存在的模型、音色。`configurationId` 标识当前服务商配置；在 服务商适配器 切换服务商时更换该值，防止 音色工坊 把另一套配置的草稿写入当前服务商。`managementBundle` 为已安装插件的 npm 包名，音色工坊通过 DSH 内部插件导航打开其设置，不新建标签页；未声明该字段的插件仍可提供 `managementPath`。`managementPath` 只接受同源 `/plugins/` 路径，不得放入上游地址、查询参数或密钥。
 
-音色工坊 从 `configure` 方法是否存在派生 `configurable`。有目录和配置能力时，复用原模型、音色及语音指令控件；插件设置页的变更先作为草稿，点击保存后调用 `configure`。适配器负责验证、持久化、更新快照并通知，失败必须抛出稳定错误。语音朗读设置页的外部模型和音色选择立即保存。内置配置和未保存内置草稿独立保留。音色工坊 和 供应商适配器 的配置分别保存，外部保存失败不会继续提交本次其他设置；若外部保存成功后本插件设置保存失败，已保存的外部选择会保留，可重试其余设置。
+音色工坊 从 `configure` 方法是否存在派生 `configurable`。有目录和配置能力时，复用原模型、音色及语音指令控件；插件设置页的变更先作为草稿，点击保存后调用 `configure`。适配器负责验证、持久化、更新快照并通知，失败必须抛出稳定错误。语音朗读设置页的外部模型和音色选择立即保存。内置配置和未保存内置草稿独立保留。音色工坊 和 服务商适配器 的配置分别保存，外部保存失败不会继续提交本次其他设置；若外部保存成功后本插件设置保存失败，已保存的外部选择会保留，可重试其余设置。
 
-`speechInstruction: true` 表示支持指令；有 `instructions` 时只接受其中的值及空字符串，例如 MiniMax 的情绪。没有枚举时允许最长 4096 字符的自由文本。`audioTags` 是精确匹配的可插入标签：通用文本清理只保留当前模型声明的标签，不套用内置供应商标签规则。代码块中的标签仍被移除，本地回退移除外部标签。实际流式能力要求同时实现 `streamPcm` 且当前模型声明支持流式。
+`speechInstruction: true` 表示支持指令；有 `instructions` 时只接受其中的值及空字符串，例如 MiniMax 的情绪。没有枚举时允许最长 4096 字符的自由文本。`audioTags` 是精确匹配的可插入标签：通用文本清理只保留当前模型声明的标签，不套用内置服务商标签规则。代码块中的标签仍被移除，本地回退移除外部标签。实际流式能力要求同时实现 `streamPcm` 且当前模型声明支持流式。
 
-`synthesize` / `streamPcm` 请求可以收到经验证的可选 `model`、`voice`、`speechInstruction` 单次覆盖。适配器必须在调用开始时固定配置。省略时使用 供应商适配器 保存的选择，单次请求不得写回默认值。`capabilities().providers` 返回外部模型、音色目录、当前 ID 和能力；`engineState()` / SSE 同步目录与当前选择。
+`synthesize` / `streamPcm` 请求可以收到经验证的可选 `model`、`voice`、`speechInstruction` 单次覆盖。适配器必须在调用开始时固定配置。省略时使用 服务商适配器 保存的选择，单次请求不得写回默认值。`capabilities().providers` 返回外部模型、音色目录、当前 ID 和能力；`engineState()` / SSE 同步目录与当前选择。
 
 宿主插件可调用 `configureProvider({ provider, engineRevision, selection, signal? })`；`engineRevision` 必须为当前版本。主插件浏览器使用同源 `POST /plugins/xiaomi-mimo-tts/engine-selection`，JSON 为 `{ provider, engineRevision, selection }`，成功返回最新引擎状态。此浏览器端点要求同源 Origin 和 JSON Content-Type，沿用宿主访问控制，不使用开放接口令牌。旧版本返回 `speech-engine-changed`，不把草稿写入另一个引擎。新的稳定错误包括 `external-selection-invalid`、`external-configuration-busy`。
 
-完整管理页与协议适配实现见独立插件“供应商适配器”（`dsh-speech-provider-adapter`）的 `usage.md`。
+完整管理页与协议适配实现见独立插件“服务商适配器”（`dsh-speech-provider-adapter`）的 `usage.md`。
 
-### 接收开关与供应商卡片切换
+### 接收开关与服务商卡片切换
 
-宿主配置 `acceptExternalProviders` 默认 `true`，对应「导播台 → 语音服务商 → 外部供应商」。保存为 `false` 后，已注册的外部适配器仍保留注册和配置，但不参与默认合成、显式外部请求、能力查询或浏览器引擎状态；正在运行的外部任务取消，恢复内置供应商。重新开启后直接使用现有注册，无需适配器重载。
+宿主配置 `acceptExternalProviders` 默认 `true`，对应「导播台 → 语音服务商 → 外部服务商」。保存为 `false` 后，已注册的外部适配器仍保留注册和配置，但不参与默认合成、显式外部请求、能力查询或浏览器引擎状态；正在运行的外部任务取消，恢复内置服务商。重新开启后直接使用现有注册，无需适配器重载。
 
-多供应商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项。`engineState().external` 和 `capabilities().providers` 在选择内置供应商时仍暴露已接入的外部引擎和目录。录音棚角色可提供 `configurationId`，防止切换外部配置后误发到其他供应商。外部模型、音色、指令可通过音色工坊设置保存。
+多服务商适配器可在快照中添加 `configurations: { id: string; name: string }[]`，并用 `configurationId` 标识当前项。`engineState().external` 和 `capabilities().providers` 在选择内置服务商时仍暴露已接入的外部引擎和目录。录音棚角色可提供 `configurationId`，防止切换外部配置后误发到其他服务商。外部模型、音色、指令可通过音色工坊设置保存。
 
 实现 `selectConfiguration` 且提供配置目录的适配器会显示 `configurationSwitchable: true`。宿主插件可调用 `configureProvider({ provider, engineRevision, configurationId, signal? })`，浏览器可通过同源 `POST /plugins/xiaomi-mimo-tts/engine-selection` 发送 `{ provider, engineRevision, configurationId }`。每次请求只能提供 `configurationId` 或 `selection` 其中一项。切换后响应包含新的引擎状态，旧版本请求返回 `speech-engine-changed`，未知配置 ID 返回 `external-selection-invalid`。适配器完成切换但快照与请求不符时返回 `external-configuration-failed`。

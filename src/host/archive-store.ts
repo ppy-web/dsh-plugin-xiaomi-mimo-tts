@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile as readFileCallback } from 'node:fs'
 import type { FileHandle } from 'node:fs/promises'
 import { mkdir, open, readdir, readFile, rm, stat, statfs } from 'node:fs/promises'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   ARCHIVE_MAX_BYTES,
   ARCHIVE_MAX_ENTRIES,
@@ -23,6 +25,10 @@ export const ARCHIVE_DATA_ROOT = join(SPEECH_DATA_ROOT, 'archive')
 const ARCHIVE_SOURCES = new Set<ArchiveSource>(['conversation', 'preview', 'service'])
 const ARCHIVE_STATUSES = new Set<ArchiveStatus>(['recording', 'complete', 'partial', 'failed'])
 const ARCHIVE_FORMATS = new Set<ArchiveFormat>(['wav', 'mp3'])
+// Hundreds of tiny JSON reads share the host's file pool. Avoid a FileHandle
+// wrapper per sidecar and cap open descriptors while a cold list is loading.
+const readMetadata = promisify(readFileCallback)
+const METADATA_CONCURRENCY = 64
 const MAX_ID_LENGTH = 512
 const MAX_PART_SEQ = 10000
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/u
@@ -373,7 +379,7 @@ export class ArchiveDiskStore {
   private async readSidecarByHash(hash: string): Promise<ArchiveRecord | null> {
     let raw: string
     try {
-      raw = await readFile(this.sidecarPath(hash), 'utf8')
+      raw = await readMetadata(this.sidecarPath(hash), 'utf8')
     } catch (error) {
       if (notFound(error)) return null
       throw error
@@ -846,7 +852,7 @@ export class ArchiveDiskStore {
       presentFiles.add(item.name)
       if (item.name.endsWith('.json')) jsonHashes.push(item.name.slice(0, -5))
     }
-    const loaded = await Promise.all(jsonHashes.map(async hash => {
+    const readEntry = async (hash: string): Promise<ArchiveRecord | null> => {
       const record = await this.readSidecarByHash(hash)
       if (!record) return null
       if (record.status !== 'recording') {
@@ -856,10 +862,17 @@ export class ArchiveDiskStore {
         if (record.bytes > 0) return record
       }
       return this.healAndVerify(hash, record, presentFiles)
-    }))
-    const entries = loaded
-      .filter((item): item is ArchiveRecord => item !== null)
-      .sort(compareArchiveEntries)
+    }
+    const entries: ArchiveRecord[] = []
+    const pending = jsonHashes.values()
+    const worker = async () => {
+      for (const hash of pending) {
+        const entry = await readEntry(hash)
+        if (entry) entries.push(entry)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(jsonHashes.length, METADATA_CONCURRENCY) }, worker))
+    entries.sort(compareArchiveEntries)
     this.snapshot = { entries, byId: new Map(entries.map(entry => [entry.id, entry])), dirMtimeMs }
     return this.snapshot
   }

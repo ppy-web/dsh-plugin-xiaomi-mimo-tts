@@ -18,6 +18,7 @@ import {
   TTS_MOSS_LOGO_ASSET_ROUTE,
   TTS_API_KEY_WHALE_ASSET_ROUTE,
   TTS_HISTORY_EMPTY_ASSET_ROUTE,
+  TTS_WORKBENCH_ART,
   TTS_UPDATE_CELEBRATION_ASSET_ROUTE,
   TTS_QQ_GROUP_ASSET_ROUTE,
 } from './constants.js'
@@ -53,7 +54,7 @@ import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
 import { registerPlaybackMigration } from './host/playback-migration.js'
 import { resolvePlaybackPreferences } from './types/settings.js'
-import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, ttsApiKey } from './shared.js'
+import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, BREEZE_TTS_MODELS, ttsApiKey } from './shared.js'
 import type { ResolvedTtsSettings } from './shared.js'
 import type { QqbotVoice } from './types/qqbot-voice.js'
 export const name = 'xiaomi-mimo-tts'
@@ -68,6 +69,7 @@ export const Config = z.object({
   acceptExternalProviders: z.boolean().default(DEFAULT_TTS_SETTINGS.acceptExternalProviders).volatile(),
   useExternalProvider: z.boolean().default(DEFAULT_TTS_SETTINGS.useExternalProvider).volatile(), avoidHostReadAloud: z.boolean().default(DEFAULT_TTS_SETTINGS.avoidHostReadAloud).volatile(),
   directorModeEnabled: z.boolean().default(DEFAULT_TTS_SETTINGS.directorModeEnabled).volatile(),
+  voiceCallCompanion: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallCompanion).volatile(),
   voiceCallKeepOnSwitch: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallKeepOnSwitch).volatile(),
   voiceCallRingtone: z.union(CALL_TONES).default(DEFAULT_TTS_SETTINGS.voiceCallRingtone).volatile(),
   voiceCallIncoming: z.boolean().default(DEFAULT_TTS_SETTINGS.voiceCallIncoming).volatile(),
@@ -89,10 +91,12 @@ export const Config = z.object({
   announcementSources: z.array(z.union(ANNOUNCEMENT_SOURCES)).default(DEFAULT_TTS_SETTINGS.announcementSources).volatile(),
   provider: z.union(TTS_PROVIDERS).default(DEFAULT_TTS_SETTINGS.provider).volatile(), doubaoEnabled: z.boolean().default(true).volatile(),
   doubaoApiKey: z.string().role('secret').default('').volatile(), doubaoModel: z.union(DOUBAO_TTS_MODELS).default(DEFAULT_TTS_SETTINGS.doubaoModel).volatile(),
+  doubaoV3Voice: z.string().default(DEFAULT_TTS_SETTINGS.doubaoV3Voice).volatile(),
   doubaoVoice: z.string().default(DEFAULT_TTS_SETTINGS.doubaoVoice).volatile(), doubaoClonedVoice: z.string().default('').volatile(),
   doubaoInstruction: z.string().default(DEFAULT_TTS_SETTINGS.doubaoInstruction).volatile(), fishEnabled: z.boolean().default(true).volatile(),
   fishApiKey: z.string().role('secret').default('').volatile(), fishModel: z.union(FISH_TTS_MODELS).default(DEFAULT_TTS_SETTINGS.fishModel).volatile(),
   fishVoice: z.string().default(DEFAULT_TTS_SETTINGS.fishVoice).volatile(), breezeEnabled: z.boolean().default(false).volatile(),
+  breezeModel: z.union(BREEZE_TTS_MODELS).default(DEFAULT_TTS_SETTINGS.breezeModel).volatile(),
   breezeApiKey: z.string().role('secret').default(DEFAULT_TTS_SETTINGS.breezeApiKey).volatile(), breezeVoice: z.string().default(DEFAULT_TTS_SETTINGS.breezeVoice).volatile(),
   breezeInstruction: z.string().default(DEFAULT_TTS_SETTINGS.breezeInstruction).volatile(),
   enabled: z.boolean().default(true).volatile(), // Legacy mute pending migration; hidden from normal settings.
@@ -132,6 +136,7 @@ type ConfigValues = { [Key in keyof Config]: Config[Key] extends Volatile<infer 
 const FIELD_DESCRIPTIONS = {
   provider: { zh: '语音服务商', en: 'Voice provider' }, model: { zh: '小米语音模型', en: 'Speech model' }, voice: { zh: '小米音色', en: 'Xiaomi voice' },
   voiceDesignCustomPrompt: { zh: '小米音色描述', en: 'Custom description' }, instruction: { zh: '小米语音指令', en: 'Speech instruction' }, doubaoEnabled: { zh: '启用豆包', en: 'Enable Doubao' },
+  doubaoV3Voice: { zh: '豆包 3.0 音色', en: 'Doubao 3.0 voice' }, breezeModel: { zh: 'Breeze 模型', en: 'Breeze model' },
   doubaoModel: { zh: '豆包模型', en: 'Doubao model' }, doubaoVoice: { zh: '豆包音色', en: 'Doubao voice' }, doubaoClonedVoice: { zh: '豆包复刻音色', en: 'Cloned voice ID' },
   fishEnabled: { zh: '启用鱼声 Fish Audio', en: 'Enable Fish Audio' }, fishModel: { zh: '鱼声模型', en: 'Fish Audio model' }, fishVoice: { zh: '鱼声音色', en: 'Fish Audio voice' },
   breezeEnabled: { zh: '启用 Breeze', en: 'Enable Breeze' }, breezeVoice: { zh: 'Breeze 音色', en: 'Breeze voice' }, breezeInstruction: { zh: 'Breeze 语音指令', en: 'Breeze instruction' },
@@ -139,8 +144,8 @@ const FIELD_DESCRIPTIONS = {
   voiceRate: { zh: '播放语速', en: 'Playback speed' }, savingReplay: { zh: '省流重播', en: 'Save-data replay' },
 } satisfies Partial<Record<keyof Config, { zh: string, en: string }>>
 const MOBILE_VISIBLE_FIELDS = new Set<keyof Config>([
-  'provider', 'model', 'voice', 'voiceDesignCustomPrompt', 'instruction', 'doubaoEnabled', 'doubaoModel', 'doubaoVoice', 'doubaoClonedVoice', 'fishEnabled', 'fishModel', 'fishVoice',
-  'breezeEnabled', 'breezeVoice', 'breezeInstruction', 'readScope', 'maxTextLength', 'voiceRate',
+  'provider', 'model', 'voice', 'voiceDesignCustomPrompt', 'instruction', 'doubaoEnabled', 'doubaoModel', 'doubaoVoice', 'doubaoV3Voice', 'doubaoClonedVoice', 'fishEnabled', 'fishModel', 'fishVoice',
+  'breezeEnabled', 'breezeModel', 'breezeVoice', 'breezeInstruction', 'readScope', 'maxTextLength', 'voiceRate',
 ])
 for (const [key, schema] of Object.entries(Config.dict ?? {})) {
   const field = key as keyof Config; const description = FIELD_DESCRIPTIONS[field as keyof typeof FIELD_DESCRIPTIONS]; if (description !== undefined) schema.meta.description = description
@@ -216,6 +221,8 @@ export function apply(ctx: Context, config: Config): void {
     [TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE, '../assets/ui/provider-external-takeover.webp', 'image/webp', 'External speech provider takeover character'],
     [TTS_UPDATE_CELEBRATION_ASSET_ROUTE, '../assets/ui/update-celebration-whale.webp', 'image/webp', 'version highlights celebration mascot'],
     [TTS_HISTORY_EMPTY_ASSET_ROUTE, '../assets/plugin-icons/avatar.webp', 'image/webp', 'history empty illustration'],
+    ...Object.values(TTS_WORKBENCH_ART).flat().map(route =>
+      [route, `../assets/ui/${route.slice(route.lastIndexOf('/') + 1)}`, 'image/webp', 'voice studio artwork'] as const),
     [TTS_QQ_GROUP_ASSET_ROUTE, '../assets/ui/qq-group.webp', 'image/webp', 'QQ discussion group QR code'],
     [TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, '../assets/ui/sound-effects-toggle-characters.webp', 'image/webp', 'sound effects character asset'],
     [TTS_MIMO_LOGO_ASSET_ROUTE, '../assets/mimo.svg', 'image/svg+xml', 'MiMo logo asset'],

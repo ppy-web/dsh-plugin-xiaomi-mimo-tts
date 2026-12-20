@@ -6,7 +6,7 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import { CALL_LIVE2D_DIRECTORY, createCallModelDirectoryHandler, createCallModelHandler, createCallModelsHandler } from '../../src/host/call-recognition.js'
-import { CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE } from '../../src/constants.js'
+import { CALL_LIVE2D_DIRECTORY_ROUTE, CALL_LIVE2D_MODEL_ROUTE, CALL_LIVE2D_MODELS_ROUTE, TTS_WORKBENCH_ART } from '../../src/constants.js'
 
 const require = createRequire(import.meta.url)
 const uiPrimitivesEntry = require.resolve('@deepseek-ai/dsh-client-ui-primitives/src/client/index.ts')
@@ -40,6 +40,10 @@ const assetFiles = new Map([
   ['call-whale.webp', path.join(repositoryRoot, 'assets', 'ui', 'call-whale.webp')],
   ['call-live2d-kujira.livliv', path.join(repositoryRoot, 'assets', 'live2d', 'kujira.livliv')],
   ['history-empty-whale.webp', path.join(repositoryRoot, 'assets', 'plugin-icons', 'avatar.webp')],
+  ...Object.values(TTS_WORKBENCH_ART).flat().map(route => {
+    const name = path.basename(route)
+    return [name, path.join(repositoryRoot, 'assets', 'ui', name)] as const
+  }),
   ['qq-group.webp', path.join(repositoryRoot, 'assets', 'ui', 'qq-group.webp')],
   ['provider-mimo-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-mimo-logo.png')],
   ['provider-doubao-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-doubao-logo.png')],

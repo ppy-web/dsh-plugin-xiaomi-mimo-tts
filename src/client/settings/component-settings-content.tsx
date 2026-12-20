@@ -18,7 +18,7 @@ export interface ComponentSettingsContentProps {
 }
 
 export function ComponentSettingsContent({ component, access, scope, t, changes = IDLE_PLUGIN_CHANGES, localeRevision, onOpenHostAsrSettings, onDirtyChange }: ComponentSettingsContentProps): ReactElement {
-  return component === 'qqbot'
-    ? <QqbotSpeechSettings view="page" scope={scope} personaScope={access.qqbotScope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} />
+  return component !== 'passport'
+    ? <QqbotSpeechSettings view="page" initialTab={component === 'qqbot-persona' ? 'persona' : 'speech'} scope={scope} personaScope={access.qqbotScope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} />
     : <PassportSettingsPage view="page" scope={access.passportScope} ttsScope={scope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} openHostAsrSettings={onOpenHostAsrSettings} />
 }

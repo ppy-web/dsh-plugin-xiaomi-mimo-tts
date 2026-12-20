@@ -2,7 +2,8 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SpeechSynthesisService } from '../host-api.js'
 import type { QqbotVoice } from '../types/qqbot-voice.js'
 import { TTS_VOICES } from '../types/models.js'
-import { BREEZE_TTS_MODEL, DOUBAO_TTS_MODELS, FISH_TTS_MODELS } from '../types/providers.js'
+import { doubaoVoiceMatchesModel } from '../doubao-voices.js'
+import { BREEZE_TTS_MODELS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS } from '../types/providers.js'
 import type { QqIdentityReader } from './qqbot-identity.js'
 import type { SessionVoiceResolution } from './session-speech.js'
 import { QqVoiceStore } from './qqbot-voice-store.js'
@@ -26,9 +27,9 @@ export class QqVoices {
     if (voice.provider === 'xiaomi' && voice.model === 'mimo-v2.5-tts-voicedesign') selection.voiceDesignPrompt = voice.voiceDesignPrompt; else selection.voice = voice.voice
     if (voice.provider === 'xiaomi' && voice.model === 'mimo-v2.5-tts' && !TTS_VOICES.includes(voice.voice as typeof TTS_VOICES[number])) return { selection, fallback: true }
     if (voice.provider === 'xiaomi' && !['mimo-v2.5-tts', 'mimo-v2.5-tts-voicedesign'].includes(voice.model)
-      || voice.provider === 'doubao' && !DOUBAO_TTS_MODELS.includes(voice.model as typeof DOUBAO_TTS_MODELS[number])
+      || voice.provider === 'doubao' && (!DOUBAO_TTS_MODELS.includes(voice.model as typeof DOUBAO_TTS_MODELS[number]) || !doubaoVoiceMatchesModel(voice.model, voice.voice))
       || voice.provider === 'fish' && !FISH_TTS_MODELS.includes(voice.model as typeof FISH_TTS_MODELS[number])
-      || voice.provider === 'breeze' && voice.model !== BREEZE_TTS_MODEL) return { selection, fallback: true }
+      || voice.provider === 'breeze' && !BREEZE_TTS_MODELS.includes(voice.model as typeof BREEZE_TTS_MODELS[number])) return { selection, fallback: true }
     if (voice.provider.startsWith('external:')) {
       const state = this.speech.engineState(); const engine = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
       const model = engine?.models?.find(item => item.id === voice.model)

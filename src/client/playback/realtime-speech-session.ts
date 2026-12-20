@@ -1,4 +1,4 @@
-import { TtsFirstSegmentLimiter, countTtsSpeechCharacters, stableSpeechMarkdown, stripXiaomiAudioTags, stripBreezeAudioTags } from '../shared.js'
+import { stripInlineAudioTags, TtsFirstSegmentLimiter, countTtsSpeechCharacters, stableSpeechMarkdown, stripXiaomiAudioTags, stripBreezeAudioTags } from '../shared.js'
 import { applyTtsLivePlaybackScope } from '../../text/scope-light.js'
 import { PlainChineseSpeechCache } from '../../text/plain-speech.js'
 import type { LiveSpeechCursor, TtsLocalSpeechMode, TtsReadScope } from '../shared.js'
@@ -70,7 +70,7 @@ export class RealtimeSpeechSession {
     this.installFallback()
   }
   private backendText(backend: SpeechBackend, text: string): string {
-    return backend === 'system' ? externalEngine() ? externalFallbackText(text, undefined, true) : stripXiaomiAudioTags(stripBreezeAudioTags(text), true) : text
+    return backend === 'system' ? externalEngine() ? externalFallbackText(text, undefined, true) : stripXiaomiAudioTags(stripBreezeAudioTags(stripInlineAudioTags(text)), true) : text
   }
   private controller(backend: SpeechBackend): LiveSpeechController | LocalSpeechController { return backend === 'live' ? this.live : this.local }
   private scopeText(prepared: string, message: SpeechStep, final = false): string { return applyTtsLivePlaybackScope(prepared, this.turn!.scope, message.limiter, final, Math.random, false) }

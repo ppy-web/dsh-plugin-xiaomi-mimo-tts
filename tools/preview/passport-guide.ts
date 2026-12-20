@@ -54,7 +54,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
       {
         id: 'passport-configure', title: '配置连接器组件', summary: '确认 AI Passport 连接器已开启（默认开启），一键生成 4 位数字配对码，设备只填写电脑 IP 和配对码。',
         steps: [
-          { title: '一键开放局域网连接', detail: '点击“生成配对码并开启连接”，自动使用 0.0.0.0 监听。连接电脑的 Windows 移动热点时，选择热点网卡地址，通常为 192.168.137.1；连接路由器时选择对应局域网地址。不要把 0.0.0.0、127.0.0.1 或设备 IP 当成电脑地址。' },
+          { title: '一键开放局域网连接', detail: '在“设备”页点击“生成配对码”，自动使用 0.0.0.0 监听。连接电脑的 Windows 移动热点时，选择热点网卡地址，通常为 192.168.137.1；连接路由器时选择对应局域网地址。不要把 0.0.0.0、127.0.0.1 或设备 IP 当成电脑地址。' },
           { title: '记下 4 位配对码', detail: '配对码是页面生成的 4 位数字，不分开发和正常模式。设备填写相同数字，保留前导 0；重新生成会替换旧码。默认端口 3101，通常不用修改。' },
           { title: '选择首次会话设置', detail: 'agentPreset 留空时默认使用 DSH 宿主默认预设，工作目录为 ~/.dsh-xiaomi-tts/passport/workspace（不存在时自动创建）；也可从下拉框选用其他已启用的预设。希望限定设备时填写其 client.instance_id，通常为 bean_ 加设备 MAC 的十六进制值。' },
           { title: '查看连接状态', detail: '确认显示“正在监听，等待设备”。若提示仅本机可访问，重新使用快捷按钮；若 ASR 未准备好，先在宿主语音输入中准备模型。按需允许 3101 端口通过防火墙。手写配置示例使用 1234，占位码请替换。', command: example },
@@ -98,7 +98,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
           ['passport-asr-unavailable', '宿主识别 provider 是否选定、模型是否准备好；先在宿主完成语音转文字测试。'],
           ['passport-session-unavailable / passport-preset-unavailable', '默认对话模型与 Agent 预设是否可用；检查会话恢复错误，不要先删除状态文件。'],
           ['passport-preset-changed', '已保存的会话与新填写的预设不同，恢复原预设配置后再连接。'],
-          ['passport-recognition-failed / passport-speech-failed', '先单独测试宿主识别与已保存的 TTS，检查供应商、音色和脱敏错误日志。'],
+          ['passport-recognition-failed / passport-speech-failed', '先单独测试宿主识别与已保存的 TTS，检查服务商、音色和脱敏错误日志。'],
           ['passport-request-timeout / 长回复无声', '识别、模型和合成耗时，以及整轮上限和最长回复时长；先用短句验证。'],
         ] }, items: [
           { label: '验收与反馈', detail: '真实设备上检查两轮连续对话、DOWN 取消和 Wi-Fi 断开重连。记录错误代码、组件开关、固件版本及所用识别／TTS 服务，隐去令牌、密钥和私人对话。模拟预览不能代替硬件音质与按键验收。' },
@@ -146,7 +146,7 @@ export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
       {
         id: 'passport-configure', title: 'Configure the component', summary: 'Confirm AI Passport Connector is enabled (on by default), then generate a four-digit pairing code. The device needs only the computer IP and code.',
         steps: [
-          { title: 'Enable LAN access with one click', detail: 'Generate a pairing code and enable the connection. The listener uses 0.0.0.0. For a Windows mobile hotspot, use its adapter address, usually 192.168.137.1. For router Wi-Fi, choose the corresponding LAN address. Do not enter 0.0.0.0, 127.0.0.1 or the device IP.' },
+          { title: 'Enable LAN access with one click', detail: 'Open Device and select Generate pairing code to enable the connection. The listener uses 0.0.0.0. For a Windows mobile hotspot, use its adapter address, usually 192.168.137.1. For router Wi-Fi, choose the corresponding LAN address. Do not enter 0.0.0.0, 127.0.0.1 or the device IP.' },
           { title: 'Note the four-digit code', detail: 'Use the same four digits on both ends, including leading zeros. There is no separate development mode. Generating another code replaces the previous code. Keep the default port 3101.' },
           { title: 'Choose initial conversation settings', detail: 'Leave agentPreset blank to use the DSH default preset with ~/.dsh-xiaomi-tts/passport/workspace (created if missing), or pick another enabled preset from the list. Optionally restrict deviceId to client.instance_id, typically bean_ followed by the hexadecimal device MAC.' },
           { title: 'Check connection status', detail: 'Confirm that the connector is listening and waiting for the device. Use quick setup if it only accepts local connections; prepare Host ASR when indicated. Allow port 3101 through the firewall as needed. Replace the example pairing code before use.', command: example },

@@ -63,7 +63,15 @@ button, input, select, textarea { font: inherit; }
 a.preview-source-link::before { margin-inline-end: 0; }
 .preview-app :is(a, button, select, summary):focus-visible,
 .preview-mobile-sidebar :is(a, button, summary):focus-visible { outline: 2px solid var(--preview-ring); outline-offset: 3px; }
-.preview-app, .preview-app *, .preview-mobile-sidebar { scrollbar-width: thin; scrollbar-color: var(--preview-rule) transparent; }
+/* Mirror the host theme in the standalone demo. DSH supplies these rules in the plugin. */
+:root {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  --dsh-scrollbar-width: 5px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--dsh-scrollbar-thumb) transparent; }
+}
 .preview-skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 10px 14px; transform: translateY(-160%); border-radius: 6px; background: var(--preview-foreground); color: var(--preview-background); }
 .preview-skip-link:focus { transform: translateY(0); }
 .preview-sidebar { min-width: 0; }
@@ -88,7 +96,7 @@ a.preview-source-link::before { margin-inline-end: 0; }
 .preview-source-link { font-size: 13px; }
 .preview-version { margin-inline-start: auto; color: var(--preview-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .preview-sidebar-notice { margin: 0; padding-inline: 10px; color: var(--preview-muted); font-size: 12px; line-height: 1.6; }
-.preview-main-column { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.preview-main-column { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .preview-topbar { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding-right: 16px; background: var(--preview-frame); }
 .preview-topbar-location, .preview-topbar-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .preview-icon-button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--preview-foreground); cursor: pointer; }
@@ -100,16 +108,15 @@ a.preview-source-link::before { margin-inline-end: 0; }
 .preview-breadcrumb-root { color: var(--preview-muted); }
 .preview-breadcrumb svg { display: block; width: 13px; height: 13px; }
 .preview-locale-select { flex: none; }
-.preview-locale-select .xmimo-tactile-control {
-  --xmimo-tactile-surface: var(--preview-hover);
-  --xmimo-tactile-padding: 0 14px;
-  --xmimo-tactile-gap: 12px;
-  min-width: 104px;
-  height: 36px;
+.preview-locale-select .xmimo-voice-reading-button-selector {
+  justify-content: space-between;
+  min-width: 96px;
+  height: 32px;
+  padding: 0 10px;
+  gap: 12px;
   color: var(--preview-foreground);
   font-size: 13px;
 }
-.preview-locale-select .xmimo-tactile-face { justify-content: space-between; }
 .preview-locale-select .xmimo-voice-reading-chevron { width: 14px; height: 14px; color: var(--preview-muted); }
 .preview-canvas { min-height: calc(100dvh - 72px); margin: 0 16px 16px 0; border: 1px solid var(--preview-rule); border-radius: 12px; background: var(--preview-background); }
 #preview-main {
@@ -119,17 +126,11 @@ a.preview-source-link::before { margin-inline-end: 0; }
   scrollbar-gutter: stable;
   scroll-padding-block-start: var(--preview-page-inset);
 }
-@supports selector(::-webkit-scrollbar) {
-  /* Native width and color settings take precedence over the scrollbar parts. */
-  #preview-main { scrollbar-width: auto; scrollbar-color: auto; }
-  #preview-main::-webkit-scrollbar { width: 10px; height: 10px; }
-  #preview-main::-webkit-scrollbar-button { display: none; }
-  #preview-main::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    corner-shape: round;
-    background: var(--preview-rule) padding-box;
-  }
+::-webkit-scrollbar { width: var(--dsh-scrollbar-width); height: var(--dsh-scrollbar-width); }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border-radius: 999px; corner-shape: round; background: var(--dsh-scrollbar-thumb); }
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--dsh-scrollbar-thumb-hover); }
 }
 .preview-page { width: min(1320px, 100%); margin-inline: auto; padding: 32px; }
 .preview-page-heading { margin-bottom: 28px; }
@@ -211,7 +212,7 @@ a.preview-source-link::before { margin-inline-end: 0; }
   .preview-breadcrumb-root { display: none; }
   .preview-breadcrumb li[aria-current] { overflow: hidden; text-overflow: ellipsis; }
   .preview-icon-button { width: 40px; height: 40px; }
-  .preview-locale-select .xmimo-tactile-control { --xmimo-tactile-padding: 0 12px; min-width: 96px; height: 40px; }
+  .preview-locale-select .xmimo-voice-reading-button-selector { min-width: 82px; height: 38px; }
   .preview-canvas { min-height: calc(100dvh - 56px); margin: 0; border-radius: 0; border-inline: 0; border-bottom: 0; }
   .preview-page { padding: 24px 16px; }
   .preview-page-heading { margin-bottom: 24px; }
@@ -219,8 +220,33 @@ a.preview-source-link::before { margin-inline-end: 0; }
   .preview-plugin-surface, .preview-voice-surface { padding: 12px; }
   .preview-source-link { min-height: 44px; }
 }
+@media (max-width: 380px) {
+  .preview-breadcrumb { display: none; }
+  .preview-topbar { padding-inline: 8px; }
+  .preview-topbar-location { flex: none; }
+}
 @media (forced-colors: active) {
   .preview-nav-group a[aria-current="page"] { outline: 1px solid Highlight; }
   .preview-canvas, .preview-plugin-surface, .preview-voice-surface { border-color: CanvasText; }
-  #preview-main::-webkit-scrollbar-thumb { background-color: CanvasText; }
+  ::-webkit-scrollbar-thumb { background-color: CanvasText; }
 }
+
+.preview-app[data-workbench="true"] { grid-template-columns: minmax(0, 1fr); }
+.preview-app[data-workbench="true"] .preview-topbar { height: 48px; padding-inline: 12px; }
+.preview-app[data-workbench="true"] #preview-main {
+  margin: 0;
+  border: 0;
+  border-top: .5px solid var(--preview-rule);
+  border-radius: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.preview-app[data-workbench="true"] :is(.preview-page, .preview-page-body) {
+  display: block;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.preview-app[data-workbench="true"] #preview-main:focus { outline: 0; }

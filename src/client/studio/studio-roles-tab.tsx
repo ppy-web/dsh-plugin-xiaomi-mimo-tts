@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactElement } from 'react'
-import { Button, Input, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { VoiceIdField, WorkbenchInput } from '../settings/controls/workbench-input.js'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiKey2Line, RiSearchLine, RiVolumeUpLine } from '../icons.js'
-import { BREEZE_TTS_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, DOUBAO_VOICE_PRESETS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, STUDIO_ROLE_COLORS, TTS_MODELS, TTS_PROVIDERS, TTS_VOICES, pickStudioRoleColor } from '../../shared.js'
+import { BREEZE_TTS_MODELS, BREEZE_TTS_MODEL, DOUBAO_V3_MODEL, doubaoVoicePresets, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, DOUBAO_VOICE_PRESETS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, STUDIO_ROLE_COLORS, TTS_MODELS, TTS_PROVIDERS, TTS_VOICES, pickStudioRoleColor } from '../../shared.js'
 import type { StudioRole, StudioRoleInput, StudioRoleProvider } from '../../shared.js'
 import { registeredExternalEngine } from '../engine-state.js'
 import { hostRoute } from '../host-route.js'
@@ -52,6 +53,7 @@ function firstAvailableProvider(keyStatuses: StudioProviderKeyMap, mossEnabled: 
 export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, playingRoleId, onSampleRole, onError }: StudioRolesTabProps): ReactElement {
   const mossVoice = settings.mossVoice; const external = registeredExternalEngine(); const editing = useStudioWorkspaceState().roleDraft
   const setEditing = (next: RoleDraft | null): void => { studioWorkspaceStore.setRoleDraft(next) }; const [voiceSource, setVoiceSource] = useState<'preset' | 'custom'>('preset')
+  const editorId = useId()
   const [customVoiceMode, setCustomVoiceMode] = useState(false); const [saving, setSaving] = useState(false); const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [providerFilter, setProviderFilter] = useState(''); const [query, setQuery] = useState(''); const [changingRoleIds, setChangingRoleIds] = useState(() => new Set<string>())
   const [error, setError] = useState<string | null>(null); const voiceDesignTextareaRef = useRef<HTMLTextAreaElement | null>(null); const customDesignPromptRef = useRef<string>('')
@@ -59,7 +61,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
   const {
     voiceIdLibrary, voiceDesignChoices, doubaoClonedChoices, doubaoStandardPresetChoices, doubaoStandardCustomChoices,
     breezePresetChoices, breezeCustomChoices, fishPresetChoices, fishCustomChoices,
-  } = useStudioVoices(settings, roles)
+  } = useStudioVoices(settings, roles, editing?.provider === 'doubao' ? editing.model : 'seed-tts-2.0')
   const roleCards = useMemo(() => roles.map(role => ({ role, providerName: providerLabel(role.provider, external), voiceLabel: resolveStudioRoleVoiceLabel(role, voiceIdLibrary) })), [roles, external, voiceIdLibrary])
   const allProviders = { id: '', label: t('studio.roles.allProviders') }; const providerNames = new Map(roleCards.map(({ role, providerName }) => [role.provider, providerName]))
   const filterOptions = [allProviders, ...Array.from(providerNames, ([id, label]) => ({ id, label }))]
@@ -96,7 +98,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
   const openEdit = (role: StudioRole): void => {
     setError(null); setCustomVoiceMode(false)
     const initialCustom = (role.provider === 'fish' && !isBuiltinFishVoice(role.voice)) || (role.provider === 'breeze' && !isBuiltinBreezeVoice(role.voice))
-      || (role.provider === 'doubao' && role.model === 'seed-tts-2.0' && !isBuiltinDoubaoVoice(role.voice))
+      || (role.provider === 'doubao' && role.model !== 'seed-icl-2.0' && !isBuiltinDoubaoVoice(role.voice, role.model))
     setVoiceSource(initialCustom ? 'custom' : 'preset'); lastPresetVoiceRef.current = initialCustom ? '' : role.voice
     customDesignPromptRef.current = role.voiceDesignPrompt && !findVoiceDesignPresetByPrompt(role.voiceDesignPrompt) ? role.voiceDesignPrompt : ''
     setEditing({
@@ -125,8 +127,9 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
       }
       await studioClient.saveRole(payload)
       if (trimmedVoice) {
-        if (editing.provider === 'doubao' && editing.model === 'seed-icl-2.0') { writeVoiceIdHistory('cloned', rememberVoiceId(readVoiceIdHistory('cloned'), trimmedVoice)) } else if (editing.provider === 'doubao' && (voiceSource === 'custom' || !isBuiltinDoubaoVoice(trimmedVoice))) {
-          writeVoiceIdHistory('standard', rememberVoiceId(readVoiceIdHistory('standard'), trimmedVoice))
+        if (editing.provider === 'doubao' && editing.model === 'seed-icl-2.0') { writeVoiceIdHistory('cloned', rememberVoiceId(readVoiceIdHistory('cloned'), trimmedVoice)) } else if (editing.provider === 'doubao' && (voiceSource === 'custom' || !isBuiltinDoubaoVoice(trimmedVoice, editing.model))) {
+          const kind = editing.model === DOUBAO_V3_MODEL ? 'doubaoV3' : 'standard'
+          writeVoiceIdHistory(kind, rememberVoiceId(readVoiceIdHistory(kind), trimmedVoice))
         } else if (editing.provider === 'fish' && (voiceSource === 'custom' || !isBuiltinFishVoice(trimmedVoice))) {
           writeVoiceIdHistory('fish', rememberVoiceId(readVoiceIdHistory('fish'), trimmedVoice))
         } else if (editing.provider === 'breeze' && (voiceSource === 'custom' || !isBuiltinBreezeVoice(trimmedVoice))) {
@@ -145,12 +148,12 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
   }
   const editingProviderAvail = editing ? resolveStudioProviderAvailability(editing.provider, keyStatuses, mossEnabled) : null
   const supportsVoiceSourceToggle = editing !== null && (
-    editing.provider === 'fish' || editing.provider === 'breeze' || (editing.provider === 'doubao' && editing.model === 'seed-tts-2.0')
+    editing.provider === 'fish' || editing.provider === 'breeze' || (editing.provider === 'doubao' && editing.model !== 'seed-icl-2.0')
   )
   const activeVoiceSource: 'preset' | 'custom' = editing && supportsVoiceSourceToggle
     ? (voiceSource === 'custom'
       || (editing.voice.trim().length > 0 && (
-        editing.provider === 'fish' ? !isBuiltinFishVoice(editing.voice) : editing.provider === 'breeze' ? !isBuiltinBreezeVoice(editing.voice) : !isBuiltinDoubaoVoice(editing.voice)
+        editing.provider === 'fish' ? !isBuiltinFishVoice(editing.voice) : editing.provider === 'breeze' ? !isBuiltinBreezeVoice(editing.voice) : !isBuiltinDoubaoVoice(editing.voice, editing.model)
       ))
       ? 'custom'
       : 'preset')
@@ -167,19 +170,19 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
       }
       return
     }
-    if (editing.provider === 'doubao' && editing.model === 'seed-tts-2.0') {
+    if (editing.provider === 'doubao' && editing.model !== 'seed-icl-2.0') {
       if (next === 'custom') {
-        if (isBuiltinDoubaoVoice(editing.voice)) lastPresetVoiceRef.current = editing.voice; setEditing({ ...editing, voice: doubaoStandardCustomChoices[0]?.id ?? '' })
+        if (isBuiltinDoubaoVoice(editing.voice, editing.model)) lastPresetVoiceRef.current = editing.voice; setEditing({ ...editing, voice: doubaoStandardCustomChoices[0]?.id ?? '' })
       } else {
-        const restored = isBuiltinDoubaoVoice(lastPresetVoiceRef.current) ? lastPresetVoiceRef.current : (DOUBAO_VOICE_PRESETS[0]?.value ?? ''); setEditing({ ...editing, voice: restored })
+        const restored = isBuiltinDoubaoVoice(lastPresetVoiceRef.current, editing.model) ? lastPresetVoiceRef.current : (doubaoVoicePresets(editing.model)[0]?.value ?? ''); setEditing({ ...editing, voice: restored })
       }
     }
   }
   const renderCustomVoiceField = (choices: readonly StudioVoiceChoice[], placeholder: string): ReactElement => {
     if (!editing) return <></>
-    if (choices.length === 0) {
-      return ( <Input type="text" spellCheck={false} value={editing.voice} placeholder={placeholder} onChange={e => setEditing({ ...editing, voice: e.target.value })} /> )
-    }
+    const input = <VoiceIdField aria-label={t('studio.roles.customVoiceInput')} value={editing.voice} placeholder={placeholder}
+      onChange={e => setEditing({ ...editing, voice: e.target.value })} />
+    if (choices.length === 0) return input
     const inList = choices.some(item => item.id === editing.voice); const customInputActive = customVoiceMode || (!inList && editing.voice.trim().length > 0)
     return (
       <>
@@ -195,9 +198,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
             if (next === CUSTOM_VOICE_OPTION) { setCustomVoiceMode(true); setEditing({ ...editing, voice: inList ? '' : editing.voice }) } else { setCustomVoiceMode(false); setEditing({ ...editing, voice: next }) }
           }}
         />
-        {customInputActive ? (
-          <Input type="text" spellCheck={false} value={editing.voice} placeholder={placeholder} onChange={e => setEditing({ ...editing, voice: e.target.value })} />
-        ) : null}
+        {customInputActive && input}
       </>
     )
   }
@@ -217,7 +218,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
             className="xmimo-studio-role-provider-filter"
             onSelect={setProviderFilter}
           />
-          <Input
+          <WorkbenchInput
             className="xmimo-studio-role-search"
             type="search"
             icon={<RiSearchLine size={15} aria-hidden="true" />}
@@ -255,8 +256,8 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
           <div className="xmimo-studio-role-modal-form">
             <div className="xmimo-studio-field-grid">
               <div className="xmimo-studio-field">
-                <label>{t('studio.roles.name')}</label>
-                <Input
+                <label htmlFor={editorId + '-name'}>{t('studio.roles.name')}</label>
+                <WorkbenchInput id={editorId + '-name'}
                   type="text"
                   maxLength={32}
                   data-modal-autofocus=""
@@ -277,14 +278,14 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
                 onSelect={id => changeProvider(id as StudioRoleProvider)}
               />
             </div>
-            {editing.provider === 'xiaomi' || editing.provider === 'doubao' || editing.provider === 'fish' || externalModels?.length ? (
+            {editing.provider === 'xiaomi' || editing.provider === 'doubao' || editing.provider === 'fish' || editing.provider === 'breeze' || externalModels?.length ? (
               <div className="xmimo-studio-field">
                 <label>{t('studio.roles.model')}</label>
                 <VoiceReadingSelect
                   label={t('studio.roles.model')}
                   value={editing.model}
                   options={externalModels?.map(model => ({ id: model.id, label: model.name }))
-                    ?? (editing.provider === 'xiaomi' ? TTS_MODELS.filter(m => m !== 'browser-local-fallback') : editing.provider === 'fish' ? FISH_TTS_MODELS : DOUBAO_TTS_MODELS)
+                    ?? (editing.provider === 'xiaomi' ? TTS_MODELS.filter(m => m !== 'browser-local-fallback') : editing.provider === 'fish' ? FISH_TTS_MODELS : editing.provider === 'breeze' ? BREEZE_TTS_MODELS : DOUBAO_TTS_MODELS)
                       .map(model => ({ id: model, label: model }))}
                   disabled={false}
                   align="start"
@@ -292,7 +293,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
                   onSelect={model => {
                     if (model === editing.model) return; setVoiceSource('preset'); setCustomVoiceMode(false); let voice = editing.voice; let voiceDesignPrompt = editing.voiceDesignPrompt
                     if (externalModels) voice = externalModels.find(item => item.id === model)?.voices[0]?.id ?? ''
-                    else if (editing.provider === 'doubao') { voice = model === 'seed-icl-2.0' ? (doubaoClonedChoices[0]?.id ?? '') : defaultVoiceFor('doubao', mossVoice) } else if (editing.provider === 'xiaomi' && model === 'mimo-v2.5-tts-voicedesign' && !voiceDesignPrompt.trim()) {
+                    else if (editing.provider === 'doubao') { voice = model === 'seed-icl-2.0' ? (doubaoClonedChoices[0]?.id ?? '') : (doubaoVoicePresets(model)[0]?.value ?? '') } else if (editing.provider === 'xiaomi' && model === 'mimo-v2.5-tts-voicedesign' && !voiceDesignPrompt.trim()) {
                       voiceDesignPrompt = settings.voiceDesignPrompt.trim() || voiceDesignChoices[0]?.prompt || ''
                     }
                     setEditing({ ...editing, model, voice, voiceDesignPrompt })
@@ -389,7 +390,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
                       onSelect={voice => setEditing({ ...editing, voice })}
                     />
                   )
-              ) : editing.provider === 'doubao' && editing.model === 'seed-tts-2.0' ? (
+              ) : editing.provider === 'doubao' && editing.model !== 'seed-icl-2.0' ? (
                 activeVoiceSource === 'custom'
                   ? renderCustomVoiceField(doubaoStandardCustomChoices, t('settings.doubaoVoiceId'))
                   : (
@@ -406,7 +407,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
               ) : editing.provider === 'doubao' && editing.model === 'seed-icl-2.0' ? (
                 renderCustomVoiceField(doubaoClonedChoices, t('settings.doubaoClonedVoice'))
               ) : (
-                <Input type="text" spellCheck={false} value={editing.voice} onChange={e => setEditing({ ...editing, voice: e.target.value })} />
+                <VoiceIdField aria-label={t('studio.roles.customVoiceInput')} placeholder={t('studio.roles.customVoiceInput')} value={editing.voice} onChange={e => setEditing({ ...editing, voice: e.target.value })} />
               )}
             </div>}
             <div className="xmimo-studio-field">
@@ -442,10 +443,10 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
           </div>
           {voiceDesign ? (
             <div className="xmimo-studio-field">
-              <label htmlFor="xmimo-studio-role-voice-design">{t('studio.roles.voiceDesignPrompt')}</label>
+              <label htmlFor={editorId + '-voice-design'}>{t('studio.roles.voiceDesignPrompt')}</label>
               <textarea
                 ref={voiceDesignTextareaRef}
-                id="xmimo-studio-role-voice-design"
+                id={editorId + '-voice-design'}
                 className="xmimo-studio-textarea"
                 required
                 rows={2}
@@ -458,11 +459,11 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
             </div>
           ) : null}
           <div className="xmimo-studio-field">
-            <label>{t('studio.roles.instruction')}</label>
+            <label htmlFor={externalModel?.instructions ? undefined : editorId + '-instruction'}>{t('studio.roles.instruction')}</label>
             {externalModel?.instructions ? <VoiceReadingSelect label={t('studio.roles.instruction')} value={editing.speechInstruction} disabled={false}
               options={[{ id: '', label: t('studio.roles.instructionPlaceholder') }, ...externalModel.instructions.map(item => ({ id: item.id, label: item.name }))]}
-              onSelect={value => setEditing({ ...editing, speechInstruction: value })} /> : <Input
-              type="text"
+              onSelect={value => setEditing({ ...editing, speechInstruction: value })} /> : <WorkbenchInput
+              id={editorId + '-instruction'} type="text"
               maxLength={300}
               value={editing.speechInstruction}
               placeholder={t('studio.roles.instructionPlaceholder')}

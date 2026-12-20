@@ -6,7 +6,8 @@ import { QQBOT_SPEECH_LIMITS, resolveTtsSettings, type TtsSettings } from '../sh
 import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import type { Translate } from '../localization.js'
 import { useWarningToast } from '../use-warning-toast.js'
-import { RiArrowDownSLine } from '../icons.js'
+import { FieldInfo } from './controls/field-info.js'
+import { useConnectorTabs } from './connector-tabs.js'
 import { useSettingsSnapshot } from './scope.js'
 import { saveQqSpeechDraft, validQqSpeechDraft, type QqSpeechDraft } from './qqbot-speech-draft.js'
 import { loadQqMemory, updateQqMemory, type QqMemoryPeer } from './qqbot-memory.js'
@@ -16,6 +17,7 @@ import { WhalePersonaFields } from './whale-settings.js'
 import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
+  initialTab?: 'speech' | 'persona'
   scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined
 }
 
@@ -36,8 +38,12 @@ export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactEleme
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
   return <QqbotSpeechPage {...props} />
 }
-function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
+function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
   const formId = useId()
+  const tabs = useConnectorTabs(t('qq.settings'), initialTab, [
+    { value: 'speech', label: t('qq.tabSpeech') }, { value: 'voices', label: t('qq.tabVoices') },
+    { value: 'persona', label: t('qq.tabPersona') }, { value: 'memory', label: t('qq.tabMemory') },
+  ])
   const snapshot = useSettingsSnapshot(scope)
   const persona = useSettingsSnapshot(personaScope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
@@ -131,81 +137,81 @@ function QqbotSpeechPage({ scope, personaScope, t, changes = IDLE_PLUGIN_CHANGES
   }
   return <div className="xmimo-ui-scope xmimo-qq-settings">
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
-    <section>
-      <div className="xmimo-qq-heading"><h4>{t('qq.voice')}</h4>
-        {snapshot.status === 'ready' ? <Switch label={t('qq.automatic')} checked={value.qqbotEnabled} disabled={speechDisabled} onChange={enabled => edit('qqbotEnabled', enabled)} /> : null}
-      </div>
-      <p className="xmimo-qq-hint">{t('qq.voiceHint')}</p>
-      <QqbotStatusPanel t={t} />
-      {snapshot.status !== 'ready' ? <p role="status">{t(snapshot.status === 'loading' ? 'panel.loading' : 'qq.unavailable')}</p> : null}
-    </section>
-    {snapshot.status === 'ready' ? <QqbotVoicePicker value={value.qqbotVoices ?? []} settings={resolved} disabled={speechDisabled} t={t} onChange={voices => edit('qqbotVoices', voices)} /> : null}
-    <details className="xmimo-qq-more-settings">
-      <summary>
-        <span><strong>{t('qq.moreSettings')}</strong><small>{t('qq.moreSettingsHint')}</small></span>
-        <RiArrowDownSLine size={18} aria-hidden="true" focusable="false" />
-      </summary>
-      <div className="xmimo-qq-more-body">
-        <form id={formId} className="xmimo-qq-settings-form" aria-label={t('qq.settings')} noValidate onSubmit={event => { event.preventDefault(); void save() }}>
-          {snapshot.status === 'ready' ? <section aria-label={t('qq.limits')}>
-            <h4>{t('qq.limits')}</h4>
-            <p className="xmimo-qq-hint">{t('qq.limitsHint')}</p>
-            <div className="xmimo-qq-grid">
-              {(['qqbotMaxAutoCharacters', 'qqbotMaxDurationSeconds'] as const).map(field => <label className="xmimo-qq-field" key={field}>
-                <span>{t(field === 'qqbotMaxAutoCharacters' ? 'qq.characters' : 'qq.duration')}</span>
-                <input type="number" min={0} max={QQBOT_SPEECH_LIMITS[field]} step={1} disabled={speechDisabled}
-                  value={Number.isNaN(value[field]) ? '' : value[field]} onChange={event => edit(field, event.currentTarget.valueAsNumber)} />
-              </label>)}
-            </div>
-            <p className="xmimo-qq-hint">{t('qq.ruleHint')}</p>
-          </section> : null}
-          {persona.status === 'ready' && personaValue
-            ? <WhalePersonaFields value={personaValue} revision={persona.revision} t={t} disabled={personaDisabled} edit={editPersona} />
-            : <section aria-label={t('qq.persona')}><h4>{t('qq.persona')}</h4>
-              <p role="status">{t(persona.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
-            </section>}
-        </form>
-        <section aria-label={t('qq.memory')}>
-          <div className="xmimo-qq-heading"><h4>{t('qq.memory')}</h4></div>
-          <p className="xmimo-qq-hint">{t('qq.memoryHint')}</p>
-          {memory.status === 'loading' ? <p role="status">{t('qq.memoryLoading')}</p> : null}
-          {memory.status === 'unavailable' ? <p role="status">{t('qq.memoryUnavailable')}</p> : null}
-          {memory.status === 'ready' && memory.peers.length === 0 ? <p role="status">{t('qq.memoryEmpty')}</p> : null}
-          <div className="xmimo-qq-memory-list">
-            {memory.peers.map(peer => <div className="xmimo-qq-memory-peer" key={peer.key}>
-              <div className="xmimo-qq-heading"><strong>{peer.scope === 'group' ? `${t('qq.group')} ${peer.peerId}` : `${t('qq.private')} ${peer.peerId}`}</strong>
-                <div className="xmimo-qq-memory-actions"><Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>{peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}</Button>
-                <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-                  await updateQqMemory({ key: peer.key, action: 'clear' })
-                  discardMemoryEdits([...peer.entries, ...peer.topics].map(item => item.id))
-                }, reportDeleteError) }}>{t('qq.clearMemory')}</Button></div>
-              </div>
-              {[...peer.entries.map(item => ({ id: item.id, kind: item.kind, text: item.text })), ...peer.topics.map(item => ({ id: item.id, kind: 'topic' as const, text: item.title }))].map(item => <div className="xmimo-qq-memory-row" key={item.id}>
-                <span className="xmimo-qq-memory-kind">{t(`qq.memoryKind.${item.kind}` as never)}</span>
-                <input disabled={memoryBusy} value={memoryDrafts[item.id] ?? item.text} maxLength={item.kind === 'topic' ? 80 : 300} onChange={event => {
-                  const next = event.currentTarget.value
-                  if (next === item.text) discardMemoryEdits([item.id])
-                  else setMemoryDrafts(current => ({ ...current, [item.id]: next }))
-                }} />
-                <Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-                  await updateQqMemory({ key: peer.key, action: 'save', id: item.id, kind: item.kind, text: memoryDrafts[item.id] ?? item.text })
-                  discardMemoryEdits([item.id])
-                }) }}>{t('qq.editMemory')}</Button>
-                <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-                  await updateQqMemory({ key: peer.key, action: 'delete', id: item.id })
-                  discardMemoryEdits([item.id])
-                }, reportDeleteError) }}>{t('qq.deleteMemory')}</Button>
-              </div>)}
-            </div>)}
+    {tabs.bar}
+    <form id={formId} aria-label={t('qq.settings')} noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+      <div {...tabs.panel('speech')}>
+        <section>
+          <div className="xmimo-qq-heading">
+            <h4>{t('qq.voice')}<FieldInfo label={t('qq.voice')} text={t('qq.voiceHint')} /></h4>
+            {snapshot.status === 'ready' && <Switch label={t('qq.automatic')} checked={value.qqbotEnabled} disabled={speechDisabled} onChange={enabled => edit('qqbotEnabled', enabled)} />}
           </div>
-          {memoryState ? <span role="status">{t(memoryState as never)}</span> : null}
-          {deleteErrorToast}
+          {snapshot.status !== 'ready' && <p role="status">{t(snapshot.status === 'loading' ? 'panel.loading' : 'qq.unavailable')}</p>}
         </section>
+        {snapshot.status === 'ready' && <section aria-label={t('qq.limits')}>
+          <h4>{t('qq.limits')}<FieldInfo label={t('qq.limits')} text={t('qq.limitsHint') + ' ' + t('qq.ruleHint')} /></h4>
+          <div className="xmimo-qq-grid">
+            {(['qqbotMaxAutoCharacters', 'qqbotMaxDurationSeconds'] as const).map(field => <label className="xmimo-qq-field" key={field}>
+              <span>{t(field === 'qqbotMaxAutoCharacters' ? 'qq.characters' : 'qq.duration')}</span>
+              <input type="number" min={0} max={QQBOT_SPEECH_LIMITS[field]} step={1} disabled={speechDisabled}
+                value={Number.isNaN(value[field]) ? '' : value[field]} onChange={event => edit(field, event.currentTarget.valueAsNumber)} />
+            </label>)}
+          </div>
+        </section>}
+        <QqbotStatusPanel t={t} />
       </div>
-    </details>
+      <div {...tabs.panel('voices')}>
+        {snapshot.status === 'ready' ? <QqbotVoicePicker value={value.qqbotVoices ?? []} settings={resolved} disabled={speechDisabled} t={t} onChange={voices => edit('qqbotVoices', voices)} />
+          : <p role="status">{t(snapshot.status === 'loading' ? 'panel.loading' : 'qq.unavailable')}</p>}
+      </div>
+      <div {...tabs.panel('persona')}>
+        {persona.status === 'ready' && personaValue
+          ? <WhalePersonaFields memesFirst={initialTab === 'persona'} value={personaValue} revision={persona.revision} t={t} disabled={personaDisabled} edit={editPersona} />
+          : <section aria-label={t('qq.persona')}><h4>{t('qq.persona')}</h4>
+            <p role="status">{t(persona.status === 'loading' ? 'whale.loading' : 'qq.personaUnavailable')}</p>
+          </section>}
+      </div>
+    </form>
+    <div {...tabs.panel('memory')}>
+      <section aria-label={t('qq.memory')}>
+        <h4>{t('qq.memory')}<FieldInfo label={t('qq.memory')} text={t('qq.memoryHint')} /></h4>
+        {memory.status === 'loading' ? <p role="status">{t('qq.memoryLoading')}</p> : null}
+        {memory.status === 'unavailable' ? <p role="status">{t('qq.memoryUnavailable')}</p> : null}
+        {memory.status === 'ready' && memory.peers.length === 0 ? <p role="status">{t('qq.memoryEmpty')}</p> : null}
+        <div className="xmimo-qq-memory-list">
+          {memory.peers.map(peer => <div className="xmimo-qq-memory-peer" key={peer.key}>
+            <div className="xmimo-qq-heading"><strong>{peer.scope === 'group' ? `${t('qq.group')} ${peer.peerId}` : `${t('qq.private')} ${peer.peerId}`}</strong>
+              <div className="xmimo-qq-memory-actions"><Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>{peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}</Button>
+              <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                await updateQqMemory({ key: peer.key, action: 'clear' })
+                discardMemoryEdits([...peer.entries, ...peer.topics].map(item => item.id))
+              }, reportDeleteError) }}>{t('qq.clearMemory')}</Button></div>
+            </div>
+            {[...peer.entries.map(item => ({ id: item.id, kind: item.kind, text: item.text })), ...peer.topics.map(item => ({ id: item.id, kind: 'topic' as const, text: item.title }))].map(item => <div className="xmimo-qq-memory-row" key={item.id}>
+              <span className="xmimo-qq-memory-kind">{t(`qq.memoryKind.${item.kind}` as never)}</span>
+              <input aria-label={t(`qq.memoryKind.${item.kind}` as never) + ' · ' + peer.peerId} disabled={memoryBusy} value={memoryDrafts[item.id] ?? item.text} maxLength={item.kind === 'topic' ? 80 : 300} onChange={event => {
+                const next = event.currentTarget.value
+                if (next === item.text) discardMemoryEdits([item.id])
+                else setMemoryDrafts(current => ({ ...current, [item.id]: next }))
+              }} />
+              <Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                await updateQqMemory({ key: peer.key, action: 'save', id: item.id, kind: item.kind, text: memoryDrafts[item.id] ?? item.text })
+                discardMemoryEdits([item.id])
+              }) }}>{t('qq.editMemory')}</Button>
+              <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
+                await updateQqMemory({ key: peer.key, action: 'delete', id: item.id })
+                discardMemoryEdits([item.id])
+              }, reportDeleteError) }}>{t('qq.deleteMemory')}</Button>
+            </div>)}
+          </div>)}
+        </div>
+        {memoryState ? <span role="status">{t(memoryState as never)}</span> : null}
+        {deleteErrorToast}
+      </section>
+    </div>
     <div className="xmimo-tts-card-footer xmimo-qq-footer"><div className="xmimo-tts-card-actions">
       <span role="status">{state === 'partial' && dirty ? [t('qq.savePartial'), status].filter(Boolean).join(' ')
-        : saveable && (speechBlocked || personaBlocked) && !validationKey ? t('qq.saveAvailable') : status}</span>
+        : saveable && (speechBlocked || personaBlocked) && !validationKey ? t('qq.saveAvailable')
+          : pendingMemoryEdits && !validationKey && !dirty ? t('qq.pendingMemory') : status}</span>
       <div className="xmimo-tts-card-action-buttons">
         <Button type="button" variant="outline" size="sm" disabled={!dirty || state === 'saving'} onClick={discard}>{t('settings.discard')}</Button>
         <Button type="submit" form={formId} variant="primary" size="sm" className="xmimo-tts-save" disabled={changing || state === 'saving' || !saveable || validationKey !== null}>{t(state === 'saving' ? 'settings.saving' : 'settings.save')}</Button>

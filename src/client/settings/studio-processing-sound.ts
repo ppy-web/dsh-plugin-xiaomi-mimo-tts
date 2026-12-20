@@ -4,10 +4,10 @@ import type { AudioFocus } from '../playback/tab-audio-focus.js'
 import { useStudioState } from '../studio/studio-client-store.js'
 
 export function isStudioProgressVisible(state: {
-  changing: boolean; studioTab: 'scripts' | 'roles' | 'tasks' | null; historyOpen: boolean; openPanel: 'mixer' | 'sound' | 'broadcast' | 'studio' | 'history' | null; minimalMode: boolean; searchActive: boolean; searchShowsStudio: boolean
+  changing: boolean; studioTab: 'scripts' | 'roles' | 'tasks' | null; historyOpen: boolean; studioExpanded: boolean; minimalMode: boolean; searchActive: boolean; searchShowsStudio: boolean
 }): boolean {
   if (state.changing) return false; if (state.studioTab !== null) return state.studioTab === 'tasks'; if (state.historyOpen) return false
-  return (!state.minimalMode || state.searchShowsStudio) && (state.searchActive ? state.searchShowsStudio : state.openPanel === 'studio')
+  return (!state.minimalMode || state.searchShowsStudio) && (state.searchActive ? state.searchShowsStudio : state.studioExpanded)
 }
 export function collectNewlyCompletedStudioTaskIds(previous: ReadonlyMap<string, string>, tasks: ReadonlyArray<{ id: string; status: string }>): string[] {
   const completed: string[] = []

@@ -1,7 +1,7 @@
 import { drainPcmResponse } from '../../pcm-stream.js'
 import { browserVoice } from '../browser-voice.js'
-import { TTS_ROUTE, TTS_STREAM_ROUTE, normalizeVoiceRate, stripBreezeAudioTags, stripXiaomiAudioTags } from '../shared.js'
-import type { TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel } from '../shared.js'
+import { TTS_ROUTE, TTS_STREAM_ROUTE, normalizeVoiceRate, stripBreezeAudioTags, stripInlineAudioTags, stripXiaomiAudioTags } from '../shared.js'
+import type { BreezeTtsModel, TtsLocalSpeechMode, TtsLocalVoiceEngine, TtsModel } from '../shared.js'
 import { removeEmoteMarkup } from '../../text/markup.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
 import { applyMediaVoiceRate, applySpeechVoiceRate } from './voice-rate.js'
@@ -27,7 +27,7 @@ export interface PreviewView { status: PreviewStatus; source: PreviewSource; err
 export interface PreviewRecording { blob: Blob; format: 'mp3' | 'wav'; text: string }
 export interface PreviewSettings {
   useExternalProvider?: boolean; acceptExternalProviders?: boolean; externalSelection?: ExternalSpeechSelection | undefined; provider?: TtsProvider; doubaoModel?: DoubaoTtsModel
-  doubaoVoice?: string; doubaoClonedVoice?: string; doubaoInstruction?: string; fishModel?: FishTtsModel; fishVoice?: string; maxTextLength?: number; breezeVoice?: string
+  doubaoVoice?: string; doubaoV3Voice?: string; doubaoClonedVoice?: string; doubaoInstruction?: string; fishModel?: FishTtsModel; fishVoice?: string; maxTextLength?: number; breezeModel?: BreezeTtsModel; breezeVoice?: string
   breezeInstruction?: string; instruction?: string; model: TtsModel; localSpeechMode: TtsLocalSpeechMode; localVoiceURI: string; localVoiceEngine: TtsLocalVoiceEngine; mossBaseURL: string
   mossVoice: string; voice: string; voiceDesignPrompt: string; voiceVolume: number; voiceRate: number
 }
@@ -76,7 +76,7 @@ export class PreviewPlayer {
     const external = previewExternal(settings)
     const localText = external ? externalFallbackText(normalized, settings.externalSelection, false, external)
       : settings.provider === 'breeze' ? stripBreezeAudioTags(normalized)
-        : (settings.provider ?? 'xiaomi') === 'xiaomi' ? stripXiaomiAudioTags(normalized, settings.model === 'mimo-v2.5-tts-voicedesign') : normalized
+        : (settings.provider ?? 'xiaomi') === 'xiaomi' ? stripXiaomiAudioTags(normalized, settings.model === 'mimo-v2.5-tts-voicedesign') : stripInlineAudioTags(normalized)
     this.playPending = true
     try {
       if (settings.localSpeechMode === 'local-first') {
@@ -105,6 +105,10 @@ export class PreviewPlayer {
       }, generation)
       if (generation === this.generation) this.publish('idle', 'local')
     } catch (error) { if (generation === this.generation) this.publish('error', 'local', previewError(error)) } finally { if (generation === this.generation) this.musicFocus.release() }
+  }
+  rejectPreview(source: PreviewSource, reason: 'voice-required' | 'voice-unavailable' | 'save-key-first'): void {
+    this.stop()
+    this.publish('error', source, reason)
   }
   stop(): void {
     this.remoteStarted = false; this.generation += 1; this.request?.abort(); this.playPending = false; this.resetStreamState(); this.finishAudio?.(); this.finishAudio = null

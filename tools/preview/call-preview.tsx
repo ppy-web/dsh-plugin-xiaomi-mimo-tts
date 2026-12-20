@@ -16,6 +16,7 @@ import { LiveSpeechController, LocalSpeechController } from '../../src/client/pl
 import { PlaybackController } from '../../src/client/playback/playback-controller.js'
 import { ReadingCaptions } from '../../src/client/playback/reading-captions.js'
 import { unrestrictedAudioFocus } from '../../src/client/playback/tab-audio-focus.js'
+import { FieldInfo } from '../../src/client/settings/controls/field-info.js'
 import { resolvedSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { getCallSettingsWrites } from '../../src/client/settings/call-settings-writes.js'
 import { installClickSounds } from '../../src/client/sound-effects/index.js'
@@ -628,9 +629,9 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
         <div className="preview-call-toggle-copy">
           <div className="xmimo-tts-announcement-heading">
             <strong>{t('call.title')}</strong>
+            <FieldInfo label={t('call.title')} text={t('call.hint')} />
             <Tag tone="warning">{t('call.experimental')}</Tag>
           </div>
-          <small>{t('call.hint')}</small>
         </div>
         <Switch checked={callEnabled} label={t('call.title')} onChange={checked => { void runtime.settings.set('voiceCallEnabled', checked) }} />
       </div>

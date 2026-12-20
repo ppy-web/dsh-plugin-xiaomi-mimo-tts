@@ -1,3 +1,4 @@
+import { FieldInfo } from './controls/field-info.js'
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DEFAULT_WHALE_PERSONA, EMPTY_QQ_PERSONA, isDefaultPersona, WHALE_PERSONA_LIMITS } from '../../types/whale.js'
@@ -28,12 +29,11 @@ function PersonaEditor({ value, t, disabled, edit }: WhalePersonaFieldsProps): R
   }
   return <section aria-label={t('qq.persona')}>
     <div className="xmimo-qq-heading">
-      <h4>{t('qq.persona')}</h4>
+      <h4>{t('qq.persona')}<FieldInfo label={t('qq.persona')} text={t(!usingDefault ? 'qq.personaHint' : previous ? 'qq.restoredPersonaHint' : 'qq.defaultPersonaHint') + ' ' + t('qq.presetHint')} /></h4>
       <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={switchPersona}>
         {t(!usingDefault ? 'qq.restorePersona' : previous ? 'qq.undoRestore' : 'qq.customizePersona')}
       </Button>
     </div>
-    <p className="xmimo-qq-hint">{t(!usingDefault ? 'qq.personaHint' : previous ? 'qq.restoredPersonaHint' : 'qq.defaultPersonaHint')}</p>
     <div className="xmimo-qq-grid">
       {PERSONA_FIELDS.map(({ field, label, multiline }) => <Field key={field} label={t(label)}>
         {multiline ? <textarea rows={3} maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled} readOnly={usingDefault}
@@ -42,25 +42,24 @@ function PersonaEditor({ value, t, disabled, edit }: WhalePersonaFieldsProps): R
             onChange={event => { const next = event.currentTarget.value; edit(current => ({ ...current, persona: { ...current.persona, [field]: next } })) }} />}
       </Field>)}
     </div>
-    <p className="xmimo-qq-hint">{t('qq.presetHint')}</p>
   </section>
 }
-export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: number | undefined }): ReactElement {
+export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: number | undefined; memesFirst?: boolean }): ReactElement {
   const { value, t, disabled, edit } = props
+  const memes = <section aria-label={t('whale.memes')}>
+    <div className="xmimo-qq-heading"><h4>{t('whale.memes')}<FieldInfo label={t('whale.memes')} text={t('qq.personaMemesHint')} /></h4>
+      <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
+    </div>
+    <WhaleMemePanel t={t} enabled={value.memes?.enabled ?? true} />
+  </section>
   return <>
+    {props.memesFirst && memes}
     <PersonaEditor key={props.revision} {...props} />
     <section aria-label={t('whale.memory')}>
-      <div className="xmimo-qq-heading"><h4>{t('whale.memory')}</h4>
+      <div className="xmimo-qq-heading"><h4>{t('whale.memory')}<FieldInfo label={t('whale.memory')} text={t('qq.personaMemoryHint')} /></h4>
         <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
       </div>
-      <p className="xmimo-qq-hint">{t('qq.personaMemoryHint')}</p>
     </section>
-    <section aria-label={t('whale.memes')}>
-      <div className="xmimo-qq-heading"><h4>{t('whale.memes')}</h4>
-        <Switch label={t('whale.memesEnabled')} checked={value.memes?.enabled ?? true} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memes: { enabled } }))} />
-      </div>
-      <p className="xmimo-qq-hint">{t('qq.personaMemesHint')}</p>
-      <WhaleMemePanel t={t} enabled={value.memes?.enabled ?? true} />
-    </section>
+    {!props.memesFirst && memes}
   </>
 }

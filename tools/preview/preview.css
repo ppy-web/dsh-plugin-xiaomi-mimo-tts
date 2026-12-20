@@ -13,6 +13,8 @@
   --dsw-alias-bg-module-platform: #eef0f3;
   --dsw-alias-border-l2: #d7dbe2;
   /* Host primitives consume these tokens without built-in fallbacks. */
+  --dsw-static-neutral-00: #fff;
+  --dsw-static-neutral-1000: #000;
   --dsw-alias-trajectory-accent: #3b82f6;
   --dsw-alias-state-error-secondary: #f25a5a;
   --dsw-radius-xs: 4px;

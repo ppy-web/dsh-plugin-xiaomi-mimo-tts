@@ -3,7 +3,7 @@ import type { TtsSelection } from '../../types/providers.js'
 import { externalEngine, splitExternalText } from '../engine-state.js'
 import { hostRoute } from '../host-route.js'
 import { splitProviderText } from '../../text/split-provider-text.js'
-import { supportsXiaomiAudioTags, prepareProviderTtsText, splitBreezeTtsSegments, splitTtsSegments } from '../shared.js'
+import { audioTagProvider, prepareProviderTtsText, splitBreezeTtsSegments, splitTtsSegments } from '../shared.js'
 export function clampVolume(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1
 }
@@ -22,7 +22,7 @@ export function splitSelectionSegments(text: string, selection?: TtsSelection, m
 
 export function splitBuiltinSegments(text: string, selection: TtsSelection | undefined, maximum: number, prepared = false): string[] {
   if (selection?.provider === 'breeze') return splitBreezeTtsSegments(text, maximum, prepared)
-  const tags = supportsXiaomiAudioTags(selection ?? {}) ? true : [] as string[]
+  const tags = audioTagProvider(selection ?? {}) ? true : [] as string[]
   const pieces = prepared ? [text] : splitTtsSegments(text, undefined, undefined, value => prepareProviderTtsText(value, selection ?? {}))
   return pieces.flatMap(piece => splitProviderText(piece, maximum, tags))
 }

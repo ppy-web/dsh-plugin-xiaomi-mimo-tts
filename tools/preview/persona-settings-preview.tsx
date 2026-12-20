@@ -10,7 +10,7 @@ import qqbotIcon from '../../assets/plugin-icons/qqbot.webp'
 import passportIcon from '../../assets/plugin-icons/passport.webp'
 import { IDLE_PLUGIN_CHANGES } from '../../src/client/plugin-activity.js'
 
-export function componentScope<T extends object>(initial: T): ConfigForm<T> & { setWritable(writable: boolean): void } {
+export function componentScope<T extends object>(initial: T): ConfigForm<T> & { setWritable(writable: boolean): void; reset(): void } {
   let value = structuredClone(initial)
   let revision = 1
   const listeners = new Set<() => void>()
@@ -32,9 +32,14 @@ export function componentScope<T extends object>(initial: T): ConfigForm<T> & { 
     for (const listener of listeners) listener()
     return true
   }
-  const scope: ConfigForm<T> & { setWritable(writable: boolean): void } = {
+  const scope: ConfigForm<T> & { setWritable(writable: boolean): void; reset(): void } = {
     getSnapshot: () => snapshot,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    reset() {
+      value = structuredClone(base)
+      snapshot = { ...snapshot, value, user: {}, revision: ++revision }
+      for (const listener of listeners) listener()
+    },
     setWritable(writable) {
       snapshot = { ...snapshot, writable }
       for (const listener of listeners) listener()

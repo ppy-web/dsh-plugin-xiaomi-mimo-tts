@@ -1,4 +1,4 @@
-import { breezeVoiceLabel, DOUBAO_VOICE_PRESETS, fishVoiceLabel, normalizeVoiceRate, selectionKey, TTS_VOICE_DESIGN_PRESETS, usesCloudVoiceRate } from '../shared.js'
+import { breezeVoiceLabel, doubaoVoicePresets, fishVoiceLabel, normalizeVoiceRate, selectionKey, TTS_VOICE_DESIGN_PRESETS, usesCloudVoiceRate } from '../shared.js'
 import type { TtsSelection } from '../../types/providers.js'
 import { externalEngine } from '../engine-state.js'
 
@@ -41,7 +41,7 @@ export function buildArchiveMetadata(selection: TtsSelection | undefined, voiceR
     const isClone = selection.model === 'seed-icl-2.0'
     const voiceName = isClone
       ? selection.voice || '复刻音色'
-      : DOUBAO_VOICE_PRESETS.find(item => item.value === selection.voice)?.name ?? selection.voice
+      : doubaoVoicePresets(selection.model).find(item => item.value === selection.voice)?.name ?? selection.voice
     return {
       engine,
       configFingerprint: fingerprint,

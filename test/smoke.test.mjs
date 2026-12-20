@@ -39,7 +39,10 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
-  assert.equal(resolved.voiceCallEnabled, true)
+  assert.equal(resolved.voiceCallEnabled, false)
+  assert.equal(resolved.voiceCallCompanion, false)
+  assert.throws(() => fakeCtx.voiceCall.invite({ sessionId: 'a', reason: 'test' }), /calls-disabled/)
+  fakeConfig.voiceCallEnabled = { get: () => true }
   assert.equal(resolved.voiceCallKeepOnSwitch, false)
   assert.equal(resolved.voiceCallIncoming, true)
   assert.equal(resolved.voiceCallExternal, false)
@@ -58,7 +61,8 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.equal(resolved.voiceCallSmartPause, true)
   assert.equal(resolved.voiceCallBargeIn, true)
   assert.equal(resolved.voiceCallWaitForReply, true)
-  for (const path of ['call-transcribe', 'call-whale.webp', 'call-live2d-models']) {
+  assert.ok(!registeredRoutes.some(route => route.path.endsWith('/call-transcribe')))
+  for (const path of ['call-whale.webp', 'call-live2d-models']) {
     assert.ok(registeredRoutes.some(route => route.path.endsWith('/' + path)), `expected ${path} to be available by default`)
   }
   assert.ok(Array.isArray(resolved.announcementSources))
@@ -238,7 +242,12 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     assert.ok(typeof dicts.zh[key] === 'string' && dicts.zh[key] !== key, `expected zh core translation for ${key}`)
     assert.ok(typeof dicts.en[key] === 'string' && dicts.en[key] !== key, `expected en core translation for ${key}`)
   }
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   for (const dict of [dicts.zh, dicts.en]) {
+    assert.ok(dict['onboarding.summary'].startsWith(version + ' '), 'the guide should show the published version')
+    for (const key of ['onboarding.title', 'onboarding.details', 'onboarding.project', 'onboarding.configure', 'onboarding.previewVoices']) {
+      assert.ok(dict[key]?.trim() && dict[key] !== key, `missing guide label: ${key}`)
+    }
     assert.match(dict['onboarding.diary'], /\S\r?\n\r?\n\S/u)
     assert.doesNotMatch(dict['onboarding.diary'], /\\n/u)
   }
@@ -284,10 +293,15 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     const staged = path.join(temp, 'package')
     execFileSync(process.execPath, [path.join(ROOT, 'tools/scripts/pack-package.mjs'), '--out', staged])
     const manifest = JSON.parse(fs.readFileSync(path.join(staged, 'package.json'), 'utf8'))
-    const { TTS_VERSION } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
+    const { TTS_VERSION, TTS_WORKBENCH_ART } = await import(pathToFileURL(path.join(staged, 'lib/shared.js')).href)
     assert.equal(manifest.version, TTS_VERSION)
     assert.ok(manifest.files.includes('lib/studio-worker.js'))
     assert.ok(manifest.files.includes('assets/ui/call-whale.webp'))
+    for (const route of Object.values(TTS_WORKBENCH_ART).flat()) {
+      const file = `assets/ui/${path.basename(route)}`
+      assert.ok(manifest.files.includes(file), `Missing workbench artwork: ${file}`)
+      assert.ok(fs.statSync(path.join(staged, file)).size > 0)
+    }
     assert.ok(!manifest.files.includes('assets/live2d/kujira.livliv'))
     assert.equal(fs.existsSync(path.join(staged, 'assets/live2d/kujira.livliv')), false)
     assert.ok(!manifest.files.some(file => /^(lib\/voice-call\.(js|d\.ts)|assets\/plugin-icons\/voice-call\.svg|locale\/voice-call\/)/.test(file)))

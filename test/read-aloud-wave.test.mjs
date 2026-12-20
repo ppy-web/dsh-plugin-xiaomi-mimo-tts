@@ -6,7 +6,13 @@ import { Config, readConfig } from '../lib/index.js'
 test('read-aloud waveform customization preserves the default and the selected style', () => {
   assert.deepEqual(READ_ALOUD_WAVE_STYLES, ['default', 'stagger', 'dots', 'wave'])
   const defaults = resolveTtsSettings(undefined)
-  assert.equal(defaults.customizeReadAloudWave, false)
+  for (const key of ['customizeReadAloudWave', 'showHoloCards', 'showAvatarStyle']) {
+    assert.equal(defaults[key], true)
+    assert.equal(resolveTtsSettings({ [key]: false })[key], false)
+  }
+  assert.equal(defaults.showReadingCaptions, false)
+  assert.equal(defaults.showAudioResponse, false)
+  assert.equal(defaults.readAloudWaveRainbow, false)
   assert.equal(effectiveReadAloudWaveStyle(defaults), 'default')
 
   for (const style of READ_ALOUD_WAVE_STYLES) {

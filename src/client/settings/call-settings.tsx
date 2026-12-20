@@ -19,7 +19,7 @@ export const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.av
   'live2d-full': 'call.avatarLive2dFull',
 }
 const MODEL_DOWNLOAD_URL = 'https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/raw/bf4fdfa3fa3ee3ed4dec663330c74ab0856aeb0d/assets/live2d/kujira.livliv'
-const MODEL_GALLERY_URL = 'https://github.com/livliv-dev/player#meet-the-cast'
+const MODEL_GALLERY_URL = 'https://livliv.ai/?invite=L5E59WPT'
 type ModelStatus = 'checking' | 'ready' | 'missing' | 'error'
 
 function SettingHint({ label, hint }: { label: string; hint: string }) {
@@ -31,8 +31,8 @@ function SettingHint({ label, hint }: { label: string; hint: string }) {
 }
 
 type AvatarFields = Pick<CallSettings, 'voiceCallAvatar' | 'voiceCallModel'>
-function CallAppearanceFields({ value, t, disabled, change }: {
-  value: AvatarFields; t: Translate; disabled: boolean; change: CallSettingsWrites['set']
+export function CallAppearanceFields({ value, t, disabled, change, size = 'sm' }: {
+  size?: 'sm' | 'md'; value: AvatarFields; t: Translate; disabled: boolean; change: CallSettingsWrites['set']
 }) {
   const [modelStatus, setModelStatus] = useState<ModelStatus>('checking')
   const [models, setModels] = useState<string[]>([])
@@ -77,7 +77,7 @@ function CallAppearanceFields({ value, t, disabled, change }: {
       {modelStatus === 'ready' ? <SegmentedControl id={id + '-avatar'} label={t('call.avatar')} value={value.voiceCallAvatar}
         options={CALL_AVATARS.map(item => ({ value: item, label: t(AVATAR_LABELS[item]) }))}
         disabled={disabled} onChange={next => change('voiceCallAvatar', next)} /> :
-        <Button type="button" size="sm" variant="outline" className="xmimo-call-avatar-choice" aria-pressed={value.voiceCallAvatar === 'whale'} disabled={disabled}
+        <Button type="button" size={size} variant="outline" className="xmimo-call-avatar-choice" aria-pressed={value.voiceCallAvatar === 'whale'} disabled={disabled}
           onClick={() => change('voiceCallAvatar', 'whale')}>{t('call.avatarWhale')}</Button>}
     </div>
     <div className="xmimo-call-setting-field" data-call-setting="voiceCallModel">
@@ -86,9 +86,9 @@ function CallAppearanceFields({ value, t, disabled, change }: {
       </span>
       {modelStatus !== 'ready' ? <>
         <div className="xmimo-call-avatar-install-row">
-          {modelStatus === 'missing' ? <Button type="button" size="sm" variant="outline"
+          {modelStatus === 'missing' ? <Button type="button" size={size} variant="outline"
             aria-expanded={installOpen} aria-controls={id + '-model-install'} onClick={() => setInstallOpen(open => !open)}>{t('call.modelDownload')}</Button>
-            : <Button type="button" size="sm" variant="outline" disabled={modelStatus === 'checking'}
+            : <Button type="button" size={size} variant="outline" disabled={modelStatus === 'checking'}
               onClick={() => setCheckingRevision(revision => revision + 1)}>{t(modelStatus === 'checking' ? 'call.modelChecking' : 'call.modelRetry')}</Button>}
         </div>
         {modelStatus === 'error' && <p role="status">{t('call.modelCheckFailed')}</p>}
@@ -104,19 +104,19 @@ function CallAppearanceFields({ value, t, disabled, change }: {
           </Tooltip>{t('call.modelQqSuffix')}</p>
           <div className="xmimo-call-model-actions">
             <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a>
-            <Button type="button" size="sm" variant="outline" onClick={() => setCheckingRevision(revision => revision + 1)}>{t('call.modelRecheck')}</Button>
+            <Button type="button" size={size} variant="outline" onClick={() => setCheckingRevision(revision => revision + 1)}>{t('call.modelRecheck')}</Button>
           </div>
         </div>}
       </> : <>
         <div className="xmimo-call-model-select-row">
           <div className="xmimo-call-model-select">
             <VoiceReadingSelect label={t('call.modelSelect')} value={selectedModel} options={models.map(name => ({ id: name, label: name }))}
-               fallbackLabel={t('call.modelMissing')} buttonVariant="outline" disabled={disabled} onSelect={name => change('voiceCallModel', name)} />
+               fallbackLabel={t('call.modelMissing')} buttonVariant="outline" size={size} disabled={disabled} onSelect={name => change('voiceCallModel', name)} />
           </div>
           <div className="xmimo-call-model-controls">
-            <Tooltip side="top" label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+            <Tooltip side="top" label={t('call.modelOpenDirectory')} portal openOnClick><Button type="button" size={size} variant="ghost"
               aria-label={t('call.modelOpenDirectory')} disabled={openingDirectory} onClick={() => void openDirectory()}><IconFolderOpenOutlineRegular /></Button></Tooltip>
-            <Tooltip side="top" label={t('call.modelRefresh')} portal openOnClick><Button type="button" size="sm" variant="ghost"
+            <Tooltip side="top" label={t('call.modelRefresh')} portal openOnClick><Button type="button" size={size} variant="ghost"
               aria-label={t('call.modelRefresh')} onClick={() => setCheckingRevision(revision => revision + 1)}><IconRefreshOutlineRegular /></Button></Tooltip>
           </div>
         </div>
@@ -173,12 +173,51 @@ function RingtoneField({ t, tone, disabled, soundEnabled, audioFocus, onToneChan
   </div>
 }
 
+type AudioFields = Pick<CallSettings, 'voiceCallSensitivity' | 'voiceCallPause' | 'voiceCallBargeIn' | 'voiceCallWaitForReply'>
+  & { voiceCallRingtone: CallTone; soundEnabled: boolean }
+
+export function CallAudioFields({ value, t, disabled, change, audioFocus, onPreviewRingtone, hide = () => false }: {
+  value: AudioFields
+  t: Translate
+  disabled: boolean
+  change: CallSettingsWrites['set']
+  audioFocus: AudioFocus
+  onPreviewRingtone: RingtoneFieldsProps['onPreviewRingtone']
+  hide?(key: Exclude<keyof AudioFields, 'soundEnabled'>): boolean
+}) {
+  const id = useId()
+  return <>
+  <div className="xmimo-call-setting-field" hidden={hide('voiceCallSensitivity')} data-call-setting="voiceCallSensitivity">
+    <span className="xmimo-call-setting-label"><span>{t('call.sensitivity')}</span>
+      <SettingHint label={t('call.sensitivity')} hint={t('call.recognizerHint')} />
+    </span>
+    <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
+      options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
+      disabled={disabled} onChange={next => change('voiceCallSensitivity', next)} />
+  </div>
+  <div className="xmimo-call-setting-field" hidden={hide('voiceCallPause')} data-call-setting="voiceCallPause">
+    <span className="xmimo-call-setting-label">{t('call.pause')}</span>
+    <SegmentedControl id={id + '-pause'} label={t('call.pause')} value={value.voiceCallPause}
+      options={CALL_PAUSES.map(item => ({ value: item, label: t(`call.${item}`) }))}
+      disabled={disabled} onChange={next => change('voiceCallPause', next)} />
+  </div>
+  {!hide('voiceCallRingtone') && <RingtoneField t={t} tone={value.voiceCallRingtone} disabled={disabled} soundEnabled={value.soundEnabled}
+    audioFocus={audioFocus} onToneChange={next => change('voiceCallRingtone', next)} onPreviewRingtone={onPreviewRingtone} />}
+  {([
+    ['voiceCallBargeIn', 'call.bargeIn', 'call.bargeHint'],
+    ['voiceCallWaitForReply', 'call.waitForReply', 'call.waitForReplyHint'],
+  ] as const).map(([key, label, hint]) => <div key={key} hidden={hide(key)} data-call-setting={key} className="xmimo-call-setting-row">
+    <span className="xmimo-call-setting-label"><span>{t(label)}</span><SettingHint label={t(label)} hint={t(hint)} /></span>
+    <Switch label={t(label)} checked={value[key]} disabled={disabled} onChange={next => change(key, next)} />
+  </div>)}
+  </>
+}
+
 export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onPreviewRingtone }: {
   scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined
   audioFocus: AudioFocus; onPreviewRingtone: RingtoneFieldsProps['onPreviewRingtone']
 }) {
   useClientStyle('call-settings', settingsStyle)
-  const id = useId()
   const snapshot = useSettingsSnapshot(scope)
   const writes = useMemo(() => getCallSettingsWrites(scope), [scope])
   const writeState = useSyncExternalStore(writes.subscribe, writes.getSnapshot, writes.getSnapshot)
@@ -186,35 +225,12 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
   useEffect(() => () => { void writes.flush() }, [writes])
   useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
   const saved = resolvedSettingsSnapshot(snapshot)
-  if (snapshot.status !== 'ready' || !saved.voiceCallEnabled) return null
+  if (snapshot.status !== 'ready' || !(saved.voiceCallEnabled || (companion && saved.voiceCallCompanion))) return null
   const value = { ...saved, ...writeState.patch }
   return <section className="xmimo-call-settings">
     <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />
-    {!companion && <>
-      <div className="xmimo-call-setting-field" data-call-setting="voiceCallSensitivity">
-        <span className="xmimo-call-setting-label"><span>{t('call.sensitivity')}</span>
-          <SettingHint label={t('call.sensitivity')} hint={t('call.recognizerHint')} />
-        </span>
-        <SegmentedControl id={id + '-sensitivity'} label={t('call.sensitivity')} value={value.voiceCallSensitivity}
-          options={CALL_SENSITIVITIES.map(item => ({ value: item, label: t(`call.${item}`) }))}
-          disabled={!writable} onChange={next => writes.set('voiceCallSensitivity', next)} />
-      </div>
-      <div className="xmimo-call-setting-field" data-call-setting="voiceCallPause">
-        <span className="xmimo-call-setting-label">{t('call.pause')}</span>
-        <SegmentedControl id={id + '-pause'} label={t('call.pause')} value={value.voiceCallPause}
-          options={CALL_PAUSES.map(item => ({ value: item, label: t(`call.${item}`) }))}
-          disabled={!writable} onChange={next => writes.set('voiceCallPause', next)} />
-      </div>
-      <RingtoneField t={t} tone={value.voiceCallRingtone} disabled={!writable} soundEnabled={value.soundEnabled}
-        audioFocus={audioFocus} onToneChange={next => writes.set('voiceCallRingtone', next)} onPreviewRingtone={onPreviewRingtone} />
-      {([
-        ['voiceCallBargeIn', 'call.bargeIn', 'call.bargeHint'],
-        ['voiceCallWaitForReply', 'call.waitForReply', 'call.waitForReplyHint'],
-      ] as const).map(([key, label, hint]) => <div key={key} data-call-setting={key} className="xmimo-call-setting-row">
-        <span className="xmimo-call-setting-label"><span>{t(label)}</span><SettingHint label={t(label)} hint={t(hint)} /></span>
-        <Switch label={t(label)} checked={value[key]} disabled={!writable} onChange={next => writes.set(key, next)} />
-      </div>)}
-    </>}
+    {!companion && <CallAudioFields value={value} t={t} disabled={!writable} change={writes.set}
+      audioFocus={audioFocus} onPreviewRingtone={onPreviewRingtone} />}
     {!writable || writeState.pending || writeState.failed ? <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : 'settings.failed')}</p> : null}
   </section>
 }

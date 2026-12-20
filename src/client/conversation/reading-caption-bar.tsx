@@ -19,7 +19,10 @@ interface ReadingCaptionBarProps {
 function callsEnabled(snapshot: ConfigFormSnapshot<TtsSettings>) { return snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).voiceCallEnabled }
 function selectCaptionSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
   const { showReadingCaptions, showAudioResponse, audioResponseStyle } = resolvedSettingsSnapshot(snapshot)
-  return { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled: callsEnabled(snapshot) }
+  return {
+    showReadingCaptions, showAudioResponse, audioResponseStyle, enabled: callsEnabled(snapshot),
+    companion: snapshot.status === 'ready' && resolvedSettingsSnapshot(snapshot).voiceCallCompanion,
+  }
 }
 export function ReadingCaptionLines({ text, previousText, label }: { text: string; previousText: string; label: string }): ReactElement {
   return <section className="xmimo-reading-caption" role="region" aria-label={label} tabIndex={0}>
@@ -28,7 +31,7 @@ export function ReadingCaptionLines({ text, previousText, label }: { text: strin
   </section>
 }
 export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSessionRetainInfo, playback, captions, settings, t, entry }: ReadingCaptionBarProps): ReactElement | null {
-  const isMainSession = useIsMainSessionView(useSessionRetainInfo); const { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled } = useSettingsSlice(settings, selectCaptionSettings)
+  const isMainSession = useIsMainSessionView(useSessionRetainInfo); const { showReadingCaptions, showAudioResponse, audioResponseStyle, enabled, companion } = useSettingsSlice(settings, selectCaptionSettings)
   const subscribe = useCallback((listener: () => void) => showReadingCaptions ? captions.subscribe(listener) : () => {}, [captions, showReadingCaptions])
   const view = useSyncExternalStore(subscribe, captions.getSnapshot, captions.getSnapshot); const running = useSession(snapshot => snapshot.running)
   const activeCall = useSyncExternalStore(entry.subscribe, entry.getActiveCall, entry.getActiveCall)
@@ -36,6 +39,7 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const available = useSession(snapshot => snapshot.openState === 'open' && !snapshot.removed && !snapshot.subagent)
   const blank = useSession(snapshot => snapshot.blank)
   const canCall = useAccess('session/prompt') && isMainSession && available && enabled
+  const showCompanion = companion && isMainSession && available
   const anchor = useRef<HTMLDivElement>(null)
   const open = useCallback(() => {
     if (!callsEnabled(settings.getSnapshot())) return
@@ -44,8 +48,8 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const calling = activeCall?.sessionId === sessionId
   const lockedByOtherCall = activeCallId !== null && activeCallId !== sessionId
   useEffect(() => {
-    if (canCall) return entry.registerDock(sessionId)
-  }, [entry, canCall, sessionId])
+    if (canCall || showCompanion) return entry.registerDock(sessionId, { calls: canCall, companion: showCompanion })
+  }, [entry, canCall, showCompanion, sessionId])
   const readRecordingLevel = useCallback(() => readComposerRecordingLevel(anchor.current?.closest('[data-composer-seat]') ?? null), [])
   const [phase, setPhase] = useState('idle')
   useEffect(() => {
