@@ -1,3 +1,14 @@
+Project license: MIT + NO CLAUDE License (MITNC-1.0).
+License text: LICENSE
+Upstream: https://github.com/the-shop/mitnc
+Reference revision: c60939f0d38bcd3368c16680de33d2cf96adb87a
+
+Earlier versions of this project, including revision
+52989b5ec9ad6d49532555cd6fff2399987bd543, were made available under the
+MIT License. Existing permissions for that material remain in effect;
+see LICENSE-MIT for the previous license text. Third-party materials
+retain their respective licenses, as noted below.
+
 This project includes code derived from uisfx 0.4.0.
 
 uisfx: https://github.com/romainsimon/uisfx
