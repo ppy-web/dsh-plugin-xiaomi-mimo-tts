@@ -242,7 +242,12 @@ test('production client.js loads cleanly via DSH __ModuleLoader__ and keeps heav
     assert.ok(typeof dicts.zh[key] === 'string' && dicts.zh[key] !== key, `expected zh core translation for ${key}`)
     assert.ok(typeof dicts.en[key] === 'string' && dicts.en[key] !== key, `expected en core translation for ${key}`)
   }
+  const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   for (const dict of [dicts.zh, dicts.en]) {
+    assert.ok(dict['onboarding.summary'].startsWith(version + ' '), 'the guide should show the published version')
+    for (const key of ['onboarding.title', 'onboarding.details', 'onboarding.project', 'onboarding.configure', 'onboarding.previewVoices']) {
+      assert.ok(dict[key]?.trim() && dict[key] !== key, `missing guide label: ${key}`)
+    }
     assert.match(dict['onboarding.diary'], /\S\r?\n\r?\n\S/u)
     assert.doesNotMatch(dict['onboarding.diary'], /\\n/u)
   }

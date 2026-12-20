@@ -568,7 +568,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     </Modal> : null}
     {guideOpen ? <ActivationGuide
       packageName="dsh-xiaomi-tts" t={t} scope={scope} preview changes={pluginChanges}
-      onOpenWorkbench={() => {}} onOpenDetails={() => setGuideOpen(false)}
+      openWorkbenchLabel={t('onboarding.previewVoices')} onOpenWorkbench={() => navigate('voices')} onOpenDetails={() => setGuideOpen(false)}
       onNeverRemind={() => edit({ showFeatureGuide: false })} onDismiss={() => setGuideOpen(false)}
     /> : null}
   </AvatarStyleContext.Provider>
