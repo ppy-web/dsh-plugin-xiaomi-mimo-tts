@@ -2,7 +2,9 @@
 
 音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
 
-运行 `dsh plugin --profile web add dsh-xiaomi-tts@5.10.0-alpha.3` 安装本次预发布版。该版本支持 DSH `>=0.2.3-alpha.4 || >=0.3.0-0`，要求 Node.js `^24.22.3 || >=26.13.1`。
+使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@5.10.0` 安装或升级到 [5.10.0 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v5.10.0)。需要 DSH `>=0.2.3-alpha.4 || >=0.3.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
+
+**从 5.9.3 升级时，实时通话的默认值由开启改为关闭。** 已保存的开关状态会保留。如果输入框旁的电话图标消失，请在「总览」开启「实时通话」并保存。只需陪伴挂件时，可在「实时通话」页单独开启「陪伴模式」并保存，无需使用麦克风。
 
 ## 快速上手
 
@@ -234,7 +236,7 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 - **界面语言**：跟随宿主，支持中文和英文，其他语言用英文回退。
 - **交互预览**：在线预览和 `pnpm dev` 使用同一套界面，所有配置只在本地模拟，不会修改 DSH 或发送 QQ 消息；顶部可切换语言和配色。
 - **dsh-Go 移动端**：在「设置 › 引擎参数 › 插件」打开音色工坊，可改服务商、模型、音色、语音指令、朗读范围、文本上限和语速等基础配置。原生对话长按回复「朗读」用已保存的服务器与音色在宿主端合成；Android/iOS 可显示悬浮字幕，鸿蒙仅播放声音；仅前台朗读，较长回复按朗读范围收敛。网页端的自动播报等设置仍在网页版修改，两处共用同一份配置。
-- 在「开放与连接 → 宿主语音服务」管理「语音朗读服务」和「语音识别服务」。在「设置与帮助 → 界面与宿主」调整「导演模式」「宿主设置入口」「新功能引导」。关闭「新功能引导」并保存后，仍可通过「查看新功能」手动打开。
+- 在「开放与连接 → 宿主语音服务」管理「语音朗读服务」和「语音识别服务」。在「设置与帮助 → 界面与宿主」调整「导演模式」「宿主设置入口」「新功能引导」。关闭「新功能引导」并保存后，仍可在「设置与帮助」点「查看新功能」，再点「去试听」打开「声音与试听」。
 
 ## 开发与维护
 
