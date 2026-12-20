@@ -19,7 +19,7 @@ export const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.av
   'live2d-full': 'call.avatarLive2dFull',
 }
 const MODEL_DOWNLOAD_URL = 'https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/raw/bf4fdfa3fa3ee3ed4dec663330c74ab0856aeb0d/assets/live2d/kujira.livliv'
-const MODEL_GALLERY_URL = 'https://github.com/livliv-dev/player#meet-the-cast'
+const MODEL_GALLERY_URL = 'https://livliv.ai/?invite=L5E59WPT'
 type ModelStatus = 'checking' | 'ready' | 'missing' | 'error'
 
 function SettingHint({ label, hint }: { label: string; hint: string }) {
