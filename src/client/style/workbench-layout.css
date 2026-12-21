@@ -187,6 +187,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
 }
 .xmimo-work-input-disabled input { color: var(--work-muted); cursor: not-allowed; }
 .xmimo-work-input input { width: 100%; min-width: 0; }
+.xmimo-work-secret-input input { -webkit-text-security: disc; }
 .xmimo-work-input svg { flex: none; }
 .xmimo-work-search input { padding-inline-end: 34px; }
 .xmimo-work-search input::-webkit-search-cancel-button { display: none; }

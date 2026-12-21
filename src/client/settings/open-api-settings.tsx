@@ -103,10 +103,11 @@ export function OpenApiSettings({ t, writable, status, value, pendingClear, last
       <div className="xmimo-tts-open-api-main">
         <div className="xmimo-tts-open-api-input-wrap">
           <WorkbenchInput icon={<RiKey2Line size={16} aria-hidden="true" />}
-            id={inputId} type={revealed ? 'text' : 'password'} value={value} name="xmimo-tts-open-api-token"
-            autoComplete="new-password" autoCorrect="off" spellCheck={false}
+            id={inputId} type="text" value={value} name="xmimo-tts-open-api-credential"
+            className={revealed ? '' : 'xmimo-work-secret-input'}
+            autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             aria-label={t('settings.openApiTokenLabel')} aria-describedby={hintId}
-            data-1p-ignore="true" data-bwignore="true" data-lpignore="true"
+            data-1p-ignore="true" data-bwignore="true" data-lpignore="true" data-form-type="other"
             placeholder={t(pendingClear ? 'settings.openApiPendingClearPlaceholder' : savedConfigured ? 'settings.openApiConfiguredPlaceholder' : 'settings.openApiPlaceholder')}
             disabled={!writable} onChange={event => { onChange(event.target.value); setCopied('idle') }}
           />

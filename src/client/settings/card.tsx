@@ -503,7 +503,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onProviderEnabledChange: actions.changeProviderEnabled }}
           apiKey={{ external: setupKeyProvider ? null : external, onOpenProviderSettings, t, provider: keyProvider, inputRef: apiKeyRef,
             value: apiKey, message: apiKeyMessage, status: apiKeyViewState, invalid: apiKeyInvalid, missing: apiKeyStatus === 'missing',
-            writable, onChange: actions.changeApiKey }}
+            minimal: minimalMode, writable, onChange: actions.changeApiKey }}
           calls={{ t, writable, draft, audioFocus, overrides: CALL_FIELDS.filter(fieldOverridden), resetField: actions.resetField,
             onSettingChange: actions.update,
             onPreviewRingtone: tone => claimPlayback() ? controller.playRingtone(tone) : null }}
