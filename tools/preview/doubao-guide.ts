@@ -1,5 +1,5 @@
 import type { ManualCopy } from './document-page.js'
-import type { ManualLocale } from './user-manual.js'
+import type { PreviewLocale } from './preview-copy.js'
 
 const CONSOLE_KEY = 'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default'
 const CONSOLE_VOICES = 'https://console.volcengine.com/speech/new/voices?projectName=default'
@@ -11,7 +11,7 @@ const V3_TAGS = 'https://docs.volcengine.com/docs/doubao-voice/audio-emotion-tag
 const INSTRUCTION_DOCS = 'https://docs.volcengine.com/docs/doubao-voice/doubao-text-to-speech-20-capability-introduction?lang=zh'
 const PLAN_DOCS = 'https://docs.volcengine.com/docs/ark/agent-plan-personal-faq?lang=zh'
 
-export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
+export const DOUBAO_GUIDE: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '从一把密钥到第一句豆包语音',
     intro: '先用标准音色完成云端试听，再尝试复刻音色、语音指令和实时朗读。以下步骤在火山引擎控制台与真实 DSH 中操作；preview 使用模拟配置和演示音频，不验证你的密钥或资源权限。',
@@ -51,17 +51,17 @@ export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
         summary: '先用默认表达、正常语速和内置标准音色，减少首次排查时的变量。',
         steps: [
           { title: '开通并确认服务可用', detail: '登录火山引擎，进入豆包语音控制台，按页面提示开通标准合成所需资源；检查当前账号／项目的权限与可用额度。使用 Agent Plan 则核对套餐的语音权限及专属 Key。开通方式和计费以控制台实时显示为准。' },
-          { title: '选择豆包并保存密钥', detail: '在真实 DSH 打开“服务商配置”，确认豆包已启用，切换服务商到“豆包语音”，将对应 API Key 粘贴到密码框并点击底部“保存”。各服务商的配置独立保留，切换不会混用密钥。新 Key 必须先保存，试听不会读取尚未保存的密钥草稿。' },
-          { title: '选择标准合成与音色', detail: '在“声音与试听”中选择“标准 2.0”或“标准 3.0”，先选一个内置音色。语速保持 1×，语音指令留空。使用自定义音色时，请从对应版本的音色库复制完整音色 ID。' },
-          { title: '暂时关闭本地兜底', detail: '在“服务商配置”将语音策略改为“关闭本地”，然后保存模型、音色与策略。这样云端失败会直接显示错误，避免“听到声音”其实是浏览器本地语音。验证成功后可恢复你需要的兜底策略并保存。' },
+          { title: '选择豆包并保存密钥', detail: '在真实 DSH 打开“服务商”，确认豆包已启用，切换服务商到“豆包语音”，将对应 API Key 粘贴到密码框并点击底部“保存”。各服务商的配置独立保留，切换不会混用密钥。新 Key 必须先保存，试听不会读取尚未保存的密钥草稿。' },
+          { title: '选择标准合成与音色', detail: '在“音色设置”中选择“标准 2.0”或“标准 3.0”，先选一个内置音色。语速保持 1×，语音指令留空。使用自定义音色时，请从对应版本的音色库复制完整音色 ID。' },
+          { title: '暂时关闭本地兜底', detail: '在“服务商”将语音策略改为“关闭本地”，然后保存模型、音色与策略。这样云端失败会直接显示错误，避免“听到声音”其实是浏览器本地语音。验证成功后可恢复你需要的兜底策略并保存。' },
         ], items: [],
         links: [{ label: '查看控制台音色库', href: CONSOLE_VOICES }, { label: '标准音色官方列表', href: 'https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh' }],
       },
       {
         id: 'doubao-verify', title: '验证第一句云端语音',
-        summary: '验证地点是真实 DSH 的“声音与试听”，验收结果是“豆包来源状态 + 实际可听的云端音频”。',
+        summary: '验证地点是真实 DSH 的“音色设置”，验收结果是“豆包来源状态 + 实际可听的云端音频”。',
         steps: [
-          { title: '输入短句并手动播放', detail: '在“声音与试听”输入“你好，这是一条豆包语音测试。”，点击播放试听。试听文本最多 100 字符；先用短句，不要用长文排查首次连接。' },
+          { title: '输入短句并手动播放', detail: '在“音色设置”输入“你好，这是一条豆包语音测试。”，点击播放试听。试听文本最多 100 字符；先用短句，不要用长文排查首次连接。' },
           { title: '确认声音确实来自豆包', detail: '查看试听状态中的服务商，确认显示豆包并播放完成，声音与所选音色一致。API Key 的“格式已识别”仅说明格式；preview 的演示播放和启用引导中的浏览器语音都不能作为云端验证。' },
           { title: '验证保存后的行为', detail: '试听可使用模型、音色、语速等草稿；如果试听满意，点击“保存”，之后重新进入设置核对已保存值。QQ 等宿主渠道使用已保存配置，不能只停留在试听成功但未保存的状态。' },
         ],
@@ -69,7 +69,7 @@ export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
       },
       {
         id: 'doubao-v3', title: '使用标准 3.0 和声音标签',
-        summary: '在“声音与试听 → 豆包语音”选择“标准 3.0”。3.0 使用独立的双向流式接口，使用 Agent Plan 的 2.0 套餐时请继续选择 2.0 模型。',
+        summary: '在“音色设置 → 豆包语音”选择“标准 3.0”。3.0 使用独立的双向流式接口，使用 Agent Plan 的 2.0 套餐时请继续选择 2.0 模型。',
         items: [
           { label: '选择专属音色', detail: '可在 69 个内置音色中搜索“剪映同款”“豆包同款”等官方标记，也可填写账号有权使用的 3.0 音色 ID。切换回 2.0 时，原来的音色选择仍会保留。' },
           { label: '在光标处插入标签', detail: '在试听文本或录音棚台词中点击“声音标签”，选择情绪或声音动作。双向流式支持 19 种情绪和 17 种动作，中英文均使用方括号。' },
@@ -82,7 +82,7 @@ export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
         summary: '音色创建在火山引擎完成，插件负责使用已有 ID 合成，不上传训练样本或自动创建音色。',
         steps: [
           { title: '在控制台完成音色创建', detail: '打开“创建音色”页面，按控制台流程提交所需素材、完成创建，并确认音色已达到可合成状态。核对当前 Key 所属账号／项目有该音色的使用权限；仅提交创建任务还不代表音色已可用。' },
-          { title: '复制音色 ID 并切换模型', detail: '在“声音与试听”选择“复刻 2.0”，将控制台给出的完整音色 ID 填入“复刻音色 ID”。昵称和任务 ID 均无效，留空时无法保存或试听。' },
+          { title: '复制音色 ID 并切换模型', detail: '在“音色设置”选择“复刻 2.0”，将控制台给出的完整音色 ID 填入“复刻音色 ID”。昵称和任务 ID 均无效，留空时无法保存或试听。' },
           { title: '保存并重新试听', detail: '保存后，用与标准合成相同的短句测试，保持本地兜底关闭。标准音色和复刻 ID 分别保存，输入框下可选择最近使用的 ID；切回标准模型时无需把复刻 ID 填进标准音色。' },
         ],
         items: [{ label: '复刻不应用语音指令', detail: '豆包声音复刻不发送标准合成的语音指令。若要比较情绪或风格预设，请切回支持指令的 TTS 2.0 标准音色；复刻音色的基础声音来自控制台创建结果。' }],
@@ -159,15 +159,15 @@ export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
         steps: [
           { title: 'Enable and check the service', detail: 'Open the Doubao speech console, enable the required standard TTS resource, and check account/project access and available quota. For Agent Plan, check speech access and its dedicated key. Follow the console for current activation and billing details.' },
           { title: 'Select Doubao and save the key', detail: 'In DSH, open Providers, select Doubao, paste the matching API key, and click Save. Xiaomi and Doubao keep separate configurations. A new key must be saved before previewing; unsaved key drafts are not used for synthesis.' },
-          { title: 'Choose standard TTS and a voice', detail: 'Open Voices & preview, select TTS 2.0 or TTS 3.0, and choose a built-in voice. Keep speed at 1× and instructions blank. For a custom voice, copy the full ID from the matching catalog.' },
+          { title: 'Choose standard TTS and a voice', detail: 'Open Voice settings, select TTS 2.0 or TTS 3.0, and choose a built-in voice. Keep speed at 1× and instructions blank. For a custom voice, copy the full ID from the matching catalog.' },
           { title: 'Disable local speech fallback temporarily', detail: 'Select Disable local in Providers and save the model, voice, and policy. Cloud errors will then remain visible instead of being hidden by browser speech. Restore and save your preferred fallback policy after the cloud test succeeds.' },
         ], items: [],
         links: [{ label: 'Console voice library', href: CONSOLE_VOICES }, { label: 'Official standard voice list', href: 'https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh' }],
       },
       {
-        id: 'doubao-verify', title: 'Verify the first cloud sentence', summary: 'Test in real DSH Voices & preview and confirm both a Doubao source status and audible cloud speech.',
+        id: 'doubao-verify', title: 'Verify the first cloud sentence', summary: 'Test in real DSH Voice settings and confirm both a Doubao source status and audible cloud speech.',
         steps: [
-          { title: 'Play a short sentence manually', detail: 'Enter “Hello, this is a Doubao voice test” in Voices & preview and play it. Preview text supports up to 100 characters. Keep it short for the first connection test.' },
+          { title: 'Play a short sentence manually', detail: 'Enter “Hello, this is a Doubao voice test” in Voice settings and play it. Preview text supports up to 100 characters. Keep it short for the first connection test.' },
           { title: 'Check the actual source', detail: 'Confirm the playback status names Doubao, completes successfully, and matches the selected voice. Key format recognition, this website’s demo audio, and browser speech in the activation guide do not verify cloud synthesis.' },
           { title: 'Save what you tested', detail: 'Model, voice, and speed drafts may be previewed. Save once satisfied, then reopen settings to check the accepted values. Host channels such as QQ use saved settings, so an unsaved successful preview is not enough.' },
         ],
@@ -175,7 +175,7 @@ export const DOUBAO_GUIDE: Record<ManualLocale, ManualCopy> = {
       },
       {
         id: 'doubao-v3', title: 'Use TTS 3.0 and audio tags',
-        summary: 'Choose Doubao and TTS 3.0 in Voices & preview. The 3.0 model uses a dedicated streaming endpoint. Keep a 2.0 model selected if you use an Agent Plan 2.0 subscription.',
+        summary: 'Choose Doubao and TTS 3.0 in Voice settings. The 3.0 model uses a dedicated streaming endpoint. Keep a 2.0 model selected if you use an Agent Plan 2.0 subscription.',
         items: [
           { label: 'Choose a 3.0 voice', detail: 'Pick one of 69 built-in voices, search by official labels such as 剪映同款, or enter a 3.0 voice ID your account can access. Switching models restores your previous voice for each family.' },
           { label: 'Insert tags at the cursor', detail: 'Use Audio tags in the preview or in a Studio line. Bidirectional streaming supports 19 emotions and 17 sound actions. Use square brackets in both English and Chinese.' },

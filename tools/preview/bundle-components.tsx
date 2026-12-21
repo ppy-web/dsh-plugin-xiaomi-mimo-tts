@@ -4,9 +4,10 @@ import qqbotIcon from '../../assets/plugin-icons/qqbot.webp'
 import passportIcon from '../../assets/plugin-icons/passport.webp'
 import { PersonaSettingsPreview } from './persona-settings-preview.js'
 import { zh, en } from '../../src/client/localization.js'
-import type { PreviewSettingsScope } from './mock-settings.js'
-
-type PreviewLocale = 'zh' | 'en'
+import type { WhaleSettings } from '../../src/types/whale.js'
+import type { PassportSettings } from '../../src/types/passport.js'
+import type { PreviewComponentScope, PreviewSettingsScope } from './mock-settings.js'
+import type { PreviewLocale } from './preview-copy.js'
 
 const COPY = {
   zh: {
@@ -33,7 +34,13 @@ const COPY = {
   },
 } as const
 
-export function BundleComponents({ locale, ttsScope, readOnly = false }: { locale: PreviewLocale; ttsScope: PreviewSettingsScope; readOnly?: boolean }) {
+export function BundleComponents({ locale, ttsScope, qqbotScope, passportScope, readOnly = false }: {
+  locale: PreviewLocale
+  ttsScope: PreviewSettingsScope
+  qqbotScope: PreviewComponentScope<WhaleSettings>
+  passportScope: PreviewComponentScope<PassportSettings>
+  readOnly?: boolean
+}) {
   const copy = COPY[locale]
   const [ttsEnabled, setTtsEnabled] = useState(true)
   const [qqbotEnabled, setQqbotEnabled] = useState(false)
@@ -75,6 +82,6 @@ export function BundleComponents({ locale, ttsScope, readOnly = false }: { local
         </label>
       </li>)}
     </ul>
-    <PersonaSettingsPreview locale={locale} ttsScope={ttsScope} readOnly={readOnly} />
+    <PersonaSettingsPreview locale={locale} ttsScope={ttsScope} qqbotScope={qqbotScope} passportScope={passportScope} readOnly={readOnly} />
   </section>
 }

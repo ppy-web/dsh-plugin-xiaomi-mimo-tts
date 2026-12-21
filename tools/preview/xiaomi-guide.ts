@@ -1,11 +1,11 @@
 import type { ManualCopy } from './document-page.js'
-import type { ManualLocale } from './user-manual.js'
+import type { PreviewLocale } from './preview-copy.js'
 
 const API_KEYS = 'https://platform.xiaomimimo.com?ref=GQDDDU'
 const DOCS = 'https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/multimodal-understanding/speech-synthesis-v2.5'
 const PRICING = 'https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go'
 
-export const XIAOMI_GUIDE: Record<ManualLocale, ManualCopy> = {
+export const XIAOMI_GUIDE: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '从小米 MiMo 开始云端朗读',
     intro: '先用预置音色跑通短句，再尝试语音指令和自定义声音。以下操作在真实 DSH 中完成；preview 只播放演示音频，不验证密钥、权限或网络。',
@@ -26,9 +26,9 @@ export const XIAOMI_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'xiaomi-configure', title: '配置密钥并试听预置音色',
         summary: '先用默认接口、预置音色、正常语速和空指令完成第一次验证。',
         steps: [
-          { title: '创建并保存密钥', detail: '在小米 MiMo 开放平台注册或登录，进入 API Key 管理创建密钥，确认账户可用。回到真实 DSH，在“服务商配置”选择“小米 MiMo”，粘贴完整密钥并保存；不要将豆包或 Breeze 的 Key 填到这里。' },
-          { title: '选择预置音色模型', detail: '打开“声音与试听”，选择 mimo-v2.5-tts 和一个预置音色。语音指令先留空、语速保持 1×；初次接入保留默认接口地址，不要填官网页面或 API Key 管理页地址。' },
-          { title: '关闭本地兜底并验证短句', detail: '在“服务商配置”将语音策略设为“关闭本地”并保存，在“声音与试听”播放“你好，这是一条小米语音测试。”确认来源为小米，声音与音色匹配并完整播放。密钥格式被识别或 preview 有声音都不代表云端接入成功。' },
+          { title: '创建并保存密钥', detail: '在小米 MiMo 开放平台注册或登录，进入 API Key 管理创建密钥，确认账户可用。回到真实 DSH，在“服务商”选择“小米 MiMo”，粘贴完整密钥并保存；不要将豆包或 Breeze 的 Key 填到这里。' },
+          { title: '选择预置音色模型', detail: '打开“音色设置”，选择 mimo-v2.5-tts 和一个预置音色。语音指令先留空、语速保持 1×；初次接入保留默认接口地址，不要填官网页面或 API Key 管理页地址。' },
+          { title: '关闭本地兜底并验证短句', detail: '在“服务商”将语音策略设为“关闭本地”并保存，在“音色设置”播放“你好，这是一条小米语音测试。”确认来源为小米，声音与音色匹配并完整播放。密钥格式被识别或 preview 有声音都不代表云端接入成功。' },
           { title: '保存并开启自动播报', detail: '试听满意后保存音色和语音设置，按需恢复本地兜底。在“总览”开启“自动播报”并保存，再发一条新消息；浏览器可能需要手动播放一次来允许音频。' },
         ], items: [], links: [{ label: '获取小米 API Key', href: API_KEYS }],
       },
@@ -70,8 +70,8 @@ export const XIAOMI_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'xiaomi-configure', title: 'Save a key and test a preset voice', summary: 'Start with the default endpoint, a preset voice, normal speed, and no instructions.',
         steps: [
           { title: 'Create and save a key', detail: 'Register or sign in to Xiaomi MiMo and create a key in API Keys. In DSH, open Providers, select Xiaomi MiMo, paste the complete key, and save. Doubao and Breeze credentials are separate.' },
-          { title: 'Choose the preset model', detail: 'In Voices & preview, select mimo-v2.5-tts and a preset voice. Leave instructions blank and speed at 1×. Keep the default API endpoint for the first test; a website or key-management URL is not an API endpoint.' },
-          { title: 'Disable fallback and test', detail: 'Save Disable local in Providers and play a short sentence in Voices & preview. Verify the Xiaomi source, selected voice, and completed audio. Recognizing the key format or hearing this preview does not verify cloud access.' },
+          { title: 'Choose the preset model', detail: 'In Voice settings, select mimo-v2.5-tts and a preset voice. Leave instructions blank and speed at 1×. Keep the default API endpoint for the first test; a website or key-management URL is not an API endpoint.' },
+          { title: 'Disable fallback and test', detail: 'Save Disable local in Providers and play a short sentence in Voice settings. Verify the Xiaomi source, selected voice, and completed audio. Recognizing the key format or hearing this preview does not verify cloud access.' },
           { title: 'Save and enable automatic reading', detail: 'Save the voice settings and restore fallback if wanted. Enable and save Automatic playback, then send a new message. The browser may require manual playback first.' },
         ], items: [], links: [{ label: 'Get a Xiaomi API key', href: API_KEYS }],
       },

@@ -39,9 +39,72 @@ import type { QqMemoryPeer } from '../../src/client/settings/qqbot-memory.js'
 import type { AudioHistory } from '../../src/client/history/audio-history.js'
 import { DEFAULT_RECOMMENDED_MEME_PACK_ID, type MemePackCatalogEntry, type MemePacksSnapshot } from '../../src/types/meme-packs.js'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { PluginsSubject } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
 import type { ApiKeyStatus } from '../../src/client/settings/api-key-state.js'
 import { engineStateStore } from '../../src/client/engine-state.js'
+
+export type PreviewComponentScope<T extends object> = ConfigForm<T> & {
+  setWritable(writable: boolean): void
+  reset(): void
+}
+
+export function componentScope<T extends object>(initial: Readonly<T>): PreviewComponentScope<T> {
+  let value = structuredClone(initial) as T
+  let revision = 1
+  const listeners = new Set<() => void>()
+  const base = structuredClone(initial) as T
+  let snapshot: ConfigFormSnapshot<T> = { status: 'ready', value, base, user: {}, writable: true, revision }
+  const mutate = async (ops: readonly ({ op: 'set'; path: string[]; value: unknown } | { op: 'unset'; path: string[] })[], expectedRevision?: number): Promise<boolean> => {
+    if (!snapshot.writable || (expectedRevision !== undefined && expectedRevision !== revision)) return false
+    const next = structuredClone(value) as unknown as Record<string, unknown>
+    for (const op of ops) {
+      const [group, field] = op.path
+      if (!group) continue
+      const target = field ? next[group] as Record<string, unknown> : next
+      const key = field ?? group
+      if (op.op === 'set') target[key] = op.value
+      else target[key] = field ? (base[group as keyof T] as unknown as Record<string, unknown>)[field] : base[group as keyof T]
+    }
+    value = next as unknown as T
+    snapshot = { status: 'ready', value, base, user: value, writable: snapshot.writable, revision: ++revision }
+    for (const listener of listeners) listener()
+    return true
+  }
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    reset() {
+      value = structuredClone(base)
+      snapshot = { ...snapshot, value, user: {}, revision: ++revision }
+      for (const listener of listeners) listener()
+    },
+    setWritable(writable) {
+      snapshot = { ...snapshot, writable }
+      for (const listener of listeners) listener()
+    },
+    async set(field, next) { return mutate([{ op: 'set', path: [field], value: next }]) },
+    async unset(field) { return mutate([{ op: 'unset', path: [field] }]) },
+    mutate,
+  }
+}
+
+const pluginChangeListeners = new Set<() => void>()
+let pluginChanging = false
+export const previewPluginChanges = {
+  getSnapshot: () => pluginChanging,
+  subscribe: (listener: () => void) => {
+    pluginChangeListeners.add(listener)
+    return () => { pluginChangeListeners.delete(listener) }
+  },
+  set: (next: boolean) => {
+    pluginChanging = next
+    for (const listener of pluginChangeListeners) listener()
+  },
+}
+
+const previewPluginPkg = { name: 'dsh-xiaomi-tts', installed: true, availability: 'available', official: false, enabled: true, rows: [] } as const
+export const PREVIEW_PLUGIN_SUBJECT: PluginsSubject = { kind: 'bundle', pkg: previewPluginPkg }
 
 export class PreviewSettingsScope implements ConfigForm<TtsSettings> {
   private readonly listeners = new Set<() => void>()

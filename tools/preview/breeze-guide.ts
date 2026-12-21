@@ -1,5 +1,5 @@
 import type { ManualCopy } from './document-page.js'
-import type { ManualLocale } from './user-manual.js'
+import type { PreviewLocale } from './preview-copy.js'
 
 const REGISTER = 'https://breezeblue.ai/zh?code=JHKLSJ'
 const API_KEYS = 'https://breezeblue.ai/app/developer/api-keys'
@@ -9,7 +9,7 @@ const VOICES = 'https://breezeblue.ai/zh/voice-library'
 const INSTRUCTIONS = 'https://docs.breezeblue.ai/guides/voice-instruction-prompting'
 const STREAMING = 'https://docs.breezeblue.ai/concepts/streaming'
 
-export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
+export const BREEZE_GUIDE: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '让 Breeze 按你想要的情绪开口',
     intro: 'Breeze Blue 提供云端语音合成、音色设计与克隆。本插件支持 Breeze TTS 2 和多语言模型，适合角色对话与情感朗读。需要可访问海外服务的外网环境；请同时确认浏览器能打开官网、运行 DSH 的机器能连接 API。',
@@ -50,9 +50,9 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'breeze-configure', title: '在 DSH 配置并验证',
         summary: '本 preview 使用模拟配置和演示音频，不会验证真实密钥、积分或网络。请在真实 DSH 完成以下操作。',
         steps: [
-          { title: '启用 Breeze 并保存密钥', detail: '在插件设置的“服务商配置”开启 Breeze 并保存，再将当前服务商切换为 Breeze，粘贴 API Key 并保存。各服务商的密钥与音色独立保留；新密钥须先保存才能用于试听。' },
-          { title: '先选预置音色', detail: '在“声音与试听”选择一个 Breeze 预置音色，语速保持 1×、语音指令留空。使用其他音色时选择自定义并填写完整的 voc_ Voice ID；可在官网音色库或个人音色中取得 ID，不要填写音色显示名称。' },
-          { title: '关闭本地兜底，播放短句', detail: '在“服务商配置”将语音策略设为“关闭本地”并保存，在“声音与试听”输入“你好，这是一条 Breeze 语音测试。”后播放。确认来源显示 Breeze、实际声音符合所选音色且播放完成；密钥格式识别成功不代表鉴权成功。' },
+          { title: '启用 Breeze 并保存密钥', detail: '在插件设置的“服务商”开启 Breeze 并保存，再将当前服务商切换为 Breeze，粘贴 API Key 并保存。各服务商的密钥与音色独立保留；新密钥须先保存才能用于试听。' },
+          { title: '先选预置音色', detail: '在“音色设置”选择一个 Breeze 预置音色，语速保持 1×、语音指令留空。使用其他音色时选择自定义并填写完整的 voc_ Voice ID；可在官网音色库或个人音色中取得 ID，不要填写音色显示名称。' },
+          { title: '关闭本地兜底，播放短句', detail: '在“服务商”将语音策略设为“关闭本地”并保存，在“音色设置”输入“你好，这是一条 Breeze 语音测试。”后播放。确认来源显示 Breeze、实际声音符合所选音色且播放完成；密钥格式识别成功不代表鉴权成功。' },
           { title: '保存后再开启自动朗读', detail: '试听满意后保存模型、音色和语音设置，按需恢复本地兜底。开启“自动播报”并保存，再发一条新消息验证。浏览器可能需要先手动播放一次；“仅最终回答”会等回复结束后再读。' },
         ], items: [],
         links: [{ label: 'Breeze 官方音色库', href: VOICES }, { label: '官方流式合成说明', href: STREAMING }],
@@ -116,8 +116,8 @@ export const BREEZE_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'breeze-configure', title: 'Configure and verify in DSH', summary: 'This preview uses mock settings and sample audio. It cannot verify a key, credits, or connectivity.',
         steps: [
           { title: 'Enable Breeze and save the key', detail: 'Enable Breeze under Providers and save. Switch the active provider to Breeze, paste the API key, and save again. Provider settings remain independent; a new key must be saved before testing.' },
-          { title: 'Start with a built-in voice', detail: 'Choose a Breeze voice in Voices & preview, keep speed at 1×, and leave instructions blank. For another voice, select Custom and enter the full voc_ ID from the voice library or your saved voices, rather than a display name.' },
-          { title: 'Disable fallback and play a short sentence', detail: 'Save Disable local in Providers, then play a short sentence in Voices & preview. Confirm Breeze is shown as the source and speech completes in the selected voice. Recognizing a key’s format does not verify authentication.' },
+          { title: 'Start with a built-in voice', detail: 'Choose a Breeze voice in Voice settings, keep speed at 1×, and leave instructions blank. For another voice, select Custom and enter the full voc_ ID from the voice library or your saved voices, rather than a display name.' },
+          { title: 'Disable fallback and play a short sentence', detail: 'Save Disable local in Providers, then play a short sentence in Voice settings. Confirm Breeze is shown as the source and speech completes in the selected voice. Recognizing a key’s format does not verify authentication.' },
           { title: 'Save before enabling automatic reading', detail: 'Save the voice and delivery you tested, then restore fallback if wanted. Enable and save Automatic playback; send a new message. You may need a manual playback first for browser permission. Final answer only waits until the response finishes.' },
         ], items: [], links: [{ label: 'Official voice library', href: VOICES }, { label: 'Official streaming guide', href: STREAMING }],
       },

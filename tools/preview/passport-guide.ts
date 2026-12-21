@@ -1,5 +1,5 @@
 import type { ManualCopy } from './document-page.js'
-import type { ManualLocale } from './user-manual.js'
+import type { PreviewLocale } from './preview-copy.js'
 
 const firmware = 'https://github.com/liutaocode/esp32demo/tree/main/examples/qwen-voice-bean'
 const dshFirmware = 'https://github.com/ppy-web/whaletalk-passport'
@@ -11,7 +11,7 @@ deviceId: ''
 agentPreset: ''
 cwd: '~/.dsh-xiaomi-tts/passport/workspace'`
 
-export const PASSPORT_GUIDE: Record<ManualLocale, ManualCopy> = {
+export const PASSPORT_GUIDE: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '把 DSH 带在身边',
     intro: '从认识 AI Passport 开始，了解本组件提供的随身语音对话功能，再按步骤连接 DSH。此页是接入说明，预览表单仅保存演示数据，不连接硬件。',

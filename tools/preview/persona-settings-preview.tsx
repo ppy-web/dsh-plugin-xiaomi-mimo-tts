@@ -1,55 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { DEFAULT_WHALE_SETTINGS } from '../../src/types/whale.js'
+import type { WhaleSettings } from '../../src/types/whale.js'
+import type { PassportSettings } from '../../src/types/passport.js'
 import { QqbotSpeechSettings } from '../../src/client/settings/qqbot-settings.js'
 import { en, zh, type Translate } from '../../src/client/localization.js'
-import { PreviewSettingsScope } from './mock-settings.js'
+import type { PreviewComponentScope, PreviewSettingsScope } from './mock-settings.js'
+import type { PreviewLocale } from './preview-copy.js'
 import { PassportSettingsPage } from '../../src/client/settings/passport-settings.js'
-import { DEFAULT_PASSPORT_SETTINGS } from '../../src/types/passport.js'
 import qqbotIcon from '../../assets/plugin-icons/qqbot.webp'
 import passportIcon from '../../assets/plugin-icons/passport.webp'
 import { IDLE_PLUGIN_CHANGES } from '../../src/client/plugin-activity.js'
-
-export function componentScope<T extends object>(initial: T): ConfigForm<T> & { setWritable(writable: boolean): void; reset(): void } {
-  let value = structuredClone(initial)
-  let revision = 1
-  const listeners = new Set<() => void>()
-  const base = structuredClone(initial)
-  let snapshot: ConfigFormSnapshot<T> = { status: 'ready', value, base, user: {}, writable: true, revision }
-  const mutate = async (ops: readonly ({ op: 'set'; path: string[]; value: unknown } | { op: 'unset'; path: string[] })[], expectedRevision?: number): Promise<boolean> => {
-    if (!snapshot.writable || (expectedRevision !== undefined && expectedRevision !== revision)) return false
-    const next = structuredClone(value) as unknown as Record<string, unknown>
-    for (const op of ops) {
-      const [group, field] = op.path
-      if (!group) continue
-      const target = field ? next[group] as Record<string, unknown> : next
-      const key = field ?? group
-      if (op.op === 'set') target[key] = op.value
-      else target[key] = field ? (base[group as keyof T] as unknown as Record<string, unknown>)[field] : base[group as keyof T]
-    }
-    value = next as unknown as T
-    snapshot = { status: 'ready', value, base, user: value, writable: snapshot.writable, revision: ++revision }
-    for (const listener of listeners) listener()
-    return true
-  }
-  const scope: ConfigForm<T> & { setWritable(writable: boolean): void; reset(): void } = {
-    getSnapshot: () => snapshot,
-    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    reset() {
-      value = structuredClone(base)
-      snapshot = { ...snapshot, value, user: {}, revision: ++revision }
-      for (const listener of listeners) listener()
-    },
-    setWritable(writable) {
-      snapshot = { ...snapshot, writable }
-      for (const listener of listeners) listener()
-    },
-    async set(field, next) { return mutate([{ op: 'set', path: [field], value: next }]) },
-    async unset(field) { return mutate([{ op: 'unset', path: [field] }]) },
-    mutate,
-  }
-  return scope
-}
 
 const COMPONENTS = ['qqbot', 'passport'] as const
 type Component = typeof COMPONENTS[number]
@@ -58,15 +17,18 @@ function componentFromHash(): Component {
   return COMPONENTS.includes(id as Component) ? id as Component : 'qqbot'
 }
 
-export function PersonaSettingsPreview({ locale, ttsScope, readOnly = false }: { locale: 'zh' | 'en'; ttsScope: PreviewSettingsScope; readOnly?: boolean }) {
-  const [qq] = useState(() => componentScope(structuredClone(DEFAULT_WHALE_SETTINGS)))
-  const [passport] = useState(() => componentScope({ ...DEFAULT_PASSPORT_SETTINGS }))
-  const [speech] = useState(() => new PreviewSettingsScope())
+export function PersonaSettingsPreview({ locale, ttsScope, qqbotScope, passportScope, readOnly = false }: {
+  locale: PreviewLocale
+  ttsScope: PreviewSettingsScope
+  qqbotScope: PreviewComponentScope<WhaleSettings>
+  passportScope: PreviewComponentScope<PassportSettings>
+  readOnly?: boolean
+}) {
   const [selected, setSelected] = useState<Component>(componentFromHash)
   const t: Translate = key => (locale === 'zh' ? zh : en)[key]
   useEffect(() => {
-    for (const scope of [qq, passport, speech, ttsScope]) scope.setWritable(!readOnly)
-  }, [readOnly, qq, passport, speech, ttsScope])
+    for (const scope of [qqbotScope, passportScope, ttsScope]) scope.setWritable(!readOnly)
+  }, [readOnly, qqbotScope, passportScope, ttsScope])
   useEffect(() => {
     const navigate = (): void => {
       if (!window.location.hash.startsWith('#components-')) return
@@ -97,10 +59,10 @@ export function PersonaSettingsPreview({ locale, ttsScope, readOnly = false }: {
         }}><img src={icons[component]} alt="" width={28} height={28} /><span>{labels[component]}</span></button>)}
     </div>
     <div className="preview-component-panel" role="tabpanel" id="preview-panel-qqbot" aria-labelledby="preview-tab-qqbot" hidden={selected !== 'qqbot'}>
-      <QqbotSpeechSettings view="page" scope={speech} personaScope={qq} t={t} />
+      <QqbotSpeechSettings view="page" scope={ttsScope} personaScope={qqbotScope} t={t} />
     </div>
     <div className="preview-component-panel" role="tabpanel" id="preview-panel-passport" aria-labelledby="preview-tab-passport" hidden={selected !== 'passport'}>
-      <PassportSettingsPage view="page" scope={passport} ttsScope={ttsScope} t={t} guideHref="#passport" openHostAsrSettings={() => { window.location.hash = 'passport' }} tokenConfigured={IDLE_PLUGIN_CHANGES}
+      <PassportSettingsPage view="page" scope={passportScope} ttsScope={ttsScope} t={t} guideHref="#passport" openHostAsrSettings={() => { window.location.hash = 'passport' }} tokenConfigured={IDLE_PLUGIN_CHANGES}
         presets={[{ id: 'standard', name: locale === 'zh' ? '通用助手' : 'General assistant' }]}
         connectionStatus={{ configured: false, listening: false, connected: false, servicesReady: true, recognitionReady: true,
           recognitionChoices: [{ id: 'deepseek-asr', name: 'DeepSeek', configured: true }, { id: 'sensevoice', name: 'SenseVoice', configured: true }, { id: 'xiaomi-mimo-tts-asr', name: 'Xiaomi MiMo ASR', configured: true }, { id: 'xiaomi-mimo-tts-doubao-asr', name: 'Doubao real-time ASR', configured: true }],

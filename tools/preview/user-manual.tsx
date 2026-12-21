@@ -1,13 +1,21 @@
+import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
+import type { PreviewLocale } from './preview-copy.js'
 import { DocumentPage } from './document-page.js'
 import type { ManualCopy } from './document-page.js'
+import { XIAOMI_GUIDE } from './xiaomi-guide.js'
+import { DOUBAO_GUIDE } from './doubao-guide.js'
+import { BREEZE_GUIDE } from './breeze-guide.js'
+import { QQBOT_GUIDE } from './qqbot-guide.js'
+import { PASSPORT_GUIDE } from './passport-guide.js'
+import './manual-tabs.css'
 
-export type ManualLocale = 'zh' | 'en'
+export type ManualGuideId = 'manual' | 'xiaomi' | 'doubao' | 'breeze' | 'qqbot' | 'passport'
 
-const COPY: Record<ManualLocale, ManualCopy> = {
+const MANUAL_COPY: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '把鲸鱼娘调成你喜欢的样子',
-    intro: '按使用顺序了解语音配置、自动朗读与播放操作。小米、豆包、Breeze、QQBot 与 AI Passport 接入教程可从侧栏单独打开。所有安装和连接操作均在真实 DSH 中执行；本预览不修改 DSH，也不连接机器人或设备。',
+    intro: '按使用顺序了解语音配置、自动朗读与播放操作。小米、豆包、Breeze、QQBot 与 AI Passport 接入教程可在上方标签栏切换查看。所有安装和连接操作均在真实 DSH 中执行；本预览不修改 DSH，也不连接机器人或设备。',
     toc: '目录',
     sections: [
       {
@@ -17,7 +25,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         summary: '先启用并选择语音服务商，保存密钥，再选择模型和音色试听。',
         items: [
           { label: '功能入口', detail: '手机上用底部横向导航，轻点“更多”打开其余页面。电脑上用左侧导航，面板收窄后悬停或聚焦图标可查看名称。顶部能搜索页面和设置，按 Esc 清空搜索。右上角的 QQ 图标可打开交流群二维码和群号。点信息按钮、悬停或用键盘聚焦可以查看说明。' },
-          { label: '推荐顺序', detail: '在真实 DSH 中打开“服务商配置”，选择服务商并保存 API Key。再到“声音与试听”选择模型和音色试听。满意后保存语音与来源设置。试听可使用音色草稿，QQ 联动使用已保存配置。' },
+          { label: '推荐顺序', detail: '在真实 DSH 中打开“服务商”，选好要用的引擎并保存 API Key。再到“音色设置”选择模型和音色试听。满意后保存语音与来源设置。试听可使用音色草稿，QQ 联动使用已保存配置。' },
         ],
       },
       {
@@ -27,6 +35,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: '实时通话', detail: '默认关闭。需要时在“总览”开启并保存，再从输入框的电话图标拨号。只想显示角色时，在“实时通话 → 通话窗口”单独打开“陪伴模式”，不会启动麦克风。' },
           { label: '快捷控制', detail: '经典模式默认显示角色控制卡，点卡片可切换自动播报、实时通话、音效或语音服务商。切换到“开关”视图后，当前设备会记住选择。极简模式只显示开关。' },
+          { label: '快捷入口', detail: '从这里直接打开录音棚、资料馆和个性化设置，或管理 QQ Bot、AI Passport 和宿主语音服务。' },
           { label: '语音播报', detail: '自动播报默认关闭。可在“语音播报”调整朗读范围和提醒来源。打开后会尝试自动朗读助手的新回复。浏览器可能要求先手动播放一次。' },
           { label: '音效', detail: '默认关闭。在“个性化”中可调整音效包、范围和音量。' },
           { label: 'QQ 语音发送', detail: '先启用“QQ Bot 传声筒”，再到“开放与连接 → 插件联动”打开 QQ Bot 并保存。此开关独立于浏览器自动播报和音效。' },
@@ -37,18 +46,18 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '03 · API Key',
         summary: '密钥只在点击“保存”时写入 DSH。',
         items: [
-          { label: '服务商与获取 API Key', detail: '在“服务商配置”开启并选择服务商。小米始终开启，豆包和 Fish Audio 默认开启，Breeze 默认关闭；其余服务商可按需全部开启或关闭。各服务商独立保存密钥和音色。' },
+          { label: '服务商与获取 API Key', detail: '在“服务商”页开启并选择要用的引擎。小米始终开启，其余服务商可按需开启或关闭。豆包和 Fish Audio 默认开启，Breeze 默认关闭。各服务商独立保存密钥和音色。' },
           { label: '密钥输入框', detail: '在密码框中输入当前服务商的新 API Key。输入内容会被隐藏；输入后不会立即保存。清空输入草稿不会修改已保存密钥。' },
-          { label: '密钥状态', detail: '提示会区分读取中、未配置、格式已识别、格式异常、Host 状态不可用和待保存。格式识别不等于连接已验证；保存后请用“声音与试听”确认。' },
+          { label: '密钥状态', detail: '提示会区分读取中、未配置、格式已识别、格式异常、Host 状态不可用和待保存。格式识别不等于连接已验证；保存后请用“音色设置”确认。' },
         ],
       },
       {
         id: 'manual-console',
-        title: '04 · 声音与试听',
+        title: '04 · 音色设置',
         summary: '控制音量、速度、模型、声音来源和本地兜底策略。',
         items: [
-          { label: '当前声音', detail: '从“总览”快速试听，在“声音与试听”选择模型、音色和指令。两个页面共用同一份语速、音量和声音草稿。' },
-          { label: '服务商配置', detail: '在“服务商配置”管理服务商开关、密钥和本地语音策略。开启并保存 MOSS-Nano 后可切换浏览器与 MOSS，关闭后保留 MOSS 服务地址和音色配置。' },
+          { label: '当前声音', detail: '从“总览”快速试听，在“音色设置”选择模型、音色和指令。两个页面共用同一份语速、音量和声音草稿。' },
+          { label: '服务商', detail: '点“管理服务商”进入“服务商”页，调整开关、密钥和本地语音策略。开启并保存 MOSS-Nano 后可切换浏览器与 MOSS，关闭后保留 MOSS 服务地址和音色配置。' },
           { label: '音量滑块', detail: '拖动或用键盘方向键调整语音音量。开启音效时，松开鼠标或完成键盘操作会用当前音效包试听。旁边的“恢复默认”按钮会把该项恢复为基础配置，恢复动作仍需点击“保存”。' },
           { label: '播放速度滑块', detail: '拖动或用键盘调整 0.5×–2.0× 速度。豆包在云端合成时应用语速，播放时保持 1×；小米 PCM 在本地调整速度，音高会随速度改变。' },
           { label: '模型与音色', detail: '小米提供预置音色与音色设计。豆包可选标准 2.0、复刻 2.0 与标准 3.0，分别保存音色。Fish Audio 默认使用 s3-pro-free。Breeze 可选中英双语或多语言。搜索框旁的 ID 按钮可复制内置云端音色 ID。' },
@@ -77,8 +86,9 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         title: '05 · 语音播报、实时通话与连接',
         summary: '分别管理播报来源、通话、宿主语音服务和插件联动。',
         items: [
-          { label: '外部服务商', detail: '在“服务商配置”管理外部服务商接入。默认允许接入，关闭并保存后恢复内置服务商。' },
+          { label: '外部服务商', detail: '在“服务商”管理外部服务商接入。默认允许接入，关闭并保存后恢复内置服务商。' },
           { label: '通话外观', detail: '在“实时通话 → 通话窗口”选择形象、模型文件、沉浸模式和陪伴模式。预览随设置更新，不会拨号或打开麦克风。' },
+          { label: 'Live2D 随机表情', detail: '默认开启。通话待机或陪伴空闲时，形象会随机展示模型自带的表情，间隔 12～24 秒。关闭后仍可轻点形象，或聚焦后按 Enter / 空格，依次触发表情和动作。' },
           { label: '语音输入避让', detail: '使用 DSH 官方语音输入时自动停止播报和音效，录音或转写结束后可正常播放新内容。' },
           { label: '宿主播报来源', detail: '提问卡片标题默认开启并跟随自动播报，只读当前题目标题；翻题、提交、关闭或切换会话时取消。首次开启不补播已有卡片，忙碌时跳过。审批提醒和后台任务结果默认关闭、独立于自动播报，只观察当前会话；审批处理或撤回后停止语音，后台任务仅播报观察到运行过程后的结束、失败或取消。宿主需提供相应服务。' },
           { label: 'dsh-meme 表情包', detail: '先启用“QQ Bot 传声筒”组件，再到“开放与连接 → 插件联动”点“表情包设置”，管理表情包开关和图库。' },
@@ -145,7 +155,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
   },
   en: {
     title: 'Tune Whale Maid your way',
-    intro: 'Set up speech and understand automatic reading and playback controls. Xiaomi, Doubao, Breeze, QQBot, and AI Passport guides have their own sidebar pages. Perform setup in real DSH; this preview does not change DSH or connect bots or devices.',
+    intro: 'Set up speech and understand automatic reading and playback controls. Switch to the Xiaomi, Doubao, Breeze, QQBot, and AI Passport guides from the tabs above. Perform setup in real DSH; this preview does not change DSH or connect bots or devices.',
     toc: 'Contents',
     sections: [
       {
@@ -155,7 +165,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         summary: 'Enable and select a speech provider, save its key, then choose a model and voice to preview.',
         items: [
           { label: 'Navigation', detail: 'On phones, use the bottom bar and tap More for other pages. On desktop, use the left rail. Hover over or focus an icon in a narrow panel to see its name. Search for pages and settings at the top. Escape clears the search. The QQ icon at the top right opens the group QR code and number. Hover over, focus, or tap an info button for details.' },
-          { label: 'Getting started', detail: 'In DSH, open Providers, select a provider and save its API key. In Voices & preview, choose a model and voice, listen, then save your changes. Previews can use draft voices. QQ uses saved settings.' },
+          { label: 'Getting started', detail: 'In DSH, open Providers, select a provider and save its API key. In Voice settings, choose a model and voice, listen, then save your changes. Previews can use draft voices. QQ uses saved settings.' },
         ],
       },
       {
@@ -165,6 +175,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: 'Voice calls', detail: 'Calls are off by default. Enable and save Voice calls in Overview, then use the phone icon in the composer. You can turn on Companion mode independently in the call window settings without using your microphone.' },
           { label: 'Quick controls', detail: 'In classic mode, use the character cards to toggle playback, calls or sounds, or cycle through providers. Choose Switches for a compact view. This device remembers your choice. Minimal mode always shows switches.' },
+          { label: 'Shortcuts', detail: 'Open Recording Studio, Audio Archive or Appearance, or manage QQ Bot, AI Passport and DSH speech services.' },
           { label: 'Speech playback', detail: 'Automatic playback is off by default. Set reading scope and alerts on the Speech playback page. Enable it to read new assistant replies aloud. You may need to play audio manually once for browser permissions.' },
           { label: 'Sound effects', detail: 'Off by default. Choose a sound pack, scope and volume under Appearance.' },
           { label: 'QQ voice delivery', detail: 'Enable QQ Bot Megaphone, turn on QQ Bot under API & connections → Plugin integrations and save. This switch is independent of browser autoplay and sound effects.' },
@@ -177,15 +188,16 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: 'Provider and API key', detail: 'Enable and select a provider under Providers. Xiaomi is always on; Doubao and Fish Audio start on, while Breeze starts off. All optional providers can be enabled or disabled independently, and each keeps its own keys and voices.' },
           { label: 'Key input', detail: 'Enter the selected provider’s new key in the password field. It stays hidden and is not saved immediately. Erasing the draft leaves the saved key intact.' },
-          { label: 'Key status', detail: 'The status distinguishes loading, missing, recognized format, unrecognized format, unavailable Host state, and unsaved changes. A recognized prefix is not a connection check; use Voices & preview after saving.' },
+          { label: 'Key status', detail: 'The status distinguishes loading, missing, recognized format, unrecognized format, unavailable Host state, and unsaved changes. A recognized prefix is not a connection check; use Voice settings after saving.' },
         ],
       },
       {
         id: 'manual-console',
-        title: '04 · Voices & preview',
+        title: '04 · Voice settings',
         summary: 'Control volume, speed, model, voice source, and local fallback.',
         items: [
-          { label: 'Current voice', detail: 'Preview your current voice in Overview. Choose a model, voice and instructions in Voices & preview. Both pages share the same draft volume, speed and voice.' },
+          { label: 'Current voice', detail: 'Preview your current voice in Overview. Choose a model, voice and instructions in Voice settings. Both pages share the same draft volume, speed and voice.' },
+          { label: 'Providers', detail: 'Select Manage providers to enable or disable providers, update API keys and choose a local speech policy. Enable MOSS-Nano and save to switch between browser speech and MOSS. Disabling MOSS keeps its server address and voice settings.' },
           { label: 'Voice volume slider', detail: 'Drag or use arrow keys to change voice volume. With sound effects enabled, releasing the pointer or finishing a keyboard adjustment previews the level using the current sound pack. Restore default returns this field to its base value. Click Save to keep the change.' },
           { label: 'Playback speed slider', detail: 'Drag or use the keyboard to set 0.5×–2.0× speed. Doubao applies speed during cloud synthesis and plays the result at 1×. Xiaomi PCM adjusts speed locally, which also changes pitch.' },
           { label: 'Models and voices', detail: 'Xiaomi offers presets and Voice Design. Doubao remembers separate voices for TTS 2.0, Clone 2.0 and TTS 3.0. Fish Audio defaults to s3-pro-free. Breeze offers Chinese and English or Multilingual. Copy a selected cloud voice ID beside the search box.' },
@@ -217,6 +229,7 @@ const COPY: Record<ManualLocale, ManualCopy> = {
         items: [
           { label: 'External providers', detail: 'Allow or disable external providers under Providers. Access is on by default. Turn it off and save to restore your built-in provider.' },
           { label: 'Call appearance', detail: 'Choose an avatar, model file, immersive view or companion mode. Preview changes without placing a call or accessing the microphone.' },
+          { label: 'Random Live2D expressions', detail: 'On by default. During idle moments in a call or Companion mode, the avatar picks an expression from the model and waits 12–24 seconds between expressions. Even with this off, tap the avatar or focus it and press Enter or Space to cycle through expressions and gestures.' },
           { label: 'Voice input', detail: 'Speech and sound effects stop automatically during official DSH voice input. New audio can play once recording or transcription ends.' },
           { label: 'Host announcements', detail: 'Question titles are enabled by default and follow autoplay. Only the current title is read; changing, submitting, closing, or switching sessions cancels speech. Existing cards are not replayed on activation, and busy speech is respected. Approval reminders and Background job results are off by default, independent of autoplay, and limited to the current conversation. Answered or withdrawn approvals stop speech. Jobs announce settlement only after their live state was observed. The corresponding host services must be available.' },
           { label: 'dsh-meme', detail: 'Enable the QQ Bot component. Then open Meme settings under API & connections → Plugin integrations to manage memes and packs.' },
@@ -283,6 +296,56 @@ const COPY: Record<ManualLocale, ManualCopy> = {
   },
 }
 
-export function UserManual({ locale }: { locale: ManualLocale }): ReactElement {
-  return <DocumentPage copy={COPY[locale]} />
+const GUIDE_COPY: Record<ManualGuideId, Record<PreviewLocale, ManualCopy>> = {
+  manual: MANUAL_COPY,
+  xiaomi: XIAOMI_GUIDE,
+  doubao: DOUBAO_GUIDE,
+  breeze: BREEZE_GUIDE,
+  qqbot: QQBOT_GUIDE,
+  passport: PASSPORT_GUIDE,
+}
+
+const GUIDE_TABS: ReadonlyArray<{ id: ManualGuideId; label: Record<PreviewLocale, string> }> = [
+  { id: 'manual', label: { zh: '总览手册', en: 'User manual' } },
+  { id: 'xiaomi', label: { zh: '小米 MiMo', en: 'Xiaomi MiMo' } },
+  { id: 'doubao', label: { zh: '豆包语音', en: 'Doubao Voice' } },
+  { id: 'breeze', label: { zh: 'Breeze', en: 'Breeze' } },
+  { id: 'qqbot', label: { zh: 'QQBot', en: 'QQBot' } },
+  { id: 'passport', label: { zh: 'AI Passport', en: 'AI Passport' } },
+]
+
+const GUIDE_NAV_LABEL: Record<PreviewLocale, string> = {
+  zh: '手册与接入教程',
+  en: 'Manual and setup guides',
+}
+
+export function UserManual({ locale, guide = 'manual' }: { locale: PreviewLocale; guide?: ManualGuideId }): ReactElement {
+  const tabsRef = useRef<HTMLElement>(null)
+
+  // Keep the active tab visible inside a horizontally scrollable strip without moving page scroll.
+  useEffect(() => {
+    const nav = tabsRef.current
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    const left = active.offsetLeft
+    const right = left + active.offsetWidth
+    if (left < nav.scrollLeft) nav.scrollLeft = left
+    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth
+  }, [guide])
+
+  return <div className="preview-manual-shell">
+    <nav className="preview-manual-tabs" ref={tabsRef} aria-label={GUIDE_NAV_LABEL[locale]}>
+      {GUIDE_TABS.map(tab => (
+        <a
+          key={tab.id}
+          href={`#${tab.id}`}
+          className="preview-manual-tab"
+          aria-current={guide === tab.id ? 'page' : undefined}
+        >
+          {tab.label[locale]}
+        </a>
+      ))}
+    </nav>
+    <DocumentPage key={guide} copy={GUIDE_COPY[guide][locale]} />
+  </div>
 }

@@ -6,7 +6,7 @@ import { CaptionVisual, CaptionVisualPicker } from '../../src/client/conversatio
 import type { OrbState } from '../../src/client/conversation/voiceorbs/lib/orb-state.js'
 import { AnimatedAudioLines } from '../../src/client/conversation/animated-audio-lines.js'
 import type { SoundEffectsController } from '../../src/client/sound-effects/types.js'
-import { CopyIcon, DatabaseIcon, ShareIcon, ThumbsDownIcon, ThumbsUpIcon } from './action-icons.js'
+import { LuCopy, LuDatabase, LuShare2, LuThumbsDown, LuThumbsUp } from 'react-icons/lu'
 import { RiVoiceAiFill } from 'react-icons/ri'
 
 const USER_TEXT = '你好，今天心情怎么样？'
@@ -119,16 +119,16 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
       <div className="preview-conversation-divider" />
       <p className="preview-conversation-text">{ASSISTANT_TEXT} <span aria-label="鲸鱼">🐳</span></p>
       <div className="preview-conversation-actions" role="toolbar" aria-label="消息操作">
-        <ActionButton label={copied ? '已复制' : '复制'} onClick={() => { void copy() }}><CopyIcon size={17} /></ActionButton>
-        <ActionButton label="点赞" selected={reaction === 'up'} onClick={() => setReaction(reaction === 'up' ? null : 'up')}><ThumbsUpIcon size={17} /></ActionButton>
-        <ActionButton label="点踩" selected={reaction === 'down'} onClick={() => setReaction(reaction === 'down' ? null : 'down')}><ThumbsDownIcon size={17} /></ActionButton>
+        <ActionButton label={copied ? '已复制' : '复制'} onClick={() => { void copy() }}><LuCopy size={17} aria-hidden="true" /></ActionButton>
+        <ActionButton label="点赞" selected={reaction === 'up'} onClick={() => setReaction(reaction === 'up' ? null : 'up')}><LuThumbsUp size={17} aria-hidden="true" /></ActionButton>
+        <ActionButton label="点踩" selected={reaction === 'down'} onClick={() => setReaction(reaction === 'down' ? null : 'down')}><LuThumbsDown size={17} aria-hidden="true" /></ActionButton>
         <ActionButton label={isLoading ? '生成中' : isPlaying ? '暂停' : isPaused ? '继续' : '朗读'} selected={isPlaying} onClick={togglePlayback}>
           {isPlaying
             ? <AnimatedAudioLines size={18} variant={effectiveReadAloudWaveStyle(settings)} rainbow={settings.readAloudWaveRainbow} />
             : <RiVoiceAiFill className={isLoading ? 'xmimo-tts-pulse' : undefined} size={18} />}
         </ActionButton>
-        <ActionButton label="分享"><ShareIcon size={17} /></ActionButton>
-        <span className="preview-conversation-usage"><DatabaseIcon size={17} /> 用量 5.3k tok</span>
+        <ActionButton label="分享"><LuShare2 size={17} aria-hidden="true" /></ActionButton>
+        <span className="preview-conversation-usage"><LuDatabase size={17} aria-hidden="true" /> 用量 5.3k tok</span>
         <span className="preview-conversation-time">08:52</span>
       </div>
       <audio

@@ -1,0 +1,92 @@
+/* Editorial tab bar uniting the user manual and provider/device setup guides. */
+.preview-manual-shell {
+  min-width: 0;
+}
+
+.preview-manual-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin: 0 0 28px;
+  border-bottom: 1px solid var(--preview-rule);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.preview-manual-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.preview-manual-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 40px;
+  padding: 8px 14px 10px;
+  border-radius: 6px 6px 0 0;
+  color: var(--preview-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.preview-manual-tab:hover {
+  color: var(--preview-foreground);
+  background: color-mix(in srgb, var(--preview-hover) 65%, transparent);
+}
+
+.preview-manual-tab:focus-visible {
+  outline: 2px solid var(--preview-ring);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.preview-manual-tab[aria-current="page"] {
+  color: var(--preview-foreground);
+  font-weight: 600;
+}
+
+.preview-manual-tab[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10px;
+  inset-block-end: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary, var(--preview-link));
+}
+
+@media (max-width: 1023px) {
+  .preview-manual-tabs {
+    margin-bottom: 22px;
+  }
+
+  .preview-manual-tab {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (forced-colors: active) {
+  .preview-manual-tab[aria-current="page"] {
+    color: Highlight;
+  }
+
+  .preview-manual-tab[aria-current="page"]::after {
+    background: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-manual-tab {
+    transition: none;
+  }
+}

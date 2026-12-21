@@ -1,14 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Live2dSettingsPage, Live2dWidget } from './live2d.js'
 import { Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuPanelLeft, LuChevronRight, LuPalette } from 'react-icons/lu'
 import { BundleSettingsCard } from '../../src/client/settings/bundle-settings.js'
 import { VoiceSettingsPage } from '../../src/client/settings/voice-settings-page.js'
 import { DEFAULT_WHALE_SETTINGS } from '../../src/types/whale.js'
-import { DEFAULT_PASSPORT_SETTINGS } from '../../src/types/passport.js'
-import { componentScope } from './persona-settings-preview.js'
-import { PluginDetailActions } from '../../src/client/settings/plugin-detail.js'
+import { DEFAULT_PASSPORT_SETTINGS, type PassportSettings } from '../../src/types/passport.js'
+import { PluginDetailActions, PluginDetailBadge } from '../../src/client/settings/plugin-detail.js'
+import type { ApiKeyStatus } from '../../src/client/settings/api-key-state.js'
 import { createSoundEffectsController } from '../../src/client/sound-effects/index.js'
 import { CORE_CLIENT_STYLES } from '../../src/client/style/core.js'
 import { WORKBENCH_CLIENT_STYLES } from '../../src/client/style/workbench.js'
@@ -18,17 +17,17 @@ import { ensureClientStyle } from '../../src/client/style/inject.js'
 import { en, zh } from '../../src/client/localization.js'
 import type { LocaleKey, Translate } from '../../src/client/localization.js'
 import pluginIcon from '../../assets/plugin-icons/avatar.webp'
-import { installPreviewFetch, PreviewSettingsScope } from './mock-settings.js'
+import {
+  componentScope,
+  installPreviewFetch,
+  PREVIEW_PLUGIN_SUBJECT,
+  previewPluginChanges,
+  PreviewSettingsScope,
+} from './mock-settings.js'
 import { installPreviewHostIcons } from './host-icons.js'
 import { UserManual } from './user-manual.js'
-import { DocumentPage } from './document-page.js'
-import { QQBOT_GUIDE } from './qqbot-guide.js'
-import { DOUBAO_GUIDE } from './doubao-guide.js'
-import { XIAOMI_GUIDE } from './xiaomi-guide.js'
-import { BREEZE_GUIDE } from './breeze-guide.js'
-import { PASSPORT_GUIDE } from './passport-guide.js'
 import { BundleComponents } from './bundle-components.js'
-import { FilterLab } from './filter-lab.js'
+import { ReleasesPage } from './releases-page.js'
 import { resolvedSettingsSnapshot, useSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { TTS_VERSION } from '../../src/shared.js'
 import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
@@ -37,9 +36,15 @@ import { ConversationPreview } from './conversation-preview.js'
 import { CallPreview } from './call-preview.js'
 import { VoiceReadingPreview } from './voice-reading-preview.js'
 import { bindApiKeyStatus } from '../../src/client/settings/api-key-status-store.js'
-import { PluginDetailPreview, previewPluginChanges, PREVIEW_PLUGIN_SUBJECT } from './plugin-detail-preview.js'
-import { PREVIEW_COPY, PREVIEW_PALETTES, previewDocumentSectionId, previewViewFromHash } from './preview-copy.js'
-import type { PreviewLocale, PreviewPalette, PreviewView } from './preview-copy.js'
+import {
+  DEMO_VIDEOS,
+  PREVIEW_COPY,
+  PREVIEW_PALETTES,
+  previewDocumentSectionId,
+  previewManualGuideFromHash,
+  previewViewFromHash,
+} from './preview-copy.js'
+import type { ManualGuideId, PreviewLocale, PreviewPalette, PreviewView } from './preview-copy.js'
 import { PreviewSidebar } from './preview-sidebar.js'
 import { PreviewThemeToggle } from './preview-theme-toggle.js'
 import { VoiceReadingSelect } from '../../src/client/settings/voice-reading-select.js'
@@ -56,7 +61,7 @@ function openPreviewCallSettings() {
   window.location.hash = 'settings'
 }
 const qqbotScope = componentScope(DEFAULT_WHALE_SETTINGS)
-const passportScope = componentScope(DEFAULT_PASSPORT_SETTINGS)
+const passportScope = componentScope<PassportSettings>(DEFAULT_PASSPORT_SETTINGS)
 enableStudioDemo()
 // Inject plugin styles into <head> before first render so there is zero FOUC or duplicate style injection.
 const removePreviewStyles = [
@@ -85,8 +90,13 @@ const soundEffects = createSoundEffectsController()
 const localeOptions = [
   { id: 'zh', label: '中文' }, { id: 'en', label: 'English' },
 ] as const
-const DEMO_BVID = 'BV1iWCHzEEr5'
-const DEMO_PLAYER_URL = `https://player.bilibili.com/player.html?isOutside=true&aid=117762802387249&bvid=${DEMO_BVID}&cid=44343626295&p=1&autoplay=0`
+const KEY_STATUS_LABELS: Record<ApiKeyStatus, LocaleKey> = {
+  loading: 'detail.keyLoading',
+  missing: 'detail.keyMissing',
+  recognized: 'detail.keyRecognized',
+  unrecognized: 'detail.keyUnrecognized',
+  unavailable: 'detail.keyUnavailable',
+}
 
 if (import.meta.hot) import.meta.hot.dispose(() => { for (const remove of removePreviewStyles) remove(); externalTakeover.dispose(); unbindApiKeyStatus(); restorePreviewFetch(); restorePreviewHostIcons(); void soundEffects.dispose(); void history.dispose() })
 
@@ -101,6 +111,7 @@ function PreviewApp() {
   const [palette, setPalette] = useState<PreviewPalette>('original')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [activeView, setActiveView] = useState<PreviewView>(() => previewViewFromHash(window.location.hash))
+  const [activeGuide, setActiveGuide] = useState<ManualGuideId>(() => previewManualGuideFromHash(window.location.hash))
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
   const [navigationOpen, setNavigationOpen] = useState(false)
@@ -110,7 +121,7 @@ function PreviewApp() {
   const paletteButtonRef = useRef<HTMLButtonElement>(null)
   const t = useMemo(() => translator(locale), [locale])
   const copy = PREVIEW_COPY[locale]
-  const page = copy.pages[activeView]
+  const page = activeView === 'manual' ? copy.manualGuides[activeGuide] : copy.pages[activeView]
   const workbench = activeView === 'workbench'
   const drawer = mobile || workbench
 
@@ -124,6 +135,7 @@ function PreviewApp() {
   useEffect(() => {
     const navigate = (): void => {
       setActiveView(previewViewFromHash(window.location.hash))
+      setActiveGuide(previewManualGuideFromHash(window.location.hash))
       setNavigationOpen(false)
     }
     window.addEventListener('hashchange', navigate)
@@ -133,7 +145,7 @@ function PreviewApp() {
   useEffect(() => { history.stopReplay() }, [activeView])
 
   useLayoutEffect(() => {
-    if (previewDocumentSectionId(window.location.hash)) return
+    if (previewDocumentSectionId(window.location.hash) || window.location.hash.startsWith('#releases-')) return
     const target = headingRef.current ?? mainRef.current
     target?.focus({ preventScroll: true })
   }, [activeView])
@@ -150,9 +162,11 @@ function PreviewApp() {
 
   const openActivation = (): void => { setNavigationOpen(false); setActivationOpen(true) }
   const savedSettings = useSettingsSnapshot(scope)
+  const pluginChanging = useSyncExternalStore(previewPluginChanges.subscribe, previewPluginChanges.getSnapshot)
+  const externalTakenOver = useSyncExternalStore(externalTakeover.subscribe, externalTakeover.getSnapshot)
   const openWorkbench = (): void => { window.location.hash = 'workbench' }
   const settingsPageProps = { scope, t, controller: soundEffects, history, maintenance: true,
-    onSidebarChange: (mounted: boolean) => { window.location.hash = mounted ? 'workbench' : 'detail' },
+    onSidebarChange: (mounted: boolean) => { window.location.hash = mounted ? 'workbench' : 'settings' },
     componentSettings: {
       qqbotScope, passportScope,
       openPluginSettings: () => { window.location.hash = 'components' },
@@ -160,10 +174,9 @@ function PreviewApp() {
     },
   }
   const sidebarProps = {
-    voiceSettingsLabel: savedSettings.value?.showInSidebar ? t('settings.voiceSettingsNav') : undefined,
     showInHostSettings: savedSettings.value?.showInHostSettings !== false,
     copy, activeView,
-    onNavigate: () => setNavigationOpen(false), onActivation: openActivation,
+    onNavigate: () => setNavigationOpen(false),
   }
 
   return <div className="preview-app" data-collapsed={collapsed && !drawer} data-workbench={workbench}>
@@ -212,39 +225,85 @@ function PreviewApp() {
             <h1 ref={headingRef} tabIndex={-1}>{page.title}</h1><p>{page.description}</p>
           </header> : null}
           <div className="preview-page-body">
-            {activeView === 'live2d' ? <Live2dSettingsPage locale={locale} /> : activeView === 'settings' ? <div className="preview-plugin-surface">
-              <div className="preview-surface-heading"><img src={pluginIcon} alt="" width={36} height={36} /><div><strong>{t('settings.voiceSettingsNav')}</strong><span>dsh-xiaomi-tts</span></div><span className="preview-surface-version">v{TTS_VERSION}</span></div>
-              <PluginDetailActions subject={PREVIEW_PLUGIN_SUBJECT} scope={scope} t={t} onOpenWorkbench={openWorkbench} />
+            {activeView === 'settings' ? <div className="preview-plugin-surface">
+              <details className="preview-state-sim">
+                <summary>{copy.stateSimulator}</summary>
+                <div className="preview-state-sim-controls">
+                  <label className="preview-state-sim-field">
+                    <span>{t('detail.previewKey')}</span>
+                    <select value={scope.keyStatusPreview ?? 'actual'} onChange={event => {
+                      const next = event.target.value
+                      scope.setKeyStatusPreview(next === 'actual' ? null : next as ApiKeyStatus)
+                    }}>
+                      <option value="actual">{copy.keyStatusActual}</option>
+                      {Object.entries(KEY_STATUS_LABELS).map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
+                    </select>
+                  </label>
+                  <label className="preview-state-sim-check">
+                    <input type="checkbox" checked={pluginChanging} onChange={event => previewPluginChanges.set(event.target.checked)} />
+                    <span>{t('detail.previewChanging')}</span>
+                  </label>
+                  <label className="preview-state-sim-check">
+                    <input type="checkbox" checked={externalTakenOver} onChange={event => externalTakeover.set(event.target.checked)} />
+                    <span>{copy.externalTakeover}</span>
+                  </label>
+                </div>
+              </details>
+              <div className="preview-surface-heading">
+                <img src={pluginIcon} alt="" width={48} height={48} />
+                <div className="preview-surface-meta">
+                  <div className="preview-surface-title-row">
+                    <strong>{t('settings.voiceSettingsNav')}</strong>
+                    <span className="preview-surface-version">v{TTS_VERSION}</span>
+                  </div>
+                  <span className="preview-surface-pkg">dsh-xiaomi-tts</span>
+                  <PluginDetailBadge subject={PREVIEW_PLUGIN_SUBJECT} t={t} scope={scope} changes={previewPluginChanges} />
+                </div>
+                <div className="preview-surface-actions">
+                  <PluginDetailActions subject={PREVIEW_PLUGIN_SUBJECT} scope={scope} t={t} onOpenWorkbench={openWorkbench} />
+                </div>
+              </div>
               <BundleSettingsCard {...settingsPageProps} view="page" />
             </div>
-              : activeView === 'workbench' ? <VoiceSettingsPage {...settingsPageProps} onOpenPluginSettings={() => { window.location.hash = 'detail' }} />
+              : activeView === 'workbench' ? <VoiceSettingsPage {...settingsPageProps} onOpenPluginSettings={() => { window.location.hash = 'settings' }} />
               : activeView === 'voice' ? <div className="preview-voice-surface"><VoiceReadingPreview scope={scope} t={t} onOpenPluginSettings={() => { window.location.hash = 'settings' }} /></div>
               : activeView === 'conversation' ? <ConversationPreview scope={scope} soundEffects={soundEffects} />
               : activeView === 'call' ? <CallPreview locale={locale} t={t} soundEffects={soundEffects} soundPreferences={resolvedSettingsSnapshot(savedSettings)} onOpenCallSettings={openPreviewCallSettings} />
-              : activeView === 'detail' ? <PluginDetailPreview scope={scope} t={t} settingsProps={settingsPageProps} onOpenWorkbench={openWorkbench}
-                externalTakeover={externalTakeover} externalTakeoverLabel={copy.externalTakeover} />
-              : activeView === 'demo' ? <figure className="preview-demo">
-                <iframe src={DEMO_PLAYER_URL} title={page.description} allowFullScreen />
-                <figcaption><a href={`https://www.bilibili.com/video/${DEMO_BVID}/`} target="_blank" rel="noopener noreferrer">{copy.watchOnBilibili}</a></figcaption>
-              </figure>
-              : activeView === 'components' ? <BundleComponents locale={locale} ttsScope={scope} />
-              : activeView === 'filter' ? <FilterLab locale={locale} />
-              : activeView === 'qqbot' ? <DocumentPage key="qqbot" copy={QQBOT_GUIDE[locale]} />
-              : activeView === 'doubao' ? <DocumentPage key="doubao" copy={DOUBAO_GUIDE[locale]} />
-              : activeView === 'xiaomi' ? <DocumentPage key="xiaomi" copy={XIAOMI_GUIDE[locale]} />
-              : activeView === 'breeze' ? <DocumentPage key="breeze" copy={BREEZE_GUIDE[locale]} />
-              : activeView === 'passport' ? <DocumentPage key="passport" copy={PASSPORT_GUIDE[locale]} />
-              : <UserManual locale={locale} />}
+              : activeView === 'demo' ? <section className="preview-demo" aria-label={page.title}>
+                <div className="preview-demo-grid">
+                  {DEMO_VIDEOS.map(video => {
+                    const meta = copy.demoVideos[video.bvid]
+                    const playerUrl = `https://player.bilibili.com/player.html?isOutside=true&aid=${video.aid}&bvid=${video.bvid}&cid=${video.cid}&p=1&autoplay=0`
+                    return <figure className="preview-demo-card" key={video.bvid}>
+                      <div className="preview-demo-player">
+                        <iframe src={playerUrl} title={meta.title} allowFullScreen loading="lazy" />
+                      </div>
+                      <figcaption className="preview-demo-caption">
+                        <div className="preview-demo-meta">
+                          <h2>{meta.title}</h2>
+                          <p>{meta.summary}</p>
+                        </div>
+                        <div className="preview-demo-footer">
+                          <span className="preview-demo-bvid">{video.bvid}</span>
+                          <a href={`https://www.bilibili.com/video/${video.bvid}/`} target="_blank" rel="noopener noreferrer">{copy.watchOnBilibili}</a>
+                        </div>
+                      </figcaption>
+                    </figure>
+                  })}
+                </div>
+              </section>
+              : activeView === 'components' ? <BundleComponents locale={locale} ttsScope={scope} qqbotScope={qqbotScope} passportScope={passportScope} />
+              : activeView === 'releases' ? <ReleasesPage locale={locale} onOpenActivation={openActivation} />
+              : <UserManual locale={locale} guide={activeGuide} />}
           </div>
         </div>
       </main>
     </div>
-    {!workbench && activeView !== 'live2d' && activeView !== 'components' && activeView !== 'call' ? <Live2dWidget locale={locale} /> : null}
     {drawer && navigationOpen ? <Modal open headless title={copy.navigation} onClose={() => setNavigationOpen(false)} className="preview-mobile-sidebar">
       <div id="preview-mobile-navigation"><PreviewSidebar {...sidebarProps} onClose={() => setNavigationOpen(false)} /></div>
     </Modal> : null}
     {activationOpen ? <ActivationGuide packageName="dsh-xiaomi-tts" t={t} scope={scope} preview
-      onOpenWorkbench={() => { window.location.hash = scope.getSnapshot().value?.showInSidebar ? 'workbench' : 'settings' }}
+      onOpenWorkbench={() => { setActivationOpen(false); window.location.hash = 'workbench' }}
       onOpenDetails={() => { setActivationOpen(false); window.location.hash = 'settings' }} onDismiss={() => setActivationOpen(false)} /> : null}
   </div>
 }

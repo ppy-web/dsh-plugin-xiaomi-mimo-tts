@@ -1,7 +1,7 @@
 import type { ManualCopy } from './document-page.js'
-import type { ManualLocale } from './user-manual.js'
+import type { PreviewLocale } from './preview-copy.js'
 
-export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
+export const QQBOT_GUIDE: Record<PreviewLocale, ManualCopy> = {
   zh: {
     title: '让 QQ 里的回复也有声音',
     intro: '先确认机器人能正常回复文字，再配置云端语音并启用 QQ Bot 传声筒。可以继续使用当前预设，也可以在 QQ 中切换预设。',
@@ -12,7 +12,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         summary: '需要一个运行中的 DSH、可用的 QQBot，以及可用的云端语音配置。',
         items: [
           { label: '使用同一个 DSH 实例', detail: 'dsh-xiaomi-tts 与 @tencent-connect/dsh-qqbot 必须安装、启用在同一个实例／profile。多个 profile 的插件、服务和预设互不共享；在桌面版配置好语音，不代表另一个终端启动的 profile 也配置好了。' },
-          { label: '先验证云端合成', detail: '在“服务商配置”选择已启用的云端服务商，填写 API Key，将语音策略设为“关闭本地”并保存。在“声音与试听”选择并保存音色，试听一句短话，确认状态显示所选云端来源并能听到声音。QQ 发送在宿主完成，不能使用浏览器本地语音兜底。' },
+          { label: '先验证云端合成', detail: '在“服务商”选择已启用的云端服务商，填写 API Key，将语音策略设为“关闭本地”并保存。在“音色设置”选择并保存音色，试听一句短话，确认状态显示所选云端来源并能听到声音。QQ 发送在宿主完成，不能使用浏览器本地语音兜底。' },
           { label: '保持宿主运行', detail: '配置完成后可以关闭网页，不需要让浏览器自动播放一直开启；DSH 进程、QQBot 连接和语音服务必须继续运行。建议先用一个 QQ 私聊测试，成功后再为目标群配置。' },
         ],
         links: [{ label: '先完成豆包语音配置', href: '#doubao' }, { label: '查看通用设置说明', href: '#manual' }],
@@ -94,7 +94,7 @@ export const QQBOT_GUIDE: Record<ManualLocale, ManualCopy> = {
         id: 'qqbot-start', title: 'Before you begin', summary: 'Use one running DSH instance with QQBot and a working cloud voice.',
         items: [
           { label: 'One instance and profile', detail: 'Install and enable dsh-xiaomi-tts and @tencent-connect/dsh-qqbot in the same DSH instance/profile. Separate profiles do not share plugins, services, presets, or saved speech settings.' },
-          { label: 'Verify real cloud synthesis', detail: 'Under Providers, select a cloud provider, enter its API key, disable local speech fallback and save. In Voices & preview, choose and save a voice, then play a short preview. Confirm the status names your cloud provider and you hear its voice. QQ delivery runs on the host and cannot use browser speech fallback.' },
+          { label: 'Verify real cloud synthesis', detail: 'Under Providers, select a cloud provider, enter its API key, disable local speech fallback and save. In Voice settings, choose and save a voice, then play a short preview. Confirm the status names your cloud provider and you hear its voice. QQ delivery runs on the host and cannot use browser speech fallback.' },
           { label: 'Keep the host running', detail: 'You may close the web page after configuration, but DSH, the bot connection, and the speech service must stay running. Start with a private QQ chat before setting up groups.' },
         ],
         links: [{ label: 'Set up Doubao first', href: '#doubao' }, { label: 'General settings', href: '#manual' }],

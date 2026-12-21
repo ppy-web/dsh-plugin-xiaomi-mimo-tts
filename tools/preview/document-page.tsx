@@ -20,7 +20,10 @@ export interface ManualCopy {
 
 export function DocumentPage({ copy }: { copy: ManualCopy }): ReactElement {
   const manualRef = useRef<HTMLElement | null>(null)
-  const [activeSection, setActiveSection] = useState(() => copy.sections.find(section => window.location.hash === `#${section.id}`)?.id ?? copy.sections[0]?.id ?? '')
+  const [activeSection, setActiveSection] = useState(() => {
+    const sectionId = previewDocumentSectionId(window.location.hash)
+    return copy.sections.find(section => section.id === sectionId)?.id ?? copy.sections[0]?.id ?? ''
+  })
   const title = (value: string): string => value.replace(/^\d+\s*·\s*/, '')
 
   useLayoutEffect(() => {
@@ -31,7 +34,7 @@ export function DocumentPage({ copy }: { copy: ManualCopy }): ReactElement {
       const sectionId = previewDocumentSectionId(window.location.hash)
       const section = copy.sections.find(section => section.id === sectionId)
       setActiveSection(section?.id ?? copy.sections[0]?.id ?? '')
-      if (section) manual.querySelector<HTMLElement>(`#${section.id}`)?.scrollIntoView({ block: 'start' })
+      if (section) manual.querySelector<HTMLElement>(`#${CSS.escape(section.id)}`)?.scrollIntoView({ block: 'start' })
       else scroller?.scrollTo({ top: 0, left: 0 })
     }
     navigate()
