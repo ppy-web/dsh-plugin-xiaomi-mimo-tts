@@ -58,7 +58,7 @@
   aspect-ratio: 124 / 114;
   background-repeat: no-repeat;
   background-size: 200% 200%;
-  filter: saturate(.68);
+  filter: saturate(.64) brightness(light-dark(.97, .82));
   opacity: .8;
   transform: translate3d(var(--xmimo-holo-px, 0px), var(--xmimo-holo-py, 0px), 0);
   transition: filter 180ms ease, opacity 180ms ease;
@@ -84,12 +84,16 @@
   border-color: color-mix(in srgb, var(--work-accent) 40%, var(--work-rule));
   background: linear-gradient(105deg, var(--work-surface), var(--work-selection));
 }
-.xmimo-tts-character-toggle-on .xmimo-tts-character-portrait { filter: saturate(1); opacity: 1; }
+.xmimo-tts-provider-toggle .xmimo-tts-character-control {
+  border-color: color-mix(in srgb, var(--work-accent) 32%, var(--work-rule));
+  background: linear-gradient(108deg, var(--work-surface), color-mix(in srgb, var(--work-accent) 7%, var(--work-surface)));
+}
+.xmimo-tts-character-toggle-on .xmimo-tts-character-portrait { filter: saturate(1) brightness(1); opacity: 1; }
 .xmimo-tts-character-toggle-on .xmimo-tts-character-state { color: var(--work-link); }
 .xmimo-tts-character-toggle-on .xmimo-tts-character-state > span { background: var(--work-accent); }
 @media (hover: hover) {
   .xmimo-tts-character-toggle:hover:not(:disabled) .xmimo-tts-character-control { border-color: var(--work-accent); }
-  .xmimo-tts-character-toggle:hover:not(:disabled) .xmimo-tts-character-portrait { filter: saturate(1); opacity: 1; }
+  .xmimo-tts-character-toggle:hover:not(:disabled) .xmimo-tts-character-portrait { filter: saturate(1) brightness(1); opacity: 1; }
 }
 .xmimo-tts-character-toggle:active:not(:disabled)>.xmimo-tts-character-control { transform: translateY(1px) scale(.985); box-shadow: var(--xmimo-skeuo-pressed-shadow); }
 .xmimo-tts-switch-row .xmimo-tts-character-toggle { container: xmimo-character / inline-size; height: auto; padding: 0; border-radius: var(--dsw-radius-lg); font: inherit; }
