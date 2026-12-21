@@ -242,26 +242,54 @@ function matchesPackageFiles(files, target) {
   return included
 }
 
+const REQUIRED_RELEASE_SECTIONS = [
+  { label: '## 📋 版本说明与 DSH 限制', pattern: /^##\s+(?:[^\n]*?)版本说明与\s*DSH\s*限制/mu },
+  { label: '## ✨ 更新内容', pattern: /^##\s+(?:[^\n]*?)(?:更新内容|累计更新)/mu },
+  { label: '## ✅ 发布验证', pattern: /^##\s+(?:[^\n]*?)发布验证/mu },
+  { label: '## 📦 安装', pattern: /^##\s+(?:[^\n]*?)安装/mu },
+]
+
 function checkReleaseDraft(root, pkg) {
   if (!semver.valid(pkg.version)) return []
   const rel = 'output/release-' + pkg.version + '.md'
   const draft = path.join(root, rel)
   if (!existsSync(draft)) return []
 
-  const current = 'v' + pkg.version
-  const error = [rel + ': include a compare link from a previous release tag to ' + current]
-  const repository = URL.parse(String(pkg.repository?.url ?? '').replace(/^git\+/u, ''))
-  if (!repository) return error
-  const prefix = repository.pathname.replace(/(?:\.git)?\/?$/u, '') + '/compare/'
-  for (const match of readFileSync(draft, 'utf8').matchAll(/https?:\/\/[^\s<>()\]]+/gu)) {
-    const url = URL.parse(match[0])
-    if (!url || url.origin !== repository.origin || !url.pathname.startsWith(prefix)) continue
-    const refs = url.pathname.slice(prefix.length).replaceAll(/%2b/giu, '+').split('...')
-    if (refs.length !== 2) continue
-    const [previous, next] = refs
-    if (next === current && previous.startsWith('v') && semver.valid(previous) && semver.lt(previous, current)) return []
+  const text = readFileSync(draft, 'utf8')
+  const errors = []
+
+  for (const section of REQUIRED_RELEASE_SECTIONS) {
+    if (!section.pattern.test(text)) {
+      errors.push(`${rel}: missing required release section (${section.label})`)
+    }
   }
-  return error
+
+  const packageName = typeof pkg.name === 'string' && pkg.name.trim() ? pkg.name.trim() : 'dsh-xiaomi-tts'
+  const versionedSpec = `${packageName}@${pkg.version}`
+  if (!text.includes(versionedSpec)) {
+    errors.push(`${rel}: include exact versioned package specifier ${versionedSpec}`)
+  }
+
+  const current = 'v' + pkg.version
+  const compareError = rel + ': include a compare link from a previous release tag to ' + current
+  const repository = URL.parse(String(pkg.repository?.url ?? '').replace(/^git\+/u, ''))
+  let hasValidCompare = false
+  if (repository) {
+    const prefix = repository.pathname.replace(/(?:\.git)?\/?$/u, '') + '/compare/'
+    for (const match of text.matchAll(/https?:\/\/[^\s<>()\]]+/gu)) {
+      const url = URL.parse(match[0])
+      if (!url || url.origin !== repository.origin || !url.pathname.startsWith(prefix)) continue
+      const refs = url.pathname.slice(prefix.length).replaceAll(/%2b/giu, '+').split('...')
+      if (refs.length !== 2) continue
+      const [previous, next] = refs
+      if (next === current && previous.startsWith('v') && semver.valid(previous) && semver.lt(previous, current)) {
+        hasValidCompare = true
+        break
+      }
+    }
+  }
+  if (!hasValidCompare) errors.push(compareError)
+  return errors
 }
 
 export function checkPackageContracts(root) {

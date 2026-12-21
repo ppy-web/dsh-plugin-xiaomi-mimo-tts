@@ -8,7 +8,10 @@ coverage/
 .claude/
 output/
 /lib/
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/dsh-xiaomi-release/
 .archify
 
 # Local UI designs and development artifacts
