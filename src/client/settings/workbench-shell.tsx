@@ -146,6 +146,7 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
   const artwork = minimal ? undefined : {
     '--work-coast': artworkImage(TTS_WORKBENCH_ART.coast),
     '--work-song': artworkImage(TTS_WORKBENCH_ART.song),
+    '--work-call': artworkImage(TTS_WORKBENCH_ART.call),
   } as CSSProperties
 
   return <section className="xmimo-ui-scope xmimo-workbench" aria-label={t('settings.voiceSettingsNav')}

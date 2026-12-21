@@ -47,9 +47,14 @@ export const CALL_PRESENCE_ROUTE = '/plugins/xiaomi-mimo-tts/call-presence'
 export const CALL_PRESENCE_HEARTBEAT_MS = 10_000
 export const CALL_MAX_SECONDS = 30
 export const TTS_HISTORY_EMPTY_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/history-empty-whale.webp'
+export const TTS_ARCHIVE_EMPTY_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/archive-empty-whale.webp'
+export const TTS_STUDIO_EMPTY_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/studio-empty-whale.webp'
+export const TTS_QQBOT_ICON_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qqbot-icon.webp'
+export const TTS_PASSPORT_ICON_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/passport-icon.webp'
 export const TTS_WORKBENCH_ART = {
   song: ['/plugins/xiaomi-mimo-tts/whale-song.webp', '/plugins/xiaomi-mimo-tts/whale-song-night.webp'],
   coast: ['/plugins/xiaomi-mimo-tts/coast.webp', '/plugins/xiaomi-mimo-tts/coast-night.webp'],
+  call: ['/plugins/xiaomi-mimo-tts/call-scene.webp', '/plugins/xiaomi-mimo-tts/call-scene-night.webp'],
 } as const
 export const TTS_UPDATE_CELEBRATION_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/update-celebration-whale.webp'
 export const TTS_QQ_GROUP_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qq-group.webp'

@@ -73,11 +73,11 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
 /* Keep the coast behind the last links, even when the rail scrolls. */
 .xmimo-work-frame[data-minimal="false"] .xmimo-work-rail {
   background-image:
-    linear-gradient(var(--work-rail) 14%, transparent 90%),
-    linear-gradient(to right, color-mix(in srgb, var(--work-rail) 90%, transparent) 66%, transparent),
+    linear-gradient(var(--work-rail) 26%, color-mix(in srgb, var(--work-rail) 45%, transparent) 66%, transparent 98%),
+    linear-gradient(to right, color-mix(in srgb, var(--work-rail) 94%, transparent) 52%, color-mix(in srgb, var(--work-rail) 34%, transparent) 88%, transparent),
     var(--work-coast);
   background-position: right bottom;
-  background-size: auto 140px;
+  background-size: auto 136px;
   background-repeat: no-repeat;
   background-attachment: local;
 }
@@ -132,7 +132,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   .xmimo-work-frame .xmimo-work-nav-item:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--work-ink); }
 }
 .xmimo-work-frame .xmimo-work-nav-item[data-current="true"] {
-  background: color-mix(in srgb, var(--work-accent) 13%, transparent);
+  background: color-mix(in srgb, var(--work-accent) 14%, color-mix(in srgb, var(--work-rail) 84%, transparent));
   color: var(--work-link);
   font-weight: 500;
 }

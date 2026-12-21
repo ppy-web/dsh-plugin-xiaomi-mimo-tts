@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Button, SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuArchive, LuAudioLines, LuChevronRight, LuKeyRound, LuMessageCircle, LuSmartphone, LuSparkles, LuSquareChartGantt } from 'react-icons/lu'
+import { LuArchive, LuAudioLines, LuChevronRight, LuKeyRound, LuSparkles, LuSquareChartGantt } from 'react-icons/lu'
+import { TTS_PASSPORT_ICON_ASSET_ROUTE, TTS_QQBOT_ICON_ASSET_ROUTE } from '../shared.js'
+import { hostRoute } from '../host-route.js'
 import type { WorkbenchNavigate } from './workbench-navigation.js'
 import type { ComponentSettingsId } from './component-settings-types.js'
 import { SwitchModule, type SwitchModuleProps } from './switch-module.js'
@@ -53,7 +55,8 @@ export function WorkbenchOverview({ navigate, openComponent, switches, details, 
   const showSetup = setupRequired && status === 'idle' && !preview.source
   return <div className="xmimo-work-home">
     <div className="xmimo-work-top">
-      <section className="xmimo-work-panel xmimo-work-now" data-long-name={voiceSummary.voiceLabel.length > 12}>
+      <section className="xmimo-work-panel xmimo-work-now" data-long-name={voiceSummary.voiceLabel.length > 12}
+        data-playing={status === 'loading' || status === 'playing'}>
         <h2><PreviewSignal status={status} />{t('workbench.current')}</h2>
         <div className="xmimo-work-name">{voiceSummary.voiceLabel}</div>
         <div className="xmimo-work-meta">
@@ -90,9 +93,11 @@ export function WorkbenchOverview({ navigate, openComponent, switches, details, 
           <h3>{t('workbench.connections')}
             <Button size="sm" onClick={() => navigate('connections')}>{t('workbench.connect')}<LuChevronRight size={14} aria-hidden="true" /></Button>
           </h3>
-          <LinkRow icon={<LuMessageCircle />} label={t('settings.qqbotIntegration')} description={t('workbench.qqSubtitle')}
+          <LinkRow icon={<img src={hostRoute(TTS_QQBOT_ICON_ASSET_ROUTE)} width={22} height={22} alt="" />}
+            label={t('settings.qqbotIntegration')} description={t('workbench.qqSubtitle')}
             dialog={!!openComponent} onClick={() => openComponent ? openComponent('qqbot') : navigate('connections')} />
-          <LinkRow icon={<LuSmartphone />} label="AI Passport" description={t('workbench.passportSubtitle')}
+          <LinkRow icon={<img src={hostRoute(TTS_PASSPORT_ICON_ASSET_ROUTE)} width={22} height={22} alt="" />}
+            label="AI Passport" description={t('workbench.passportSubtitle')}
             dialog={!!openComponent} onClick={() => openComponent ? openComponent('passport') : navigate('connections')} />
           <LinkRow icon={<LuAudioLines />} label={t('workbench.host')} description={t('workbench.hostSubtitle')} onClick={() => navigate('connections')} />
         </div>

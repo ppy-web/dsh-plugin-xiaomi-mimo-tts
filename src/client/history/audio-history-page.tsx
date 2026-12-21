@@ -9,7 +9,7 @@ import { filterAudioHistory, HistoryDownloads, historyFileSize, historyTime } fr
 import type { HistorySource, HistoryStatus } from './history-list.js'
 import { HistoryReplay } from './history-replay.js'
 import type { HistoryReplayView } from './history-replay.js'
-import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
+import { TTS_ARCHIVE_EMPTY_ASSET_ROUTE } from '../shared.js'
 import type { SpeechActivity } from '../announcements/speech-activity.js'
 import { isSpeechBusy } from '../announcements/speech-activity.js'
 import { hostRoute } from '../host-route.js'
@@ -198,7 +198,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
       {deleteErrorToast}
       {view.status === 'loading' ? <PanelStatusView message={t('history.loading')} compact />
         : !hasEntries ? <div className="xmimo-archive-empty" role="status">
-          {!minimalMode && <img src={hostRoute(TTS_HISTORY_EMPTY_ASSET_ROUTE)} width={124} height={124} alt="" />}
+          {!minimalMode && <img src={hostRoute(TTS_ARCHIVE_EMPTY_ASSET_ROUTE)} width={132} height={132} alt="" />}
           <p>{t('history.empty')}</p>
         </div>
         : !entries.length ? <div className="xmimo-archive-empty">

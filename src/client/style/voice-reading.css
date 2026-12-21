@@ -1,6 +1,5 @@
 .xmimo-voice-reading { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 12px; padding: 8px 0; color: var(--dsw-alias-label-primary, #1f2328); }
 .xmimo-voice-reading-title { margin: 0; font-size: 18px; line-height: 28px; font-weight: 500; color: var(--dsw-alias-label-primary); }
-.xmimo-voice-reading::after { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: min(220px, 60%); height: 220px; transform: translate(-50%, -50%); background: var(--xmimo-voice-reading-background) center / contain no-repeat; filter: blur(2px); opacity: 0.2; pointer-events: none; }
 .xmimo-voice-reading-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .xmimo-voice-reading-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; }
 .xmimo-voice-reading-qq { position: relative; display: inline-flex; flex: none; }
@@ -37,7 +36,8 @@
 .xmimo-voice-reading-warning-close:hover { background: var(--dsw-alias-interactive-bg-hover, #e4e7eb); }
 .xmimo-voice-reading-warning-close:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #4f6ef7)); outline-offset: 1px; }
 .xmimo-voice-reading-failure { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-state-error-primary, #c23f4a); }
-.xmimo-voice-reading-card { container-type: inline-size; min-width: 0; padding: 0 16px; border: 0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, #d7dbe2)); border-radius: var(--dsw-radius-xl, 16px); background: var(--dsw-alias-settings-card-fill, transparent); }
+.xmimo-voice-reading-card { position: relative; isolation: isolate; overflow: hidden; container-type: inline-size; min-width: 0; padding: 0 16px; border: 0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, #d7dbe2)); border-radius: var(--dsw-radius-xl, 16px); background: var(--dsw-alias-settings-card-fill, transparent); }
+.xmimo-voice-reading-card::after { content: ''; position: absolute; z-index: -1; right: 12px; bottom: 8px; width: 124px; height: 124px; background: var(--xmimo-voice-reading-background) right bottom / contain no-repeat; opacity: 0.1; pointer-events: none; }
 .xmimo-voice-reading-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2, #d7dbe2); }
 .xmimo-voice-reading-row:last-child { border-bottom: 0; }
 .xmimo-voice-reading-range-row { display: grid; grid-template-columns: minmax(0, 1fr) min(54%, 220px); gap: 12px; padding-block: 8px; }

@@ -12,7 +12,7 @@ import { LensSlider } from '../settings/controls/lens-slider.js'
 import { VoiceAvatar } from '../settings/controls/voice-avatar.js'
 import { VoiceReadingSelect } from '../settings/voice-reading-select.js'
 import type { VoiceReadingSelectOption } from '../settings/voice-reading-select.js'
-import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
+import { TTS_STUDIO_EMPTY_ASSET_ROUTE } from '../shared.js'
 import { readVoiceIdHistory, rememberVoiceId, writeVoiceIdHistory } from '../settings/voice-id-history.js'
 import { useStudioVoices } from './use-studio-voices.js'
 import { studioClient, studioErrorMessage } from './studio-client-store.js'
@@ -482,7 +482,7 @@ export function StudioRolesTab({ t, roles, keyStatuses, mossEnabled, settings, p
       <div className="xmimo-studio-role-viewport">
         {visibleRoles.length === 0 ? (
           <div className="xmimo-studio-empty-page">
-            <img src={hostRoute(TTS_HISTORY_EMPTY_ASSET_ROUTE)} width={136} height={136} alt="" aria-hidden="true" />
+            <img src={hostRoute(TTS_STUDIO_EMPTY_ASSET_ROUTE)} width={136} height={136} alt="" aria-hidden="true" />
             <p>{t(roles.length ? 'studio.roles.noMatches' : 'studio.roles.empty')}</p>
             {roles.length ? (
               <Button type="button" variant="outline" size="sm" onClick={() => { setProviderFilter(''); setQuery('') }} > <span>{t('studio.scripts.clearSearch')}</span> </Button>

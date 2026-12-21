@@ -47,6 +47,10 @@ const assetFiles = new Map([
   ['call-whale.webp', path.join(repositoryRoot, 'assets', 'ui', 'call-whale.webp')],
   ['call-live2d-kujira.livliv', path.join(repositoryRoot, 'assets', 'live2d', 'kujira.livliv')],
   ['history-empty-whale.webp', path.join(repositoryRoot, 'assets', 'plugin-icons', 'avatar.webp')],
+  ['archive-empty-whale.webp', path.join(repositoryRoot, 'assets', 'ui', 'archive-empty-whale.webp')],
+  ['studio-empty-whale.webp', path.join(repositoryRoot, 'assets', 'ui', 'studio-empty-whale.webp')],
+  ['qqbot-icon.webp', path.join(repositoryRoot, 'assets', 'plugin-icons', 'qqbot.webp')],
+  ['passport-icon.webp', path.join(repositoryRoot, 'assets', 'plugin-icons', 'passport.webp')],
   ...Object.values(TTS_WORKBENCH_ART).flat().map(route => {
     const name = path.basename(route)
     return [name, path.join(repositoryRoot, 'assets', 'ui', name)] as const

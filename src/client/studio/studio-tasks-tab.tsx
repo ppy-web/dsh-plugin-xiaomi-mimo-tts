@@ -8,7 +8,7 @@ import { hostRoute } from '../host-route.js'
 import type { Translate } from '../localization.js'
 import { copyText } from '../settings/copy-text.js'
 import { buildTaskProgressSegments } from '../settings/studio-module.js'
-import { TTS_HISTORY_EMPTY_ASSET_ROUTE } from '../shared.js'
+import { TTS_STUDIO_EMPTY_ASSET_ROUTE } from '../shared.js'
 import { SplitBar } from './split-bar.js'
 import { StudioArchivePlayer } from './studio-archive-player.js'
 import { studioClient, studioErrorMessage } from './studio-client-store.js'
@@ -147,7 +147,7 @@ export function StudioTasksTab({ t, tasks, storageBytes, maxStorageBytes, storag
       </small>
     </div>
     {tasks.length === 0 ? <div className="xmimo-studio-empty-page">
-      <img src={hostRoute(TTS_HISTORY_EMPTY_ASSET_ROUTE)} width={136} height={136} alt="" aria-hidden="true" />
+      <img src={hostRoute(TTS_STUDIO_EMPTY_ASSET_ROUTE)} width={136} height={136} alt="" aria-hidden="true" />
       <p>{t('studio.tasks.empty')}</p>
       <Button type="button" variant="primary" size="sm" onClick={onGoScripts}> <RiClapperboardLine size={14} aria-hidden="true" /><span>{t('studio.tasks.goScripts')}</span> </Button>
     </div> : null}

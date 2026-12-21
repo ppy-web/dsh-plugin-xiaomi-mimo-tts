@@ -1,7 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuArrowUpRight, LuAudioLines, LuBookOpen, LuCode, LuLink, LuMessageCircle, LuSettings, LuSmartphone, LuSparkles } from 'react-icons/lu'
-import { TTS_PROVIDER_LOGO_ASSET_ROUTES, TTS_VERSION } from '../shared.js'
+import { LuArrowUpRight, LuAudioLines, LuBookOpen, LuCode, LuLink, LuSettings, LuSparkles } from 'react-icons/lu'
+import {
+  TTS_ARCHIVE_EMPTY_ASSET_ROUTE, TTS_PASSPORT_ICON_ASSET_ROUTE, TTS_PROVIDER_LOGO_ASSET_ROUTES,
+  TTS_QQBOT_ICON_ASSET_ROUTE, TTS_VERSION,
+} from '../shared.js'
 import { hostRoute } from '../host-route.js'
 import { WorkbenchOverview } from './workbench-overview.js'
 import { LinkRow, QuickSwitches, VoiceSliders } from './workbench-controls.js'
@@ -92,8 +95,7 @@ function HelpPanels({ details: { t }, openPlugin, showGuide }: WorkbenchPanelsPr
       <h2>{t('workbench.guide')}</h2>
       <div>
         {docs.map(([id, name]) => <a key={id} href={MANUAL_URL.replace('#manual', '#' + id)} target="_blank" rel="noopener noreferrer">
-          {id === 'qqbot' ? <LuMessageCircle size={16} aria-hidden="true" /> : id === 'passport' ? <LuSmartphone size={16} aria-hidden="true" /> :
-            <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES[id])} width={16} height={16} alt="" />}
+          <img src={hostRoute(id === 'qqbot' ? TTS_QQBOT_ICON_ASSET_ROUTE : id === 'passport' ? TTS_PASSPORT_ICON_ASSET_ROUTE : TTS_PROVIDER_LOGO_ASSET_ROUTES[id])} width={16} height={16} alt="" />
           {t(name)}<LuArrowUpRight size={14} aria-hidden="true" />
         </a>)}
       </div>
@@ -122,7 +124,10 @@ function SearchResults(props: WorkbenchPanelsProps) {
         {t(PAGE_LABELS[page])}<LuArrowUpRight size={14} aria-hidden="true" />
       </Button>)}
     </nav>}
-    {visible.size === 0 && pages.length === 0 && <p role="status">{t('settings.searchEmpty')}</p>}
+    {visible.size === 0 && pages.length === 0 && <div className="xmimo-work-panel xmimo-work-search-empty" role="status">
+      {!details.minimal && <img src={hostRoute(TTS_ARCHIVE_EMPTY_ASSET_ROUTE)} width={96} height={96} alt="" aria-hidden="true" />}
+      <p>{t('settings.searchEmpty')}</p>
+    </div>}
     {unavailable.length > 0 && <ul className="xmimo-tts-search-unavailable" role="status">
       {unavailable.map(item => <li key={item.id}><strong>{item.label}</strong><span>{t(item.message)}</span></li>)}
     </ul>}
@@ -222,8 +227,10 @@ export function WorkbenchPanels(props: WorkbenchPanelsProps) {
         <div className="xmimo-work-stack">
           {openComponent && <section className="xmimo-work-panel xmimo-work-links">
             <h2>{t('workbench.channels')}</h2>
-            <LinkRow icon={<LuMessageCircle />} label={t('settings.qqbotComponent')} description={t('workbench.qqSubtitle')} dialog onClick={() => openComponent('qqbot')} />
-            <LinkRow icon={<LuSmartphone />} label={t('settings.passportComponent')} description={t('workbench.passportSubtitle')} dialog onClick={() => openComponent('passport')} />
+            <LinkRow icon={<img src={hostRoute(TTS_QQBOT_ICON_ASSET_ROUTE)} width={22} height={22} alt="" />}
+              label={t('settings.qqbotComponent')} description={t('workbench.qqSubtitle')} dialog onClick={() => openComponent('qqbot')} />
+            <LinkRow icon={<img src={hostRoute(TTS_PASSPORT_ICON_ASSET_ROUTE)} width={22} height={22} alt="" />}
+              label={t('settings.passportComponent')} description={t('workbench.passportSubtitle')} dialog onClick={() => openComponent('passport')} />
           </section>}
           <section className="xmimo-work-panel">
             <h2>{t('workbench.host')}</h2>
