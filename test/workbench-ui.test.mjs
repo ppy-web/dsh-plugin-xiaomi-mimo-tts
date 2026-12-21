@@ -7,13 +7,15 @@ test('workbench navigation groups subpages and makes the archive conditional', a
   const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
   const { studioZh, studioEn } = await import('../src/client/studio/studio-copy.ts')
   const entries = workbenchSections(true)
-  assert.deepEqual(entries, ['overview', 'voices', 'providers', 'playback', 'call', 'studio', 'archive', 'appearance', 'settings', 'connections'])
+  assert.deepEqual(entries, ['overview', 'voices', 'playback', 'call', 'providers', 'studio', 'archive', 'appearance', 'settings', 'connections'])
   assert.deepEqual(workbenchSections(false), entries.filter(section => section !== 'archive'))
   for (const hasArchive of [true, false]) {
     assert.deepEqual(workbenchSections(hasArchive).slice(-WORKBENCH_UTILITIES.length), WORKBENCH_UTILITIES)
   }
   assert.equal(workbenchZh[SECTION_LABELS.connections], '开放与连接')
-  assert.equal(workbenchZh[SECTION_LABELS.providers], '服务商配置')
+  assert.equal(workbenchZh[SECTION_LABELS.voices], '音色设置')
+  assert.equal(workbenchZh[SECTION_LABELS.providers], '服务商')
+  assert.equal(workbenchZh['workbench.shortcuts'], '快捷入口')
   assert.equal(workbenchZh[SECTION_LABELS.playback], '语音播报')
   assert.equal(workbenchZh[SECTION_LABELS.call], '实时通话')
   for (const [page, parent] of [['call', 'call'], ['playback', 'playback'], ['providers', 'providers'], ['api', 'connections']]) {
@@ -29,12 +31,12 @@ test('phone navigation keeps four shortcuts and exposes the other available page
   const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
   const shortcuts = MOBILE_PRIMARY.map(([id]) => id)
   assert.deepEqual(shortcuts, ['overview', 'voices', 'playback', 'call'])
-  assert.deepEqual(MOBILE_PRIMARY.map(([, key]) => workbenchZh[key]), ['总览', '声音', '播报', '通话'])
+  assert.deepEqual(MOBILE_PRIMARY.map(([, key]) => workbenchZh[key]), ['总览', '音色', '播报', '通话'])
   for (const [, key] of MOBILE_PRIMARY) assert.ok(workbenchEn[key])
   for (const hasArchive of [true, false]) {
     const sections = workbenchSections(hasArchive)
     const more = mobileMoreSections(sections)
-    assert.deepEqual([...shortcuts, ...more].sort(), [...sections].sort())
+    assert.deepEqual([...shortcuts, ...more], sections)
     assert.equal(more.includes('archive'), hasArchive)
     assert.ok(more.includes(workbenchSection('api')))
   }
@@ -64,6 +66,7 @@ test('workbench search directs providers, calls, playback and API controls to th
     const t = key => dict[key] ?? key
     const search = (key, voiceCallEnabled = true) => searchSettings(t(key), t, { provider: 'xiaomi', voiceCallEnabled, maintenance: true })
     assert.deepEqual(search('workbench.providers').pages, ['providers'])
+    assert.deepEqual(search('settings.manageProviders').pages, ['providers'])
     assert.deepEqual(search('workbench.voicePolicy').pages, ['providers'])
     const playback = search('workbench.playback')
     assert.deepEqual(playback.pages, ['playback'])
@@ -72,13 +75,14 @@ test('workbench search directs providers, calls, playback and API controls to th
     assert.deepEqual(call.pages, ['call'])
     assert.ok(call.visible.has('voiceCallEnabled'))
     assert.equal(call.visible.has('autoPlay'), false)
-    for (const key of ['workbench.callLook', 'workbench.callStyle', 'call.avatar', 'call.immersive', 'call.modelSelect']) {
+    for (const key of ['workbench.callLook', 'workbench.callStyle', 'call.avatar', 'call.immersive', 'call.modelSelect', 'call.randomExpressions']) {
       const window = search(key, false)
       assert.deepEqual(window.pages, ['call'], key)
       assert.ok(window.groups.has('callWindow'), key)
       assert.ok(!window.groups.has('portraits'), key)
     }
     assert.ok(search('call.modelSelect', false).visible.has('voiceCallAvatar'))
+    assert.ok(search('call.randomExpressions', false).visible.has('voiceCallRandomExpressions'))
     assert.ok(search('call.immersive', false).visible.has('voiceCallImmersive'))
     assert.ok(search('call.companionMode', false).visible.has('voiceCallCompanion'))
     assert.ok(search('dsh-meme').visible.has('dsh-meme'))
@@ -90,6 +94,7 @@ test('workbench search directs providers, calls, playback and API controls to th
     assert.ok(!search('maintenance.title').groups.has('api'))
     assert.deepEqual(search('workbench.connectionTab').pages, ['connections'])
     assert.deepEqual(search('workbench.cards').pages, ['overview'])
+    assert.deepEqual(search('workbench.shortcuts').pages, ['overview'])
   }
 })
 
@@ -104,7 +109,7 @@ test('host services, ringtone, microphone and avatar edits save together and res
     voiceCallBargeIn: !base.voiceCallBargeIn,
     voiceCallWaitForReply: !base.voiceCallWaitForReply,
     voiceCallPause: 'short', voiceCallSensitivity: 'medium', voiceCallRingtone: 'streaming',
-    voiceCallAvatar: 'live2d-bust', voiceCallModel: 'sample.livliv', voiceCallImmersive: true,
+    voiceCallAvatar: 'live2d-bust', voiceCallModel: 'sample.livliv', voiceCallRandomExpressions: false, voiceCallImmersive: true,
   }
   const draft = editDraft(EMPTY_DRAFT, changes, 'set', { accepted: field => base[field], overridden: () => false })
   const writes = []

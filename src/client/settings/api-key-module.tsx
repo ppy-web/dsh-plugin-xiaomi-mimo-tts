@@ -43,9 +43,9 @@ export function ApiKeyModule({ t, provider, external = null, value, message, sta
     <div className="xmimo-work-key-info">
       <small id={messageId} data-tone={tone} role={invalid ? 'alert' : 'status'}>{message}</small>
       {external?.managementBundle && onOpenProviderSettings
-        ? <Button size="sm" onClick={() => onOpenProviderSettings(external.managementBundle!)}>{t('settings.externalManage')}</Button>
+        ? <Button size="sm" onClick={() => onOpenProviderSettings(external.managementBundle!)}>{t('settings.manageProviders')}</Button>
         : !external || external.managementPath ? <a href={external?.managementPath ? hostRoute(external.managementPath) : keyUrl} target="_blank"
-          rel="noopener noreferrer">{t(external ? 'settings.externalManage' : 'settings.getApiKey')} ↗</a> : null}
+          rel="noopener noreferrer">{t(external ? 'settings.manageProviders' : 'settings.getApiKey')} ↗</a> : null}
     </div>
   </section>
 }

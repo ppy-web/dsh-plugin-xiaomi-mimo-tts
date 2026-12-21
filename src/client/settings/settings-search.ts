@@ -87,9 +87,9 @@ type SearchContext = {
   provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; voiceCallEnabled?: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; maintenance: boolean; minimal?: boolean; hasArchive?: boolean
 }
 const PAGE_TERMS: Partial<Record<WorkbenchPage, LocaleKey[]>> = {
-  overview: ['workbench.quick', 'workbench.current', 'workbench.recent', 'workbench.cards'],
-  call: ['workbench.callLook', 'workbench.callStyle', 'workbench.callBehavior', 'call.avatar', 'call.modelSelect', 'call.immersive', 'call.companionMode', 'workbench.microphone', 'workbench.incoming'],
-  providers: ['workbench.voicePolicy'],
+  overview: ['workbench.quick', 'workbench.current', 'workbench.shortcuts', 'workbench.recent', 'workbench.cards'],
+  call: ['workbench.callLook', 'workbench.callStyle', 'workbench.callBehavior', 'call.avatar', 'call.modelSelect', 'call.randomExpressions', 'call.immersive', 'call.companionMode', 'workbench.microphone', 'workbench.incoming'],
+  providers: ['settings.manageProviders', 'workbench.voicePolicy'],
   connections: ['workbench.connectionTab', 'workbench.channels', 'workbench.host'],
   api: ['settings.openApiTokenLabel', 'settings.passportApiTitle'],
   appearance: ['workbench.caption'],

@@ -73,12 +73,12 @@ export function WorkbenchOverview({ navigate, openComponent, switches, details, 
     {(setupRequired || status !== 'idle' || preview.source || preview.external) && <div className="xmimo-work-feedback">
       {showSetup ? <span><LuKeyRound size={15} aria-hidden="true" />{t('workbench.setupHint')}</span> : <PreviewFeedback {...preview} />}
       {(setupRequired || status === 'error') && <Button size="sm" onClick={setupRequired ? onSetupKey : () => navigate('providers')}>
-        {t(setupRequired ? 'workbench.setup' : 'workbench.providers')}<LuChevronRight size={14} aria-hidden="true" />
+        {t(setupRequired ? 'workbench.setup' : 'settings.manageProviders')}<LuChevronRight size={14} aria-hidden="true" />
       </Button>}
     </div>}
     <QuickControls settings={switches} />
     <section className="xmimo-work-section">
-      <h2>{t('workbench.continue')}</h2>
+      <h2>{t('workbench.shortcuts')}</h2>
       <div className="xmimo-work-columns xmimo-work-even">
         <div className="xmimo-work-panel xmimo-work-links">
           <h3>{t('workbench.create')}</h3>

@@ -162,9 +162,6 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
         <div className="xmimo-work-scroll" ref={scroll}>
           <div className="xmimo-work-content">
             <header className="xmimo-work-header">
-              <div className="xmimo-work-compact-brand">
-                <WorkbenchBrand t={t} />
-              </div>
               <div className="xmimo-work-heading">
                 <h1 ref={title} tabIndex={-1}>{t(searching ? 'workbench.searchResults' : SECTION_LABELS[active])}</h1>
                 {!searching && !minimal && <p>{t(PAGE_DESCRIPTIONS[page])}</p>}

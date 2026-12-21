@@ -1,7 +1,7 @@
 import type { LocaleKey } from '../localization.js'
 
 export const WORKBENCH_UTILITIES = ['appearance', 'settings', 'connections'] as const
-export const WORKBENCH_SECTIONS = ['overview', 'voices', 'providers', 'playback', 'call', 'studio', 'archive', ...WORKBENCH_UTILITIES] as const
+export const WORKBENCH_SECTIONS = ['overview', 'voices', 'playback', 'call', 'providers', 'studio', 'archive', ...WORKBENCH_UTILITIES] as const
 export type WorkbenchSection = typeof WORKBENCH_SECTIONS[number]
 export type WorkbenchPage = WorkbenchSection | 'api'
 export type WorkbenchNavigate = (page: WorkbenchPage) => void
@@ -19,8 +19,8 @@ export function mobileMoreSections(sections: readonly WorkbenchSection[]): Workb
 }
 
 export const SECTION_LABELS = {
-  overview: 'workbench.overview', voices: 'workbench.voices', providers: 'workbench.providers',
-  playback: 'workbench.playback', call: 'workbench.call', studio: 'studio.title',
+  overview: 'workbench.overview', voices: 'workbench.voices', playback: 'workbench.playback',
+  call: 'workbench.call', providers: 'workbench.providers', studio: 'studio.title',
   archive: 'archive.title', appearance: 'workbench.appearance', settings: 'workbench.settings', connections: 'workbench.connections',
 } as const satisfies Record<WorkbenchSection, LocaleKey>
 
@@ -29,8 +29,8 @@ export const PAGE_LABELS = {
 } as const satisfies Record<WorkbenchPage, LocaleKey>
 
 export const PAGE_DESCRIPTIONS = {
-  overview: 'workbench.homeSubtitle', voices: 'workbench.voicesSubtitle', providers: 'workbench.providersSubtitle',
-  playback: 'workbench.playSubtitle', call: 'workbench.callSubtitle', studio: 'studio.subtitle',
+  overview: 'workbench.homeSubtitle', voices: 'workbench.voicesSubtitle', playback: 'workbench.playSubtitle',
+  call: 'workbench.callSubtitle', providers: 'workbench.providersSubtitle', studio: 'studio.subtitle',
   connections: 'workbench.connectionsSubtitle', archive: 'archive.subtitle', appearance: 'workbench.appearanceSubtitle',
   settings: 'workbench.settingsSubtitle', api: 'workbench.apiSubtitle',
 } as const satisfies Record<WorkbenchPage, LocaleKey>

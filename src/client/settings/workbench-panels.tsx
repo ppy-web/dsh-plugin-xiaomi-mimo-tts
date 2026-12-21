@@ -168,7 +168,7 @@ export function WorkbenchPanels(props: WorkbenchPanelsProps) {
       return <div className="xmimo-work-columns xmimo-work-voices">
         <div className="xmimo-work-stack">
           <section className="xmimo-work-panel">
-            <h2>{t('settings.provider')}<Button size="sm" onClick={() => navigate('providers')}>{t('workbench.providers')}<LuSettings size={14} aria-hidden="true" /></Button></h2>
+            <h2>{t('settings.provider')}<Button size="sm" onClick={() => navigate('providers')}>{t('settings.manageProviders')}<LuSettings size={14} aria-hidden="true" /></Button></h2>
             <ProviderPicker settings={switches} />
           </section>
           <DetailsModule {...details} preview={samples} />
