@@ -1216,6 +1216,8 @@ test('call window opens above the composer and respects immersive control states
   assert.equal(resolveTtsSettings({ voiceCallShowHoldButton: true }).voiceCallShowHoldButton, true)
   assert.equal(resolveTtsSettings(undefined).voiceCallImmersive, false)
   assert.equal(resolveTtsSettings({ voiceCallImmersive: true }).voiceCallImmersive, true)
+  assert.equal(resolveTtsSettings(undefined).voiceCallRandomExpressions, true)
+  assert.equal(resolveTtsSettings({ voiceCallRandomExpressions: false }).voiceCallRandomExpressions, false)
   const baseImmersive = {
     immersive: true, compact: false, configuring: false, hasError: false,
     connecting: false, split: false, hovered: false, keyboardFocused: false, dragging: false,

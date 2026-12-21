@@ -39,6 +39,8 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.sensitivity", "收音灵敏度", "Microphone sensitivity"], ["call.veryLow", "极低", "Lowest"], ["call.low", "低", "Low"], ["call.medium", "中", "Medium"], ["call.high", "高", "High"],
   ["call.avatar", "通话形象", "Call avatar"], ["call.avatarWhale", "鲸鱼娘", "Whale"],
   ["call.avatarInteract", "与通话形象互动", "Interact with call avatar"],
+  ["call.randomExpressions", "Live2D 随机表情", "Random Live2D expressions"],
+  ["call.randomExpressionsHint", "通话待机或陪伴空闲时，形象会随机展示表情，每次间隔 12～24 秒。系统开启「减少动态效果」时暂停。关闭随机表情仍可轻点互动。", "When a call or companion is idle, random expressions appear 12–24 seconds apart. Reduced motion pauses them. You can still tap the avatar when this is off."],
   ["call.avatarLive2dBust", "Live2D半身", "Live2D bust"], ["call.avatarLive2dFull", "Live2D全身", "Live2D full"],
   ["call.avatarCredits", "支持兼容的 LivLiv .livliv 半身与全身模型（最大 256 MB），放入模型文件夹后可选择。默认鲸鱼娘：上善无形、ZipZipPipe（CC BY-NC-SA 4.0），模型由 LivLiv 制作。", "Choose compatible LivLiv .livliv bust and full-body models up to 256 MB from the model folder. Default Kujira: 上善无形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv."],
   ["call.modelDownload", "下载 Live2D 模型", "Get Live2D model"],

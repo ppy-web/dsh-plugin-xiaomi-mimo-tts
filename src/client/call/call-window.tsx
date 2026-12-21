@@ -38,6 +38,7 @@ function selectCallWindowSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
     voiceCallSensitivity: resolved.voiceCallSensitivity,
     voiceCallAvatar: resolved.voiceCallAvatar,
     voiceCallModel: resolved.voiceCallModel,
+    voiceCallRandomExpressions: resolved.voiceCallRandomExpressions,
     voiceCallShowHoldButton: resolved.voiceCallShowHoldButton,
     voiceCallImmersive: resolved.voiceCallImmersive,
     voiceCallSmartPause: resolved.voiceCallSmartPause,
@@ -230,6 +231,7 @@ export function CallWindow(props: CallWindowProps) {
     voiceCallSensitivity: writeState.patch.voiceCallSensitivity ?? savedCall.voiceCallSensitivity,
     voiceCallAvatar: writeState.patch.voiceCallAvatar ?? savedCall.voiceCallAvatar,
     voiceCallModel: writeState.patch.voiceCallModel ?? savedCall.voiceCallModel,
+    voiceCallRandomExpressions: writeState.patch.voiceCallRandomExpressions ?? savedCall.voiceCallRandomExpressions,
     voiceCallShowHoldButton: writeState.patch.voiceCallShowHoldButton ?? savedCall.voiceCallShowHoldButton,
     voiceCallImmersive: writeState.patch.voiceCallImmersive ?? savedCall.voiceCallImmersive,
     voiceCallSmartPause: writeState.patch.voiceCallSmartPause ?? savedCall.voiceCallSmartPause,
@@ -558,7 +560,7 @@ export function CallWindow(props: CallWindowProps) {
         call.current?.mute(true); setOptions(false); setCollapsed(launch); onOpenCallSettings()
       } : undefined} /> : <>
         <CallWindowStage t={t} state={state} avatarMode={avatarMode} modelName={modelName} captions={captions}
-          readLevel={readCallLevel} switchingAvatar={switchingAvatar} />
+          randomExpressions={preferences.voiceCallRandomExpressions} readLevel={readCallLevel} switchingAvatar={switchingAvatar} />
         <div className="xmimo-call-meta">
           {hasCallError ? <div className="xmimo-call-caption xmimo-call-caption-error" role="alert">{label}</div>
             : <div className="xmimo-call-caption-slot" data-draft={isDraft && showingCaption}>

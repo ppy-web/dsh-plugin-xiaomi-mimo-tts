@@ -229,6 +229,12 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
   const value = { ...saved, ...writeState.patch }
   return <section className="xmimo-call-settings">
     <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />
+    {value.voiceCallAvatar !== 'whale' && <div className="xmimo-call-setting-row" data-call-setting="voiceCallRandomExpressions">
+      <span className="xmimo-call-setting-label"><span>{t('call.randomExpressions')}</span>
+        <SettingHint label={t('call.randomExpressions')} hint={t('call.randomExpressionsHint')} />
+      </span>
+      <Switch label={t('call.randomExpressions')} checked={value.voiceCallRandomExpressions} disabled={!writable} onChange={next => writes.set('voiceCallRandomExpressions', next)} />
+    </div>}
     {!companion && <CallAudioFields value={value} t={t} disabled={!writable} change={writes.set}
       audioFocus={audioFocus} onPreviewRingtone={onPreviewRingtone} />}
     {!writable || writeState.pending || writeState.failed ? <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : 'settings.failed')}</p> : null}

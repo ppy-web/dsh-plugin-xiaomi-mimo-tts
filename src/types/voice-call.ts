@@ -20,6 +20,7 @@ export type CallSettings = {
   voiceCallSensitivity: typeof CALL_SENSITIVITIES[number]
   voiceCallAvatar: CallAvatarMode
   voiceCallModel: string
+  voiceCallRandomExpressions: boolean
   voiceCallShowHoldButton: boolean
   voiceCallImmersive: boolean
   voiceCallSmartPause: boolean
@@ -27,6 +28,7 @@ export type CallSettings = {
   voiceCallWaitForReply: boolean
 }
 export const DEFAULT_CALL_SETTINGS: CallSettings = {
-  voiceCallPause: 'normal', voiceCallSensitivity: 'low', voiceCallAvatar: 'whale', voiceCallModel: '', voiceCallShowHoldButton: false, voiceCallImmersive: false, voiceCallSmartPause: true, voiceCallBargeIn: true, voiceCallWaitForReply: true,
+  voiceCallPause: 'normal', voiceCallSensitivity: 'low', voiceCallAvatar: 'whale', voiceCallModel: '', voiceCallRandomExpressions: true,
+  voiceCallShowHoldButton: false, voiceCallImmersive: false, voiceCallSmartPause: true, voiceCallBargeIn: true, voiceCallWaitForReply: true,
 }
 export const CALL_PAUSE_MS = { short: 500, normal: 800, longPause: 1200 } as const

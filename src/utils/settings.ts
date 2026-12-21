@@ -34,6 +34,7 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
     voiceCallSensitivity: CALL_SENSITIVITIES.includes(resolved.voiceCallSensitivity) ? resolved.voiceCallSensitivity : DEFAULT_TTS_SETTINGS.voiceCallSensitivity,
     voiceCallAvatar: CALL_AVATARS.includes(resolved.voiceCallAvatar) ? resolved.voiceCallAvatar : DEFAULT_TTS_SETTINGS.voiceCallAvatar,
     voiceCallModel: typeof resolved.voiceCallModel === 'string' ? resolved.voiceCallModel : DEFAULT_TTS_SETTINGS.voiceCallModel,
+    voiceCallRandomExpressions: resolved.voiceCallRandomExpressions !== false,
     voiceCallShowHoldButton: resolved.voiceCallShowHoldButton === true,
     voiceCallImmersive: resolved.voiceCallImmersive === true,
     voiceCallSmartPause: resolved.voiceCallSmartPause !== false, voiceCallBargeIn: resolved.voiceCallBargeIn !== false,

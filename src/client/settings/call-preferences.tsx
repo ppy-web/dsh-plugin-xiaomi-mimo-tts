@@ -26,6 +26,7 @@ export const CALL_FIELD_LABELS = {
   voiceCallRingtone: 'call.ringtone',
   voiceCallAvatar: 'call.avatar',
   voiceCallModel: 'call.modelSelect',
+  voiceCallRandomExpressions: 'call.randomExpressions',
   voiceCallImmersive: 'call.immersive',
   voiceCallCompanion: 'call.companionMode',
 } as const
@@ -34,7 +35,8 @@ export const CALL_FIELDS = Object.keys(CALL_FIELD_LABELS) as CallField[]
 const BEHAVIOR = ['voiceCallKeepOnSwitch', 'voiceCallSmartPause', 'voiceCallShowHoldButton'] as const
 const INCOMING = ['voiceCallIncoming', 'voiceCallExternal'] as const
 const AUDIO = ['voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallBargeIn', 'voiceCallWaitForReply'] as const
-const CALL_WINDOW = ['voiceCallEnabled', 'voiceCallAvatar', 'voiceCallModel', 'voiceCallImmersive', 'voiceCallCompanion'] as const
+const CALL_WINDOW_TOGGLES = ['voiceCallRandomExpressions', 'voiceCallImmersive', 'voiceCallCompanion'] as const
+const CALL_WINDOW = ['voiceCallEnabled', 'voiceCallAvatar', 'voiceCallModel', ...CALL_WINDOW_TOGGLES] as const
 const TOGGLES = {
   voiceCallEnabled: 'call.hint',
   voiceCallKeepOnSwitch: 'call.keepOnSwitchHint',
@@ -42,6 +44,7 @@ const TOGGLES = {
   voiceCallShowHoldButton: 'call.showHoldButtonHint',
   voiceCallIncoming: 'call.incomingHint',
   voiceCallExternal: 'call.externalHint',
+  voiceCallRandomExpressions: 'call.randomExpressionsHint',
   voiceCallImmersive: 'workbench.immersiveHint',
   voiceCallCompanion: 'workbench.companionHint',
 } as const
@@ -88,7 +91,7 @@ export function CallPreferencesPanel(settings: CallPreferencesProps) {
   useClientStyle('call-settings', settingsStyle)
   const { t, draft, writable, onSettingChange, audioFocus, onPreviewRingtone } = settings
   const { hide, result } = useSettingsSearch()
-  const showWindow = !hide('voiceCallEnabled', 'voiceCallAvatar', 'voiceCallImmersive', 'voiceCallCompanion')
+  const showWindow = !hide('voiceCallEnabled', 'voiceCallAvatar', ...CALL_WINDOW_TOGGLES)
   const showAudio = draft.voiceCallEnabled && !hide(...AUDIO)
   const showBehavior = draft.voiceCallEnabled && !hide(...BEHAVIOR)
   const showIncoming = draft.voiceCallEnabled && !hide(...INCOMING)
@@ -98,7 +101,7 @@ export function CallPreferencesPanel(settings: CallPreferencesProps) {
         <CallHeading settings={settings} fields={CALL_WINDOW} label={t('workbench.callStyle')} />
         <ToggleRows settings={settings} fields={['voiceCallEnabled']} />
         {!hide('voiceCallAvatar') && <CallAppearanceFields size="md" t={t} value={draft} disabled={!writable} change={onSettingChange} />}
-        <ToggleRows settings={settings} fields={['voiceCallImmersive', 'voiceCallCompanion']} />
+        <ToggleRows settings={settings} fields={CALL_WINDOW_TOGGLES} />
       </section>
       {!result && <CallPreviewPanel draft={draft} t={t} />}
     </div>}

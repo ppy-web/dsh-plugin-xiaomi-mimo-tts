@@ -137,8 +137,8 @@ export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, re
   </header>
 }
 
-export function CallWindowStage({ t, state, avatarMode, modelName, captions, readLevel, switchingAvatar = false }: {
-  t: Translate; state: OrbState; avatarMode: CallAvatarMode; modelName: string; captions: ReadingCaptions
+export function CallWindowStage({ t, state, avatarMode, modelName, randomExpressions, captions, readLevel, switchingAvatar = false }: {
+  t: Translate; state: OrbState; avatarMode: CallAvatarMode; modelName: string; randomExpressions: boolean; captions: ReadingCaptions
   readLevel?: () => number; switchingAvatar?: boolean
 }) {
   return avatarMode === 'whale'
@@ -147,7 +147,7 @@ export function CallWindowStage({ t, state, avatarMode, modelName, captions, rea
       : <CallStage state={state} captions={captions} readLevel={readLevel} />)
     : <Suspense fallback={<CallLoadingStage avatarMode={avatarMode} />}>
         <CallLive2dStage key={modelName} t={t} mode={avatarMode} modelName={modelName} state={state} captions={captions} readLevel={readLevel}
-          switching={state === 'connecting' || switchingAvatar} />
+          randomExpressions={randomExpressions} switching={state === 'connecting' || switchingAvatar} />
       </Suspense>
 }
 

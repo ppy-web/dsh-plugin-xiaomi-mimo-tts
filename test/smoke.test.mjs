@@ -56,6 +56,7 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   assert.equal(resolved.voiceCallPause, 'normal')
   assert.equal(resolved.voiceCallSensitivity, 'low')
   assert.equal(resolved.voiceCallAvatar, 'whale')
+  assert.equal(resolved.voiceCallRandomExpressions, true)
   assert.equal(resolved.voiceCallShowHoldButton, false)
   assert.equal(resolved.voiceCallImmersive, false)
   assert.equal(resolved.voiceCallSmartPause, true)

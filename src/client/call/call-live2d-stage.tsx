@@ -12,7 +12,7 @@ import { CallLoadingStage } from './call-loading-stage.js'
 import { CallStage } from './call-stage.js'
 import { SpeechLipSync } from './speech-lip-sync.js'
 import { exceedsCallDragThreshold } from './call-window-position.js'
-import { stateReaction, tapReaction, transitionAction, type Live2dEmotion } from './live2d-reactions.js'
+import { createLive2dReactions, type Live2dEmotion } from './live2d-reactions.js'
 import { bustFitOffset, bustFitZoom } from './live2d-framing.js'
 
 export type Live2dAvatarMode = Exclude<CallAvatarMode, 'whale'>
@@ -21,6 +21,7 @@ export interface CallLive2dStageProps {
   t: Translate
   mode: Live2dAvatarMode
   modelName: string
+  randomExpressions: boolean
   state: OrbState
   captions: ReadingCaptions
   readLevel?: (() => number) | undefined
@@ -30,8 +31,6 @@ export interface CallLive2dStageProps {
 
 const ATTACK_RATE = 14
 const RELEASE_RATE = 7
-const TAP_REACTION_MS = 1500
-const STATE_ACTION_COOLDOWN_MS = 1800
 
 function approach(current: number, target: number, rate: number, dt: number): number {
   return current + (target - current) * (1 - Math.exp(-rate * dt))
@@ -77,48 +76,16 @@ function applyView(player: Player, mode: Live2dAvatarMode) {
   }
 }
 
-function applyMood(player: Player, state: OrbState, emotion?: Live2dEmotion) {
-  if (state === 'disabled') {
-    player.setExpression(null)
-    player.lookAt(null)
-    player.setAway(true)
-    return
-  }
-  player.setAway(false)
-  const reaction = stateReaction(state, emotion)
-  if (!player.setExpression(reaction.expression, reaction.weight)) player.setExpression(null)
-  if (state === 'error') {
-    player.lookAt(0, -.12)
-    return
-  }
-  if (state === 'listening') {
-    player.lookAt(0, .06)
-    return
-  }
-  if (state === 'thinking') {
-    player.lookAt(.35, .28)
-    return
-  }
-  if (state === 'speaking') {
-    player.lookAt(null)
-    return
-  }
-  player.lookAt(null)
-}
-
-export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel, switching = false, emotion }: CallLive2dStageProps) {
+export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, captions, readLevel, switching = false, emotion }: CallLive2dStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
-  const stateRef = useRef(state)
-  const emotionRef = useRef(emotion)
-  const tapCountRef = useRef(0)
-  const lastActionRef = useRef(0)
+  const moodRef = useRef({ state, emotion, switching, randomExpressions })
+  const reactionsRef = useRef<ReturnType<typeof createLive2dReactions> | null>(null)
   const modeRef = useRef(mode)
   const captionsRef = useRef(captions)
   const readLevelRef = useRef(readLevel)
-  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const tapStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const [ready, setReady] = useState(false)
   const [fullBody, setFullBody] = useState(false)
@@ -134,24 +101,9 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
   }, [mode, ready])
 
   useEffect(() => {
-    const previous = stateRef.current
-    stateRef.current = state
-    emotionRef.current = emotion
-    const player = playerRef.current
-    if (player && ready) {
-      if (previous !== state || !tapTimerRef.current) {
-        clearTimeout(tapTimerRef.current)
-        tapTimerRef.current = undefined
-        applyMood(player, state, emotion)
-      }
-      const action = transitionAction(previous, state)
-      const now = Date.now()
-      if (action && !prefersReducedMotion() && (state === 'error' || now - lastActionRef.current >= STATE_ACTION_COOLDOWN_MS)) {
-        player.act(action)
-        lastActionRef.current = now
-      }
-    }
-  }, [state, ready, emotion])
+    moodRef.current = { state, emotion, switching, randomExpressions }
+    reactionsRef.current?.update(moodRef.current)
+  }, [state, emotion, switching, randomExpressions])
 
   useEffect(() => {
     if (fallback) return
@@ -163,7 +115,7 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
     }
 
     let disposed = false
-    let active = true
+    let active = document.visibilityState === 'visible'
     let reduced = prefersReducedMotion()
     let energy = 0
     const lipSync = new SpeechLipSync()
@@ -176,7 +128,7 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
         idle: !reduced,
         followPointer: reduced ? false : 'page',
         maxPixelRatio: 1.5,
-        autoplay: !reduced,
+        autoplay: active && !reduced,
       })
     } catch {
       setFallback(true)
@@ -204,11 +156,11 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
           nodV = 0
           player.params.mouthOpen = 0
           player.params.vowel = 0
-          player.resize()
         }
       } else {
         player.play()
       }
+      reactionsRef.current?.update({ active, reduced })
     }
 
     const readPassiveEnergy = (currentState: OrbState, time: number): number => {
@@ -221,7 +173,7 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
     const removeDriver = player.use({
       order: 10,
       update(frame) {
-        const currentState = stateRef.current
+        const currentState = moodRef.current.state
         const dt = Math.min(frame.dt, .05)
         const speaking = currentState === 'speaking' && !reduced
         const lip = lipSync.update({
@@ -273,6 +225,8 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
           }
         }
 
+        reactionsRef.current?.updateFrame(frame)
+
         if (barsRef.current && (currentState === 'speaking' || currentState === 'listening')) {
           const bars = barsRef.current.children
           for (let i = 0; i < bars.length; i++) {
@@ -301,8 +255,8 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
       if (disposed) return
       setFullBody(model.fullBody)
       applyView(player, modeRef.current)
-      applyMood(player, stateRef.current, emotionRef.current)
       syncPlayback()
+      reactionsRef.current = createLive2dReactions(player, { ...moodRef.current, active, reduced })
       setReady(true)
     }).catch((error: unknown) => {
       if (disposed) return
@@ -313,7 +267,8 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
 
     return () => {
       disposed = true
-      clearTimeout(tapTimerRef.current)
+      reactionsRef.current?.dispose()
+      reactionsRef.current = null
       abort.abort()
       resizeView.disconnect()
       removeDriver()
@@ -334,26 +289,15 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
   function reactToTap(point?: { x: number; y: number }) {
     const player = playerRef.current
     const canvas = canvasRef.current
-    if (!player || !canvas || !ready || switching) return
-    if (stateRef.current === 'error' || stateRef.current === 'disabled') return
-    const reduced = prefersReducedMotion()
-    if (point && !reduced) {
+    if (!player || !canvas || !canInteract) return
+    let direction = 0
+    if (point && !prefersReducedMotion()) {
       const rect = canvas.getBoundingClientRect()
+      direction = Math.sign(point.x - rect.left - rect.width / 2)
       const [mx, my] = player.canvasToModel(point.x - rect.left, point.y - rect.top)
       player.poke(mx, my, 1.15)
     }
-    const reaction = tapReaction(player.expressions, tapCountRef.current++)
-    if (reaction.action && !reduced) player.act(reaction.action)
-    if (!player.setExpression(reaction.expression, reaction.weight)) player.setExpression(null)
-    if (reduced) player.resize()
-    clearTimeout(tapTimerRef.current)
-    tapTimerRef.current = setTimeout(() => {
-      tapTimerRef.current = undefined
-      if (playerRef.current === player) {
-        applyMood(player, stateRef.current, emotionRef.current)
-        if (prefersReducedMotion()) player.resize()
-      }
-    }, TAP_REACTION_MS)
+    reactionsRef.current?.tap(direction)
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -384,7 +328,7 @@ export function CallLive2dStage({ t, mode, modelName, state, captions, readLevel
     tapStartRef.current = null
   }
 
-  const canInteract = ready && !switching && state !== 'error' && state !== 'disabled'
+  const canInteract = ready && !switching && state !== 'connecting' && state !== 'error' && state !== 'disabled'
   return <div ref={stageRef} className="xmimo-call-stage xmimo-call-stage-live2d" data-state={state} data-avatar={mode} data-model-body={fullBody ? 'full' : undefined}
     role="button" aria-label={t('call.avatarInteract')} aria-disabled={!canInteract} tabIndex={canInteract ? 0 : -1} data-xmimo-call-cue="press"
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave}

@@ -46,7 +46,7 @@ export function IncomingWindow({ t, call, title, avatar, modelName, captions, so
     </header>
     {avatar === 'whale' ? <CallStage state="idle" captions={captions} /> :
       <Suspense fallback={<CallLoadingStage avatarMode={avatar} />}>
-        <CallLive2dStage key={modelName} t={t} mode={avatar} modelName={modelName} state="idle" captions={captions} />
+        <CallLive2dStage key={modelName} t={t} mode={avatar} modelName={modelName} state="idle" randomExpressions={false} captions={captions} />
       </Suspense>}
     <div className="xmimo-call-meta" role="alert">
       <strong title={title}>{title}</strong>

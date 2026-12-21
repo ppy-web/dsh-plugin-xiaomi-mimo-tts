@@ -47,6 +47,7 @@ const ENTRIES = {
   voiceCallPause: { group: 'calls', terms: ['call.pause'], aliases: '发送停顿 pause' },
   voiceCallRingtone: { group: 'calls', terms: ['call.ringtone', 'call.ringtoneHint'] },
   voiceCallAvatar: { group: 'callWindow', terms: ['call.avatar', 'call.avatarWhale', 'call.avatarLive2dBust', 'call.avatarLive2dFull', 'call.modelSelect'], aliases: 'Live2D 模型' },
+  voiceCallRandomExpressions: { group: 'callWindow', terms: ['call.randomExpressions', 'call.randomExpressionsHint'], aliases: '自动表情 待机动作 idle expressions' },
   voiceCallCompanion: { group: 'callWindow', terms: ['call.companionMode', 'workbench.companionHint'], aliases: '桌面挂件 companion widget' },
   voiceCallImmersive: { group: 'callWindow', terms: ['call.immersive', 'workbench.immersiveHint'] },
   voiceCallKeepOnSwitch: { group: 'calls', terms: ['call.keepOnSwitch'], aliases: '切走 挂起 浮球 后台通话 floating orb exclusive' },

@@ -6,7 +6,7 @@ import type { Translate } from '../localization.js'
 import { ReadingCaptions } from '../playback/reading-captions.js'
 import { useClientStyle } from '../style/inject.js'
 
-type PreviewSettings = Pick<ResolvedTtsSettings, 'voiceCallCompanion' | 'voiceCallEnabled' | 'voiceCallAvatar' | 'voiceCallModel' | 'voiceCallImmersive' | 'voiceCallShowHoldButton'>
+type PreviewSettings = Pick<ResolvedTtsSettings, 'voiceCallCompanion' | 'voiceCallEnabled' | 'voiceCallAvatar' | 'voiceCallModel' | 'voiceCallRandomExpressions' | 'voiceCallImmersive' | 'voiceCallShowHoldButton'>
 const silent = () => 0
 
 export function CallWindowPreview({ draft, t, label }: { draft: PreviewSettings; t: Translate; label: string }) {
@@ -24,7 +24,8 @@ export function CallWindowPreview({ draft, t, label }: { draft: PreviewSettings;
     <div className="xmimo-call" inert aria-hidden="true" data-mode={companion ? 'companion' : 'call'} data-state="idle" data-mini="false" data-configuring="false"
       data-immersive={immersive} data-immersive-idle={idle}>
       <CallWindowHeader t={t} {...mode} state="idle" label={t(companion ? 'call.companionIdle' : 'call.idle')} immersive={immersive} immersiveIdle={idle} readLevel={silent} />
-      <CallWindowStage t={t} state="idle" avatarMode={draft.voiceCallAvatar} modelName={draft.voiceCallModel} captions={captions} />
+      <CallWindowStage t={t} state="idle" avatarMode={draft.voiceCallAvatar} modelName={draft.voiceCallModel}
+        randomExpressions={draft.voiceCallRandomExpressions} captions={captions} />
       <div className="xmimo-call-meta">
         <div className="xmimo-call-caption-slot">
           {!companion && <div className="xmimo-call-timer"><time>00:00</time></div>}

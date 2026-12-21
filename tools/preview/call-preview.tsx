@@ -748,7 +748,8 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
             ? <CallLoadingStage avatarMode={avatarMode} />
             : avatarMode === 'whale'
               ? <CallStage state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />
-              : <CallLive2dStage key={resolved.voiceCallModel} t={t} mode={avatarMode} modelName={resolved.voiceCallModel} state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />}
+              : <CallLive2dStage key={resolved.voiceCallModel} t={t} mode={avatarMode} modelName={resolved.voiceCallModel} state={stageState}
+                randomExpressions={callWriteState.patch.voiceCallRandomExpressions ?? resolved.voiceCallRandomExpressions} captions={runtime.captions} readLevel={() => demoLevel} />}
           <small>{copy.states[stageState]}</small>
         </div>)}
       </div>
