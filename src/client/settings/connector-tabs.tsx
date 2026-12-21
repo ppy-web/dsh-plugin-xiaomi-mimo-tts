@@ -1,9 +1,9 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 // Keep inactive panels mounted so the transfer list, persona editor and device status
 // retain their local state while the user moves between sections of one form.
-export function useConnectorTabs<T extends string>(label: string, initial: T, options: { value: T; label: string }[]) {
+export function useConnectorTabs<T extends string>(label: string, initial: T, options: { value: T; label: string }[], action?: ReactNode) {
   const id = useId()
   const bar = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<T>(initial)
@@ -15,6 +15,7 @@ export function useConnectorTabs<T extends string>(label: string, initial: T, op
         const container = bar.current?.closest('.xmimo-tts-component-modal-content > :last-child')
         if (container) container.scrollTop = 0
       }} />
+      {action}
     </div>,
     panel: (value: T) => ({
       id: id + '-' + value + '-panel',

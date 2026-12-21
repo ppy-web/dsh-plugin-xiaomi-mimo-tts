@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type Reac
 import { Button, Menu, SegmentedControl, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   LuArchive, LuAudioLines, LuBookOpen, LuEllipsis, LuLayoutGrid, LuLink, LuPhone,
-  LuSearch, LuServerCog, LuSlidersHorizontal, LuSparkles, LuSquareChartGantt, LuVolume2, LuX,
+  LuSearch, LuServerCog, LuSlidersHorizontal, LuSquareChartGantt, LuVolume2, LuX,
 } from 'react-icons/lu'
 import { TTS_HISTORY_EMPTY_ASSET_ROUTE, TTS_WORKBENCH_ART } from '../shared.js'
 import { hostRoute } from '../host-route.js'
@@ -11,13 +11,13 @@ import { SettingsSearchInput } from './settings-search-input.js'
 import { QqGroupAction, SourceAction } from './voice-reading-links.js'
 import {
   MOBILE_NAVIGATION_QUERY, MOBILE_PRIMARY, mobileMoreSections, PAGE_DESCRIPTIONS, SECTION_LABELS,
-  WORKBENCH_UTILITIES, workbenchSection, workbenchSections,
+  WORKBENCH_GROUPS, WORKBENCH_UTILITIES, workbenchSection, workbenchSections,
   type WorkbenchNavigate, type WorkbenchPage, type WorkbenchSection,
 } from './workbench-navigation.js'
 
 const SECTION_ICONS = {
   overview: LuLayoutGrid, voices: LuAudioLines, providers: LuServerCog, playback: LuVolume2, call: LuPhone, studio: LuSquareChartGantt,
-  connections: LuLink, archive: LuArchive, appearance: LuSparkles, settings: LuSlidersHorizontal,
+  connections: LuLink, archive: LuArchive, appearance: LuSlidersHorizontal, settings: LuBookOpen,
 }
 
 interface ShellProps {
@@ -116,6 +116,19 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
       previousPage.current = page
     }
   }, [page, searching])
+  useLayoutEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'k'
+        || event.defaultPrevented || event.isComposing || !scroll.current?.getClientRects().length) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return
+      if (!standalone && !scroll.current.closest('.xmimo-workbench')?.contains(document.activeElement)) return
+      event.preventDefault()
+      setSearchOpen(true)
+      requestAnimationFrame(() => { search.current?.focus(); search.current?.select() })
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [standalone])
   const closeSearch = () => {
     setSearchOpen(false)
     onQueryChange('')
@@ -155,7 +168,15 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
       {!mobile && <aside className="xmimo-work-rail">
         <WorkbenchBrand t={t} />
         <nav aria-label={t('workbench.nav')}>
-          {sections.slice(0, -WORKBENCH_UTILITIES.length).map(navigation)}
+          {navigation('overview')}
+          {WORKBENCH_GROUPS.map(group => {
+            const visible = group.items.filter(item => sections.includes(item))
+            if (!visible.length) return null
+            return <div key={group.id} className="xmimo-work-nav-section" role="group" aria-label={t(group.label)}>
+              <div className="xmimo-work-nav-group" aria-hidden="true">{t(group.label)}</div>
+              {visible.map(navigation)}
+            </div>
+          })}
           <div className="xmimo-work-utilities">{WORKBENCH_UTILITIES.map(navigation)}</div>
         </nav>
       </aside>}
@@ -177,11 +198,6 @@ export function WorkbenchShell({ t, standalone, minimal, page, navigate, hasArch
                   }}>
                   {searchOpen || searching ? <LuX size={18} aria-hidden="true" /> : <LuSearch size={18} aria-hidden="true" />}
                 </Button>
-                <Tooltip label={t('workbench.help')} side="bottom" portal>
-                  <Button variant="outline" className="xmimo-work-icon" aria-label={t('workbench.help')} onClick={() => go('settings')}>
-                    <LuBookOpen size={17} aria-hidden="true" />
-                  </Button>
-                </Tooltip>
                 <SourceAction t={t} />
                 <QqGroupAction t={t} />
               </div>

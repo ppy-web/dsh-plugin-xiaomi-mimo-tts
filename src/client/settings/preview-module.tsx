@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { RiDownloadLine } from '../icons.js'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PreviewRecording, PreviewView } from '../playback/preview-player.js'
@@ -77,8 +77,8 @@ export function PreviewFeedback({ t, external, status, error, source }: PreviewC
   return <small className={status === 'error' ? 'xmimo-tts-failed' : 'xmimo-work-note'} role="status">{t(messageKey)}</small>
 }
 
-export function PreviewModule(props: PreviewModuleProps): ReactElement {
-  const { t, external, externalSelection, text, onTextChange, voiceSummary, recording, onToggle, audioTagProvider, source, enabled } = props
+export function PreviewModule(props: PreviewModuleProps & { children?: ReactNode }): ReactElement {
+  const { t, external, externalSelection, text, onTextChange, voiceSummary, recording, onToggle, audioTagProvider, source, enabled, children } = props
   const countId = useId()
   const sampling = props.status === 'playing' || props.status === 'loading'
   const lastSample = props.sample && recording && !sampling ? t('workbench.sampled').replace('{voice}', props.sample.label) : null
@@ -157,6 +157,7 @@ export function PreviewModule(props: PreviewModuleProps): ReactElement {
         <PreviewFeedback {...props} />
         {tagTooLong && <small className="xmimo-tts-failed" role="alert">{t('workbench.tagTooLong')}</small>}
         {downloadFailed ? <small className="xmimo-tts-failed" role="alert">{t('settings.previewDownloadFailed')}</small> : null}
+        {children}
       </div>
   </section>
 }

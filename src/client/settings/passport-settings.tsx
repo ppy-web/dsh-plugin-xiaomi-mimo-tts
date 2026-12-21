@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { FieldInfo } from './controls/field-info.js'
 import { useConnectorTabs } from './connector-tabs.js'
@@ -32,7 +32,7 @@ import { PASSPORT_CLIENT_STYLES } from '../style/passport-styles.js'
 import { useClientStyle } from '../style/inject.js'
 export interface PassportSettingsProps extends PluginConfigViewProps {
   scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string
-  connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void; onDirtyChange?: ((dirty: boolean) => void) | undefined
+  connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void; onDirtyChange?: ((dirty: boolean) => void) | undefined; headerAction?: ReactNode
 }
 const GROUPS = [
   { id: 'connection', fields: ['host', 'port', 'accessToken', 'deviceId'] }, { id: 'workspace', fields: ['cwd'] },
@@ -151,11 +151,11 @@ export function PassportSettingsPage(props: PassportSettingsProps): ReactElement
   const baseT = useSettingsTranslation(props.t, props.localeRevision); const t = useMemo(() => extendTranslate(baseT, PASSPORT_DICTS), [baseT]); if (props.view === 'summary') return <>{t('passport.description')}</>
   return <PassportForm {...props} t={t} />
 }
-function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
+function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, headerAction, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
   const tabs = useConnectorTabs(t('passport.title'), 'device', [
     { value: 'device', label: t('passport.tabDevice') }, { value: 'speech', label: t('passport.tabSpeech') },
     { value: 'advanced', label: t('passport.tabAdvanced') },
-  ])
+  ], headerAction)
   const id = useId(); useClientStyle('passport', PASSPORT_CLIENT_STYLES); const snapshot = useSettingsSnapshot(scope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot); const source = tokenConfigured ?? IDLE_PLUGIN_CHANGES
   const savedToken = useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot)

@@ -913,6 +913,34 @@ test('Background IndexedDB migration moves 100 legacy records to host archive an
   await history.dispose()
 })
 
+test('recent replay resumes a paused clip and switches sources without applying studio speed twice', async t => {
+  const { isReplayPlaying } = await import('../src/client/history/history-replay.ts')
+  const instances = installFakeAudio(t)
+  const replay = new HistoryReplay(null, () => true)
+  replay.activate()
+  t.after(() => replay.dispose())
+  replay.configure(0.6, 1.25, () => true)
+  const archive = { id: 'history:same', audioUrl: '/archive.wav' }
+  const studio = { id: 'studio:same', audioUrl: '/studio.wav', voiceRateApplied: true }
+  await replay.toggle(archive)
+  assert.equal(instances[0].playbackRate, 1.25)
+  assert.equal(isReplayPlaying(replay.getSnapshot(), archive.id), true)
+  await replay.toggle(archive)
+  assert.equal(replay.getSnapshot().status, 'paused')
+  assert.equal(isReplayPlaying(replay.getSnapshot(), archive.id), false)
+  await replay.toggle(archive)
+  assert.equal(instances.length, 1)
+  assert.equal(instances[0].paused, false)
+  await replay.toggle(studio)
+  assert.equal(instances[0].paused, true)
+  assert.equal(instances[1].src, studio.audioUrl)
+  assert.equal(instances[1].playbackRate, 1)
+  assert.equal(instances[1].volume, 0.6)
+  replay.deactivate()
+  assert.equal(instances[1].paused, true)
+  assert.equal(replay.getSnapshot().status, 'idle')
+})
+
 test('Background IndexedDB migration retains failed entries for retry on next startup without marking completed', async t => {
   const { runLegacyArchiveMigration } = await import('../src/client/history/archive-migration.ts')
   const wavBlob = new Blob([sampleWav(2, 60)], { type: 'audio/wav' })

@@ -12,8 +12,6 @@ import {
   TTS_MIMO_LOGO_ASSET_ROUTE,
   TTS_TOGGLE_CHARACTER_ASSET_ROUTE,
   TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE,
-  TTS_PROVIDER_CHARACTER_ASSET_ROUTES,
-  TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE,
   TTS_PROVIDER_LOGO_ASSET_ROUTES,
   TTS_MOSS_LOGO_ASSET_ROUTE,
   TTS_API_KEY_WHALE_ASSET_ROUTE,
@@ -221,9 +219,6 @@ export function apply(ctx: Context, config: Config): void {
       return [route, `../assets/ui/${filename}`, filename.endsWith('.svg') ? 'image/svg+xml' : 'image/png', `${provider} provider logo`] as const
     }),
     [TTS_MOSS_LOGO_ASSET_ROUTE, '../assets/ui/provider-moss-logo.svg', 'image/svg+xml', 'MOSS-Nano local provider logo'],
-    ...Object.entries(TTS_PROVIDER_CHARACTER_ASSET_ROUTES).map(([provider, route]) =>
-      [route, `../assets/ui/provider-${provider === 'xiaomi' ? 'mimo' : provider}.webp`, 'image/webp', `${provider} provider character asset`] as const),
-    [TTS_EXTERNAL_PROVIDER_CHARACTER_ASSET_ROUTE, '../assets/ui/provider-external-takeover.webp', 'image/webp', 'External speech provider takeover character'],
     [TTS_UPDATE_CELEBRATION_ASSET_ROUTE, '../assets/ui/update-celebration-whale.webp', 'image/webp', 'version highlights celebration mascot'],
     [TTS_HISTORY_EMPTY_ASSET_ROUTE, '../assets/plugin-icons/avatar.webp', 'image/webp', 'history empty illustration'],
     [TTS_ARCHIVE_EMPTY_ASSET_ROUTE, '../assets/ui/archive-empty-whale.webp', 'image/webp', 'archive empty mascot illustration'],

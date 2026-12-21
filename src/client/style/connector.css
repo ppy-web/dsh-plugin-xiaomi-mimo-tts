@@ -13,10 +13,16 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
   padding-block: 4px 14px;
   background: var(--xmimo-ui-control-surface);
 }
 .xmimo-connector-tabs [role="tablist"] { max-width: 100%; }
+.xmimo-connector-manage-btn { flex: none; margin-inline-start: auto; white-space: nowrap; }
 .xmimo-connector-panel:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .xmimo-connector-panel[hidden] { display: none; }
 .xmimo-connector-panel section, .xmimo-qq-route-status {

@@ -1,5 +1,11 @@
 .xmimo-archive-list { container: xmimo-archive / inline-size; }
 .xmimo-archive-count { font-size: 13px; font-weight: 400; color: var(--work-muted); }
+.xmimo-archive-stats { display: flex; gap: 16px; margin-bottom: 14px; font-size: 13px; color: var(--work-muted); }
+.xmimo-archive-summary .xmimo-record-cover { width: 40px; }
+.xmimo-archive-summary .xmimo-record-wave { width: min(19%, 145px); }
+@container xmimo-archive (max-width: 630px) {
+  .xmimo-archive-summary :is(.xmimo-record-wave, .xmimo-record-cover) { display: none; }
+}
 .xmimo-archive-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -92,7 +98,7 @@
 .xmimo-archive .xmimo-work-sliders { padding-block-start: 10px; }
 @container xmimo-archive (max-width: 460px) {
   .xmimo-archive-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; }
-  .xmimo-archive-summary > :nth-child(3) { grid-column: 2; width: fit-content; }
+  .xmimo-archive-summary > :nth-last-child(2) { grid-column: 2; width: fit-content; }
   .xmimo-archive-actions { grid-area: 1 / 3 / 3 / 4; flex-direction: column; }
   .xmimo-archive-row .xmimo-archive-play, .xmimo-archive-actions > button { width: 44px; height: 44px; }
   .xmimo-archive-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

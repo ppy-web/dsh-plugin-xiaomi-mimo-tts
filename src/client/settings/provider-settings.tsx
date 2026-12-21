@@ -1,21 +1,64 @@
 import type { ReactElement } from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Modal, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LuCheck, LuChevronRight } from 'react-icons/lu'
 import { RiPlugLine } from '../icons.js'
 import { TTS_MOSS_LOGO_ASSET_ROUTE, TTS_PROVIDER_LOGO_ASSET_ROUTES } from '../shared.js'
-import { availableTtsProviders } from '../../types/providers.js'
+import { availableSelectableProviders } from '../../types/providers.js'
+import { useApiKeyStatus } from '../conversation/api-key-status.js'
+import { providerStatus, type ApiKeyViewState } from './api-key-state.js'
 import { providerLabelKey } from './provider-label.js'
 import type { SwitchModuleProps } from './switch-module.js'
-import type { OptionalTtsProvider, SelectableTtsProvider } from '../../types/providers.js'
+import type { OptionalTtsProvider, SelectableTtsProvider, TtsProvider } from '../../types/providers.js'
 import type { Translate } from '../localization.js'
 import { hostRoute } from '../host-route.js'
 import { FieldInfo } from './controls/field-info.js'
 import { SettingFieldHeading } from './field-heading.js'
 import { SPEECH_PROVIDER_ADAPTER_URL } from './plugin-links.js'
 import type { SearchSetting } from './settings-search.js'
+
+export function ProviderPickerDialog({ open, settings, onClose, onManage }: {
+  open: boolean
+  settings: SwitchModuleProps
+  onClose(): void
+  onManage(): void
+}): ReactElement | null {
+  if (!open) return null
+  const { t, provider, writable, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, onProviderChange } = settings
+  const choices = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, !!externalAvailable)
+  return <Modal open title={t('workbench.providerDialogTitle')} closeLabel={t('studio.action.cancel')} onClose={onClose}
+    className="xmimo-ui-scope xmimo-work-provider-modal">
+    <div className="xmimo-work-provider-choices">
+      {choices.map(choice => {
+        const selected = provider === choice
+        const name = choice === 'external' ? externalName ?? t('settings.acceptExternalProviders') : t(providerLabelKey(choice))
+        return <Button key={choice} type="button" variant="ghost" className="xmimo-work-provider-choice"
+          aria-pressed={selected} disabled={!writable}
+          onClick={() => {
+            if (provider !== choice) onProviderChange(choice)
+            onClose()
+          }}>
+          {choice === 'external'
+            ? <span className="xmimo-work-provider-logo-icon xmimo-work-provider-choice-icon" aria-hidden="true"><RiPlugLine size={18} focusable="false" /></span>
+            : <span className="xmimo-work-provider-icon xmimo-work-provider-choice-icon" aria-hidden="true">
+              <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES[choice])} alt="" />
+            </span>}
+          <span className="xmimo-work-provider-choice-copy">
+            <strong>{name}</strong>
+          </span>
+          {selected && <LuCheck size={17} aria-hidden="true" />}
+        </Button>
+      })}
+      <Button type="button" variant="outline" className="xmimo-work-provider-manage" onClick={() => { onClose(); onManage() }}>
+        <span>{t('settings.manageProviders')}</span>
+        <LuChevronRight size={16} aria-hidden="true" />
+      </Button>
+    </div>
+  </Modal>
+}
+
 export function ProviderPicker({ settings }: { settings: SwitchModuleProps }) {
   const { t, provider, writable, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, onProviderChange } = settings
-  const choices: SelectableTtsProvider[] = [...availableTtsProviders(doubaoEnabled, fishEnabled, breezeEnabled)]
-  if (externalAvailable) choices.push('external')
+  const choices = availableSelectableProviders(doubaoEnabled, fishEnabled, breezeEnabled, !!externalAvailable)
   return <div className="xmimo-work-providers" data-count={choices.length} role="group" aria-label={t('settings.provider')}>
     {choices.map(choice => <Button key={choice} variant="outline" aria-pressed={provider === choice}
       disabled={!writable} data-xmimo-sound-toggle="provider" onClick={() => { if (provider !== choice) onProviderChange(choice) }}>
@@ -26,48 +69,97 @@ export function ProviderPicker({ settings }: { settings: SwitchModuleProps }) {
 }
 
 export interface ProviderSettingsProps {
-  t: Translate; writable: boolean; doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; mossEnabled: boolean; acceptExternalProviders: boolean
+  t: Translate; writable: boolean; activeProvider?: SelectableTtsProvider | undefined; doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; mossEnabled: boolean; acceptExternalProviders: boolean
   onAcceptExternalProvidersChange: (enabled: boolean) => void; visibleSettings?: ReadonlySet<SearchSetting> | undefined; onMossEnabledChange: (enabled: boolean) => void
   onProviderEnabledChange: (provider: OptionalTtsProvider, enabled: boolean) => void
+  pendingKeys: Partial<Record<TtsProvider, ApiKeyViewState>>
+  onConfigureProvider(provider: TtsProvider): void
 }
 export function ProviderSettings({
-  t, writable, doubaoEnabled, fishEnabled = true, breezeEnabled = false,
-  mossEnabled, onMossEnabledChange, onProviderEnabledChange, visibleSettings,
+  t, writable, activeProvider, pendingKeys, doubaoEnabled, fishEnabled = true, breezeEnabled = false,
+  mossEnabled, onMossEnabledChange, onProviderEnabledChange, onConfigureProvider, visibleSettings,
   acceptExternalProviders, onAcceptExternalProvidersChange,
 }: ProviderSettingsProps): ReactElement {
-  const providerWritable = writable; const hide = (...ids: SearchSetting[]): boolean => visibleSettings !== undefined && !ids.some(id => visibleSettings.has(id))
-  return <section className="xmimo-tts-format xmimo-tts-provider-settings xmimo-tts-switch-grid" aria-label={t('settings.provider')} hidden={hide('xiaomiEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled', 'mossEnabled', 'settings.acceptExternalProviders')}>
-    <SettingFieldHeading label={t('settings.provider')} suffix={<>
-      <FieldInfo label={t('settings.provider')} text={t('settings.providerMinimum')} />
-      <a className="xmimo-tts-api-key-link" href={SPEECH_PROVIDER_ADAPTER_URL} target="_blank" rel="noopener noreferrer">{t('settings.externalProviderAdapter')} ↗</a>
-    </>} resettable={false} disabled={!writable} />
-    <div className="xmimo-tts-announcement-source" hidden={hide('xiaomiEnabled')}>
-      <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.xiaomi)} alt="" /><span>{t('settings.providerXiaomi')}</span></span>
-      <Switch checked disabled label={t('settings.providerXiaomi')} onChange={() => {}} />
-    </div>
-    <div className="xmimo-tts-announcement-source" hidden={hide('doubaoEnabled')}>
-      <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.doubao)} alt="" /><span>{t('settings.providerDoubao')}</span></span>
-      <Switch checked={doubaoEnabled} disabled={!providerWritable} label={t('settings.providerDoubao')} onChange={next => onProviderEnabledChange('doubao', next)} />
-    </div>
-    <div className="xmimo-tts-announcement-source" hidden={hide('fishEnabled')}>
-      <span className="xmimo-tts-provider-settings-brand"><img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.fish)} alt="" /><span>{t('settings.providerFish')}</span></span>
-      <Switch checked={fishEnabled} disabled={!providerWritable} label={t('settings.fishEnabled')} onChange={next => onProviderEnabledChange('fish', next)} />
-    </div>
-    <div className="xmimo-tts-announcement-source" hidden={hide('breezeEnabled')}>
-      <span className="xmimo-tts-provider-settings-brand"> <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES.breeze)} alt="" /><span>{t('settings.providerBreeze')}</span> </span>
-      <Switch checked={breezeEnabled} disabled={!providerWritable} label={t('settings.breezeEnabled')} onChange={next => onProviderEnabledChange('breeze', next)} />
-    </div>
-    <div className="xmimo-tts-announcement-source" data-studio-moss-setting hidden={hide('mossEnabled')}>
-      <span className="xmimo-tts-provider-settings-brand xmimo-tts-provider-settings-local">
-        <img src={hostRoute(TTS_MOSS_LOGO_ASSET_ROUTE)} alt="" />
-        <span>{t('settings.mossProvider')}</span>
-      </span>
-      <Switch checked={mossEnabled} disabled={!writable} label={t('settings.mossProvider')} onChange={onMossEnabledChange} />
-    </div>
-    <div className="xmimo-tts-announcement-source" hidden={hide('settings.acceptExternalProviders')}>
-      <RiPlugLine className="xmimo-tts-provider-plug" size={24} aria-hidden="true" focusable="false" />
-      <div className="xmimo-tts-external-provider-copy"> <span>{t('settings.acceptExternalProviders')}</span> <FieldInfo label={t('settings.acceptExternalProviders')} text={t('settings.acceptExternalProvidersHint')} /> </div>
-      <Switch checked={acceptExternalProviders} disabled={!writable} label={t('settings.acceptExternalProviders')} onChange={onAcceptExternalProvidersChange} />
-    </div>
-  </section>
+  const hide = (...ids: SearchSetting[]): boolean => visibleSettings !== undefined && !ids.some(id => visibleSettings.has(id))
+  const cloudRows = [
+    { id: 'xiaomi', setting: 'xiaomiEnabled', label: 'settings.providerXiaomi', enabled: true },
+    { id: 'doubao', setting: 'doubaoEnabled', label: 'settings.providerDoubao', enabledLabel: 'settings.providerDoubao', enabled: doubaoEnabled },
+    { id: 'fish', setting: 'fishEnabled', label: 'settings.providerFish', enabledLabel: 'settings.fishEnabled', enabled: fishEnabled },
+    { id: 'breeze', setting: 'breezeEnabled', label: 'settings.providerBreeze', enabledLabel: 'settings.breezeEnabled', enabled: breezeEnabled },
+  ] as const
+  const showCloud = !hide('xiaomiEnabled', 'doubaoEnabled', 'fishEnabled', 'breezeEnabled')
+  const showMoss = !hide('mossEnabled')
+  const showExternal = !hide('settings.acceptExternalProviders')
+  const saved = {
+    xiaomi: useApiKeyStatus(showCloud, 'xiaomi'),
+    doubao: useApiKeyStatus(showCloud && doubaoEnabled, 'doubao'),
+    fish: useApiKeyStatus(showCloud && fishEnabled, 'fish'),
+    breeze: useApiKeyStatus(showCloud && breezeEnabled, 'breeze'),
+  }
+  const rows = cloudRows.map(row => ({ ...row, status: providerStatus(row.enabled, pendingKeys[row.id] ?? saved[row.id]) }))
+  const readyCount = rows.filter(row => row.status.ready).length
+
+  return <div className="xmimo-work-stack xmimo-work-provider-desk">
+    {showCloud && <section className="xmimo-work-panel xmimo-tts-provider-settings" aria-label={t('workbench.cloudVoice')}>
+      <SettingFieldHeading
+        label={<span className="xmimo-work-section-title">{t('workbench.cloudVoice')}<small className="xmimo-work-count-pill">{t('workbench.readyCount').replace('{ready}', String(readyCount)).replace('{total}', String(rows.length))}</small></span>}
+        suffix={<>
+          <FieldInfo label={t('settings.provider')} text={t('settings.providerMinimum')} />
+          <a className="xmimo-tts-api-key-link" href={SPEECH_PROVIDER_ADAPTER_URL} target="_blank" rel="noopener noreferrer">{t('settings.externalProviderAdapter')} ↗</a>
+        </>}
+        resettable={false} disabled={!writable}
+      />
+      <div className="xmimo-work-provider-list">
+        {rows.map(row => {
+          if (hide(row.setting)) return null
+          const isActive = activeProvider === row.id
+          return <div key={row.id} className="xmimo-work-provider-row" data-active={isActive || undefined}>
+            <div className="xmimo-work-provider-identity">
+              <span className="xmimo-work-provider-icon" aria-hidden="true">
+                <img src={hostRoute(TTS_PROVIDER_LOGO_ASSET_ROUTES[row.id])} alt="" />
+              </span>
+              <div className="xmimo-work-provider-meta">
+                <h3>{t(row.label)}{isActive && <span className="xmimo-work-tag">{t('workbench.currentTag')}</span>}</h3>
+                <span className="xmimo-work-status" data-tone={row.status.ready ? 'ok' : undefined}>{t(row.status.label)}</span>
+              </div>
+            </div>
+            <div className="xmimo-work-provider-actions">
+              {(row.enabled || pendingKeys[row.id]) && <Button type="button" size="sm" variant="outline" disabled={!writable}
+                aria-label={t('workbench.configure') + ' ' + t(row.label)} onClick={() => onConfigureProvider(row.id)}>
+                {t('workbench.configure')}
+              </Button>}
+              {row.id === 'xiaomi'
+                ? <small className="xmimo-work-provider-builtin">{t('workbench.builtin')}</small>
+                : <Switch checked={row.enabled} disabled={!writable} label={t(row.enabledLabel)} onChange={next => onProviderEnabledChange(row.id, next)} />}
+            </div>
+          </div>
+        })}
+      </div>
+    </section>}
+    {(showMoss || showExternal) && <section className="xmimo-work-panel xmimo-tts-provider-settings" aria-label={t('workbench.externalVoice')}>
+      <h2>{t('workbench.externalVoice')}</h2>
+      <div className="xmimo-work-provider-list">
+        {showMoss && <div className="xmimo-work-provider-row" data-studio-moss-setting>
+          <div className="xmimo-work-provider-identity">
+            <img className="xmimo-work-provider-logo" src={hostRoute(TTS_MOSS_LOGO_ASSET_ROUTE)} width={40} height={40} alt="" />
+            <div className="xmimo-work-provider-meta">
+              <h3>{t('settings.mossProvider')}</h3>
+              <span className="xmimo-work-status" data-tone={mossEnabled ? 'ok' : undefined}>{t(mossEnabled ? 'settings.stateOn' : 'workbench.disabledState')}</span>
+            </div>
+          </div>
+          <Switch checked={mossEnabled} disabled={!writable} label={t('settings.mossProvider')} onChange={onMossEnabledChange} />
+        </div>}
+        {showExternal && <div className="xmimo-work-provider-row">
+          <div className="xmimo-work-provider-identity">
+            <span className="xmimo-work-provider-logo-icon" aria-hidden="true"><RiPlugLine size={20} focusable="false" /></span>
+            <div className="xmimo-work-provider-meta">
+              <h3>{t('settings.acceptExternalProviders')}<FieldInfo label={t('settings.acceptExternalProviders')} text={t('settings.acceptExternalProvidersHint')} /></h3>
+              <span className="xmimo-work-status" data-tone={acceptExternalProviders ? 'ok' : undefined}>{t(acceptExternalProviders ? 'settings.stateOn' : 'workbench.disabledState')}</span>
+            </div>
+          </div>
+          <Switch checked={acceptExternalProviders} disabled={!writable} label={t('settings.acceptExternalProviders')} onChange={onAcceptExternalProvidersChange} />
+        </div>}
+      </div>
+    </section>}
+  </div>
 }

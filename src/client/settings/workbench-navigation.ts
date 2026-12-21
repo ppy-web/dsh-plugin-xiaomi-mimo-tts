@@ -1,10 +1,23 @@
 import type { LocaleKey } from '../localization.js'
 
-export const WORKBENCH_UTILITIES = ['appearance', 'settings', 'connections'] as const
-export const WORKBENCH_SECTIONS = ['overview', 'voices', 'playback', 'call', 'providers', 'studio', 'archive', ...WORKBENCH_UTILITIES] as const
+export const WORKBENCH_UTILITIES = ['appearance', 'settings'] as const
+export const WORKBENCH_SECTIONS = ['overview', 'voices', 'playback', 'call', 'studio', 'archive', 'providers', 'connections', ...WORKBENCH_UTILITIES] as const
 export type WorkbenchSection = typeof WORKBENCH_SECTIONS[number]
 export type WorkbenchPage = WorkbenchSection | 'api'
 export type WorkbenchNavigate = (page: WorkbenchPage) => void
+
+export const WORKBENCH_GROUPS = [
+  { id: 'voice', label: 'workbench.groupVoice', items: ['voices', 'playback', 'call'] },
+  { id: 'studio', label: 'workbench.groupStudio', items: ['studio', 'archive'] },
+  { id: 'manage', label: 'workbench.groupManage', items: ['providers', 'connections'] },
+] as const satisfies readonly { id: string; label: LocaleKey; items: readonly WorkbenchSection[] }[]
+
+export const PREFERENCE_TABS = [
+  { value: 'display', label: 'workbench.prefsDisplay', terms: ['workbench.caption', 'workbench.styleGroup', 'workbench.feedbackGroup'] },
+  { value: 'sound', label: 'workbench.prefsSound', terms: ['settings.soundEffectsTitle'] },
+  { value: 'general', label: 'workbench.prefsGeneral', terms: ['workbench.interface', 'workbench.maintenance'] },
+] as const satisfies readonly { value: string; label: LocaleKey; terms: readonly LocaleKey[] }[]
+export type PrefsTab = typeof PREFERENCE_TABS[number]['value']
 
 // Follow the DSH plugin manager's phone viewport, including short touch screens in landscape.
 // A narrow panel inside a desktop window still uses the icon rail.

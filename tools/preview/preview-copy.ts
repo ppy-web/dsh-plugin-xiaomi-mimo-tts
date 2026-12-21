@@ -2,7 +2,7 @@ export type PreviewLocale = 'zh' | 'en'
 export const PREVIEW_PALETTES = ['vintage-paper', 'notebook', 'kodama-grove', 'ocean-breeze', 'amethyst-haze', 'original'] as const
 export type PreviewPalette = typeof PREVIEW_PALETTES[number]
 export type PreviewView = 'settings' | 'workbench' | 'voice' | 'conversation' | 'call' | 'demo' | 'components' | 'releases' | 'manual'
-export const MANUAL_GUIDES = ['manual', 'xiaomi', 'doubao', 'breeze', 'qqbot', 'passport'] as const
+export const MANUAL_GUIDES = ['manual', 'xiaomi', 'doubao', 'fish', 'breeze', 'qqbot', 'passport'] as const
 export type ManualGuideId = typeof MANUAL_GUIDES[number]
 export const DEMO_VIDEOS = [
   { bvid: 'BV1TNxY6uE4Z', aid: '117528491722315', cid: '43173019788' },
@@ -85,6 +85,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       manual: { title: '用户手册', description: '了解各项配置与各服务商接入步骤，支持中英文切换。' },
       xiaomi: { title: '小米 MiMo 接入', description: '了解免费体验与使用限制，配置密钥、预置音色和自定义声音。' },
       doubao: { title: '豆包语音接入', description: '开通语音服务，配置密钥与音色，验证云端合成和实时朗读。' },
+      fish: { title: 'Fish Audio 接入', description: '准备外网环境，创建密钥，配置免费或付费模型与自定义 Reference ID。' },
       breeze: { title: 'Breeze 接入', description: '准备外网环境，注册领取积分，配置密钥、音色与情感语气。' },
       qqbot: { title: 'QQBot 接入', description: '从机器人连接到语音消息，逐步完成 DSH 与 QQ 的联动。' },
       passport: { title: 'AI Passport 接入', description: '准备固件、配置宿主和设备，通过 Wi-Fi 与 DSH 语音对话。' },
@@ -129,6 +130,7 @@ export const PREVIEW_COPY: Record<PreviewLocale, PreviewCopy> = {
       manual: { title: 'User manual', description: 'Guides to settings and every integration, available in Chinese and English.' },
       xiaomi: { title: 'Xiaomi MiMo setup', description: 'Review the free trial and limitations, then configure a key and voice.' },
       doubao: { title: 'Doubao voice setup', description: 'Enable the service, configure a key and voice, and verify cloud speech and streaming.' },
+      fish: { title: 'Fish Audio setup', description: 'Prepare network access, create an API key, and configure models and custom Reference IDs.' },
       breeze: { title: 'Breeze setup', description: 'Prepare network access, register for credits, and configure a key, voice, and delivery.' },
       qqbot: { title: 'QQBot setup', description: 'Connect your bot, select its preset, and verify voice messages in QQ.' },
       passport: { title: 'AI Passport setup', description: 'Prepare firmware, configure the host and device, and talk to DSH over Wi-Fi.' },
@@ -144,9 +146,10 @@ export function previewDocumentSectionId(hash: string): string | undefined {
   if (value === 'manual-qqbot') return 'qqbot-start'
   if (value === 'manual-doubao') return 'doubao-start'
   if (value === 'manual-xiaomi') return 'xiaomi-start'
+  if (value === 'manual-fish') return 'fish-start'
   if (value === 'manual-breeze') return 'breeze-start'
   if (value === 'manual-passport') return 'passport-start'
-  return /^(manual|qqbot|xiaomi|doubao|breeze|passport)-/.test(value) ? value : undefined
+  return /^(manual|qqbot|xiaomi|doubao|fish|breeze|passport)-/.test(value) ? value : undefined
 }
 
 export function previewManualGuideFromHash(hash: string): ManualGuideId {

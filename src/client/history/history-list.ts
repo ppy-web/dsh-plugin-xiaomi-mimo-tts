@@ -1,4 +1,15 @@
 import { archiveAudioUrl, type AudioHistoryEntry } from './audio-history.js'
+import type { StudioTask } from '../../types/studio.js'
+
+export function recentRecordings(entries: readonly AudioHistoryEntry[], tasks: readonly StudioTask[]) {
+  const recordings = entries.map(entry => ({
+    id: 'history:' + entry.id, time: entry.createdAt, entry, task: null,
+  }))
+  const finished = tasks.filter(task => task.status === 'completed').map(task => ({
+    id: 'studio:' + task.id, time: task.completedAt ?? task.updatedAt, entry: null, task,
+  }))
+  return [...recordings, ...finished].sort((a, b) => b.time - a.time).slice(0, 3)
+}
 
 export type HistorySource = AudioHistoryEntry['source'] | 'all'
 

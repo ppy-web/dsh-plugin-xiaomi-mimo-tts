@@ -1,22 +1,17 @@
 .xmimo-tts-settings-segmented-wrap { min-width: 0; }
 .xmimo-tts-settings-segmented { display: grid; width: inherit; min-width: 0; }
 .xmimo-tts-speech-policy [role='tab'] { min-width: 0; height: auto; min-height: 28px; padding-inline: 8px; white-space: normal; }
-.xmimo-tts-maintenance-row { display: flex; align-items: center; justify-content: space-between; gap: var(--xmimo-ui-space-4); }
 .xmimo-tts-maintenance-controls { container: xmimo-maintenance / inline-size; }
-.xmimo-tts-maintenance-row + .xmimo-tts-maintenance-row { margin-block-start: 14px; padding-block-start: 14px; border-block-start: .5px solid var(--work-rule); }
+.xmimo-tts-maintenance-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; min-height: 52px; padding: 10px 0; }
+.xmimo-tts-maintenance-row + .xmimo-tts-maintenance-row { border-block-start: .5px solid var(--work-rule); }
 .xmimo-tts-maintenance-row .xmimo-tts-field-heading { font-size: 14px; line-height: 22px; }
-.xmimo-tts-maintenance-actions > button { min-height: 34px; }
-.xmimo-tts-maintenance-row > .xmimo-tts-format { flex: 1 1 auto; gap: var(--xmimo-ui-space-1); }
-.xmimo-tts-maintenance-actions { display: flex; flex: none; max-width: 100%; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--xmimo-ui-space-2); }
+.xmimo-tts-maintenance-row > .xmimo-tts-format { flex: 1 1 110px; min-width: 0; gap: 2px; }
+.xmimo-tts-maintenance-actions { display: flex; flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
+.xmimo-tts-maintenance-actions > button { height: 30px; min-height: 30px; padding-inline: 10px; gap: 5px; font-size: 12.5px; line-height: 1; white-space: nowrap; flex: none; }
 .xmimo-tts-maintenance-note { margin: 0; color: var(--xmimo-ui-text-muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .xmimo-tts-archive-path { font-family: var(--dsw-font-mono); opacity: 0.85; }
 .xmimo-tts-maintenance-feedback:not(:empty) { display: grid; gap: var(--xmimo-ui-space-1); margin-block-start: var(--xmimo-ui-space-3); }
 .xmimo-tts-maintenance-feedback > p { margin: 0; }
-@container xmimo-maintenance (max-width: 465px) {
-  .xmimo-tts-maintenance-row { flex-direction: column; align-items: flex-start; gap: var(--xmimo-ui-space-3); }
-  .xmimo-tts-maintenance-actions { justify-content: flex-start; }
-  .xmimo-tts-maintenance-actions > button { min-height: 44px; }
-}
 .xmimo-tts-doubao-models button { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 
 .xmimo-tts-model-selector { width: 100%; justify-content: space-between; }

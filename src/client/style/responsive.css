@@ -1,4 +1,4 @@
-@container xmimo-panel (max-width: 720px) {
+@container xmimo-panel (max-width: 620px) {
   .xmimo-tts-switch-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container xmimo-panel (max-width: 480px) {

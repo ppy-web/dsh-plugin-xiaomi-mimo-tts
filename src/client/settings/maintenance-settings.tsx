@@ -113,7 +113,7 @@ export function MaintenanceSettings({ t, disabled, onReset, history }: Maintenan
         <Button type="button" size="sm" variant="outline" disabled={unavailable} onClick={() => { void run('compact') }}>
           <RiFileList2Line size={14} aria-hidden="true" /><span>{t('maintenance.compact')}</span>
         </Button>
-        <Button type="button" size="sm" variant="ghost" aria-haspopup="dialog" disabled={unavailable} onClick={() => setConfirm('reset')}>
+        <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" disabled={unavailable} onClick={() => setConfirm('reset')}>
           <RiRefreshLine size={14} aria-hidden="true" /><span>{t('maintenance.reset')}</span>
         </Button>
       </div>

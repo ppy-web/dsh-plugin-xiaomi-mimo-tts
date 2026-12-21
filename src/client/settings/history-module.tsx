@@ -3,7 +3,7 @@ import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { GoHistory, RiExternalLinkLine, RiPauseMiniFill, RiPlayMiniFill } from '../icons.js'
 import type { AudioHistory, AudioHistoryEntry } from '../history/audio-history.js'
 import { historyFileSize } from '../history/history-list.js'
-import { HistoryReplay } from '../history/history-replay.js'
+import { HistoryReplay, isReplayPlaying } from '../history/history-replay.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { CollapsibleModule } from './collapsible-module.js'
@@ -54,13 +54,6 @@ export function HistoryModule({
   const locale = typeof document === 'undefined' ? undefined : document.documentElement?.lang || undefined
   const archiveDateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
 
-  const toggleQuickPlay = useCallback((entry: AudioHistoryEntry): void => {
-    const current = replay.getSnapshot()
-    const busy = current.status === 'loading' || current.status === 'playing'
-    if (entry.id === current.entryId && busy) replay.pause()
-    else void replay.play(entry)
-  }, [replay])
-
   const openArchive = useCallback((): void => {
     replay.stop()
     onOpenHistory()
@@ -107,7 +100,7 @@ export function HistoryModule({
               {recentEntries.map((entry, index) => {
                 const label = entry.text.trim() || t('archive.untitled')
                 const playable = entry.bytes > 0 && (entry.audioUrl !== undefined || entry.blob !== undefined)
-                const playing = playback.entryId === entry.id && (playback.status === 'loading' || playback.status === 'playing')
+                const playing = isReplayPlaying(playback, entry.id)
                 const playLabel = t(playing ? 'archive.quickStop' : 'archive.quickPlay').replace('{title}', label.slice(0, 60))
                 return <li key={entry.id} className="xmimo-tts-studio-archive-card" data-playing={playing ? 'true' : undefined}>
                   <div className="xmimo-tts-studio-archive-card-head">
@@ -119,7 +112,7 @@ export function HistoryModule({
                     <Button
                       type="button" variant="ghost" size="sm" disabled={!playable} className="xmimo-tts-studio-archive-play"
                       data-playing={playing ? 'true' : undefined} aria-label={playLabel} title={playLabel}
-                      onClick={() => toggleQuickPlay(entry)}
+                      onClick={() => void replay.toggle(entry)}
                     >
                       {playing ? <RiPauseMiniFill size={16} aria-hidden="true" /> : <RiPlayMiniFill size={16} aria-hidden="true" />}
                     </Button>

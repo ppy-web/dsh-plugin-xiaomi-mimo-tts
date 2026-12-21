@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../../types/settings.js'
 import type { Translate } from '../localization.js'
@@ -14,11 +14,11 @@ const PassportSettingsPage = lazyPanel<PassportSettingsProps>(() => import('./pa
 export interface ComponentSettingsContentProps {
   component: ComponentSettingsId; access: ComponentSettingsAccess; scope: ConfigForm<TtsSettings>; t: Translate
   changes?: SnapshotSource<boolean> | undefined; localeRevision?: SnapshotSource<number> | undefined
-  onOpenHostAsrSettings: () => void; onDirtyChange: (dirty: boolean) => void
+  onOpenHostAsrSettings: () => void; onDirtyChange: (dirty: boolean) => void; headerAction?: ReactNode
 }
 
-export function ComponentSettingsContent({ component, access, scope, t, changes = IDLE_PLUGIN_CHANGES, localeRevision, onOpenHostAsrSettings, onDirtyChange }: ComponentSettingsContentProps): ReactElement {
+export function ComponentSettingsContent({ component, access, scope, t, changes = IDLE_PLUGIN_CHANGES, localeRevision, onOpenHostAsrSettings, onDirtyChange, headerAction }: ComponentSettingsContentProps): ReactElement {
   return component !== 'passport'
-    ? <QqbotSpeechSettings view="page" initialTab={component === 'qqbot-persona' ? 'persona' : 'speech'} scope={scope} personaScope={access.qqbotScope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} />
-    : <PassportSettingsPage view="page" scope={access.passportScope} ttsScope={scope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} openHostAsrSettings={onOpenHostAsrSettings} />
+    ? <QqbotSpeechSettings view="page" initialTab={component === 'qqbot-persona' ? 'persona' : 'speech'} scope={scope} personaScope={access.qqbotScope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} headerAction={headerAction} />
+    : <PassportSettingsPage view="page" scope={access.passportScope} ttsScope={scope} t={t} changes={changes} localeRevision={localeRevision} onDirtyChange={onDirtyChange} openHostAsrSettings={onOpenHostAsrSettings} headerAction={headerAction} />
 }

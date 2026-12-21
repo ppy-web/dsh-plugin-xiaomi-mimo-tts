@@ -448,13 +448,21 @@
   aspect-ratio: 1;
   transform-origin: bottom center;
   will-change: transform;
-  mask-image: linear-gradient(to bottom, currentColor 80%, transparent 98%);
   transition: filter 220ms ease, opacity 220ms ease;
+}
+
+.xmimo-call-figure .xmimo-call-face {
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 80%, transparent 98%);
+  mask-image: linear-gradient(to bottom, currentColor 80%, transparent 98%);
 }
 
 .xmimo-call .xmimo-call-figure {
   height: 92%;
   margin-top: 8px;
+}
+
+.xmimo-call .xmimo-call-figure .xmimo-call-face {
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 76%, transparent 97%);
   mask-image: linear-gradient(to bottom, currentColor 76%, transparent 97%);
 }
 
@@ -1203,6 +1211,10 @@
 
 .xmimo-call[data-immersive="true"] .xmimo-call-figure {
   filter: drop-shadow(0 10px 22px rgba(10, 18, 34, 0.2)) drop-shadow(0 2px 6px rgba(10, 18, 34, 0.1));
+}
+
+.xmimo-call[data-immersive="true"] .xmimo-call-figure .xmimo-call-face {
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 72%, transparent 96%);
   mask-image: linear-gradient(to bottom, currentColor 72%, transparent 96%);
 }
 

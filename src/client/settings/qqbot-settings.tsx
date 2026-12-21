@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -18,7 +18,7 @@ import { QqbotVoicePicker } from './qqbot-voice-picker.js'
 import { QqbotStatusPanel } from './qqbot-status-panel.js'
 export interface QqbotSpeechSettingsProps extends PluginConfigViewProps {
   initialTab?: 'speech' | 'persona'
-  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined
+  scope: ConfigForm<TtsSettings>; personaScope: ConfigForm<WhaleSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; onDirtyChange?: ((dirty: boolean) => void) | undefined; headerAction?: ReactNode
 }
 
 interface Draft<T> { base: T; value: T; revision: number }
@@ -38,12 +38,12 @@ export function QqbotSpeechSettings(props: QqbotSpeechSettingsProps): ReactEleme
   if (props.view === 'summary') return <>{props.t('qq.description')}</>
   return <QqbotSpeechPage {...props} />
 }
-function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange }: QqbotSpeechSettingsProps): ReactElement {
+function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, changes = IDLE_PLUGIN_CHANGES, onDirtyChange, headerAction }: QqbotSpeechSettingsProps): ReactElement {
   const formId = useId()
   const tabs = useConnectorTabs(t('qq.settings'), initialTab, [
     { value: 'speech', label: t('qq.tabSpeech') }, { value: 'voices', label: t('qq.tabVoices') },
     { value: 'persona', label: t('qq.tabPersona') }, { value: 'memory', label: t('qq.tabMemory') },
-  ])
+  ], headerAction)
   const snapshot = useSettingsSnapshot(scope)
   const persona = useSettingsSnapshot(personaScope)
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)

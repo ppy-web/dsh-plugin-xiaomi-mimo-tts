@@ -69,7 +69,7 @@ export interface AnnouncementSettingsProps {
 
 export function AnnouncementSettings({ t, sources, sourcesOverridden, onSourcesChange, onSourcesReset, qqbotEnabled,
   onQqbotChange, writable, onOpenComponentSettings, integrations = false }: AnnouncementSettingsProps) {
-  const { hide } = useSettingsSearch()
+  const { hide, result } = useSettingsSearch()
   const group = SOURCE_GROUPS[integrations ? 1 : 0]
   return <section className="xmimo-work-panel xmimo-work-integration" aria-label={t(group.label)}>
     <SettingFieldHeading label={t(group.label)}
@@ -88,7 +88,7 @@ export function AnnouncementSettings({ t, sources, sourcesOverridden, onSourcesC
       <span className="xmimo-tts-announcement-heading">
         <a href="https://github.com/tencent-connect/dsh-qqbot" target="_blank" rel="noopener noreferrer">{t('settings.qqbotIntegration')} ↗</a>
         <FieldInfo label={t('settings.qqbotIntegration')} text={t('settings.qqbotIntegrationHint')} />
-        {onOpenComponentSettings ? <Button size="sm" className="xmimo-tts-component-link" aria-label={t('settings.openQqbotComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('qqbot')}>
+        {result && onOpenComponentSettings ? <Button size="sm" className="xmimo-tts-component-link" aria-label={t('settings.openQqbotComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('qqbot')}>
           <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.qqbotComponent')}</span>
         </Button> : null}
       </span>
@@ -114,7 +114,7 @@ export function AnnouncementSettings({ t, sources, sourcesOverridden, onSourcesC
       <span className="xmimo-tts-announcement-heading">
         <a href="https://github.com/ppy-web/whaletalk-passport#readme" target="_blank" rel="noopener noreferrer">{t('settings.passportIntegration')} ↗</a>
         <FieldInfo label={t('settings.passportIntegration')} text={t('settings.passportIntegrationHint')} />
-        {onOpenComponentSettings ? <Button size="sm" className="xmimo-tts-component-link" aria-label={t('settings.openPassportComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('passport')}>
+        {result && onOpenComponentSettings ? <Button size="sm" className="xmimo-tts-component-link" aria-label={t('settings.openPassportComponent')} aria-haspopup="dialog" onClick={() => onOpenComponentSettings('passport')}>
           <RiSettings3Line size={15} aria-hidden="true" focusable="false" /><span>{t('settings.passportComponent')}</span>
         </Button> : null}
       </span>

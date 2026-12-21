@@ -1,6 +1,6 @@
 import type { LocaleKey, Translate } from '../localization.js'
 import type { TtsProvider } from '../../types/providers.js'
-import { PAGE_LABELS, type WorkbenchPage } from './workbench-navigation.js'
+import { PAGE_LABELS, PREFERENCE_TABS, type WorkbenchPage } from './workbench-navigation.js'
 export type SearchGroup = 'switches' | 'credentials' | 'mixer' | 'playback' | 'local' | 'preview' | 'providers' | 'calls' | 'callWindow' | 'host' | 'sources' | 'integrations' | 'api' | 'maintenance' | 'studio' | 'sound' | 'portraits' | 'history' | 'footer'
 const GROUPS: Record<SearchGroup, readonly LocaleKey[]> = {
   switches: [], credentials: [], mixer: ['settings.detailedVoiceConfig'], playback: ['settings.detailedVoiceConfig'], local: ['settings.detailedVoiceConfig', 'workbench.voicePolicy'],
@@ -87,13 +87,12 @@ type SearchContext = {
   provider: TtsProvider; externalName?: string | undefined; voiceDesign: boolean; doubaoClone: boolean; voiceCallEnabled?: boolean; soundEnabled: boolean; mossEnabled: boolean; mossSelected: boolean; maintenance: boolean; minimal?: boolean; hasArchive?: boolean
 }
 const PAGE_TERMS: Partial<Record<WorkbenchPage, LocaleKey[]>> = {
-  overview: ['workbench.quick', 'workbench.current', 'workbench.shortcuts', 'workbench.recent', 'workbench.cards'],
+  overview: ['workbench.quick', 'workbench.current', 'workbench.recent', 'workbench.cards'],
   call: ['workbench.callLook', 'workbench.callStyle', 'workbench.callBehavior', 'call.avatar', 'call.modelSelect', 'call.randomExpressions', 'call.immersive', 'call.companionMode', 'workbench.microphone', 'workbench.incoming'],
-  providers: ['settings.manageProviders', 'workbench.voicePolicy'],
+  providers: ['settings.manageProviders', 'workbench.voicePolicy', 'workbench.cloudVoice', 'workbench.externalVoice', 'workbench.localVoice'],
   connections: ['workbench.connectionTab', 'workbench.channels', 'workbench.host'],
   api: ['settings.openApiTokenLabel', 'settings.passportApiTitle'],
-  appearance: ['workbench.caption'],
-  settings: ['workbench.help', 'workbench.guide', 'workbench.interface', 'workbench.new', 'detail.manual', 'settings.pluginDetails', 'settings.voiceReadingSource'],
+  settings: ['workbench.help', 'workbench.helpGuide', 'workbench.guide', 'workbench.new', 'workbench.about', 'detail.manual', 'settings.pluginDetails', 'settings.voiceReadingSource'],
 }
 const PAGES = Object.keys(PAGE_LABELS) as WorkbenchPage[]
 const ROWS = Object.entries(ENTRIES) as [SearchSetting, SearchEntry][]
@@ -131,11 +130,13 @@ export function searchSettings(query: string, t: Translate, context: SearchConte
       prerequisite.controls.forEach(show)
     } else { show(id); if (id === 'mossVoice') show('mossBaseURL') }
   }
+  const matches = (key: LocaleKey) => tokens.every(token => normalize(t(key)).includes(token))
+  const prefsTab = PREFERENCE_TABS.find(tab => [tab.label, ...tab.terms].some(matches))?.value
   const pages = PAGES.filter(page => {
     if (page === 'archive' && context.hasArchive === false) return false
-    const labels = [PAGE_LABELS[page], ...PAGE_TERMS[page] ?? []].map(t)
-    return labels.some(label => tokens.every(token => normalize(label).includes(token)))
+    if (page === 'appearance' && prefsTab) return true
+    return [PAGE_LABELS[page], ...PAGE_TERMS[page] ?? []].some(matches)
   })
-  return { visible, groups, unavailable, pages }
+  return { visible, groups, unavailable, pages, prefsTab }
 }
 export type SettingsSearchResult = ReturnType<typeof searchSettings>
