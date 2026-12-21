@@ -44,6 +44,8 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["workbench.quick", "快捷控制", "Quick controls"],
   ["workbench.switches", "开关", "Switches"],
   ["workbench.sound", "音效", "Sounds"],
+  ["workbench.soundEmptyHint", "开启音效后，可选择音效包并试听交互与任务提示音。", "Turn on sound effects to pick a sound pack and preview interaction cues."],
+  ["workbench.enableSound", "开启音效", "Turn on sounds"],
   ["workbench.shortcuts", "快捷入口", "Shortcuts"],
   ["workbench.create", "创作与回放", "Create & replay"],
   ["workbench.connect", "管理连接", "Manage"],

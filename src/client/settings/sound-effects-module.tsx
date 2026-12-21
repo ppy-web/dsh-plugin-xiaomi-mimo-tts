@@ -3,7 +3,8 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useId, useRef } from 'react'
 import { LuAudioLines, LuCaptions, LuOrbit, LuRainbow, LuSparkles, LuUserRound } from 'react-icons/lu'
 import { FieldInfo } from './controls/field-info.js'
-import { resolveSoundEffectsScope, SOUND_PACKS, SOUND_EFFECTS_SCOPES } from '../shared.js'
+import { resolveSoundEffectsScope, SOUND_PACKS, SOUND_EFFECTS_SCOPES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE } from '../shared.js'
+import { hostRoute } from '../host-route.js'
 import type { SoundEffectsScope, SoundPack } from '../shared.js'
 import type { LocaleKey, Translate } from '../localization.js'
 import { CaptionVisualPicker } from '../conversation/caption-visual.js'
@@ -143,6 +144,16 @@ export function SoundEffectsPanel({ switches, controller, draft, onScopeChange, 
           </Button>)}
         </div>
       </div>
+    </div> : !switches.minimal ? <div className="xmimo-tts-sound-empty">
+      <span
+        className="xmimo-tts-sound-empty-art"
+        style={{ backgroundImage: `url("${hostRoute(TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE)}")` }}
+        aria-hidden="true"
+      />
+      <p>{t('workbench.soundEmptyHint')}</p>
+      <Button type="button" variant="outline" size="sm" disabled={!writable} onClick={() => switches.onSoundEnabledChange(true)}>
+        {t('workbench.enableSound')}
+      </Button>
     </div> : null}
   </section>
 }
