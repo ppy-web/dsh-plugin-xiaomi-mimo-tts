@@ -42,9 +42,9 @@ function CharacterToggle({ kind, checked, disabled, label, stateLabel, tooltip, 
     </Button>
   </Tooltip>
 }
-function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, writable, showHoloCards, onChange }: {
+function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable, externalName, writable, showHoloCards, onChange, onOpenPicker }: {
   t: Translate; provider: SelectableTtsProvider; doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; writable: boolean; externalAvailable: boolean
-  externalName?: string | undefined; showHoloCards: boolean; onChange: (provider: SelectableTtsProvider) => void
+  externalName?: string | undefined; showHoloCards: boolean; onChange: (provider: SelectableTtsProvider) => void; onOpenPicker?: (() => void) | undefined
 }): ReactElement {
   const external = provider === 'external'
   const identity = external ? `external/${externalName ?? ''}` : provider
@@ -58,9 +58,13 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
   const label = provider === 'external' ? externalName ?? t('settings.acceptExternalProviders') : t(providerLabelKey(provider))
   const nextLabel = nextProvider === 'external' ? externalName ?? t('settings.acceptExternalProviders') : t(providerLabelKey(nextProvider))
   const hasNextProvider = nextProvider !== provider
-  const switchLabel = hasNextProvider ? `${t('settings.provider')}: ${label} · ${t('settings.switchProvider')}: ${nextLabel}` : `${t('settings.provider')}: ${label}`
-  const disabled = !writable || !hasNextProvider
-  const change = (): void => { if (!disabled) onChange(nextProvider) }
+  const switchLabel = onOpenPicker ? t('workbench.providerDialogTitle') : hasNextProvider ? `${t('settings.provider')}: ${label} · ${t('settings.switchProvider')}: ${nextLabel}` : `${t('settings.provider')}: ${label}`
+  const disabled = !writable || (!onOpenPicker && !hasNextProvider)
+  const change = (): void => {
+    if (disabled) return
+    if (onOpenPicker) onOpenPicker()
+    else onChange(nextProvider)
+  }
   return <Tooltip label={switchLabel} side="top" gap={4} portal>
     <Button
       type="button"
@@ -70,6 +74,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
       data-single-provider={!external && !hasNextProvider ? 'true' : undefined}
       data-xmimo-sound-toggle="provider"
       data-xmimo-holo-preset={showHoloCards ? 'shards' : undefined}
+      aria-haspopup={onOpenPicker ? 'dialog' : undefined}
       aria-label={switchLabel}
       disabled={disabled}
       onClick={change}
@@ -84,7 +89,7 @@ function ProviderToggle({ t, provider, doubaoEnabled, fishEnabled = true, breeze
         {showHoloCards ? <canvas className="xmimo-tts-holo-canvas" aria-hidden="true" /> : null}
         <span className="xmimo-tts-character-copy">
           <span className="xmimo-tts-character-name">{label}</span>
-          {hasNextProvider && <span className="xmimo-tts-character-state" aria-hidden="true">
+          {(onOpenPicker || hasNextProvider) && <span className="xmimo-tts-character-state" aria-hidden="true">
             <LuArrowLeftRight size={14} />{t('workbench.switchProviderShort')}
           </span>}
         </span>
@@ -97,11 +102,11 @@ export interface SwitchModuleProps {
   doubaoEnabled: boolean; fishEnabled?: boolean; breezeEnabled: boolean; t: Translate; provider: SelectableTtsProvider; externalAvailable?: boolean; externalName?: string | undefined
   voiceCallEnabled: boolean; autoPlay: boolean; soundEnabled: boolean; showHoloCards?: boolean | undefined; minimal: boolean; writable: boolean
   onProviderChange: (provider: SelectableTtsProvider) => void; onVoiceCallEnabledChange: (next: boolean) => void; onAutoPlayChange: (next: boolean) => void
-  onSoundEnabledChange: (next: boolean) => void
+  onSoundEnabledChange: (next: boolean) => void; onOpenProviderPicker?: (() => void) | undefined
 }
 export function SwitchModule(props: SwitchModuleProps): ReactElement {
   const { t, provider, doubaoEnabled, fishEnabled = true, breezeEnabled, externalAvailable = false, externalName,
-    voiceCallEnabled, autoPlay, soundEnabled, showHoloCards = false, writable } = props
+    voiceCallEnabled, autoPlay, soundEnabled, showHoloCards = false, writable, onOpenProviderPicker } = props
   const rowRef = useHoloHover(writable && showHoloCards, { tilt: 14, hoverScale: 1.035, holo: loadHoloRenderer })
   const toggles = [
     ['autoplay', autoPlay, 'workbench.autoplay', 'settings.autoPlayToggleTooltip', props.onAutoPlayChange],
@@ -113,6 +118,7 @@ export function SwitchModule(props: SwitchModuleProps): ReactElement {
       disabled={!writable} label={t(label)} stateLabel={t(checked ? 'settings.stateOn' : 'settings.stateOff')}
       tooltip={t(hint)} showHoloCards={showHoloCards} onChange={onChange} />)}
     <ProviderToggle t={t} provider={provider} doubaoEnabled={doubaoEnabled} fishEnabled={fishEnabled} breezeEnabled={breezeEnabled}
-      externalAvailable={externalAvailable} externalName={externalName} writable={writable} showHoloCards={showHoloCards} onChange={props.onProviderChange} />
+      externalAvailable={externalAvailable} externalName={externalName} writable={writable} showHoloCards={showHoloCards}
+      onChange={props.onProviderChange} onOpenPicker={onOpenProviderPicker} />
   </div>
 }

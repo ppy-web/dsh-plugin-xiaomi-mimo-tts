@@ -41,12 +41,15 @@ export function StudioLibraryView({ t, roles, tasks, scripts, drafts, current, b
       <ul className="xmimo-library-list">
         {filtered.map(item => <li key={item.id}>
           <Button className="xmimo-library-script" disabled={busy} onClick={() => selectScript(item.id)}>
+            <span className="xmimo-record-cover" aria-hidden="true" />
             <span className="xmimo-work-link-title">
               <span>{item.title || t('studio.scripts.untitled')}</span>
-              <small>
-                {item.speakers.slice(0, 3).map(role => role.name).join(' · ')}
+              {item.speakers.length > 0 && <small className="xmimo-library-speakers">
+                {item.speakers.slice(0, 3).map(role => <span key={role.id}>
+                  <i aria-hidden="true" style={{ backgroundColor: role.color }} />{role.name}
+                </span>)}
                 {item.speakers.length > 3 && ' +' + (item.speakers.length - 3)}
-              </small>
+              </small>}
               {item.description && <small className="xmimo-library-desc">{item.description}</small>}
             </span>
             <span className="xmimo-library-meta">

@@ -1,11 +1,11 @@
-import { availableTtsProviders, TTS_PROVIDERS, TTS_PROVIDER_SWITCH, type SelectableTtsProvider } from '../../types/providers.js'
+import { availableTtsProviders, TTS_PROVIDERS, TTS_PROVIDER_SWITCH, type SelectableTtsProvider, type TtsProvider } from '../../types/providers.js'
 import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
 import { memo, useCallback, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { audioTagProvider, doubaoVoiceField, doubaoVoicePresets, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
-import { API_KEY_BY_PROVIDER, API_KEY_STATE, EMPTY_DRAFT, conflictingDraftFields, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type ApiKeyField, type DraftSettings } from './draft.js'
+import { EMPTY_DRAFT, conflictingDraftFields, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type DraftSettings } from './draft.js'
 import { useOpenApiTokenStatus } from './api-key-status-store.js'
 import type { OpenApiSettingsProps } from './open-api-settings.js'
 import { useEngineState } from '../use-engine-state.js'
@@ -18,10 +18,9 @@ import { isRecord, resolvedSettingsSnapshot, useSettingsSlice, useSettingsTransl
 import type { SoundEffectsController } from '../sound-effects/types.js'
 import { WorkbenchShell } from './workbench-shell.js'
 import { WorkbenchPanels } from './workbench-panels.js'
-import type { WorkbenchPage } from './workbench-navigation.js'
+import type { PrefsTab, WorkbenchPage } from './workbench-navigation.js'
 import { VoiceSliders } from './workbench-controls.js'
 import { ANNOUNCEMENT_TOGGLE_FIELDS, HostToggles } from './announcement-settings.js'
-import { resolveApiKeyViewState } from './api-key-state.js'
 import { AvatarStyleContext } from './controls/voice-avatar.js'
 import { DETAIL_FIELDS, type DetailsModuleProps } from './details-module.js'
 import { type PreviewModuleProps, type PreviewVoiceSummary } from './preview-module.js'
@@ -163,8 +162,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     mossEnabled, localVoiceEngine, model, provider, doubaoEnabled, fishEnabled, breezeEnabled,
     avatarStyle, showHoloCards, showAvatarStyle } = draft
   const effectiveAvatarStyle = showAvatarStyle ? avatarStyle : 'default'; const [studioSetupProvider, setStudioSetupProvider] = useState<StudioRoleProvider | null>(null)
-  const setupKeyProvider = TTS_PROVIDERS.find(item => item === studioSetupProvider); const keyProvider = setupKeyProvider ?? provider
-  const apiKey = apiKeys[keyProvider], apiKeyField = API_KEY_BY_PROVIDER[keyProvider]; const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+  // The credential being edited is independent of the voice selected for playback.
+  const [configuring, setConfiguring] = useState<TtsProvider | null>(null)
+  const keyProvider = configuring ?? provider
+  const apiKey = apiKeys[keyProvider]
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [saveError, setSaveError] = useState<'api-key-rejected' | 'host-rejected' | 'unknown' | null>(null); const saveInFlight = useRef(false)
   const [page, setPage] = useState<WorkbenchPage>('overview')
   const studioTab = useStudioOpenTab()
@@ -173,10 +175,12 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const [studioExpanded, setStudioExpanded] = useState(false)
   const [historyExpanded, setHistoryExpanded] = useState(false)
   const [query, setQuery] = useState('')
+  const [prefsTab, setPrefsTab] = useState<PrefsTab>('display')
   const [callConflict, setCallConflict] = useState<{ field: CallField; mine: unknown; saved: unknown } | null>(null)
   useEffect(() => subscribeCallSettings(scope, () => {
     studioWorkspaceStore.setOpenTab(null)
     setStudioSetupProvider(null)
+    setConfiguring(null)
     setPage('call')
     setQuery('')
   }), [scope])
@@ -213,13 +217,17 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const hasOverride = (field: EditableSettingField): boolean => snapshot.overrides.includes(field)
   const fieldOverridden = (field: EditableSettingField): boolean => { const c = changes[field]; return c ? c.kind === 'set' : hasOverride(field) }; const raw = scope.getSnapshot().value
   const fieldDirty = (field: EditableSettingField): boolean => draftFieldDirty(changes[field], draft[field], raw?.[field] ?? snapshot[field], hasOverride(field))
-  const apiKeyDirty = (Object.keys(API_KEY_STATE) as ApiKeyField[]).some(f => changes[f]?.kind === 'set' && apiKeys[API_KEY_STATE[f]].trim().length > 0)
+  const pendingKeys: Partial<Record<TtsProvider, 'pending-save' | 'pending-invalid'>> = {}
+  for (const id of TTS_PROVIDERS) {
+    if (hasPendingProviderKey(changes, apiKeys, id)) pendingKeys[id] = isSupportedTtsApiKey(apiKeys[id], id) ? 'pending-save' : 'pending-invalid'
+  }
+  const apiKeyDirty = Object.keys(pendingKeys).length > 0
   const openApiToken = edits.openApiToken ?? '', openApiPendingClear = changes.openApiToken?.kind === 'clear'
   const openApiDirty = hasPendingOpenApiToken(changes, edits.openApiToken, openApiStatus === 'recognized')
   const dirty = (Object.keys(changes) as SettingField[]).some(f => f !== 'openApiToken' && !isApiKeyField(f) && fieldDirty(f)) || apiKeyDirty || openApiDirty || externalDraft.dirty
   useEffect(() => { onDirtyChange(dirty) }, [dirty, onDirtyChange])
   const validationError = external ? null : validateSettingsDraft(draft)
-  const apiKeyViewState = resolveApiKeyViewState(apiKey, isSupportedTtsApiKey(apiKey, keyProvider), apiKeyStatus, apiKeyField ? changes[apiKeyField]?.kind : undefined)
+  const apiKeyViewState = pendingKeys[keyProvider] ?? apiKeyStatus
   const apiKeyMessage = t(apiKeyViewState === 'recognized'
     ? (keyProvider === 'doubao' ? 'settings.doubaoKeyConfigured' : 'settings.apiKeyRecognized')
     : (API_KEY_VIEW_KEYS[apiKeyViewState] ?? 'settings.apiKeyUnsupported'))
@@ -235,20 +243,22 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     const timer = setTimeout(() => { setState(current => current === 'saved' ? 'idle' : current) }, 2400)
     return () => { clearTimeout(timer) }
   }, [state, dirty])
-  useLayoutEffect(() => {
-    if (!focusApiKey.current) return
-    focusApiKey.current = false
-    if (activePage !== 'providers') return
+  const focusCredential = () => {
     const input = apiKeyRef.current
     input?.focus({ preventScroll: true })
     input?.scrollIntoView({ block: 'center', inline: 'nearest' })
-  }, [activePage])
+  }
+  useLayoutEffect(() => {
+    if (!focusApiKey.current || search) return
+    focusApiKey.current = false
+    if (activePage === 'providers') focusCredential()
+  }, [activePage, configuring, search])
   useEffect(() => {
     if (studioTab !== null || studioSetupProvider === null) return; const returnButton = studioSetupReturnRef.current
     const mossSwitch = studioSetupProvider === 'moss' ? returnButton?.parentElement?.querySelector<HTMLButtonElement>('[data-studio-moss-setting] [role="switch"]') : null
-    const field = setupKeyProvider ? apiKeyRef.current : mossSwitch
+    const field = studioSetupProvider === 'moss' ? mossSwitch : apiKeyRef.current
     ;(field ?? returnButton)?.focus()
-  }, [studioTab, studioSetupProvider, setupKeyProvider])
+  }, [studioTab, studioSetupProvider])
   const clearSaveMessage = (): void => { setState(c => c === 'saving' ? c : 'idle'); setSaveError(null) }
   const edit = (values: Partial<DraftSettings>, kind: 'set' | 'clear' = 'set'): void => {
     const host = scope.getSnapshot(), accepted = resolvedSettingsSnapshot(host)
@@ -297,6 +307,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const navigate = (target: WorkbenchPage, tab?: 'scripts' | 'roles' | 'tasks'): void => {
     setQuery('')
     setStudioSetupProvider(null)
+    setConfiguring(null)
     if (target !== activePage && isSpeechBusy(previewPlayer.getView().status)) previewPlayer.stop()
     if (target === 'studio') {
       studioWorkspaceStore.setOpenTab(tab ?? studioTab ?? 'scripts')
@@ -331,6 +342,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const actions = useSettingsActions({
     resetField,
     changeProvider(next: SelectableTtsProvider) {
+      setConfiguring(null)
       if (soundEnabled && clickSounds) controller.play('select'); previewPlayer.stop()
       edit(next === 'external' ? { useExternalProvider: true } : registeredExternal ? { provider: next, useExternalProvider: false } : { provider: next })
     },
@@ -495,13 +507,26 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
         {changing ? <p className="xmimo-tts-plugin-status" role="status">{t('plugin.changing')}</p> : <WorkbenchPanels
           page={activePage} navigate={actions.navigate} switches={switches} details={details} preview={preview}
           onSetupKey={() => { focusApiKey.current = true; navigate('providers') }}
-          setupRequired={!external && draft.localSpeechMode !== 'local-first' && apiKeyViewState === 'missing'} hasArchive={!!history}
+          setupRequired={!external && draft.localSpeechMode !== 'local-first' && apiKeyViewState === 'missing'}
+          recordings={{ history, minimal: minimalMode, volume: voiceVolume, voiceRate, speechActivity, beforePlayback: actions.claimPlayback,
+            onOpenHistory: actions.openHistory, expanded: studioExpanded || historyExpanded,
+            collapse: () => { setStudioExpanded(false); setHistoryExpanded(false) } }}
           samples={{ t, showAvatars: showAvatarStyle, active: isSpeechBusy(previewView.status) ? sample?.value ?? null : null,
             enabled: !changing && !!previewText.trim(), sample: actions.sampleVoice }}
-          providers={{ t, writable, doubaoEnabled, fishEnabled, breezeEnabled, mossEnabled, acceptExternalProviders: draft.acceptExternalProviders,
+          providers={{ t, writable, activeProvider: effectiveProvider, pendingKeys, doubaoEnabled, fishEnabled, breezeEnabled, mossEnabled, acceptExternalProviders: draft.acceptExternalProviders,
             onAcceptExternalProvidersChange: actions.changeAcceptExternalProviders, onMossEnabledChange: actions.changeMossEnabled,
-            onProviderEnabledChange: actions.changeProviderEnabled }}
-          apiKey={{ external: setupKeyProvider ? null : external, onOpenProviderSettings, t, provider: keyProvider, inputRef: apiKeyRef,
+            onProviderEnabledChange: actions.changeProviderEnabled,
+            onConfigureProvider: target => {
+              if (!writable) return
+              if (activePage === 'providers' && !search && target === configuring) return focusCredential()
+              if (activePage !== 'providers') navigate('providers')
+              else setQuery('')
+              focusApiKey.current = true
+              setConfiguring(target)
+            } }}
+          prefsTab={prefsTab}
+          onPrefsTabChange={setPrefsTab}
+          apiKey={{ external: configuring ? null : external, onOpenProviderSettings, t, provider: keyProvider, inputRef: apiKeyRef,
             value: apiKey, message: apiKeyMessage, status: apiKeyViewState, invalid: apiKeyInvalid, missing: apiKeyStatus === 'missing',
             minimal: minimalMode, writable, onChange: actions.changeApiKey }}
           calls={{ t, writable, draft, audioFocus, overrides: CALL_FIELDS.filter(fieldOverridden), resetField: actions.resetField,
@@ -536,6 +561,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
                 return
               }
               setStudioSetupProvider(target)
+              setConfiguring(TTS_PROVIDERS.find(item => item === target) ?? null)
               setQuery('')
               setPage('providers')
               studioWorkspaceStore.setOpenTab(null, true)
@@ -546,7 +572,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
               <HostToggles t={t} writable={writable} draft={draft} fields={['savingReplay']}
                 overrides={ANNOUNCEMENT_TOGGLE_FIELDS.filter(fieldOverridden)} onChange={actions.update} resetField={actions.resetField} />
               <VoiceSliders settings={details} />
-            </>} onMaintenance={maintenance ? () => navigate('settings') : undefined}
+            </>} onMaintenance={maintenance ? () => { setPrefsTab('general'); navigate('appearance') } : undefined}
             minimalMode={minimalMode} speechActivity={speechActivity} beforePlayback={claimPlayback} />}
         </WorkbenchPanels>}
       </WorkbenchShell>

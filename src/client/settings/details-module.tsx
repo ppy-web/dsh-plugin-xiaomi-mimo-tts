@@ -27,49 +27,82 @@ export interface DetailsModuleProps {
   onExternalSelectionChange?: ((selection: ExternalSpeechSelection) => void) | undefined; t: Translate; minimal: boolean; writable: boolean; overrides: readonly SettingField[]; resetField: (field: EditableSettingField) => void
   onChange: <K extends EditableSettingField>(field: K, value: SettingsValues[K]) => void; onVoiceVolumeChange: (value: number) => void; onVoiceVolumePreview: (value: number) => void; onVoiceVolumeCancel: () => void; onVoiceVolumeInteractionEnd: (value: number) => void; onVoiceRateChange: (value: number) => void; onVoiceRateInteractionEnd: (value: number) => void; onVoiceDesignPromptChange: (value: string) => void; onMossVoiceChange: (voiceId: string, voiceName: string) => void
 }
+export function ModelControl({ draft, external, t, writable, overrides, resetField, onChange, compact = false }: Pick<DetailsModuleProps, 'draft' | 'external' | 't' | 'writable' | 'overrides' | 'resetField' | 'onChange'> & { compact?: boolean }): ReactElement | null {
+  const { provider, doubaoModel, fishModel, breezeModel, model, autoPlay } = draft
+  const { hide } = useSettingsSearch()
+  if (external || hide('model')) return null
+  const modelField = provider === 'doubao' ? 'doubaoModel' : provider === 'fish' ? 'fishModel' : provider === 'breeze' ? 'breezeModel' : 'model'
+  const fieldOverridden = overrides.includes(modelField)
+  const hint = provider === 'breeze'
+    ? 'settings.breezeModelHint'
+    : provider === 'doubao' && doubaoModel === DOUBAO_V3_MODEL
+      ? 'settings.doubaoV3Hint'
+      : autoPlay
+        ? provider === 'doubao' ? 'settings.doubaoStreamingHint' : provider === 'fish' ? 'settings.fishStreamingHint' : model === 'mimo-v2.5-tts' ? 'settings.modelAutoPlayHintPreset' : 'settings.modelAutoPlayHintVoiceDesign'
+        : null
+  const control = provider === 'doubao'
+    ? <SegmentedControl id={compact ? 'xmimo-tts-doubao-model-bar' : 'xmimo-tts-doubao-model'} value={doubaoModel} options={[{ value: 'seed-tts-2.0', label: t('settings.doubaoStandardModel') }, { value: 'seed-icl-2.0', label: t('settings.doubaoCloneModel') }, { value: DOUBAO_V3_MODEL, label: t('settings.doubaoV3Model') }]} label={t('settings.model')} disabled={!writable} onChange={next => onChange('doubaoModel', next)} className="xmimo-tts-settings-segmented xmimo-tts-doubao-models" />
+    : provider === 'fish'
+      ? <VoiceReadingSelect label={t('settings.model')} value={fishModel} disabled={!writable}
+        align="start" buttonVariant="toolbar" className="xmimo-tts-model-selector"
+        options={FISH_TTS_MODELS.map(id => ({ id, label: id.endsWith('-free') ? t('settings.fishFreeModel') + ' · ' + id : id }))}
+        onSelect={next => onChange('fishModel', next as typeof fishModel)} />
+      : provider === 'breeze'
+        ? <SegmentedControl id={compact ? 'xmimo-tts-breeze-model-bar' : 'xmimo-tts-breeze-model'} value={breezeModel}
+          options={BREEZE_TTS_MODELS.map((value, index) => ({ value, label: t(index ? 'settings.breezeMultilingualModel' : 'settings.breezeStandardModel') }))}
+          label={t('settings.model')} disabled={!writable} onChange={next => onChange('breezeModel', next)} className="xmimo-tts-settings-segmented" />
+        : <div className="xmimo-tts-settings-segmented-wrap" data-xmimo-select-option="true">
+          <SegmentedControl id={compact ? 'xmimo-tts-model-bar' : 'xmimo-tts-model'} value={model} options={[{ value: TTS_MODELS[0], label: t('settings.presetModelShort') }, { value: TTS_MODELS[1], label: t('settings.voiceDesignModelShort') }]} label={t('settings.model')} disabled={!writable} onChange={next => onChange('model', next)} className="xmimo-tts-settings-segmented xmimo-tts-xiaomi-models" />
+        </div>
+  return <div className="xmimo-tts-model" data-compact={compact || undefined}>
+    <SettingFieldHeading label={t(compact ? 'workbench.model' : 'settings.model')}
+      suffix={hint ? <FieldInfo label={t('settings.model')} text={t(hint)} /> : undefined}
+      overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+      overridden={fieldOverridden} resettable disabled={!writable} onReset={() => resetField(modelField)} />
+    {control}
+  </div>
+}
+
+export function InstructionModule({ draft, external, t, writable, overrides, resetField, onChange }: Pick<DetailsModuleProps, 'draft' | 'external' | 't' | 'writable' | 'overrides' | 'resetField' | 'onChange'>): ReactElement | null {
+  const { provider, doubaoModel, breezeInstruction, instruction } = draft
+  const { hide } = useSettingsSearch()
+  const supportsInstruction = (provider !== 'doubao' || doubaoModel !== 'seed-icl-2.0') && provider !== 'fish'
+  if (external || !supportsInstruction || hide('instruction')) return null
+  const instructionField = provider === 'doubao' ? 'doubaoInstruction' : provider === 'breeze' ? 'breezeInstruction' : 'instruction'
+  const activeInstruction = provider === 'breeze' ? breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : instruction
+  return <section className="xmimo-work-panel xmimo-work-instruction xmimo-tts-speech-instruction">
+    <SettingFieldHeading label={t('settings.speechInstruction')}
+      suffix={<FieldInfo label={t('settings.speechInstructionInfo')} text={speechInstructionHint(provider, t) + ' ' + t('settings.speechInstructionLimitations')} />}
+      overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+      overridden={overrides.includes(instructionField)} resettable disabled={!writable} onReset={() => resetField(instructionField)} />
+    <SpeechInstructionPicker provider={provider} value={activeInstruction} disabled={!writable} onChange={next => onChange(instructionField, next)} t={t} />
+  </section>
+}
+
 export function DetailsModule({ draft, external, externalSelection, onExternalSelectionChange, t, minimal, writable, overrides,
-  resetField, onChange, onVoiceDesignPromptChange, preview }: DetailsModuleProps & { preview?: CatalogPreview | undefined }): ReactElement {
-  const { provider, doubaoModel, doubaoClonedVoice, fishModel, fishVoice, breezeModel, breezeVoice, breezeInstruction,
-    instruction, model, voice, voiceDesignPrompt, voiceDesignCustomPrompt, autoPlay } = draft
+  resetField, onChange, onVoiceDesignPromptChange, preview, showModel = true, showInstruction = true }: DetailsModuleProps & {
+    preview?: CatalogPreview | undefined; showModel?: boolean; showInstruction?: boolean
+  }): ReactElement {
+  const { provider, doubaoModel, doubaoClonedVoice, fishVoice, breezeVoice, breezeInstruction,
+    instruction, model, voice, voiceDesignPrompt, voiceDesignCustomPrompt } = draft
   const { hide } = useSettingsSearch()
   const providerWritable = writable && !external
   const fieldOverridden = (field: SettingField) => overrides.includes(field)
   const instructionField = provider === 'doubao' ? 'doubaoInstruction' : provider === 'breeze' ? 'breezeInstruction' : 'instruction'
   const supportsInstruction = (provider !== 'doubao' || doubaoModel !== 'seed-icl-2.0') && provider !== 'fish'
   const activeInstruction = provider === 'breeze' ? breezeInstruction : provider === 'doubao' ? draft.doubaoInstruction : instruction
-  const modelField = provider === 'doubao' ? 'doubaoModel' : provider === 'fish' ? 'fishModel' : provider === 'breeze' ? 'breezeModel' : 'model'
   const voiceField = doubaoVoiceField(doubaoModel)
-  const isClone = doubaoModel === 'seed-icl-2.0'
+  const isClone = provider === 'doubao' && doubaoModel === 'seed-icl-2.0'
+  const isDesign = provider === 'xiaomi' && model === 'mimo-v2.5-tts-voicedesign'
   const heading = (label: string | ReactElement, field: EditableSettingField, disabled: boolean, suffix?: ReactElement) => <SettingFieldHeading
     label={label} suffix={suffix} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
     overridden={fieldOverridden(field)} resettable disabled={disabled} onReset={() => resetField(field)}
   />
+  const title = external ? t('workbench.selectVoice') : isClone ? t('settings.doubaoClonedVoiceLabel') : isDesign ? t('settings.voiceDesignModelShort') : t('workbench.selectVoice')
   return <section className="xmimo-work-panel xmimo-work-fields">
-    <h2>{t('workbench.selectVoice')}</h2>
+    <h2>{title}</h2>
     {external ? <ExternalSpeechFields engine={external} selection={externalSelection} writable={writable} t={t} onChange={onExternalSelectionChange ?? (() => {})} /> : <>
-      <div className="xmimo-tts-model" hidden={hide('model')}>
-        {heading(t('settings.model'), modelField, !providerWritable, provider === 'breeze'
-          ? <FieldInfo label={t('settings.model')} text={t('settings.breezeModelHint')} />
-          : provider === 'doubao' && doubaoModel === DOUBAO_V3_MODEL
-            ? <FieldInfo label={t('settings.model')} text={t('settings.doubaoV3Hint')} />
-          : autoPlay
-          ? <FieldInfo label={t('settings.model')} text={t(provider === 'doubao' ? 'settings.doubaoStreamingHint' : provider === 'fish' ? 'settings.fishStreamingHint' : model === 'mimo-v2.5-tts' ? 'settings.modelAutoPlayHintPreset' : 'settings.modelAutoPlayHintVoiceDesign')} />
-          : undefined)}
-        {provider === 'doubao'
-          ? <SegmentedControl id="xmimo-tts-doubao-model" value={doubaoModel} options={[{ value: 'seed-tts-2.0', label: t('settings.doubaoStandardModel') }, { value: 'seed-icl-2.0', label: t('settings.doubaoCloneModel') }, { value: DOUBAO_V3_MODEL, label: t('settings.doubaoV3Model') }]} label={t('settings.model')} disabled={!providerWritable} onChange={next => onChange('doubaoModel', next)} className="xmimo-tts-settings-segmented xmimo-tts-doubao-models" />
-          : provider === 'fish'
-            ? <VoiceReadingSelect label={t('settings.model')} value={fishModel} disabled={!providerWritable}
-              align="start" buttonVariant="toolbar" className="xmimo-tts-model-selector"
-              options={FISH_TTS_MODELS.map(id => ({ id, label: id.endsWith('-free') ? t('settings.fishFreeModel') + ' · ' + id : id }))}
-              onSelect={next => onChange('fishModel', next as typeof fishModel)} />
-            : provider === 'breeze'
-              ? <SegmentedControl id="xmimo-tts-breeze-model" value={breezeModel}
-                options={BREEZE_TTS_MODELS.map((value, index) => ({ value, label: t(index ? 'settings.breezeMultilingualModel' : 'settings.breezeStandardModel') }))}
-                label={t('settings.model')} disabled={!providerWritable} onChange={next => onChange('breezeModel', next)} className="xmimo-tts-settings-segmented" />
-            : <div className="xmimo-tts-settings-segmented-wrap" data-xmimo-select-option="true">
-              <SegmentedControl id="xmimo-tts-model" value={model} options={[{ value: TTS_MODELS[0], label: t('settings.presetModelShort') }, { value: TTS_MODELS[1], label: t('settings.voiceDesignModelShort') }]} label={t('settings.model')} disabled={!providerWritable} onChange={next => onChange('model', next)} className="xmimo-tts-settings-segmented xmimo-tts-xiaomi-models" />
-            </div>}
-      </div>
+      {showModel && <ModelControl draft={draft} external={external} t={t} writable={providerWritable} overrides={overrides} resetField={resetField} onChange={onChange} />}
       {provider === 'fish' ? <div className="xmimo-tts-voice" hidden={hide('voice')}>
         {heading(t('workbench.voiceLabel'), 'fishVoice', !providerWritable, <small className="xmimo-tts-doubao-voice-hint"><a href="https://fish.audio/?aff=EYEI4TKZPE26I" target="_blank" rel="noopener noreferrer">{t('settings.fishVoiceLibrary')}</a></small>)}
         <FishVoicePicker preview={preview} value={fishVoice} disabled={!providerWritable} t={t} onChange={next => onChange('fishVoice', next)} />
@@ -90,7 +123,7 @@ export function DetailsModule({ draft, external, externalSelection, onExternalSe
           ? <VoiceIdInput kind="cloned" value={doubaoClonedVoice} disabled={!providerWritable} label={t('settings.doubaoClonedVoice')} historyLabel={t('settings.doubaoClonedVoiceHistory')} t={t} onChange={next => onChange('doubaoClonedVoice', next)} />
           : <DoubaoVoicePicker key={doubaoModel} model={doubaoModel} preview={preview} value={draft[voiceField]} disabled={!providerWritable} minimal={minimal} onChange={next => onChange(voiceField, next)} t={t} />}
       </div> : null}
-      {provider === 'xiaomi' && model === 'mimo-v2.5-tts-voicedesign' ? <div className="xmimo-tts-voice-design-prompt" hidden={hide('voiceDesign')}>
+      {isDesign ? <div className="xmimo-tts-voice-design-prompt" hidden={hide('voiceDesign')}>
         {heading(t('settings.voiceDesignPrompt'), 'voiceDesignPrompt', !providerWritable, <FieldInfo label={t('settings.voiceDesignPrompt')} text={t('settings.voiceDesignPromptHint')} />)}
         <VoiceDesignPresetPicker
           value={isPresetVoiceDesignPrompt(voiceDesignPrompt) ? voiceDesignPrompt : CUSTOM_VOICE_DESIGN_OPTION}
@@ -104,7 +137,7 @@ export function DetailsModule({ draft, external, externalSelection, onExternalSe
         {heading(t('settings.voice'), 'voice', !providerWritable)}
         <BuiltInVoicePicker preview={preview} value={voice} disabled={!providerWritable} label={t('settings.voice')} minimal={minimal} onChange={next => onChange('voice', next)} />
       </div> : null}
-      {supportsInstruction ? <div className="xmimo-tts-voice xmimo-tts-speech-instruction" hidden={hide('instruction')}>
+      {showInstruction && supportsInstruction ? <div className="xmimo-tts-voice xmimo-tts-speech-instruction" hidden={hide('instruction')}>
         {heading(t('settings.speechInstruction'), instructionField, !providerWritable, <FieldInfo label={t('settings.speechInstructionInfo')} text={speechInstructionHint(provider, t) + ' ' + t('settings.speechInstructionLimitations')} />)}
         <SpeechInstructionPicker provider={provider} value={activeInstruction} disabled={!providerWritable} onChange={next => onChange(instructionField, next)} t={t} />
       </div> : null}

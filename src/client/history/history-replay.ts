@@ -12,6 +12,12 @@ export interface HistoryReplayView {
 
 const idle = (): HistoryReplayView => ({ entryId: null, status: 'idle', currentTime: 0, duration: 0, error: null })
 
+type ReplayEntry = Pick<AudioHistoryEntry, 'id' | 'audioUrl' | 'blob' | 'voiceRateApplied' | 'durationMs'>
+
+export function isReplayPlaying(view: HistoryReplayView | null, id: string): boolean {
+  return view?.entryId === id && (view.status === 'loading' || view.status === 'playing')
+}
+
 export class HistoryReplay {
   private view = idle()
   private listeners = new Set<() => void>()
@@ -28,14 +34,16 @@ export class HistoryReplay {
   private offHistory: (() => void) | null = null
   private readonly musicFocus = new MusicAudioFocus()
 
-  constructor(private readonly history: AudioHistory, private beforePlayback: () => boolean | void) {}
+  constructor(private readonly history: AudioHistory | null, private beforePlayback: () => boolean | void) {}
 
   activate(): void {
     if (this.offStop !== null) return
     this.disposed = false
-    this.offStop = this.history.onStopReplay(() => this.pause())
-    this.offHistory = this.history.subscribe(() => {
-      if (this.view.entryId !== null && !this.history.getSnapshot().entries.some(entry => entry.id === this.view.entryId)) this.stop()
+    const history = this.history
+    if (!history) return
+    this.offStop = history.onStopReplay(() => this.pause())
+    this.offHistory = history.subscribe(() => {
+      if (this.view.entryId !== null && !history.getSnapshot().entries.some(entry => entry.id === this.view.entryId)) this.stop()
     })
   }
 
@@ -64,7 +72,12 @@ export class HistoryReplay {
     }
   }
 
-  async play(entry: AudioHistoryEntry): Promise<void> {
+  toggle = async (entry: ReplayEntry): Promise<void> => {
+    if (isReplayPlaying(this.view, entry.id)) this.pause()
+    else await this.play(entry)
+  }
+
+  async play(entry: ReplayEntry): Promise<void> {
     if (this.disposed) return
     if (this.beforePlayback() === false) return
     if (this.view.entryId !== entry.id || this.media === null || this.view.status === 'error') {

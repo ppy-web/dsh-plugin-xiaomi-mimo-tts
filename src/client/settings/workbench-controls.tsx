@@ -21,7 +21,7 @@ export function LinkRow({ icon, label, description, onClick, dialog = false }: {
   </Button>
 }
 
-export function QuickSwitches({ settings, only }: { settings: SwitchModuleProps; only?: 'autoPlay' | 'soundEnabled' }) {
+export function QuickSwitches({ settings, only, stacked = false }: { settings: SwitchModuleProps; only?: 'autoPlay' | 'soundEnabled'; stacked?: boolean }) {
   const { hide } = useSettingsSearch()
   const { t, writable } = settings
   const items = [
@@ -29,7 +29,7 @@ export function QuickSwitches({ settings, only }: { settings: SwitchModuleProps;
     ['voiceCallEnabled', 'workbench.call', 'workbench.call', 'call.hint', LuPhone, settings.voiceCallEnabled, settings.onVoiceCallEnabledChange],
     ['soundEnabled', 'workbench.sound', 'settings.soundEffectsEnabled', 'settings.soundToggleTooltip', LuMusic2, settings.soundEnabled, settings.onSoundEnabledChange],
   ] as const
-  return <div className={only ? 'xmimo-work-single' : 'xmimo-work-panel xmimo-work-quick'}>
+  return <div className={only ? 'xmimo-work-single' : stacked ? 'xmimo-work-quick-rows' : 'xmimo-work-panel xmimo-work-quick'}>
     {items.map(([field, short, label, hint, Icon, checked, change]) => {
       if (only && only !== field || hide(field)) return null
       const name = t(only ? label : short)
@@ -37,7 +37,7 @@ export function QuickSwitches({ settings, only }: { settings: SwitchModuleProps;
         {(!only || !settings.minimal) && <Icon size={18} data-active={checked} aria-hidden="true" />}
         <div className="xmimo-work-link-title">
           <span>{name}<FieldInfo label={name} text={t(hint)} /></span>
-          {!only && <small>{t(checked ? 'settings.stateOn' : 'settings.stateOff')}</small>}
+          {!only && !stacked && <small>{t(checked ? 'settings.stateOn' : 'settings.stateOff')}</small>}
         </div>
         <Switch label={name} checked={checked} disabled={!writable} onChange={change} />
       </div>

@@ -33,7 +33,7 @@ export const QQBOT_GUIDE: Record<PreviewLocale, ManualCopy> = {
         summary: '启用传声筒后，当前 QQ 预设即可接入语音。',
         steps: [
           { title: '开启 QQ Bot 传声筒组件', detail: '在“设置 → 插件 → 本插件 → 包含的组件”开启“QQ Bot 传声筒”。该组件注册 QQ 语音助手（qq-speech-assistant），并提供自定义人设、记忆、表情包开关和语音发送。' },
-          { title: '开启自动发送来源并保存', detail: '打开本插件“开放与连接 → 插件联动”，打开“QQ Bot”来源开关，再点击底部“保存”。来源默认关闭；希望每轮普通回复都带语音时才打开。浏览器“自动播报”和音效开关不控制 QQ 发送。' },
+          { title: '开启自动发送来源并保存', detail: '打开本插件“连接与扩展 → 插件联动”，打开“QQ Bot”来源开关，再点击底部“保存”。来源默认关闭；希望每轮普通回复都带语音时才打开。浏览器“自动播报”和音效开关不控制 QQ 发送。' },
           { title: '查看可选预设', detail: '想更换预设时，在目标私聊或群发送 /preset，查看宿主已有预设。', command: '/preset' },
           { title: '按 ID 选择预设', detail: '发送 /preset 和预设 ID。下面以传声筒内置的 QQ 语音助手为例。', command: '/preset qq-speech-assistant' },
           { title: '应用新选的预设', detail: '在同一个 QQ 私聊或群发送 /new，新会话就会使用所选预设。继续使用当前预设时，可直接发消息测试。', command: '/new' },
@@ -112,7 +112,7 @@ export const QQBOT_GUIDE: Record<PreviewLocale, ManualCopy> = {
         id: 'qqbot-configure', title: 'Enable delivery and select a preset', summary: 'Megaphone adds speech to the preset already selected in QQ.',
         steps: [
           { title: 'Enable QQ Bot Megaphone', detail: 'Open Settings → Plugins → this plugin → Included components. Turn on QQ Bot Megaphone (QQ Bot 传声筒). It registers the qq-speech-assistant preset with its own persona, memory, meme and voice delivery settings.' },
-          { title: 'Enable and save automatic delivery', detail: 'In API & connections → Plugin integrations, turn QQ Bot on and click Save. It starts off. Browser speech, autoplay, and sound effect switches do not control QQ delivery.' },
+          { title: 'Enable and save automatic delivery', detail: 'In Connections → Plugin integrations, turn QQ Bot on and click Save. It starts off. Browser speech, autoplay, and sound effect switches do not control QQ delivery.' },
           { title: 'List available presets', detail: 'If you want a different preset, send /preset in the target private chat or group to list the Host presets.', command: '/preset' },
           { title: 'Select by preset ID', detail: 'Send /preset followed by the preset ID. This example selects the built-in QQ voice assistant.', command: '/preset qq-speech-assistant' },
           { title: 'Apply the new preset', detail: 'Send /new in the same QQ chat to start a conversation with the newly selected preset. If you kept your current preset, you can send a test message now.', command: '/new' },

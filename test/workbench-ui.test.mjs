@@ -3,19 +3,22 @@ import test from 'node:test'
 import './support/host-fixtures.mjs'
 
 test('workbench navigation groups subpages and makes the archive conditional', async () => {
-  const { workbenchSections, workbenchSection, WORKBENCH_UTILITIES, SECTION_LABELS, PAGE_DESCRIPTIONS } = await import('../src/client/settings/workbench-navigation.ts')
+  const { workbenchSections, workbenchSection, WORKBENCH_GROUPS, WORKBENCH_UTILITIES, SECTION_LABELS, PAGE_DESCRIPTIONS } = await import('../src/client/settings/workbench-navigation.ts')
   const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
   const { studioZh, studioEn } = await import('../src/client/studio/studio-copy.ts')
   const entries = workbenchSections(true)
-  assert.deepEqual(entries, ['overview', 'voices', 'playback', 'call', 'providers', 'studio', 'archive', 'appearance', 'settings', 'connections'])
+  assert.deepEqual(['overview', ...WORKBENCH_GROUPS.flatMap(group => group.items), ...WORKBENCH_UTILITIES], entries)
+  assert.deepEqual(WORKBENCH_UTILITIES, ['appearance', 'settings'])
+  assert.deepEqual(entries, ['overview', 'voices', 'playback', 'call', 'studio', 'archive', 'providers', 'connections', 'appearance', 'settings'])
   assert.deepEqual(workbenchSections(false), entries.filter(section => section !== 'archive'))
   for (const hasArchive of [true, false]) {
     assert.deepEqual(workbenchSections(hasArchive).slice(-WORKBENCH_UTILITIES.length), WORKBENCH_UTILITIES)
   }
-  assert.equal(workbenchZh[SECTION_LABELS.connections], '开放与连接')
+  assert.equal(workbenchZh[SECTION_LABELS.connections], '连接与扩展')
   assert.equal(workbenchZh[SECTION_LABELS.voices], '音色设置')
   assert.equal(workbenchZh[SECTION_LABELS.providers], '服务商')
-  assert.equal(workbenchZh['workbench.shortcuts'], '快捷入口')
+  assert.equal(workbenchZh[SECTION_LABELS.appearance], '偏好设置')
+  assert.equal(workbenchZh[SECTION_LABELS.settings], '帮助与关于')
   assert.equal(workbenchZh[SECTION_LABELS.playback], '语音播报')
   assert.equal(workbenchZh[SECTION_LABELS.call], '实时通话')
   for (const [page, parent] of [['call', 'call'], ['playback', 'playback'], ['providers', 'providers'], ['api', 'connections']]) {
@@ -94,8 +97,45 @@ test('workbench search directs providers, calls, playback and API controls to th
     assert.ok(!search('maintenance.title').groups.has('api'))
     assert.deepEqual(search('workbench.connectionTab').pages, ['connections'])
     assert.deepEqual(search('workbench.cards').pages, ['overview'])
-    assert.deepEqual(search('workbench.shortcuts').pages, ['overview'])
+    for (const [key, tab] of [['workbench.prefsDisplay', 'display'], ['workbench.prefsSound', 'sound'],
+      ['workbench.prefsGeneral', 'general'], ['workbench.interface', 'general'], ['workbench.maintenance', 'general']]) {
+      const result = search(key)
+      assert.ok(result.pages.includes('appearance'), key)
+      assert.equal(result.prefsTab, tab, key)
+    }
+    assert.equal(search('workbench.appearance').prefsTab, undefined)
+    assert.ok(search('workbench.cloudVoice').pages.includes('providers'))
   }
+})
+
+test('only enabled providers with a recognized saved key count as ready', async () => {
+  const { providerStatus } = await import('../src/client/settings/api-key-state.ts')
+  assert.equal(providerStatus(true, 'recognized').ready, true)
+  assert.equal(providerStatus(false, 'recognized').ready, false)
+  for (const status of ['loading', 'missing', 'unrecognized', 'unavailable', 'pending-invalid', 'pending-save']) {
+    const view = providerStatus(true, status)
+    assert.equal(view.ready, false)
+    assert.notEqual(view.label, 'workbench.configured')
+  }
+})
+
+test('editing a different provider key saves just that key and leaves playback on the active provider', async () => {
+  const { resolveTtsSettings } = await import('../src/utils/settings.ts')
+  const { editApiKeyDraft, EMPTY_DRAFT } = await import('../src/client/settings/draft.ts')
+  const { saveSettingsDraft } = await import('../src/client/settings/save-settings.ts')
+  const base = resolveTtsSettings({ provider: 'xiaomi', doubaoEnabled: true })
+  const writes = []
+  const scope = {
+    getSnapshot: () => ({ value: base, base, user: {}, revision: 1 }),
+    mutate: async ops => { writes.push(...ops); return true },
+  }
+  const save = draft => saveSettingsDraft(scope, base, draft.changes, draft.keys)
+  const pending = editApiKeyDraft(EMPTY_DRAFT, 'doubao', ' test-key ')
+  await save(editApiKeyDraft(pending, 'doubao', ''))
+  await assert.rejects(save(editApiKeyDraft(pending, 'xiaomi', 'invalid')), { code: 'api-key-rejected' })
+  assert.equal(writes.length, 0)
+  await save(pending)
+  assert.deepEqual(writes, [{ op: 'set', path: ['doubaoApiKey'], value: 'test-key' }])
 })
 
 test('host services, ringtone, microphone and avatar edits save together and respect call changes from other windows', async () => {
@@ -153,6 +193,22 @@ test('studio library preserves drafts, searches full scripts and includes older 
   assert.equal(filterStudioLibrary(rows, '未保存原文')[0].title, 'Current')
   assert.equal(filterStudioLibrary(rows, 'other DRAFT')[0].id, 'temp')
   assert.equal(filterStudioLibrary(rows, 'alice ０')[0].id, 'saved-0')
+})
+
+test('recent recordings combine the latest archive clips and completed studio tasks with distinct playback IDs', async () => {
+  const { recentRecordings } = await import('../src/client/history/history-list.ts')
+  const entries = [{ id: 'same', createdAt: 40, status: 'partial' }, { id: 'old', createdAt: 10 }]
+  const tasks = [
+    { id: 'same', status: 'completed', completedAt: 30, updatedAt: 60 },
+    { id: 'latest', status: 'completed', updatedAt: 50 },
+    ...['queued', 'running', 'failed', 'canceled'].map(status => ({ id: status, status, updatedAt: 80 })),
+  ]
+  const latest = recentRecordings(entries, tasks)
+  assert.deepEqual(latest.map(item => item.id), ['studio:latest', 'history:same', 'studio:same'])
+  assert.equal(latest[1].entry, entries[0])
+  assert.equal(latest[2].task, tasks[0])
+  assert.equal(recentRecordings([], tasks).length, 2)
+  assert.deepEqual(recentRecordings([], []), [])
 })
 
 test('archive filters compose without hiding older recordings and show the actual storage limits', async () => {

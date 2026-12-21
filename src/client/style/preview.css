@@ -36,6 +36,27 @@
   gap: 12px;
   min-width: 0;
 }
+.xmimo-tts-preview-editor {
+  padding: 14px;
+  border: 1px solid var(--work-line);
+  border-radius: 13px;
+  background: var(--work-control);
+  gap: 8px;
+}
+.xmimo-work-preview .xmimo-tts-preview-editor textarea {
+  padding: 6px 2px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  min-height: 92px;
+}
+.xmimo-work-preview .xmimo-tts-preview-editor:has(textarea:focus-visible) {
+  border-color: var(--work-accent);
+}
+.xmimo-tts-preview-voice-heading {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--work-line);
+}
 .xmimo-tts-preview-voice-heading, .xmimo-tts-preview-voice-meta {
   display: flex;
   align-items: center;

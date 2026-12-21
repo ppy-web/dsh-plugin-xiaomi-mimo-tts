@@ -61,16 +61,25 @@ export function VoiceCatalog({ copyId, presets, value, disabled, label, onChange
     if (root && selected && !root.contains(document.activeElement)) root.scrollTop = selected.offsetTop - (root.clientHeight - selected.offsetHeight) / 2
   }, [value])
   const move = (event: KeyboardEvent, index: number, sample = false) => {
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : event.key === 'ArrowDown' ? (index + 1) % items.length
-        : event.key === 'ArrowUp' ? (index + items.length - 1) % items.length : null
-    if (next === null) return
+    if (!list.current || !['Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
-    const rows = list.current?.querySelectorAll<HTMLElement>('.xmimo-work-voice')
-    const focus = (i: number) => rows?.[i]?.querySelector<HTMLButtonElement>(sample ? '.xmimo-work-sample:enabled' : '[data-voice]:enabled')
-    const step = event.key === 'ArrowUp' || event.key === 'End' ? -1 : 1
+    const rows = list.current.querySelectorAll<HTMLElement>('.xmimo-work-voice')
+    const step = ['ArrowUp', 'ArrowLeft', 'End'].includes(event.key) ? -1 : 1
+    let next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index + step
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const columns = getComputedStyle(list.current).gridTemplateColumns.split(' ').length
+      // The custom ID option occupies the first row on its own.
+      const first = items[0]?.fullWidth ? 1 : 0
+      if (index >= first) {
+        const column = (index - first) % columns
+        next = index + step * columns
+        if (next < first) next = first && !sample ? 0 : index + Math.floor((items.length - 1 - index) / columns) * columns
+        if (next >= items.length) next = first && !sample ? 0 : first + column
+      }
+    }
     for (let i = 0; i < items.length; i++) {
-      const target = focus((next + items.length + i * step) % items.length)
+      const row = rows[(next + items.length + i * step) % items.length]
+      const target = row?.querySelector<HTMLButtonElement>(sample ? '.xmimo-work-sample:enabled' : '[data-voice]:enabled')
       if (target) { target.focus(); return }
     }
   }
@@ -91,7 +100,7 @@ export function VoiceCatalog({ copyId, presets, value, disabled, label, onChange
       {items.map((item, index) => {
         const active = preview.active === item.value
         const sampleLabel = active ? t('settings.previewStop') : t('workbench.previewOne').replace('{voice}', item.label)
-        return <div key={item.id} className="xmimo-work-voice" data-selected={item.value === value}>
+        return <div key={item.id} className="xmimo-work-voice" data-full={item.fullWidth || undefined} data-selected={item.value === value}>
           <Button data-voice={item.id} aria-pressed={item.value === value} disabled={disabled}
             tabIndex={cursor === index ? 0 : -1} onFocus={() => setFocusIndex(index)}
             onKeyDown={event => move(event, index)} onClick={() => onChange(item.value)}>

@@ -1,9 +1,9 @@
 import { Button, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useId, useRef } from 'react'
-import { LuAudioLines, LuCaptions, LuOrbit, LuRainbow, LuSparkles, LuUserRound } from 'react-icons/lu'
+import { LuAudioLines, LuCaptions, LuHeadphones, LuOrbit, LuRainbow, LuSparkles, LuUserRound, LuVolume2 } from 'react-icons/lu'
 import { FieldInfo } from './controls/field-info.js'
-import { resolveSoundEffectsScope, SOUND_PACKS, SOUND_EFFECTS_SCOPES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE } from '../shared.js'
+import { resolveSoundEffectsScope, SOUND_PACKS, SOUND_EFFECTS_SCOPES, TTS_SOUND_EFFECTS_CHARACTER_ASSET_ROUTE, TTS_WORKBENCH_ART } from '../shared.js'
 import { hostRoute } from '../host-route.js'
 import type { SoundEffectsScope, SoundPack } from '../shared.js'
 import type { LocaleKey, Translate } from '../localization.js'
@@ -41,34 +41,105 @@ interface DisplayProps {
   resetField(field: PersonalizationField): void
 }
 
-export function DisplayPanel({ t, draft, writable, minimal, overrides, change, resetField }: DisplayProps) {
+const STYLE_OPTIONS = DISPLAY_OPTIONS.slice(0, 2)
+const FEEDBACK_OPTIONS = DISPLAY_OPTIONS.slice(2)
+
+function DisplayPreviewCard({ t, draft, minimal }: Pick<DisplayProps, 't' | 'draft' | 'minimal'>) {
+  const orbIndex = draft.audioResponseStyle === 'siri-wave-line' ? 1 : draft.audioResponseStyle === 'siri-sheet' ? 2 : 0
+  const waveIndex = draft.readAloudWaveStyle === 'stagger' ? 1 : draft.readAloudWaveStyle === 'dots' ? 2 : draft.readAloudWaveStyle === 'wave' ? 3 : 0
+  const backdrop = minimal ? undefined : {
+    backgroundImage: `linear-gradient(rgb(23 27 43 / 0%), rgb(27 31 56 / 22%)), light-dark(url("${hostRoute(TTS_WORKBENCH_ART.coast[0])}"), url("${hostRoute(TTS_WORKBENCH_ART.coast[1])}"))`,
+  }
+  return <section className="xmimo-work-panel xmimo-work-look-demo" aria-label={t('workbench.lookPreview')}>
+    <div className="xmimo-work-look-demo-head">
+      <strong><LuHeadphones size={16} aria-hidden="true" /><span>{t('workbench.lookPreview')}</span></strong>
+    </div>
+    <div className="xmimo-work-sample-screen" data-minimal={minimal || undefined} style={backdrop}>
+      <div className="xmimo-work-sample-talk">
+        <div className="xmimo-work-preview-bubble">
+          {draft.showAudioResponse && <div className={`xmimo-work-orb o${orbIndex}`} aria-hidden="true"><i /><b /></div>}
+          {draft.showReadingCaptions && <b>{t('workbench.lookPreviewSample')}</b>}
+        </div>
+        <div className="xmimo-work-read-sample">
+          <span>{t('workbench.lookPreviewTitle')}</span>
+          {draft.customizeReadAloudWave
+            ? <div className={`xmimo-work-bars type${waveIndex}${draft.readAloudWaveRainbow ? ' rainbow' : ''}`} aria-hidden="true">
+              {Array.from({ length: waveIndex === 3 ? 19 : 7 }, (_, n) => (
+                <i key={n} style={{ '--n': n, '--h': `${7 + Math.abs(Math.sin((n + 1) * (waveIndex === 3 ? 0.32 : 1.35))) * 21}px` } as React.CSSProperties} />
+              ))}
+            </div>
+            : <LuVolume2 size={17} aria-hidden="true" />}
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
+export function DisplayPanel({ t, draft, writable, minimal, overrides, change, resetField, split = false }: DisplayProps & { split?: boolean }) {
   const { hide } = useSettingsSearch()
   const { showAvatarStyle, avatarStyle, showAudioResponse, audioResponseStyle, customizeReadAloudWave, readAloudWaveStyle, readAloudWaveRainbow } = draft
   const fieldOverridden = (field: PersonalizationField) => overrides.includes(field)
-  const rows = DISPLAY_OPTIONS.filter(([field, key]) => !(minimal && field === 'showHoloCards') && !hide(key))
-  if (!rows.length) return null
-  const changed = rows.map(([field]) => field).filter(fieldOverridden)
-  return <section className="xmimo-work-panel xmimo-work-display">
-    <h2><SettingFieldHeading label={t('workbench.caption')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
-      overridden={changed.length > 0} resettable disabled={!writable} onReset={() => changed.forEach(resetField)} /></h2>
-    {rows.map(([field, key, title, hint, Icon]) => <div key={key} className="xmimo-work-row">
+  const renderRows = (list: readonly typeof DISPLAY_OPTIONS[number][]) => list
+    .filter(([field, key]) => !(minimal && field === 'showHoloCards') && !hide(key))
+    .map(([field, key, title, hint, Icon]) => <div key={key} className="xmimo-work-row">
       {!minimal && <Icon size={18} data-active={draft[field]} aria-hidden="true" />}
       <span>{t(title)}<FieldInfo label={t(title)} text={t(hint)} /></span>
       <Switch checked={draft[field]} disabled={!writable} label={t(title)} onChange={next => change(field, next)} />
-    </div>)}
-    {showAvatarStyle && !hide('avatarStyle') ? <>
-      <SettingFieldHeading label={t('settings.avatarStyle')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} overridden={fieldOverridden('avatarStyle')} resettable disabled={!writable} onReset={() => resetField('avatarStyle')} />
-      <AvatarStyleCards value={avatarStyle} disabled={!writable} t={t} onChange={next => change('avatarStyle', next)} />
-    </> : null}
-    {showAudioResponse && !hide('settings.audioResponse') ? <>
-      <SettingFieldHeading label={t('settings.audioResponseEffects')} disabled={!writable} overridden={fieldOverridden('audioResponseStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('audioResponseStyle')} />
-      <CaptionVisualPicker label={t('settings.audioResponseEffects')} hideLabel value={audioResponseStyle} disabled={!writable} onChange={next => change('audioResponseStyle', next)} />
-    </> : null}
-    {customizeReadAloudWave && !hide('settings.readAloudWave') ? <>
-      <SettingFieldHeading label={t('settings.readAloudWaveEffects')} disabled={!writable} overridden={fieldOverridden('readAloudWaveStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('readAloudWaveStyle')} />
-      <ReadAloudWaveCards value={readAloudWaveStyle} disabled={!writable} rainbow={readAloudWaveRainbow} t={t} onChange={next => change('readAloudWaveStyle', next)} />
-    </> : null}
-  </section>
+    </div>)
+  const styleRows = STYLE_OPTIONS.filter(([field, key]) => !(minimal && field === 'showHoloCards') && !hide(key))
+  const feedbackRows = FEEDBACK_OPTIONS.filter(([, key]) => !hide(key))
+  if (!styleRows.length && !feedbackRows.length) return null
+  const styleChanged = styleRows.map(([field]) => field).filter(fieldOverridden)
+  const feedbackChanged = feedbackRows.map(([field]) => field).filter(fieldOverridden)
+
+  if (!split) {
+    const changed = [...styleChanged, ...feedbackChanged]
+    return <section className="xmimo-work-panel xmimo-work-display">
+      <h2><SettingFieldHeading label={t('workbench.caption')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+        overridden={changed.length > 0} resettable disabled={!writable} onReset={() => changed.forEach(resetField)} /></h2>
+      {renderRows(DISPLAY_OPTIONS)}
+      {showAvatarStyle && !hide('avatarStyle') ? <>
+        <SettingFieldHeading label={t('settings.avatarStyle')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} overridden={fieldOverridden('avatarStyle')} resettable disabled={!writable} onReset={() => resetField('avatarStyle')} />
+        <AvatarStyleCards value={avatarStyle} disabled={!writable} t={t} onChange={next => change('avatarStyle', next)} />
+      </> : null}
+      {showAudioResponse && !hide('settings.audioResponse') ? <>
+        <SettingFieldHeading label={t('settings.audioResponseEffects')} disabled={!writable} overridden={fieldOverridden('audioResponseStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('audioResponseStyle')} />
+        <CaptionVisualPicker label={t('settings.audioResponseEffects')} hideLabel value={audioResponseStyle} disabled={!writable} onChange={next => change('audioResponseStyle', next)} />
+      </> : null}
+      {customizeReadAloudWave && !hide('settings.readAloudWave') ? <>
+        <SettingFieldHeading label={t('settings.readAloudWaveEffects')} disabled={!writable} overridden={fieldOverridden('readAloudWaveStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('readAloudWaveStyle')} />
+        <ReadAloudWaveCards value={readAloudWaveStyle} disabled={!writable} rainbow={readAloudWaveRainbow} t={t} onChange={next => change('readAloudWaveStyle', next)} />
+      </> : null}
+    </section>
+  }
+
+  return <div className="xmimo-work-columns xmimo-work-even xmimo-work-appearance">
+    <div className="xmimo-work-stack">
+      {styleRows.length > 0 && <section className="xmimo-work-panel xmimo-work-display">
+        <h2><SettingFieldHeading label={t('workbench.styleGroup')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+          overridden={styleChanged.length > 0} resettable disabled={!writable} onReset={() => styleChanged.forEach(resetField)} /></h2>
+        {renderRows(STYLE_OPTIONS)}
+        {showAvatarStyle && !hide('avatarStyle') ? <>
+          <SettingFieldHeading label={t('settings.avatarStyle')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} overridden={fieldOverridden('avatarStyle')} resettable disabled={!writable} onReset={() => resetField('avatarStyle')} />
+          <AvatarStyleCards value={avatarStyle} disabled={!writable} t={t} onChange={next => change('avatarStyle', next)} />
+        </> : null}
+      </section>}
+      <DisplayPreviewCard t={t} draft={draft} minimal={minimal} />
+    </div>
+    {feedbackRows.length > 0 && <section className="xmimo-work-panel xmimo-work-display">
+      <h2><SettingFieldHeading label={t('workbench.feedbackGroup')} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+        overridden={feedbackChanged.length > 0} resettable disabled={!writable} onReset={() => feedbackChanged.forEach(resetField)} /></h2>
+      {renderRows(FEEDBACK_OPTIONS)}
+      {showAudioResponse && !hide('settings.audioResponse') ? <>
+        <SettingFieldHeading label={t('settings.audioResponseEffects')} disabled={!writable} overridden={fieldOverridden('audioResponseStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('audioResponseStyle')} />
+        <CaptionVisualPicker label={t('settings.audioResponseEffects')} hideLabel value={audioResponseStyle} disabled={!writable} onChange={next => change('audioResponseStyle', next)} />
+      </> : null}
+      {customizeReadAloudWave && !hide('settings.readAloudWave') ? <>
+        <SettingFieldHeading label={t('settings.readAloudWaveEffects')} disabled={!writable} overridden={fieldOverridden('readAloudWaveStyle')} resettable overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')} onReset={() => resetField('readAloudWaveStyle')} />
+        <ReadAloudWaveCards value={readAloudWaveStyle} disabled={!writable} rainbow={readAloudWaveRainbow} t={t} onChange={next => change('readAloudWaveStyle', next)} />
+      </> : null}
+    </section>}
+  </div>
 }
 
 export interface SoundEffectsPanelProps {

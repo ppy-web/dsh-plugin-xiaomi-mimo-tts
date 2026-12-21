@@ -43,16 +43,16 @@
 .xmimo-tts-sound-previews > button {
   height: auto;
   min-height: 44px;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 8px;
-  border-radius: var(--dsw-radius-md);
-  border: .5px solid var(--dsw-alias-border-l2);
-  box-shadow: none;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--work-rule);
+  box-shadow: var(--work-shade);
   background: var(--work-surface);
-  color: var(--work-muted);
-  font-size: 12px;
-  font-weight: 400;
+  color: var(--work-body);
+  font-size: 13px;
+  font-weight: 480;
   line-height: 1.4;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -60,9 +60,9 @@
 .xmimo-tts-sound-layout .xmimo-tts-sound-pack-option { flex-direction: column; }
 .xmimo-tts-sound-pack-grid .xmimo-tts-sound-pack-option-selected {
   color: var(--work-link);
-  background: var(--work-selection);
-  border-color: var(--work-accent);
-  font-weight: 500;
+  background: color-mix(in srgb, var(--work-accent) 9%, var(--work-surface));
+  border-color: color-mix(in srgb, var(--work-accent) 72%, transparent);
+  font-weight: 560;
 }
 .xmimo-tts-sound-layout button svg { flex: none; }
 @media (hover: hover) {

@@ -1,5 +1,6 @@
-import type { ComponentProps } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useState, type ComponentProps } from 'react'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { LuChevronDown } from 'react-icons/lu'
 import { lazyPanel } from '../lazy-panel.js'
 import type { Translate } from '../localization.js'
 import { useClientStyle } from '../style/inject.js'
@@ -36,7 +37,7 @@ const BEHAVIOR = ['voiceCallKeepOnSwitch', 'voiceCallSmartPause', 'voiceCallShow
 const INCOMING = ['voiceCallIncoming', 'voiceCallExternal'] as const
 const AUDIO = ['voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallBargeIn', 'voiceCallWaitForReply'] as const
 const CALL_WINDOW_TOGGLES = ['voiceCallRandomExpressions', 'voiceCallImmersive', 'voiceCallCompanion'] as const
-const CALL_WINDOW = ['voiceCallEnabled', 'voiceCallAvatar', 'voiceCallModel', ...CALL_WINDOW_TOGGLES] as const
+const CALL_WINDOW = ['voiceCallAvatar', 'voiceCallModel', ...CALL_WINDOW_TOGGLES] as const
 const TOGGLES = {
   voiceCallEnabled: 'call.hint',
   voiceCallKeepOnSwitch: 'call.keepOnSwitchHint',
@@ -73,54 +74,76 @@ function ToggleRows({ settings, fields }: { settings: CallPreferencesProps; fiel
     if (hide(key)) return null
     const label = t(CALL_FIELD_LABELS[key])
     return <div key={key} className="xmimo-work-row" data-call-setting={key}>
-      <span>{label}<FieldInfo label={label} text={t(TOGGLES[key])} /></span>
+      <SettingFieldHeading label={label} suffix={<FieldInfo label={label} text={t(TOGGLES[key])} />}
+        overridden={key === 'voiceCallEnabled' && settings.overrides.includes(key)} overriddenLabel={t('settings.overridden')}
+        resettable resetLabel={t('settings.reset')} disabled={!writable} onReset={() => settings.resetField(key)} />
       <Switch label={label} checked={draft[key]} disabled={!writable} onChange={next => onSettingChange(key, next)} />
     </div>
   })}</>
 }
 
-function CallPreviewPanel({ draft, t }: Pick<CallPreferencesProps, 'draft' | 't'>) {
+function CallPreviewPanel({ draft, t, writable, onEnable }: Pick<CallPreferencesProps, 'draft' | 't' | 'writable'> & { onEnable(): void }) {
+  const [collapsed, setCollapsed] = useState(false)
   const avatar = t(AVATAR_LABELS[draft.voiceCallAvatar])
-  return <section className="xmimo-work-panel xmimo-work-call-scene">
-    <h2>{t('workbench.callLook')}<FieldInfo label={t('workbench.callLook')} text={t('workbench.callPreviewHint')} /></h2>
-    <CallWindowPreview draft={draft} t={t} label={t('workbench.callLook') + ' · ' + avatar} />
-  </section>
+  if (collapsed) {
+    return <aside className="xmimo-work-call-mini">
+      <Button type="button" variant="outline" onClick={() => setCollapsed(false)}>
+        <span className="xmimo-work-orb o0" aria-hidden="true"><i /><b /></span>
+        <span>{t('workbench.callExpand')}</span>
+      </Button>
+    </aside>
+  }
+  return <aside className="xmimo-work-stack xmimo-work-call-preview-aside">
+    <section className="xmimo-work-panel xmimo-work-call-scene">
+      <div className="xmimo-work-call-scene-head">
+        <h2>{t('workbench.callLook')}<FieldInfo label={t('workbench.callLook')} text={t('workbench.callPreviewHint')} /></h2>
+        <Button type="button" variant="ghost" size="sm" className="xmimo-work-icon" aria-label={t('workbench.callCollapse')} onClick={() => setCollapsed(true)}>
+          <LuChevronDown size={16} aria-hidden="true" />
+        </Button>
+      </div>
+      <CallWindowPreview draft={draft} t={t} label={t('workbench.callLook') + ' · ' + avatar} />
+    </section>
+    <div className="xmimo-work-call-foot">
+      <small>{t('workbench.callPreviewCaption')}</small>
+      {writable && !draft.voiceCallEnabled && <Button type="button" size="sm" variant="ghost" className="xmimo-work-subtle-link" onClick={onEnable}>
+        {t('workbench.callEnableShortcut')}
+      </Button>}
+    </div>
+  </aside>
 }
 
 export function CallPreferencesPanel(settings: CallPreferencesProps) {
   useClientStyle('call-settings', settingsStyle)
   const { t, draft, writable, onSettingChange, audioFocus, onPreviewRingtone } = settings
   const { hide, result } = useSettingsSearch()
-  const showWindow = !hide('voiceCallEnabled', 'voiceCallAvatar', ...CALL_WINDOW_TOGGLES)
+  const showWindow = !hide('voiceCallAvatar', ...CALL_WINDOW_TOGGLES)
   const showAudio = draft.voiceCallEnabled && !hide(...AUDIO)
   const showBehavior = draft.voiceCallEnabled && !hide(...BEHAVIOR)
   const showIncoming = draft.voiceCallEnabled && !hide(...INCOMING)
-  return <div className="xmimo-work-stack">
-    {showWindow && <div className="xmimo-work-columns xmimo-work-even xmimo-work-call-window">
-      <section className="xmimo-work-panel xmimo-call-settings">
-        <CallHeading settings={settings} fields={CALL_WINDOW} label={t('workbench.callStyle')} />
+  return <div className="xmimo-work-call-desk" data-has-preview={showWindow && !result ? 'true' : undefined}>
+    <div className="xmimo-work-stack xmimo-work-call-controls">
+      {!hide('voiceCallEnabled') && <section className="xmimo-work-panel xmimo-work-call-master">
         <ToggleRows settings={settings} fields={['voiceCallEnabled']} />
+      </section>}
+      {showWindow && <section className="xmimo-work-panel xmimo-call-settings">
+        <CallHeading settings={settings} fields={CALL_WINDOW} label={t('workbench.callStyle')} />
         {!hide('voiceCallAvatar') && <CallAppearanceFields size="md" t={t} value={draft} disabled={!writable} change={onSettingChange} />}
         <ToggleRows settings={settings} fields={CALL_WINDOW_TOGGLES} />
-      </section>
-      {!result && <CallPreviewPanel draft={draft} t={t} />}
-    </div>}
-    {(showAudio || showBehavior || showIncoming) && <div className="xmimo-work-columns xmimo-work-even">
+      </section>}
+      {showBehavior && <section className="xmimo-work-panel">
+        <CallHeading settings={settings} fields={BEHAVIOR} label={t('workbench.callBehavior')} />
+        <ToggleRows settings={settings} fields={BEHAVIOR} />
+      </section>}
       {showAudio && <section className="xmimo-work-panel xmimo-call-settings">
         <CallHeading settings={settings} fields={AUDIO} label={t('workbench.microphone')} />
         <CallAudioFields value={draft} t={t} disabled={!writable} change={onSettingChange} hide={hide}
           audioFocus={audioFocus} onPreviewRingtone={onPreviewRingtone} />
       </section>}
-      {(showBehavior || showIncoming) && <div className="xmimo-work-stack">
-        {showBehavior && <section className="xmimo-work-panel">
-          <CallHeading settings={settings} fields={BEHAVIOR} label={t('workbench.callBehavior')} />
-          <ToggleRows settings={settings} fields={BEHAVIOR} />
-        </section>}
-        {showIncoming && <section className="xmimo-work-panel">
-          <CallHeading settings={settings} fields={INCOMING} label={t('workbench.incoming')} />
-          <ToggleRows settings={settings} fields={INCOMING} />
-        </section>}
-      </div>}
-    </div>}
+      {showIncoming && <section className="xmimo-work-panel">
+        <CallHeading settings={settings} fields={INCOMING} label={t('workbench.incoming')} />
+        <ToggleRows settings={settings} fields={INCOMING} />
+      </section>}
+    </div>
+    {showWindow && !result && <CallPreviewPanel draft={draft} t={t} writable={writable} onEnable={() => onSettingChange('voiceCallEnabled', true)} />}
   </div>
 }

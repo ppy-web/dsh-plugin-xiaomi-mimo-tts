@@ -4,6 +4,7 @@
 .xmimo-tts-character-toggle-on > .xmimo-tts-holo-shadow { background: light-dark( color-mix(in srgb, var(--xmimo-ui-brand) 38%, color-mix(in srgb, var(--xmimo-ui-text) 24%, transparent)), color-mix(in srgb, var(--xmimo-ui-brand) 24%, color-mix(in srgb, var(--xmimo-skeuo-shade) 72%, transparent)) ); }
 .xmimo-tts-character-control {
   --xmimo-holo-strength: .22;
+  --xmimo-card-glow: 185, 194, 242;
   position: relative;
   z-index: 1;
   isolation: isolate;
@@ -12,15 +13,19 @@
   align-items: center;
   width: 100%;
   min-width: 0;
-  min-height: 112px;
+  min-height: clamp(110px, 10.2cqi, 134px);
   padding: 8px 8px 0 var(--work-pad);
   overflow: hidden;
-  border: .5px solid var(--work-rule);
-  border-radius: var(--dsw-radius-lg);
+  border: 1px solid var(--work-rule);
+  border-radius: 14px;
   background: var(--work-surface);
+  box-shadow: var(--work-shade);
   text-align: start;
   transition: transform 200ms cubic-bezier(.16, 1, .3, 1), border-color 180ms ease, background-color 180ms ease;
 }
+.xmimo-tts-character-toggle:nth-child(2) .xmimo-tts-character-control { --xmimo-card-glow: 113, 200, 243; }
+.xmimo-tts-character-toggle:nth-child(3) .xmimo-tts-character-control { --xmimo-card-glow: 175, 136, 251; }
+.xmimo-tts-provider-toggle .xmimo-tts-character-control { --xmimo-card-glow: 128, 211, 255; }
 .xmimo-tts-character-copy {
   grid-area: 1 / 1;
   z-index: 4;
@@ -81,16 +86,19 @@
 .xmimo-tts-character-state > span { width: 6px; height: 6px; border-radius: 50%; corner-shape: round; background: var(--work-faint); }
 .xmimo-tts-character-toggle-on .xmimo-tts-character-control { --xmimo-holo-strength: .38; }
 .xmimo-tts-character-toggle[aria-checked="true"] .xmimo-tts-character-control {
-  border-color: color-mix(in srgb, var(--work-accent) 40%, var(--work-rule));
-  background: linear-gradient(105deg, var(--work-surface), var(--work-selection));
+  border-color: var(--work-rule);
+  background: radial-gradient(ellipse at 82% 100%, rgba(var(--xmimo-card-glow), .16), transparent 70%), var(--work-surface);
 }
 .xmimo-tts-provider-toggle .xmimo-tts-character-control {
-  border-color: color-mix(in srgb, var(--work-accent) 32%, var(--work-rule));
-  background: linear-gradient(108deg, var(--work-surface), color-mix(in srgb, var(--work-accent) 7%, var(--work-surface)));
+  border-color: light-dark(#cdd7ea, #575c68);
+  background: radial-gradient(ellipse at 82% 100%, rgba(var(--xmimo-card-glow), .14), transparent 70%), var(--work-surface);
 }
 .xmimo-tts-character-toggle-on .xmimo-tts-character-portrait { filter: saturate(1) brightness(1); opacity: 1; }
-.xmimo-tts-character-toggle-on .xmimo-tts-character-state { color: var(--work-link); }
-.xmimo-tts-character-toggle-on .xmimo-tts-character-state > span { background: var(--work-accent); }
+.xmimo-tts-character-toggle-on .xmimo-tts-character-state { color: var(--work-q-on); }
+.xmimo-tts-character-toggle-on .xmimo-tts-character-state > span {
+  background: var(--work-q-on);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--work-q-on) 42%, transparent);
+}
 @media (hover: hover) {
   .xmimo-tts-character-toggle:hover:not(:disabled) .xmimo-tts-character-control { border-color: var(--work-accent); }
   .xmimo-tts-character-toggle:hover:not(:disabled) .xmimo-tts-character-portrait { filter: saturate(1) brightness(1); opacity: 1; }

@@ -20,7 +20,7 @@ export function SettingsSearchInput({ t, inputRef, query, onQueryChange, onClose
 
   return <div role="search" aria-label={t('settings.search')} className="xmimo-work-search">
     <WorkbenchInput ref={inputRef} type="search" icon={<LuSearch size={16} aria-hidden="true" />}
-      aria-label={t('settings.search')} placeholder={t('settings.searchPlaceholder')} value={text} autoComplete="off"
+      aria-label={t('settings.search')} aria-keyshortcuts="Control+k Meta+k" placeholder={t('settings.searchPlaceholder')} value={text} autoComplete="off"
       onCompositionStart={() => { composing.current = true }}
       onCompositionEnd={event => { composing.current = false; setText(event.currentTarget.value); onQueryChange(event.currentTarget.value) }}
       onChange={event => { setText(event.currentTarget.value); if (!composing.current) onQueryChange(event.currentTarget.value) }}
