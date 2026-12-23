@@ -12,6 +12,7 @@ import { providerLabelKey } from './provider-label.js'
 import { useEngineState } from '../use-engine-state.js'
 import type { SpeechEngineState } from '../../host-api.js'
 import type { ApiKeyViewState } from './api-key-state.js'
+import { DOUBAO_ACTIVATE_URL } from './plugin-links.js'
 
 export interface ApiKeyModuleProps {
   provider: TtsProvider; external?: SpeechEngineState | null | undefined; t: Translate; value: string; message: string; status?: ApiKeyViewState | undefined; invalid: boolean
@@ -52,8 +53,12 @@ export function ApiKeyModule({ t, provider, external = null, value, message, sta
       <small id={messageId} data-tone={tone} role={invalid ? 'alert' : 'status'}>{message}</small>
       {external?.managementBundle && onOpenProviderSettings
         ? <Button size="sm" onClick={() => onOpenProviderSettings(external.managementBundle!)}>{t('settings.manageProviders')}</Button>
-        : !external || external.managementPath ? <a href={external?.managementPath ? hostRoute(external.managementPath) : keyUrl} target="_blank"
-          rel="noopener noreferrer">{t(external ? 'settings.manageProviders' : 'settings.getApiKey')} ↗</a> : null}
+        : !external || external.managementPath ? <span className="xmimo-work-key-links">
+          <a href={external?.managementPath ? hostRoute(external.managementPath) : keyUrl} target="_blank"
+            rel="noopener noreferrer">{t(external ? 'settings.manageProviders' : 'settings.getApiKey')} ↗</a>
+          {!external && provider === 'doubao' && <a href={DOUBAO_ACTIVATE_URL} target="_blank"
+            rel="noopener noreferrer">{t('settings.activateDoubaoService')} ↗</a>}
+        </span> : null}
     </div>
   </section>
 }

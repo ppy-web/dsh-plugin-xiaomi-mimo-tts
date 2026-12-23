@@ -51,6 +51,7 @@ const assetFiles = new Map([
     return [name, path.join(repositoryRoot, 'assets', 'ui', name)] as const
   }),
   ['qq-group.webp', path.join(repositoryRoot, 'assets', 'ui', 'qq-group.webp')],
+  ['critical-distance.jpg', path.join(repositoryRoot, 'assets', 'ui', 'critical-distance.jpg')],
   ['provider-mimo-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-mimo-logo.png')],
   ['provider-doubao-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-doubao-logo.png')],
   ['provider-fish-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-fish-logo.png')],
@@ -76,6 +77,7 @@ function resolvePreviewAsset(url: string | undefined): string | undefined {
 function contentType(filename: string): string {
   if (filename.endsWith('.svg')) return 'image/svg+xml'
   if (filename.endsWith('.png')) return 'image/png'
+  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'image/jpeg'
   if (filename.endsWith('.webp')) return 'image/webp'
   if (filename.endsWith('.mp3')) return 'audio/mpeg'
   return 'application/octet-stream'

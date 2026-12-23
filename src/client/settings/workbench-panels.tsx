@@ -1,21 +1,23 @@
-import { useId, useState, type ComponentProps, type ReactNode } from 'react'
+import { useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { Button, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
-  LuArrowUpRight, LuChevronDown, LuChevronRight, LuCode, LuBookOpen, LuLink, LuSettings, LuSparkles,
+  LuArrowUpRight, LuChevronDown, LuChevronRight, LuCode, LuBookOpen, LuGamepad2, LuSettings, LuSparkles,
 } from 'react-icons/lu'
 import { RiPlugLine } from '../icons.js'
 import {
-  TTS_ARCHIVE_EMPTY_ASSET_ROUTE, TTS_PASSPORT_ICON_ASSET_ROUTE,
+  TTS_ARCHIVE_EMPTY_ASSET_ROUTE, TTS_GAME_COVER_ASSET_ROUTE, TTS_PASSPORT_ICON_ASSET_ROUTE,
   TTS_PROVIDER_LOGO_ASSET_ROUTES, TTS_QQBOT_ICON_ASSET_ROUTE,
   TTS_TOGGLE_CHARACTER_ASSET_ROUTE, TTS_VERSION,
 } from '../shared.js'
 import { hostRoute } from '../host-route.js'
+import type { Translate } from '../localization.js'
 import { PASSPORT_DEVICE_ASSET_ROUTE } from '../../types/passport.js'
 import { WorkbenchOverview } from './workbench-overview.js'
 import { RecentRecordings } from './recent-recordings.js'
 import { LinkRow, QuickSwitches, VoiceSliders } from './workbench-controls.js'
 import { PAGE_LABELS, PREFERENCE_TABS, type PrefsTab, type WorkbenchPage } from './workbench-navigation.js'
-import { MANUAL_URL, SOURCE_URL } from './plugin-links.js'
+import { AUTHOR_GAME_URL, COKECLOUD_URL, DOUBAO_ACTIVATE_URL, MANUAL_URL, SOURCE_URL } from './plugin-links.js'
+import { dismissGamePromo, readGamePromoDismissed, subscribeGamePromoDismissed } from './game-promo.js'
 import { useSettingsSearch } from './settings-search-context.js'
 import { FieldInfo } from './controls/field-info.js'
 import { ReadScopeCards } from './controls/read-scope-cards.js'
@@ -125,23 +127,69 @@ function VoicePickbar({ props, onOpenPicker }: { props: WorkbenchPanelsProps; on
   </div>
 }
 
-function HelpPanels({ details: { t }, openPlugin, showGuide }: WorkbenchPanelsProps) {
+function AuthorGameCard({ t, minimal }: { t: Translate; minimal: boolean }) {
+  const dismissed = useSyncExternalStore(subscribeGamePromoDismissed, readGamePromoDismissed, () => false)
+  if (dismissed) return null
+  return <section className="xmimo-work-panel xmimo-work-game-card">
+    <div className="xmimo-work-game-head">
+      <h2>
+        {t('workbench.authorGame')}
+        <span className="xmimo-work-game-hot">{t('workbench.authorGameHot')}</span>
+      </h2>
+      <Button type="button" size="sm" variant="ghost" className="xmimo-work-game-dismiss" onClick={dismissGamePromo}>
+        {t('workbench.authorGameDismiss')}
+      </Button>
+    </div>
+    <div className="xmimo-work-game-content" data-has-art={!minimal}>
+      <a className="xmimo-work-game-link" href={AUTHOR_GAME_URL} target="_blank" rel="noopener noreferrer">
+        <span className="xmimo-work-link-icon" aria-hidden="true"><LuGamepad2 /></span>
+        <span className="xmimo-work-game-title">{t('workbench.authorGameTitle')}</span>
+        <LuArrowUpRight size={16} aria-hidden="true" />
+      </a>
+      <p className="xmimo-work-game-note">{t('workbench.authorGameNote')}</p>
+      {!minimal && <a className="xmimo-work-game-thumb" href={AUTHOR_GAME_URL} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+        <img src={hostRoute(TTS_GAME_COVER_ASSET_ROUTE)} width={596} height={471} alt="" loading="lazy" decoding="async" />
+      </a>}
+    </div>
+  </section>
+}
+
+function HelpPanels({ details: { t, minimal }, openPlugin, showGuide }: WorkbenchPanelsProps) {
   const docs = [
     ['xiaomi', 'settings.providerXiaomi'], ['doubao', 'settings.providerDoubao'], ['fish', 'settings.providerFish'], ['breeze', 'settings.providerBreeze'],
     ['qqbot', 'settings.qqbotIntegration'], ['passport', 'settings.passportIntegration'],
   ] as const
   const faqs = [
-    ['workbench.helpFaq1Q', 'workbench.helpFaq1A'],
-    ['workbench.helpFaq2Q', 'workbench.helpFaq2A'],
-    ['workbench.helpFaq3Q', 'workbench.helpFaq3A'],
-  ] as const
+    { key: 'workbench.helpFaq1Q' as const, body: <p>{t('workbench.helpFaq1A')}</p>, open: true },
+    {
+      key: 'workbench.helpFaqKeyQ' as const,
+      body: <>
+        <p className="xmimo-work-faq-intro">{t('workbench.helpFaqKeyIntro')}</p>
+        <ul className="xmimo-work-faq-list">
+          <li>
+            {t('workbench.helpFaqKeyDoubaoBefore')}
+            <a href={DOUBAO_ACTIVATE_URL} target="_blank" rel="noopener noreferrer">{t('workbench.helpFaqKeyDoubaoLink')} ↗</a>
+            {t('workbench.helpFaqKeyDoubaoAfter')}
+          </li>
+          <li>
+            {t('workbench.helpFaqKeyOverseasBefore')}
+            <a href={COKECLOUD_URL} target="_blank" rel="noopener noreferrer">{t('workbench.helpFaqKeyOverseasLink')} ↗</a>
+            {t('workbench.helpFaqKeyOverseasAfter')}
+          </li>
+        </ul>
+      </>,
+      open: false,
+    },
+    { key: 'workbench.helpFaq2Q' as const, body: <p>{t('workbench.helpFaq2A')}</p>, open: false },
+    { key: 'workbench.helpFaq3Q' as const, body: <p>{t('workbench.helpFaq3A')}</p>, open: false },
+  ]
   return <div className="xmimo-work-columns xmimo-work-even xmimo-work-help-desk">
     <div className="xmimo-work-stack">
       <section className="xmimo-work-panel xmimo-work-faq">
         <h2>{t('workbench.helpGuide')}</h2>
-        {faqs.map(([q, a], index) => <details key={q} open={index === 0}>
-          <summary>{t(q)}</summary>
-          <p>{t(a)}</p>
+        {faqs.map(item => <details key={item.key} open={item.open}>
+          <summary>{t(item.key)}</summary>
+          {item.body}
         </details>)}
       </section>
       <section className="xmimo-work-panel xmimo-work-links">
@@ -174,6 +222,7 @@ function HelpPanels({ details: { t }, openPlugin, showGuide }: WorkbenchPanelsPr
           <LuCode aria-hidden="true" />{t('settings.voiceReadingSource')}<LuArrowUpRight aria-hidden="true" />
         </a>
       </section>
+      <AuthorGameCard t={t} minimal={minimal} />
     </div>
   </div>
 }

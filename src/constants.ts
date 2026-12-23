@@ -53,6 +53,7 @@ export const TTS_WORKBENCH_ART = {
 } as const
 export const TTS_UPDATE_CELEBRATION_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/update-celebration-whale.webp'
 export const TTS_QQ_GROUP_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/qq-group.webp'
+export const TTS_GAME_COVER_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/critical-distance.jpg'
 export const TTS_STUDIO_STATE_ROUTE = '/plugins/xiaomi-mimo-tts/studio/state'
 export const TTS_STUDIO_EVENTS_ROUTE = '/plugins/xiaomi-mimo-tts/studio/events'
 export const TTS_STUDIO_ROLES_ROUTE = '/plugins/xiaomi-mimo-tts/studio/roles'

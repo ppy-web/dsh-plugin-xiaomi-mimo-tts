@@ -225,3 +225,68 @@ test('archive filters compose without hiding older recordings and show the actua
   assert.deepEqual(audioHistoryCapacity('ready'), { entries: 300, bytes: 512 * 1024 * 1024 })
   assert.deepEqual(audioHistoryCapacity('fallback'), { entries: 100, bytes: 100 * 1024 * 1024 })
 })
+
+test('author game promo links to the game, provides bilingual copy, and persists dismissal', async () => {
+  const { AUTHOR_GAME_URL } = await import('../src/client/settings/plugin-links.ts')
+  const { TTS_GAME_COVER_ASSET_ROUTE } = await import('../src/constants.ts')
+  const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
+  assert.equal(AUTHOR_GAME_URL, 'https://ppy-web.github.io/traffic-accident/')
+  assert.equal(TTS_GAME_COVER_ASSET_ROUTE, '/plugins/xiaomi-mimo-tts/critical-distance.jpg')
+  for (const key of ['workbench.authorGame', 'workbench.authorGameHot', 'workbench.authorGameTitle', 'workbench.authorGameNote', 'workbench.authorGameDismiss']) {
+    assert.ok(workbenchZh[key], key)
+    assert.ok(workbenchEn[key], key)
+  }
+
+  const store = new Map()
+  const listeners = new Map()
+  const prevWindow = globalThis.window
+  globalThis.window = {
+    localStorage: {
+      getItem: key => store.get(key) ?? null,
+      setItem: (key, value) => { store.set(key, String(value)) },
+    },
+    addEventListener: (type, fn) => { listeners.set(type, fn) },
+    removeEventListener: type => { listeners.delete(type) },
+  }
+  try {
+    const promo = await import('../src/client/settings/game-promo.ts')
+    assert.equal(promo.readGamePromoDismissed(), false)
+    let notifications = 0
+    const off = promo.subscribeGamePromoDismissed(() => { notifications += 1 })
+    promo.dismissGamePromo()
+    assert.equal(promo.readGamePromoDismissed(), true)
+    assert.equal(store.get(promo.GAME_PROMO_DISMISSED_STORAGE_KEY), 'true')
+    assert.equal(notifications, 1)
+
+    // Cross-tab clearing re-enables the card for subscribed listeners.
+    store.delete(promo.GAME_PROMO_DISMISSED_STORAGE_KEY)
+    listeners.get('storage')?.({ key: promo.GAME_PROMO_DISMISSED_STORAGE_KEY })
+    assert.equal(promo.readGamePromoDismissed(), false)
+    assert.equal(notifications, 2)
+    off()
+    assert.equal(listeners.size, 0)
+  } finally {
+    globalThis.window = prevWindow
+  }
+})
+
+test('troubleshooting FAQ and Doubao activation link expose valid URLs and bilingual copy', async () => {
+  const { DOUBAO_ACTIVATE_URL, COKECLOUD_URL } = await import('../src/client/settings/plugin-links.ts')
+  const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
+  assert.equal(DOUBAO_ACTIVATE_URL, 'https://console.volcengine.com/speech/new/setting/activate?projectName=default')
+  assert.equal(COKECLOUD_URL, 'https://vip.ih004.com/#/register?code=UHKslrCy')
+  for (const key of [
+    'workbench.helpFaqKeyQ',
+    'workbench.helpFaqKeyIntro',
+    'workbench.helpFaqKeyDoubaoBefore',
+    'workbench.helpFaqKeyDoubaoLink',
+    'workbench.helpFaqKeyDoubaoAfter',
+    'workbench.helpFaqKeyOverseasBefore',
+    'workbench.helpFaqKeyOverseasLink',
+    'workbench.helpFaqKeyOverseasAfter',
+    'settings.activateDoubaoService',
+  ]) {
+    assert.ok(workbenchZh[key], key)
+    assert.ok(workbenchEn[key], key)
+  }
+})

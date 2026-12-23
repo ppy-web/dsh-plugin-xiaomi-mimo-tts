@@ -232,6 +232,7 @@
   transform: translateY(1px) scale(.97);
 }
 .xmimo-work-key-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin-top: 12px; color: var(--work-muted); }
+.xmimo-work-key-links { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .xmimo-work-key-info :is(a, small) { font-size: 13px; }
 .xmimo-work-reading { display: grid; gap: 10px; padding-block: 16px 12px; }
 @container xmimo-panel (max-width: 720px) {

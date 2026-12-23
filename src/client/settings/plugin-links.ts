@@ -1,3 +1,6 @@
 export const SOURCE_URL = 'https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts'
 export const MANUAL_URL = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#manual'
 export const SPEECH_PROVIDER_ADAPTER_URL = 'https://github.com/ppy-web/dsh-speech-provider-adapter'
+export const AUTHOR_GAME_URL = 'https://ppy-web.github.io/traffic-accident/'
+export const DOUBAO_ACTIVATE_URL = 'https://console.volcengine.com/speech/new/setting/activate?projectName=default'
+export const COKECLOUD_URL = 'https://vip.ih004.com/#/register?code=UHKslrCy'

@@ -680,6 +680,15 @@
 .xmimo-work-faq summary { padding: 14px 0; cursor: pointer; font-weight: 500; color: var(--work-body); }
 .xmimo-work-faq details[open] summary { font-weight: 600; color: var(--work-ink); }
 .xmimo-work-faq p { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--work-muted); }
+.xmimo-work-faq p.xmimo-work-faq-intro { margin-bottom: 6px; }
+.xmimo-work-faq-list {
+  margin: 0 0 14px;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--work-muted);
+}
+.xmimo-work-faq-list li + li { margin-top: 4px; }
 .xmimo-work-manual-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--work-line); }
 .xmimo-work-manual-chips a > img { flex: none; object-fit: contain; }
 .xmimo-work-manual-chips a {
@@ -694,6 +703,129 @@
 }
 @media (hover: hover) {
   .xmimo-work-manual-chips a:hover { background: var(--work-hover); color: var(--work-link); text-decoration: none; }
+}
+
+/* Author mini-game card */
+.xmimo-work-game-card {
+  container: xmimo-game / inline-size;
+  gap: 8px;
+  padding-block: 14px 16px;
+}
+.xmimo-work-game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.xmimo-work-game-head h2 { min-width: 0; gap: 7px; }
+.xmimo-work-game-hot {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
+  color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 72%, var(--work-ink));
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 17px;
+  letter-spacing: 0.04em;
+  flex: none;
+}
+.xmimo-work-frame .xmimo-work-game-dismiss {
+  flex: none;
+  height: auto;
+  min-height: 24px;
+  padding: 2px 7px;
+  margin-inline-end: -7px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--work-muted);
+}
+@media (hover: hover) {
+  .xmimo-work-frame .xmimo-work-game-dismiss:hover {
+    color: var(--work-ink);
+    background: var(--work-hover);
+  }
+}
+.xmimo-work-game-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "link"
+    "note";
+  gap: 8px 14px;
+  align-items: start;
+}
+.xmimo-work-game-content[data-has-art="true"] {
+  grid-template-columns: minmax(0, 1fr) 128px;
+  grid-template-areas:
+    "link link"
+    "note art";
+  align-items: center;
+}
+.xmimo-work-frame .xmimo-work-game-link {
+  grid-area: link;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 2px;
+  color: var(--work-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+}
+.xmimo-work-game-title { min-width: 0; overflow-wrap: anywhere; }
+.xmimo-work-game-link > svg:last-child { color: var(--work-faint); margin-inline-start: auto; flex: none; }
+.xmimo-work-game-note {
+  grid-area: note;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--work-muted);
+  text-wrap: pretty;
+}
+.xmimo-work-game-thumb {
+  grid-area: art;
+  display: block;
+  width: 100%;
+  aspect-ratio: 596 / 471;
+  overflow: hidden;
+  border: 0.5px solid var(--work-rule);
+  border-radius: var(--dsw-radius-md);
+  background: var(--work-control);
+}
+.xmimo-work-game-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-work-game-thumb img { transition: transform 220ms ease; }
+}
+@media (hover: hover) {
+  .xmimo-work-frame .xmimo-work-game-link:hover,
+  .xmimo-work-frame .xmimo-work-game-link:hover > svg:last-child {
+    color: var(--work-link);
+    text-decoration: none;
+  }
+  .xmimo-work-frame .xmimo-work-game-link:hover .xmimo-work-link-icon { background: var(--work-selection); }
+  .xmimo-work-game-thumb:hover img { transform: scale(1.03); }
+}
+@container xmimo-game (max-width: 280px) {
+  .xmimo-work-game-content[data-has-art="true"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "link"
+      "art"
+      "note";
+  }
+  .xmimo-work-game-thumb { max-width: 180px; }
 }
 
 @container xmimo-panel (max-width: 720px) {

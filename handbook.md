@@ -31,7 +31,7 @@
 | 录音棚 | 在「我的剧本」中搜索剧本标题、台词或角色，粘贴或新建剧本，管理角色，查看任务与成品。 |
 | 资料馆 | 按来源、完成状态筛选历史录音，搜索、回放、下载或清理归档。 |
 | 偏好设置 | 在「外观与字幕」调整全息闪卡、字幕、响应球、朗读波形与音色头像，在「音效库」试听和选择音效，在「通用与数据」管理侧栏、极简模式、宿主入口与本地数据。 |
-| 帮助与关于 | 查看新功能、接入指南、用户手册、项目源码和当前版本。 |
+| 帮助与关于 | 查看新功能、接入指南、用户手册、项目源码、当前版本与作者小游戏推荐（可点击「不感兴趣」隐藏）。 |
 | 连接与扩展 | 在「连接管理」中管理 QQ Bot、AI Passport、插件联动和宿主语音服务。在「开放接口」中管理访问令牌和设备接口。 |
 
 电脑端左侧按「语音」「创作」「管理」分组。录音棚和资料馆在「创作」中，服务商和连接与扩展在「管理」中。「偏好设置」「帮助与关于」位于导航底部。
@@ -56,7 +56,7 @@
 | 服务商 | 配置要点 |
 | --- | --- |
 | 小米 MiMo | 内置 `mimo-v2.5-tts`；音色设计 `mimo-v2.5-tts-voicedesign` 支持预设或音色描述。 |
-| 豆包 | 默认选[标准 2.0](https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh)（`seed-tts-2.0`）。复刻 2.0（`seed-icl-2.0`）需先创建音色并填写 ID。[标准 3.0](https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-websocket?lang=zh)（`doubao-seed-tts-3.0`）使用独立音色库，需开通对应权限。 |
+| 豆包 | 默认选[标准 2.0](https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh)（`seed-tts-2.0`）。复刻 2.0（`seed-icl-2.0`）需先创建音色并填写 ID。[标准 3.0](https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-websocket?lang=zh)（`doubao-seed-tts-3.0`）使用独立音色库，需在[服务开通页](https://console.volcengine.com/speech/new/setting/activate?projectName=default)分别开通对应服务。 |
 | Fish Audio 鱼声 | [语音合成](https://docs.fish.audio/developer-guide/models-pricing/models-overview)默认使用 `s3-pro-free`，受免费用量限制。可选 `s3-pro`、原有的 S2.1 系列及 `drama-3`。支持自定义 Reference ID、0.5–2× 语速和流式播放。[录音识别](https://docs.fish.audio/developer-guide/models-pricing/models/transcribe-2)使用 `transcribe-2-pro`，与合成共用 API Key，单独计费。 |
 | Breeze | [中英双语](https://docs.breezeblue.ai/guides/text-to-speech)使用 `breeze-tts-2`。日语、韩语等请选择「多语言」`breeze-tts-2-multilingual`，支持 51 种语言。需 API Key 和音色 ID，支持语音指令和 0.5–2× 语速。插件每次最多提交 1000 字符。 |
 | MOSS-Nano（本地） | 默认关闭；在「服务商」开启并保存后，在「服务商 → 本地语音与播放策略」选择「MOSS 本地」。 |
