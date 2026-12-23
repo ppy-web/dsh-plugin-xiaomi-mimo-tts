@@ -23,7 +23,7 @@ import { normalizeSingleLineCaption } from './call-caption-marquee.js'
 import { isImmersiveChromePinned, isImmersiveSurface, resolveImmersiveHideDelay, resolveImmersiveIdle } from './call-immersive.js'
 import type { CallMode } from './call-manager.js'
 import { CallSession, INITIAL, type CallOptions, type CallView } from './call-session.js'
-import { CallHoldButton, CallWindowActions, CallWindowHeader, CallWindowStage } from './call-window-surface.js'
+import { CallHoldButton, CallWindowActions, CallWindowHeader, CallWindowStage, CompanionClose } from './call-window-surface.js'
 import { clampCallWindowPosition, exceedsCallDragThreshold, findCallComposer, isDraggableCallTarget, observeCallFrameChrome, readCallViewport, resolveCallWindowPosition, type WindowPoint } from './call-window-position.js'
 import style from './call.css?raw'
 export { CallLive2dStage } from './call-window-surface.js'
@@ -50,8 +50,7 @@ function selectCallWindowSettings(snapshot: ConfigFormSnapshot<TtsSettings>) {
 export interface CallWindowProps extends CallOptions {
   launch: object
   mode?: CallMode | undefined
-  canStartCall?: boolean | undefined
-  onModeChange?: ((mode: CallMode) => void) | undefined
+  onEnterCompanion: () => void
   scope: ConfigForm<TtsSettings>
   soundEffects: Pick<SoundEffectsController, 'playRingtone'>
   canPromptAccess?: boolean | undefined
@@ -217,7 +216,7 @@ function Duration({ since }: { since: number }) {
 export function CallWindow(props: CallWindowProps) {
   useClientStyle('call', style)
   const {
-    t, onBack, sessionId, incoming, ready, launch, mode = 'call', canStartCall = true, onModeChange, scope, soundEffects, canPromptAccess = true,
+    t, onBack, sessionId, incoming, ready, launch, mode = 'call', onEnterCompanion, scope, soundEffects, canPromptAccess = true,
     keepOnSwitch = false, detached = false, sessionTitle, waiting, onReturn, onOpenCallSettings,
     observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer, connectPresence, appendDraft, checkSubmission, questionSource, speakQuestion,
   } = props
@@ -249,7 +248,6 @@ export function CallWindow(props: CallWindowProps) {
   const [dragging, setDragging] = useState(false)
   const [chromeVisible, setChromeVisible] = useState(true)
   const [touchActivity, setTouchActivity] = useState(0)
-  const touchRevealedRef = useRef(false)
   const initialRevealRef = useRef(true)
   const draggingRef = useRef(false)
   draggingRef.current = dragging
@@ -354,7 +352,7 @@ export function CallWindow(props: CallWindowProps) {
   const split = !companion && !!view.transcript.trim() && (view.holding || view.phase === 'waiting' || view.phase === 'queued')
   const canTransferDraft = !companion && !!view.transcript.trim() && view.phase !== 'sending'
   const micActionLabel = t(view.resting ? 'call.wake' : view.muted ? 'call.rest' : 'call.mute')
-  const configuring = options && !hasCallError
+  const configuring = !companion && options && !hasCallError
   const compact = collapsed === launch && !hasCallError
   useEffect(() => {
     if (editingDraft && (compact || configuring || companion || hasCallError || !view.since)) {
@@ -362,14 +360,14 @@ export function CallWindow(props: CallWindowProps) {
       setEditingDraft(false)
     }
   }, [editingDraft, compact, configuring, companion, hasCallError, view.since])
-  const readyControls = companion || Boolean(view.since)
   const { panel, handle } = useFloatingWindow(sessionId, setDragging)
   const hasError = hasCallError || state === 'error'
   const connecting = !companion && state === 'connecting'
   const immersiveState = { immersive, compact, configuring, hasError, connecting, split, hovered, keyboardFocused, dragging }
   const immersiveSurface = isImmersiveSurface(immersiveState)
   const immersivePinned = isImmersiveChromePinned(immersiveState)
-  const immersiveIdle = resolveImmersiveIdle(immersiveState, chromeVisible)
+  const companionCloseVisible = hovered || keyboardFocused || touchActivity > 0
+  const immersiveIdle = companion ? immersiveSurface && !companionCloseVisible : resolveImmersiveIdle(immersiveState, chromeVisible)
   const hasActiveCaption = Boolean(caption)
   const isDraft = !companion && (view.holding || view.phase === 'queued') && (!!view.transcript.trim() || editingDraft)
   const displayCaption = caption || (!companion && view.holding ? t('call.holdHint') : '')
@@ -378,45 +376,47 @@ export function CallWindow(props: CallWindowProps) {
     if (connecting) initialRevealRef.current = true
   }, [connecting])
   useEffect(() => {
-    if (!immersiveSurface || immersivePinned) {
+    // Companion controls have no initial reveal or mouse-leave delay. Only taps need a timer.
+    if (companion && !touchActivity) return
+    if (!companion && (!immersiveSurface || immersivePinned)) {
       if (hovered || keyboardFocused || dragging) initialRevealRef.current = false
       setChromeVisible(true)
       return
     }
     if (!chromeVisible) return
     const delay = resolveImmersiveHideDelay({
-      touchRevealed: touchRevealedRef.current,
+      touchRevealed: touchActivity > 0,
       initialReveal: initialRevealRef.current,
     })
     const timer = window.setTimeout(() => {
-      touchRevealedRef.current = false
+      setTouchActivity(0)
       initialRevealRef.current = false
       setChromeVisible(false)
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [immersiveSurface, immersivePinned, chromeVisible, hovered, keyboardFocused, dragging, touchActivity])
+  }, [companion, immersiveSurface, immersivePinned, chromeVisible, hovered, keyboardFocused, dragging, touchActivity])
   useEffect(() => {
     // 浏览器或桌面窗口失焦时主动释放悬停态，避免控件停留在常显状态。
     const handleWindowBlur = () => {
       if (draggingRef.current) return
       setHovered(false)
       setKeyboardFocused(false)
+      setTouchActivity(0)
     }
     window.addEventListener('blur', handleWindowBlur)
     return () => window.removeEventListener('blur', handleWindowBlur)
   }, [])
   useEffect(() => {
-    if (!immersiveSurface || immersiveIdle) return
+    if (!touchActivity || (!companion && !immersiveSurface)) return
     const handleOutsidePointerDown = (event: globalThis.PointerEvent) => {
-      if (event.pointerType !== 'touch' || !touchRevealedRef.current) return
       if (event.target instanceof Node && panel.current?.contains(event.target)) return
-      touchRevealedRef.current = false
+      setTouchActivity(0)
       initialRevealRef.current = false
       setChromeVisible(false)
     }
     document.addEventListener('pointerdown', handleOutsidePointerDown, true)
     return () => document.removeEventListener('pointerdown', handleOutsidePointerDown, true)
-  }, [immersiveSurface, immersiveIdle, panel])
+  }, [companion, immersiveSurface, touchActivity, panel])
   useEffect(() => {
     if (configuring || compact || state === 'connecting') return
     if (shownAvatarRef.current === avatarMode) return
@@ -426,7 +426,6 @@ export function CallWindow(props: CallWindowProps) {
     const timer = window.setTimeout(() => setSwitchingAvatar(false), 340)
     return () => { window.clearTimeout(timer); setSwitchingAvatar(false) }
   }, [avatarMode, configuring, compact, state])
-  const orb = <CaptionVisual variant={variant} control={compact ? { label: t('call.expand'), onClick: () => { autoCollapsedRef.current = false; setCollapsed(null) } } : undefined} captions={captions} state={state} readRecordingLevel={call.current?.level} />
   const wasWriteFailedRef = useRef(writeState.failed)
   useEffect(() => {
     const failedNow = writeState.failed
@@ -452,25 +451,13 @@ export function CallWindow(props: CallWindowProps) {
     if (detached) onReturn?.()
   }
   function end() {
-    if (!companion) call.current?.close()
+    call.current?.close()
     onBack()
-  }
-  function stopSpeech() {
-    if (companion) {
-      automaticReading.interruptAutomatic()
-      stopAllPlayback()
-      return
-    }
-    call.current?.stopSpeech()
   }
   function toggleImmersive() {
     if (!writable) return
     initialRevealRef.current = false
     writes.set('voiceCallImmersive', !immersive)
-  }
-  function changeMode(next: CallMode) {
-    setOptions(false)
-    onModeChange?.(next)
   }
   function supportsHoverPointer(pointerType: string): boolean {
     if (pointerType === 'touch') return false
@@ -479,12 +466,12 @@ export function CallWindow(props: CallWindowProps) {
   }
   function onPanelPointerEnter(event: PointerEvent<HTMLElement>) {
     if (!supportsHoverPointer(event.pointerType)) return
-    touchRevealedRef.current = false
+    setTouchActivity(0)
     setHovered(true)
   }
   function onPanelPointerMove(event: PointerEvent<HTMLElement>) {
     if (hovered || !supportsHoverPointer(event.pointerType)) return
-    touchRevealedRef.current = false
+    setTouchActivity(0)
     setHovered(true)
   }
   function onPanelPointerLeave(event: PointerEvent<HTMLElement>) {
@@ -497,8 +484,9 @@ export function CallWindow(props: CallWindowProps) {
       setKeyboardFocused(false)
       return
     }
-    if (event.pointerType === 'touch' && immersiveSurface) {
-      touchRevealedRef.current = true
+    if (event.pointerType === 'touch' && (companion || immersiveSurface)) {
+      setHovered(false)
+      setKeyboardFocused(false)
       setChromeVisible(true)
       setTouchActivity(value => value + 1)
     }
@@ -524,19 +512,27 @@ export function CallWindow(props: CallWindowProps) {
     data-immersive={immersiveSurface} data-immersive-idle={immersiveIdle}
     {...handle} onPointerEnter={onPanelPointerEnter} onPointerMove={onPanelPointerMove} onPointerLeave={onPanelPointerLeave}
     onPointerDownCapture={onPanelPointerDownCapture} onFocusCapture={onPanelFocusCapture} onBlurCapture={onPanelBlurCapture}
-    onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { if (configuring) setOptions(false); else minimize() } }}>
+    onKeyDown={event => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (configuring) setOptions(false)
+      else minimize()
+    }}>
+    {companion && <CompanionClose t={t} visible={companionCloseVisible} autoFocus={keyboardFocused} onClose={onBack} />}
     {compact ? <>
       {!companion && <header className="xmimo-call-mini-header">
         <Duration since={view.since} />
       </header>}
-       <div className="xmimo-call-mini-orb">{orb}</div>
-       {waitingLabel ? <small className="xmimo-call-mini-label" role="status">{waitingLabel}</small> : null}
-      {!companion ? <Tooltip label={micActionLabel} side="top" portal>
+      <div className="xmimo-call-mini-orb">
+        <CaptionVisual variant={variant} captions={captions} state={state} readRecordingLevel={call.current?.level}
+          control={{ label: t(companion ? 'call.expandCompanion' : 'call.expand'), onClick: () => { autoCollapsedRef.current = false; setCollapsed(null) } }} />
+      </div>
+      {waitingLabel ? <small className="xmimo-call-mini-label" role="status">{waitingLabel}</small> : null}
+      {companion ? <small className="xmimo-call-mini-label" role="status">{label}</small> : <Tooltip label={micActionLabel} side="top" portal>
         <Button type="button" size="sm" variant="ghost" className="xmimo-call-mini-muted" aria-label={micActionLabel}
           data-resting={view.resting} aria-pressed={view.muted} disabled={detached || !view.since || hasCallError} onClick={() => call.current?.cycleMicrophone()}>
           {view.resting ? <LuMoon size={12} aria-hidden="true" /> : view.muted ? <LuMicOff size={12} aria-hidden="true" /> : <LuMic size={12} aria-hidden="true" />}
         </Button>
-      </Tooltip> : <small className="xmimo-call-mini-label">{label}</small>}
+      </Tooltip>}
       {!companion && onReturn && <Tooltip label={t(detached ? 'call.returnChat' : 'call.expand')} side="top" portal>
         <Button type="button" variant="ghost" size="sm" className="xmimo-call-mini-return" aria-label={t(detached ? 'call.returnChat' : 'call.expand')}
           data-xmimo-call-cue="open" onClick={detached ? onReturn : () => setCollapsed(null)}>
@@ -545,10 +541,11 @@ export function CallWindow(props: CallWindowProps) {
         </Button>
       </Tooltip>}
     </> : <>
-      <CallWindowHeader t={t} state={state} label={label} immersive={immersive} immersiveIdle={immersiveIdle} readLevel={readCallLevel}
-        controls={{ companion, configuring, hasCallError, writable, ready: readyControls, canStartCall, showStopSpeech,
-          minimize, toggleImmersive, stopSpeech, toggleOptions: () => setOptions(!configuring),
-          toggleCompanion: onModeChange ? () => changeMode(companion ? 'call' : 'companion') : undefined }} />
+      {companion ? <span className="xmimo-call-sr-only" role="status">{label}</span>
+        : <CallWindowHeader t={t} state={state} label={label} immersive={immersive} immersiveIdle={immersiveIdle} readLevel={readCallLevel}
+          controls={{ configuring, hasCallError, writable, ready: !!view.since, showStopSpeech,
+            minimize, toggleImmersive, stopSpeech: () => call.current?.stopSpeech(), toggleOptions: () => setOptions(!configuring),
+            enterCompanion: onEnterCompanion }} />}
       {!companion && detached && onReturn && <Tooltip label={t('call.returnChat')} side="top" portal>
         <Button type="button" variant="ghost" size="sm" className="xmimo-call-detached-bar" aria-label={t('call.returnChat')}
           data-xmimo-call-cue="open" onClick={onReturn}>
@@ -556,7 +553,7 @@ export function CallWindow(props: CallWindowProps) {
           <span className="xmimo-call-return-title">{returnTitle}</span>
         </Button>
       </Tooltip>}
-      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} companion={companion} audioFocus={audioFocus} soundEffects={soundEffects} onOpenCallSettings={onOpenCallSettings ? () => {
+      {configuring ? <CallOptionsPanel call={call} scope={scope} view={view} t={t} audioFocus={audioFocus} soundEffects={soundEffects} onOpenCallSettings={onOpenCallSettings ? () => {
         call.current?.mute(true); setOptions(false); setCollapsed(launch); onOpenCallSettings()
       } : undefined} /> : <>
         <CallWindowStage t={t} state={state} avatarMode={avatarMode} modelName={modelName} captions={captions}
@@ -579,20 +576,19 @@ export function CallWindow(props: CallWindowProps) {
             </div>}
         </div>
       </>}
-      <footer className="xmimo-call-footer">
-        <CallWindowActions t={t} callsEnabled={!!onModeChange} controls={{ companion, hasCallError, micDisabled: !view.since, micActionLabel,
+      {!companion && <footer className="xmimo-call-footer">
+        <CallWindowActions t={t} controls={{ hasCallError, micDisabled: !view.since, micActionLabel,
           muted: view.muted, resting: view.resting, canTransferDraft, showCaption, end,
-          connect: canStartCall && onModeChange ? () => changeMode('call') : undefined,
           cycleMicrophone: () => call.current?.cycleMicrophone(),
           captionAction: canTransferDraft ? transferDraft : () => setShowCaption(value => !value) }} />
-        {!configuring && !companion && waitingLabel ? <div className="xmimo-call-bottom">
+        {!configuring && waitingLabel ? <div className="xmimo-call-bottom">
           <span role="status">{waitingLabel}</span>
           {onReturn ? <Button type="button" size="sm" variant="outline" onClick={onReturn}>{t('call.callback')}</Button> : null}
         </div> : null}
-        {!configuring && !companion && waitingLabel && view.question && !view.muted ? <div className="xmimo-call-bottom">
+        {!configuring && waitingLabel && view.question && !view.muted ? <div className="xmimo-call-bottom">
           <span role="status">{renderVoiceQuestionPrompt(view.question, t('call.start') === '语音通话')}</span>
         </div> : null}
-        {!configuring && !companion && (hasCallError || split || (preferences.voiceCallShowHoldButton && !view.holding)) && <div className="xmimo-call-bottom" data-split={split && !hasCallError}>
+        {!configuring && (hasCallError || split || (preferences.voiceCallShowHoldButton && !view.holding)) && <div className="xmimo-call-bottom" data-split={split && !hasCallError}>
           {hasCallError ?
             <Button variant="primary" size="sm" className="xmimo-call-retry-btn" data-xmimo-call-cue="open" onClick={() => { setOptions(false); restart(value => value + 1) }}>{t('action.retry')}</Button>
             : split ? <>
@@ -601,7 +597,7 @@ export function CallWindow(props: CallWindowProps) {
             </> : <CallHoldButton t={t} disabled={!view.since || view.muted || view.phase === 'sending'}
               onHold={() => { setOptions(false); call.current?.hold() }} />}
         </div>}
-      </footer>
+      </footer>}
     </>}
   </aside>, document.body)}</>
 }

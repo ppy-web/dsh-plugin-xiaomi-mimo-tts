@@ -151,7 +151,6 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
     finally { signal.removeEventListener('abort', stop); await player.dispose() }
   }, [audioFocus, scope, t])
 
-  const canStartCall = Boolean(enabled && binding && inMainView && canPrompt && !sessionSnapshot.removed)
   const unavailable = companion
     ? !autoCompanion && (active.autoCompanion || !enabled)
     : !enabled || !binding || sessionSnapshot.removed || (!keepOnSwitch && detached)
@@ -181,8 +180,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       key={id}
       launch={launch}
       mode={mode}
-      canStartCall={canStartCall}
-      onModeChange={enabled ? next => { if (next === 'companion' || canStartCall) entry.setMode(next, id) } : undefined}
+      onEnterCompanion={() => entry.setMode('companion', id)}
       sessionId={sessionId}
       incoming={incoming}
       ready={reference?.ready}

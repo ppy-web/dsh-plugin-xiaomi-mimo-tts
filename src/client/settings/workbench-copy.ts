@@ -2,7 +2,7 @@ import { bilingual } from '../bilingual.js'
 export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["workbench.tagTooLong", "插入后会超过 100 个字符，请先缩短试听文本。", "Shorten the preview text to fit this tag within 100 characters."],
   ["workbench.pinHint", "更改侧栏入口时会同时保存工坊内的待保存设置。", "Changing the sidebar shortcut also saves your pending studio settings."],
-  ["workbench.companionHint", "进入主会话时自动显示陪伴挂件，跟随会话切换。无需开启实时通话，也不会使用麦克风。", "Show a companion when you open a chat. It follows the active chat and works with voice calls and the microphone off."],
+  ["workbench.companionHint", "挂件跟随主会话自动显示，无需开启实时通话或使用麦克风。悬停或轻触形象，再点右上角的笑脸即可收起。", "The companion follows your active chat without needing voice calls or a microphone. Hover over or tap the avatar, then select the smiley in the top right to dismiss it."],
   ["workbench.nav", "工坊导航", "Studio navigation"],
   ["workbench.more", "更多", "More"],
   ["workbench.homeShort", "总览", "Home"],

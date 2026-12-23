@@ -20,7 +20,8 @@ const COMPOSER_GAP = 12
 export const CALL_DRAG_THRESHOLD_PX = 5
 
 const NON_DRAGGABLE_CALL_SELECTOR = [
-  'button',
+  // 收起态的响应球覆盖着透明展开按钮，轻点展开，拖动时由浮窗取消点击。
+  'button:not(.xmimo-call-mini-orb .xmimo-caption-voice-button)',
   'a',
   'input',
   'select',

@@ -240,6 +240,36 @@
   height: 13px;
 }
 
+/* Float the only companion control over the stage so revealing it never moves the avatar. */
+.xmimo-call-companion-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  height: auto;
+}
+
+.xmimo-call-companion-close .xmimo-call-top-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.xmimo-call-companion-close[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-companion-close { transition: opacity 140ms ease; }
+}
+
+@media (pointer: coarse) {
+  .xmimo-call-companion-close .xmimo-call-top-btn { width: 36px; height: 36px; }
+}
+
+.xmimo-call[data-mode="companion"] .xmimo-call-stage { margin-block: 0; }
+.xmimo-call[data-mode="companion"] .xmimo-call-calling-center { display: none; }
+
 .xmimo-call-status-wave {
   --wave-color: #46de91;
   display: inline-flex;
@@ -876,12 +906,6 @@
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18);
 }
 
-.xmimo-call-connect {
-  background: linear-gradient(180deg, #2ed26e 0%, #22b85c 100%);
-  color: #ffffff;
-  box-shadow: 0 5px 14px rgba(39, 199, 100, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-}
-
 .xmimo-call[data-mode] .xmimo-call-mic[data-resting="true"],
 .xmimo-call[data-mode] .xmimo-call-mini-muted[data-resting="true"] {
   background: rgba(128, 139, 156, 0.2);
@@ -890,7 +914,6 @@
   cursor: pointer;
 }
 
-.xmimo-call-close,
 .xmimo-call-hangup {
   background: linear-gradient(180deg, #f35750 0%, #e5433c 100%);
   color: #ffffff;
@@ -960,11 +983,6 @@
     background: rgba(255, 255, 255, 0.22);
   }
 
-  .xmimo-call-connect:hover:not(:disabled) {
-    background: linear-gradient(180deg, #37db77 0%, #29c465 100%);
-  }
-
-  .xmimo-call-close:hover:not(:disabled),
   .xmimo-call-hangup:hover:not(:disabled) {
     background: linear-gradient(180deg, #fa635c 0%, #ee4b44 100%);
   }
@@ -1070,7 +1088,14 @@
   width: max-content;
   max-width: calc(100vw - 16px);
   padding: 7px 8px 8px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
+
+.xmimo-call[data-mini="true"][data-dragging="true"] { cursor: grabbing; }
+.xmimo-call-mini-orb .xmimo-caption-voice-button { cursor: inherit; }
+.xmimo-call[data-mini="true"] .xmimo-call-companion-close { top: 4px; right: 4px; }
 
 .xmimo-call-mini-header {
   display: flex;
@@ -1081,13 +1106,6 @@
   line-height: 16px;
   color: rgba(235, 242, 255, 0.8);
   font-variant-numeric: tabular-nums;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.xmimo-call-mini-header:active {
-  cursor: grabbing;
 }
 
 .xmimo-call-mini-orb {
@@ -1369,19 +1387,6 @@
   box-shadow: inset 0 0 0 0.5px rgba(243, 87, 80, 0.32);
 }
 
-.xmimo-call[data-immersive="true"] .xmimo-call-connect {
-  background: rgba(39, 199, 100, 0.2);
-  color: #6ee7a0;
-  box-shadow: inset 0 0 0 0.5px rgba(57, 217, 138, 0.36), inset 0 1px 0 rgba(160, 255, 198, 0.18);
-}
-
-.xmimo-call[data-immersive="true"] .xmimo-call-connect:disabled {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(218, 230, 248, 0.38);
-  box-shadow: none;
-}
-
-.xmimo-call[data-immersive="true"] .xmimo-call-close,
 .xmimo-call[data-immersive="true"] .xmimo-call-hangup {
   box-shadow: 0 3px 12px rgba(235, 70, 63, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
@@ -1436,11 +1441,6 @@
   .xmimo-call[data-immersive="true"] .xmimo-call-mic[data-active="false"]:hover:not(:disabled) {
     background: rgba(239, 77, 70, 0.28);
     color: #ffb8b3;
-  }
-
-  .xmimo-call[data-immersive="true"] .xmimo-call-connect:hover:not(:disabled) {
-    background: rgba(39, 199, 100, 0.3);
-    color: #93f2ba;
   }
 
   .xmimo-call[data-immersive="true"] .xmimo-call-discard-btn:hover:not(:disabled) {
@@ -1656,7 +1656,7 @@
 .xmimo-call-options .xmimo-voice-reading-selector-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
 .xmimo-call-options .xmimo-voice-reading-chevron { flex: none; }
 .xmimo-call-options p { margin-block: 6px 3px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }
-.xmimo-call-options-navigation { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.xmimo-call-options-navigation { margin-top: 4px; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
 .xmimo-call-options .xmimo-call-more-settings {
   display: flex;
   align-items: center;

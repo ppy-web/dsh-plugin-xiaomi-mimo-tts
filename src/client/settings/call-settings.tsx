@@ -213,8 +213,8 @@ export function CallAudioFields({ value, t, disabled, change, audioFocus, onPrev
   </>
 }
 
-export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onPreviewRingtone }: {
-  scope: ConfigForm<TtsSettings>; t: Translate; companion?: boolean | undefined
+export function CallSettingsPanel({ scope, t, audioFocus, onPreviewRingtone }: {
+  scope: ConfigForm<TtsSettings>; t: Translate
   audioFocus: AudioFocus; onPreviewRingtone: RingtoneFieldsProps['onPreviewRingtone']
 }) {
   useClientStyle('call-settings', settingsStyle)
@@ -225,7 +225,7 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
   useEffect(() => () => { void writes.flush() }, [writes])
   useEffect(() => { if (writable) void writes.flush() }, [writable, writes])
   const saved = resolvedSettingsSnapshot(snapshot)
-  if (snapshot.status !== 'ready' || !(saved.voiceCallEnabled || (companion && saved.voiceCallCompanion))) return null
+  if (snapshot.status !== 'ready' || !saved.voiceCallEnabled) return null
   const value = { ...saved, ...writeState.patch }
   return <section className="xmimo-call-settings">
     <CallAppearanceFields value={value} t={t} disabled={!writable} change={writes.set} />
@@ -235,8 +235,8 @@ export function CallSettingsPanel({ scope, t, companion = false, audioFocus, onP
       </span>
       <Switch label={t('call.randomExpressions')} checked={value.voiceCallRandomExpressions} disabled={!writable} onChange={next => writes.set('voiceCallRandomExpressions', next)} />
     </div>}
-    {!companion && <CallAudioFields value={value} t={t} disabled={!writable} change={writes.set}
-      audioFocus={audioFocus} onPreviewRingtone={onPreviewRingtone} />}
+    <CallAudioFields value={value} t={t} disabled={!writable} change={writes.set}
+      audioFocus={audioFocus} onPreviewRingtone={onPreviewRingtone} />
     {!writable || writeState.pending || writeState.failed ? <p role="status" className="xmimo-call-settings-status">{t(!writable ? 'settings.readOnly' : writeState.pending ? 'settings.saving' : 'settings.failed')}</p> : null}
   </section>
 }

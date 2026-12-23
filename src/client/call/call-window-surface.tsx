@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Button, IconStopFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuArrowLeft, LuPencil, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuMoon, LuPhone, LuSmile, LuX } from 'react-icons/lu'
+import { LuArrowLeft, LuPencil, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuMoon, LuPhone, LuSmile } from 'react-icons/lu'
 import { LuAudioLines, LuSettings } from '../icons.js'
 import type { CallAvatarMode } from '../../types/voice-call.js'
 import type { OrbState } from '../conversation/voiceorbs/lib/orb-state.js'
@@ -58,34 +58,45 @@ function CallStatusWave({ state, visible, readLevel }: { state: OrbState; visibl
   </span>
 }
 
+export function CompanionClose({ t, visible, autoFocus, onClose }: {
+  t: Translate; visible: boolean; autoFocus?: boolean; onClose?: () => void
+}) {
+  const label = t('call.closeCompanion')
+  return <div className="xmimo-call-header-group xmimo-call-companion-close" data-visible={visible}>
+    <Tooltip side="top" label={label} portal>
+      <Button type="button" size="sm" className="xmimo-call-top-btn" aria-label={label} data-xmimo-call-cue="close"
+        autoFocus={autoFocus} onClick={onClose}>
+        <LuSmile size={16} aria-hidden="true" />
+      </Button>
+    </Tooltip>
+  </div>
+}
+
 interface HeaderControls {
-  companion: boolean
   configuring: boolean
   hasCallError: boolean
   writable: boolean
   ready: boolean
-  canStartCall: boolean
   showStopSpeech: boolean
   minimize(): void
   toggleImmersive(): void
   toggleOptions(): void
-  toggleCompanion: (() => void) | undefined
+  enterCompanion(): void
   stopSpeech(): void
 }
 
 // The settings preview renders the same surface, without session controls or audio input.
-export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, readLevel, controls, previewCompanion = false, callsEnabled = true }: {
+export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, readLevel, controls, callsEnabled = true }: {
   t: Translate; state: OrbState; label: string; immersive: boolean; immersiveIdle: boolean
-  readLevel: () => number; controls?: HeaderControls; previewCompanion?: boolean; callsEnabled?: boolean
+  readLevel: () => number; controls?: HeaderControls; callsEnabled?: boolean
 }) {
-  const { companion = previewCompanion, configuring = false, hasCallError = false, writable = true, ready = true,
-    canStartCall = true, showStopSpeech = false } = controls ?? {}
-  const showCompanionToggle = !configuring && callsEnabled && (!controls || !!controls.toggleCompanion)
+  const { configuring = false, hasCallError = false, writable = true, ready = true, showStopSpeech = false } = controls ?? {}
+  const showCompanionToggle = !configuring && callsEnabled
   const islandActive = state !== 'idle' && state !== 'disabled'
   const immersiveActionLabel = t(immersive ? 'call.exitImmersive' : 'call.enterImmersive')
-  const optionsTitle = t(companion ? 'call.companionOptions' : 'call.options')
-  const optionsToggleLabel = configuring ? t(companion ? 'call.backCompanion' : 'call.back') : optionsTitle
-  const companionToggleHint = t(companion ? 'call.switchToVoiceCall' : 'call.switchToCompanion')
+  const optionsTitle = t('call.options')
+  const optionsToggleLabel = configuring ? t('call.back') : optionsTitle
+  const companionToggleHint = t('call.switchToCompanion')
   const stopSpeechLabel = t('call.stopSpeech')
   return <header className="xmimo-call-header">
     <div className="xmimo-call-header-slot xmimo-call-header-left">
@@ -118,11 +129,9 @@ export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, re
       {(showCompanionToggle || !hasCallError) && <div className="xmimo-call-header-group">
         {(showStopSpeech || showCompanionToggle) && <Tooltip side="top" label={showStopSpeech ? stopSpeechLabel : companionToggleHint} portal>
           <Button type="button" size="sm" className={`xmimo-call-top-btn ${showStopSpeech ? 'xmimo-call-stop-btn' : 'xmimo-call-toggle-btn'}`}
-            disabled={!showStopSpeech && companion && !canStartCall}
             aria-label={showStopSpeech ? stopSpeechLabel : t('call.companionMode')}
-            aria-pressed={showStopSpeech ? undefined : companion} data-active={showStopSpeech ? undefined : companion}
-            data-xmimo-call-cue={showStopSpeech ? 'stop' : companion ? 'toggle-off' : 'toggle-on'}
-            onClick={showStopSpeech ? controls?.stopSpeech : controls?.toggleCompanion}>
+            data-xmimo-call-cue={showStopSpeech ? 'stop' : 'toggle-on'}
+            onClick={showStopSpeech ? controls?.stopSpeech : controls?.enterCompanion}>
             {showStopSpeech ? <IconStopFillRegular /> : <LuSmile size={13} aria-hidden="true" />}
           </Button>
         </Tooltip>}
@@ -152,7 +161,6 @@ export function CallWindowStage({ t, state, avatarMode, modelName, randomExpress
 }
 
 interface CallActions {
-  companion: boolean
   hasCallError: boolean
   micDisabled: boolean
   micActionLabel: string
@@ -160,34 +168,26 @@ interface CallActions {
   resting: boolean
   canTransferDraft: boolean
   showCaption: boolean
-  connect: (() => void) | undefined
   cycleMicrophone(): void
   end(): void
   captionAction(): void
 }
 
-export function CallWindowActions({ t, controls, previewCompanion = false, callsEnabled = true }: {
-  t: Translate; controls?: CallActions; previewCompanion?: boolean; callsEnabled?: boolean
-}) {
-  const { companion = previewCompanion, hasCallError = false, micDisabled = false, micActionLabel = t('call.mute'),
+export function CallWindowActions({ t, controls }: { t: Translate; controls?: CallActions }) {
+  const { hasCallError = false, micDisabled = false, micActionLabel = t('call.mute'),
     muted = false, resting = false, canTransferDraft = false, showCaption = true } = controls ?? {}
   const captionActionLabel = t(canTransferDraft ? 'call.toDraft' : showCaption ? 'call.hideCaptions' : 'call.showCaptions')
   return <div className="xmimo-call-actions">
-    {companion ? callsEnabled && <Tooltip side="top" label={t('call.start')} portal>
-      <Button className="xmimo-call-circle xmimo-call-connect" disabled={!controls?.connect} aria-label={t('call.start')}
-      data-xmimo-call-cue="open" onClick={controls?.connect}>
-        <LuPhone size={16} aria-hidden="true" />
-      </Button>
-    </Tooltip> : <Tooltip side="top" label={micActionLabel} portal>
+    <Tooltip side="top" label={micActionLabel} portal>
       <Button className="xmimo-call-circle xmimo-call-mic" disabled={micDisabled || hasCallError} aria-label={micActionLabel}
         data-xmimo-call-cue={resting ? 'toggle-on' : 'toggle-off'} aria-pressed={muted} data-active={!muted} data-resting={resting}
         onClick={controls?.cycleMicrophone}>
         {resting ? <LuMoon size={17} aria-hidden="true" /> : muted ? <LuMicOff size={17} aria-hidden="true" /> : <LuMic size={17} aria-hidden="true" />}
       </Button>
-    </Tooltip>}
-    <Tooltip side="top" label={t(companion ? 'call.closeCompanion' : 'call.end')} portal>
-      <Button className={`xmimo-call-circle ${companion ? 'xmimo-call-close' : 'xmimo-call-hangup'}`} aria-label={t(companion ? 'call.closeCompanion' : 'call.end')} data-xmimo-call-cue="close" onClick={controls?.end}>
-        {companion ? <LuX size={18} aria-hidden="true" /> : <LuPhone size={17} fill="currentColor" aria-hidden="true" />}
+    </Tooltip>
+    <Tooltip side="top" label={t('call.end')} portal>
+      <Button className="xmimo-call-circle xmimo-call-hangup" aria-label={t('call.end')} data-xmimo-call-cue="close" onClick={controls?.end}>
+        <LuPhone size={17} fill="currentColor" aria-hidden="true" />
       </Button>
     </Tooltip>
     <Tooltip side="top" label={captionActionLabel} portal>
