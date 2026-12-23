@@ -38,7 +38,7 @@ export function StudioLibraryView({ t, roles, tasks, scripts, drafts, current, b
       <WorkbenchInput type="search" value={query} aria-label={t('studio.library.search')} placeholder={t('studio.library.search')}
         icon={<LuSearch size={15} aria-hidden="true" />} onChange={event => setQuery(event.currentTarget.value)} />
       {filtered.length === 0 && <p className="xmimo-work-note" role="status">{t(query ? 'studio.library.noResults' : 'studio.library.empty')}</p>}
-      <ul className="xmimo-library-list">
+      <ul className="xmimo-library-list" aria-label={t('studio.library.list')} tabIndex={filtered.length ? 0 : undefined}>
         {filtered.map(item => <li key={item.id}>
           <Button className="xmimo-library-script" disabled={busy} onClick={() => selectScript(item.id)}>
             <span className="xmimo-record-cover" aria-hidden="true" />

@@ -315,7 +315,8 @@ li.xmimo-studio-timeline-item { cursor: default; }
 .xmimo-library-main { container: xmimo-library / inline-size; }
 .xmimo-library-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .xmimo-library-toolbar h2 { margin: 0; }
-.xmimo-library-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; list-style: none; margin: 16px 0 0; padding: 0; }
+.xmimo-library-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; max-block-size: min(56dvh, 36rem); overflow-y: auto; scrollbar-gutter: stable; scroll-padding-block: 3px; list-style: none; margin: 13px -3px -3px; padding: 3px 6px 3px 3px; }
+.xmimo-library-list:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: -2px; }
 .xmimo-library-list > li { min-width: 0; }
 .xmimo-library-list .xmimo-library-script {
   display: grid;
