@@ -18,9 +18,9 @@ test('host and peer requirements accept the supported old and current DSH versio
     assert.equal(semver.satisfies('0.2.3-alpha.3', range), false, `${range} should reject older hosts`)
   }
   for (const [name, versions] of Object.entries({
-    '@deepseek-ai/cordis': ['4.2.0-alpha.3', '4.2.1'],
-    '@deepseek-ai/cordis-plugin-loader': ['1.2.0-alpha.3', '1.2.1'],
-    '@deepseek-ai/schemastery': ['3.20.0-alpha.3', '3.20.1'],
+    '@deepseek-ai/cordis': ['4.2.0-alpha.3', '4.2.1', '4.2.2-alpha.3'],
+    '@deepseek-ai/cordis-plugin-loader': ['1.2.0-alpha.3', '1.2.1', '1.2.2-alpha.3'],
+    '@deepseek-ai/schemastery': ['3.20.0-alpha.3', '3.20.1', '3.20.2-alpha.3'],
   })) {
     for (const version of versions) assert.equal(semver.satisfies(version, manifest.peerDependencies[name]), true, `${name} should accept ${version}`)
   }

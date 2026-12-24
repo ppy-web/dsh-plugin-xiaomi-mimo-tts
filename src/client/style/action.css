@@ -1,4 +1,5 @@
-.xmimo-tts-action { box-sizing: border-box; width: calc(28px + var(--dsh-content-font-delta, 0px)); height: calc(28px + var(--dsh-content-font-delta, 0px)); border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-label-tertiary); cursor: pointer; background: transparent; border: none; justify-content: center; align-items: center; padding: 6px; display: inline-flex; }
+.xmimo-tts-action { box-sizing: border-box; width: calc(28px + var(--dsh-content-font-delta, 0px)); height: calc(28px + var(--dsh-content-font-delta, 0px)); border-radius: var(--dsw-radius-sm); cursor: pointer; background: transparent; border: none; justify-content: center; align-items: center; padding: 6px; display: inline-flex; }
+button.xmimo-tts-action { color: var(--dsw-alias-label-tertiary); }
 .xmimo-tts-action svg { flex: none; width: calc(16px + var(--dsh-content-font-delta, 0px)); height: calc(16px + var(--dsh-content-font-delta, 0px)); }
 @media (hover: hover) {
   .xmimo-tts-action:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
