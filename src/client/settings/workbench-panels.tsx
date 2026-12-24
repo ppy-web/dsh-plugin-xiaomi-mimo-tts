@@ -5,7 +5,7 @@ import {
 } from 'react-icons/lu'
 import { RiPlugLine } from '../icons.js'
 import {
-  TTS_ARCHIVE_EMPTY_ASSET_ROUTE, TTS_GAME_COVER_ASSET_ROUTE, TTS_PASSPORT_ICON_ASSET_ROUTE,
+  TTS_ARCHIVE_EMPTY_ASSET_ROUTE, TTS_PASSPORT_ICON_ASSET_ROUTE,
   TTS_PROVIDER_LOGO_ASSET_ROUTES, TTS_QQBOT_ICON_ASSET_ROUTE,
   TTS_TOGGLE_CHARACTER_ASSET_ROUTE, TTS_VERSION,
 } from '../shared.js'
@@ -127,7 +127,7 @@ function VoicePickbar({ props, onOpenPicker }: { props: WorkbenchPanelsProps; on
   </div>
 }
 
-function AuthorGameCard({ t, minimal }: { t: Translate; minimal: boolean }) {
+function AuthorGameCard({ t }: { t: Translate }) {
   const dismissed = useSyncExternalStore(subscribeGamePromoDismissed, readGamePromoDismissed, () => false)
   if (dismissed) return null
   return <section className="xmimo-work-panel xmimo-work-game-card">
@@ -140,21 +140,15 @@ function AuthorGameCard({ t, minimal }: { t: Translate; minimal: boolean }) {
         {t('workbench.authorGameDismiss')}
       </Button>
     </div>
-    <div className="xmimo-work-game-content" data-has-art={!minimal}>
-      <a className="xmimo-work-game-link" href={AUTHOR_GAME_URL} target="_blank" rel="noopener noreferrer">
-        <span className="xmimo-work-link-icon" aria-hidden="true"><LuGamepad2 /></span>
-        <span className="xmimo-work-game-title">{t('workbench.authorGameTitle')}</span>
-        <LuArrowUpRight size={16} aria-hidden="true" />
-      </a>
-      <p className="xmimo-work-game-note">{t('workbench.authorGameNote')}</p>
-      {!minimal && <a className="xmimo-work-game-thumb" href={AUTHOR_GAME_URL} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
-        <img src={hostRoute(TTS_GAME_COVER_ASSET_ROUTE)} width={596} height={471} alt="" loading="lazy" decoding="async" />
-      </a>}
-    </div>
+    <a className="xmimo-work-game-link" href={AUTHOR_GAME_URL} target="_blank" rel="noopener noreferrer">
+      <span className="xmimo-work-link-icon" aria-hidden="true"><LuGamepad2 /></span>
+      <span className="xmimo-work-game-title">{t('workbench.authorGameTitle')}</span>
+      <LuArrowUpRight size={16} aria-hidden="true" />
+    </a>
   </section>
 }
 
-function HelpPanels({ details: { t, minimal }, openPlugin, showGuide }: WorkbenchPanelsProps) {
+function HelpPanels({ details: { t }, openPlugin, showGuide }: WorkbenchPanelsProps) {
   const docs = [
     ['xiaomi', 'settings.providerXiaomi'], ['doubao', 'settings.providerDoubao'], ['fish', 'settings.providerFish'], ['breeze', 'settings.providerBreeze'],
     ['qqbot', 'settings.qqbotIntegration'], ['passport', 'settings.passportIntegration'],
@@ -222,7 +216,7 @@ function HelpPanels({ details: { t, minimal }, openPlugin, showGuide }: Workbenc
           <LuCode aria-hidden="true" />{t('settings.voiceReadingSource')}<LuArrowUpRight aria-hidden="true" />
         </a>
       </section>
-      <AuthorGameCard t={t} minimal={minimal} />
+      <AuthorGameCard t={t} />
     </div>
   </div>
 }

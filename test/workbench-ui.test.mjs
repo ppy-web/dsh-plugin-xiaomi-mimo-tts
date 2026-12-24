@@ -228,11 +228,9 @@ test('archive filters compose without hiding older recordings and show the actua
 
 test('author game promo links to the game, provides bilingual copy, and persists dismissal', async () => {
   const { AUTHOR_GAME_URL } = await import('../src/client/settings/plugin-links.ts')
-  const { TTS_GAME_COVER_ASSET_ROUTE } = await import('../src/constants.ts')
   const { workbenchZh, workbenchEn } = await import('../src/client/settings/workbench-copy.ts')
   assert.equal(AUTHOR_GAME_URL, 'https://ppy-web.github.io/traffic-accident/')
-  assert.equal(TTS_GAME_COVER_ASSET_ROUTE, '/plugins/xiaomi-mimo-tts/critical-distance.jpg')
-  for (const key of ['workbench.authorGame', 'workbench.authorGameHot', 'workbench.authorGameTitle', 'workbench.authorGameNote', 'workbench.authorGameDismiss']) {
+  for (const key of ['workbench.authorGame', 'workbench.authorGameHot', 'workbench.authorGameTitle', 'workbench.authorGameDismiss']) {
     assert.ok(workbenchZh[key], key)
     assert.ok(workbenchEn[key], key)
   }

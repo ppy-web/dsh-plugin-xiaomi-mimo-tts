@@ -51,7 +51,6 @@ const assetFiles = new Map([
     return [name, path.join(repositoryRoot, 'assets', 'ui', name)] as const
   }),
   ['qq-group.webp', path.join(repositoryRoot, 'assets', 'ui', 'qq-group.webp')],
-  ['critical-distance.jpg', path.join(repositoryRoot, 'assets', 'ui', 'critical-distance.jpg')],
   ['provider-mimo-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-mimo-logo.png')],
   ['provider-doubao-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-doubao-logo.png')],
   ['provider-fish-logo.png', path.join(repositoryRoot, 'assets', 'ui', 'provider-fish-logo.png')],
