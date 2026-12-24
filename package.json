@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiaomi-tts",
-  "version": "5.10.2",
+  "version": "5.10.3",
   "description": "让 DSH 开口说话，百变音色随心选。",
   "icon": "./assets/plugin-icons/avatar.webp",
   "license": "SEE LICENSE IN LICENSE",
