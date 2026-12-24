@@ -1,109 +1,152 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-labelledby="title desc" font-family="'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif">
-<title id="title">让 DSH 助手开口说话</title>
-<desc id="desc">Xiaomi MiMo、豆包 Seed 与 Breeze Blue 三家服务商语音朗读，支持流式播放、音色与风格配置、朗读范围选择和浏览器本地语音兜底。</desc>
-<defs>
-  <radialGradient id="glow" cx=".5" cy=".5" r=".5">
-    <stop offset="0" stop-color="#E1E8FF" stop-opacity=".85"/>
-    <stop offset="1" stop-color="#E1E8FF" stop-opacity="0"/>
-  </radialGradient>
-</defs>
-<rect width="640" height="300" fill="#F5F6FC"/>
-<circle cx="628" cy="6" r="170" fill="url(#glow)"/>
-
+<title id="title">给 DSH 换个声音？</title>
+<desc id="desc">音色工坊支持 Xiaomi MiMo、豆包 Seed、Breeze Blue 和 Fish Audio，可选流式播放、音色与风格、朗读范围及本地语音兜底。</desc>
+<style>
+  .headline { fill: #16213D; }
+  .subtitle { fill: #596783; }
+  .primary { fill: #1F2A44; }
+  .secondary { fill: #45527A; }
+  .card { fill: none; stroke: #CBD4E4; }
+  .divider { stroke: #DDE3EF; }
+  .mimo-bg { fill: #FFF1E8; }
+  .mimo-dot { fill: #FF6900; }
+  .mimo-text { fill: #A94300; }
+  .doubao-bg { fill: #EDF2FF; }
+  .doubao-dot { fill: #3B73FF; }
+  .doubao-text { fill: #2F52B8; }
+  .breeze-bg { fill: #E9FAF6; }
+  .breeze-dot { fill: #10B5A0; }
+  .breeze-text { fill: #0B786B; }
+  .fish-bg { fill: #F7EDF9; }
+  .fish-dot { fill: #A651A4; }
+  .fish-text { fill: #793A80; }
+  .icon-bg { fill: #EDF0FF; }
+  .icon-stroke { stroke: #536DFE; }
+  .status { fill: #4D60D4; }
+  .time { fill: #64728B; }
+  .wave-active { stroke: #6D82FF; }
+  .wave-inactive { stroke: #B5C1E6; }
+  @media (prefers-color-scheme: dark) {
+    .headline { fill: #EFF2FC; }
+    .subtitle { fill: #AAB7D0; }
+    .primary { fill: #E8ECF7; }
+    .secondary { fill: #C5CEE0; }
+    .card { stroke: #465166; }
+    .divider { stroke: #394354; }
+    .mimo-bg { fill: #3D2A24; }
+    .mimo-dot { fill: #FF985E; }
+    .mimo-text { fill: #FFC3A0; }
+    .doubao-bg { fill: #25334E; }
+    .doubao-dot { fill: #89A8FF; }
+    .doubao-text { fill: #C6D4FF; }
+    .breeze-bg { fill: #203B3A; }
+    .breeze-dot { fill: #66D4C4; }
+    .breeze-text { fill: #A9E8DF; }
+    .fish-bg { fill: #3B293F; }
+    .fish-dot { fill: #D996DC; }
+    .fish-text { fill: #EAC7ED; }
+    .icon-bg { fill: #293455; }
+    .icon-stroke { stroke: #A0B0FF; }
+    .status { fill: #AAB7FF; }
+    .time { fill: #A6B3CD; }
+    .wave-active { stroke: #8C9DFF; }
+    .wave-inactive { stroke: #56617C; }
+  }
+</style>
 <!-- 标题 -->
-<text x="32" y="62" font-size="30" font-weight="700" fill="#16213D" letter-spacing=".5">让 DSH 助手开口说话</text>
-<text x="32" y="90" font-size="13" fill="#66738F">Xiaomi MiMo · 豆包 · Breeze Blue 三家服务商，密钥、音色与模型各自独立</text>
-
-<!-- 阴影 -->
-<rect x="32" y="111" width="400" height="164" rx="14" fill="#1F2A44" opacity=".06"/>
-<rect x="448" y="111" width="160" height="164" rx="14" fill="#1F2A44" opacity=".06"/>
+<text x="32" y="62" font-size="30" font-weight="700" class="headline" letter-spacing=".5">给 DSH 换个声音？</text>
+<text x="32" y="90" font-size="13" class="subtitle">Xiaomi MiMo、豆包 Seed、Breeze Blue 和 Fish Audio，百变音色随心选。</text>
 
 <!-- 语音朗读卡片 -->
 <g>
-  <rect x="32" y="108" width="400" height="164" rx="14" fill="#FFF" stroke="#E1E6F3"/>
-  <text x="48" y="136" font-size="14" font-weight="700" fill="#1F2A44">语音朗读</text>
+  <rect x="32" y="108" width="400" height="164" rx="14" class="card"/>
+  <text x="48" y="136" font-size="14" font-weight="700" class="primary">语音朗读</text>
 
-  <rect x="200" y="121" width="92" height="22" rx="6" fill="#FFF1E8"/>
-  <circle cx="212" cy="132" r="3" fill="#FF6900"/>
-  <text x="219" y="136" font-size="11" fill="#B34700">Xiaomi MiMo</text>
+  <rect x="120" y="121" width="91" height="22" rx="6" class="mimo-bg"/>
+  <circle cx="129" cy="132" r="3" class="mimo-dot"/>
+  <text x="136" y="136" font-size="11" class="mimo-text">Xiaomi MiMo</text>
 
-  <rect x="298" y="121" width="50" height="22" rx="6" fill="#EDF2FF"/>
-  <circle cx="310" cy="132" r="3" fill="#3B73FF"/>
-  <text x="317" y="136" font-size="11" fill="#2F52B8">豆包</text>
+  <rect x="215" y="121" width="46" height="22" rx="6" class="doubao-bg"/>
+  <circle cx="224" cy="132" r="3" class="doubao-dot"/>
+  <text x="231" y="136" font-size="11" class="doubao-text">豆包</text>
 
-  <rect x="354" y="121" width="62" height="22" rx="6" fill="#E9FAF6"/>
-  <circle cx="366" cy="132" r="3" fill="#10B5A0"/>
-  <text x="373" y="136" font-size="11" fill="#0B7F70">Breeze</text>
+  <rect x="265" y="121" width="64" height="22" rx="6" class="breeze-bg"/>
+  <circle cx="274" cy="132" r="3" class="breeze-dot"/>
+  <text x="281" y="136" font-size="11" class="breeze-text">Breeze</text>
 
-  <path d="M33 148H431" stroke="#EDF0F8"/>
-  <text x="48" y="174" font-size="16" fill="#1F2A44">你好，我是你的 DSH 语音助手。</text>
+  <rect x="333" y="121" width="83" height="22" rx="6" class="fish-bg"/>
+  <circle cx="342" cy="132" r="3" class="fish-dot"/>
+  <text x="349" y="136" font-size="11" class="fish-text">Fish Audio</text>
+
+  <path d="M33 148H431" class="divider"/>
+  <text x="48" y="174" font-size="16" class="primary">你好，我是你的语音助手。</text>
 
   <!-- 波形 -->
   <g stroke-linecap="round" stroke-width="3">
-    <path d="M49 202v4" stroke="#6D82FF"/>
-    <path d="M59.2 200v8" stroke="#6D82FF"/>
-    <path d="M69.4 201.5v5" stroke="#6D82FF"/>
-    <path d="M79.6 197.5v13" stroke="#6D82FF"/>
-    <path d="M89.8 192.5v23" stroke="#6D82FF"/>
-    <path d="M100 197v14" stroke="#6D82FF"/>
-    <path d="M110.2 200.5v7" stroke="#6D82FF"/>
-    <path d="M120.4 198.5v11" stroke="#6D82FF"/>
-    <path d="M130.6 189v30" stroke="#6D82FF"/>
-    <path d="M140.8 182v44" stroke="#6D82FF"/>
-    <path d="M151 188.5v31" stroke="#6D82FF"/>
-    <path d="M161.2 195.5v17" stroke="#6D82FF"/>
-    <path d="M171.4 199.5v9" stroke="#6D82FF"/>
-    <path d="M181.6 194v20" stroke="#6D82FF"/>
-    <path d="M191.8 186.5v35" stroke="#6D82FF"/>
-    <path d="M202 192v24" stroke="#6D82FF"/>
-    <path d="M212.2 198v12" stroke="#6D82FF"/>
-    <path d="M222.4 200.5v7" stroke="#6D82FF"/>
-    <path d="M232.6 195.5v17" stroke="#6D82FF"/>
-    <path d="M242.8 190.5v27" stroke="#6D82FF"/>
-    <path d="M253 184.5v39" stroke="#6D82FF"/>
-    <path d="M263.2 192v24" stroke="#6D82FF"/>
-    <path d="M273.4 198v12" stroke="#6D82FF"/>
-    <path d="M283.6 201v6" stroke="#DDE3FB"/>
-    <path d="M293.8 197.5v13" stroke="#DDE3FB"/>
-    <path d="M304 193v22" stroke="#DDE3FB"/>
-    <path d="M314.2 197v14" stroke="#DDE3FB"/>
-    <path d="M324.4 200.5v7" stroke="#DDE3FB"/>
-    <path d="M334.6 198.5v11" stroke="#DDE3FB"/>
-    <path d="M344.8 195v18" stroke="#DDE3FB"/>
-    <path d="M355 199v10" stroke="#DDE3FB"/>
-    <path d="M365.2 201.5v5" stroke="#DDE3FB"/>
-    <path d="M375.4 200v8" stroke="#DDE3FB"/>
-    <path d="M385.6 197.5v13" stroke="#DDE3FB"/>
-    <path d="M395.8 200.5v7" stroke="#DDE3FB"/>
-    <path d="M406 202v4" stroke="#DDE3FB"/>
+    <path d="M49 202v4" class="wave-active"/>
+    <path d="M59.2 200v8" class="wave-active"/>
+    <path d="M69.4 201.5v5" class="wave-active"/>
+    <path d="M79.6 197.5v13" class="wave-active"/>
+    <path d="M89.8 192.5v23" class="wave-active"/>
+    <path d="M100 197v14" class="wave-active"/>
+    <path d="M110.2 200.5v7" class="wave-active"/>
+    <path d="M120.4 198.5v11" class="wave-active"/>
+    <path d="M130.6 189v30" class="wave-active"/>
+    <path d="M140.8 182v44" class="wave-active"/>
+    <path d="M151 188.5v31" class="wave-active"/>
+    <path d="M161.2 195.5v17" class="wave-active"/>
+    <path d="M171.4 199.5v9" class="wave-active"/>
+    <path d="M181.6 194v20" class="wave-active"/>
+    <path d="M191.8 186.5v35" class="wave-active"/>
+    <path d="M202 192v24" class="wave-active"/>
+    <path d="M212.2 198v12" class="wave-active"/>
+    <path d="M222.4 200.5v7" class="wave-active"/>
+    <path d="M232.6 195.5v17" class="wave-active"/>
+    <path d="M242.8 190.5v27" class="wave-active"/>
+    <path d="M253 184.5v39" class="wave-active"/>
+    <path d="M263.2 192v24" class="wave-active"/>
+    <path d="M273.4 198v12" class="wave-active"/>
+    <path d="M283.6 201v6" class="wave-inactive"/>
+    <path d="M293.8 197.5v13" class="wave-inactive"/>
+    <path d="M304 193v22" class="wave-inactive"/>
+    <path d="M314.2 197v14" class="wave-inactive"/>
+    <path d="M324.4 200.5v7" class="wave-inactive"/>
+    <path d="M334.6 198.5v11" class="wave-inactive"/>
+    <path d="M344.8 195v18" class="wave-inactive"/>
+    <path d="M355 199v10" class="wave-inactive"/>
+    <path d="M365.2 201.5v5" class="wave-inactive"/>
+    <path d="M375.4 200v8" class="wave-inactive"/>
+    <path d="M385.6 197.5v13" class="wave-inactive"/>
+    <path d="M395.8 200.5v7" class="wave-inactive"/>
+    <path d="M406 202v4" class="wave-inactive"/>
   </g>
 
   <!-- 播放状态 -->
-  <rect x="48" y="239" width="20" height="20" rx="6" fill="#EDF0FF"/>
-  <path d="M55 245v8m5-8v8" stroke="#536DFE" stroke-width="2" stroke-linecap="round"/>
-  <text x="78" y="253" font-size="12" fill="#5266E0">流式播放</text>
-  <text x="416" y="253" text-anchor="end" font-size="11" fill="#8A94AD">00:08 / 00:12</text>
+  <rect x="48" y="239" width="20" height="20" rx="6" class="icon-bg"/>
+  <path d="M55 245v8m5-8v8" class="icon-stroke" stroke-width="2" stroke-linecap="round"/>
+  <text x="78" y="253" font-size="12" class="status">流式播放</text>
+  <text x="416" y="253" text-anchor="end" font-size="11" class="time">00:08 / 00:12</text>
 </g>
 
 <!-- 配置卡片 -->
 <g>
-  <rect x="448" y="108" width="160" height="164" rx="14" fill="#FFF" stroke="#E1E6F3"/>
-  <text x="464" y="136" font-size="14" font-weight="700" fill="#1F2A44">随心配置</text>
+  <rect x="448" y="108" width="160" height="164" rx="14" class="card"/>
+  <text x="464" y="136" font-size="14" font-weight="700" class="primary">随心配置</text>
 
-  <rect x="464" y="160" width="16" height="16" rx="5" fill="#EDF0FF"/>
-  <path d="M468 168l2.5 2.5l5-5" fill="none" stroke="#536DFE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="490" y="172" font-size="12" fill="#45527A">流式播放</text>
+  <rect x="464" y="160" width="16" height="16" rx="5" class="icon-bg"/>
+  <path d="M468 168l2.5 2.5l5-5" fill="none" class="icon-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="490" y="172" font-size="12" class="secondary">流式播放</text>
 
-  <rect x="464" y="188" width="16" height="16" rx="5" fill="#EDF0FF"/>
-  <path d="M468 196l2.5 2.5l5-5" fill="none" stroke="#536DFE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="490" y="200" font-size="12" fill="#45527A">音色与风格</text>
+  <rect x="464" y="188" width="16" height="16" rx="5" class="icon-bg"/>
+  <path d="M468 196l2.5 2.5l5-5" fill="none" class="icon-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="490" y="200" font-size="12" class="secondary">音色与风格</text>
 
-  <rect x="464" y="216" width="16" height="16" rx="5" fill="#EDF0FF"/>
-  <path d="M468 224l2.5 2.5l5-5" fill="none" stroke="#536DFE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="490" y="228" font-size="12" fill="#45527A">朗读范围</text>
+  <rect x="464" y="216" width="16" height="16" rx="5" class="icon-bg"/>
+  <path d="M468 224l2.5 2.5l5-5" fill="none" class="icon-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="490" y="228" font-size="12" class="secondary">朗读范围</text>
 
-  <rect x="464" y="244" width="16" height="16" rx="5" fill="#EDF0FF"/>
-  <path d="M468 252l2.5 2.5l5-5" fill="none" stroke="#536DFE" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="490" y="256" font-size="12" fill="#45527A">本地语音兜底</text>
+  <rect x="464" y="244" width="16" height="16" rx="5" class="icon-bg"/>
+  <path d="M468 252l2.5 2.5l5-5" fill="none" class="icon-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="490" y="256" font-size="12" class="secondary">本地语音兜底</text>
 </g>
 </svg>
