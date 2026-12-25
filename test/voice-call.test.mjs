@@ -1730,27 +1730,139 @@ test('CallEntry companion mode stays non-exclusive, follows the active dock, and
   off()
 })
 
-test('companion-only docks never expose a call or retain a microphone session', async () => {
+test('companion-only docks expose the doll shortcut without auto-opening, calling, or retaining a microphone session', async () => {
   const { CallEntry } = await import('../src/client/call/call-manager.ts')
-  let retained = 0
-  const entry = new CallEntry({ retain() { retained += 1; throw new Error('unexpected retention') } })
+  const retained = []
+  let released = 0
+  const entry = new CallEntry({
+    retain(id) {
+      retained.push(id)
+      return { sessionId: id, binding: { sessionId: id }, ready: Promise.resolve(), release() { released += 1 } }
+    },
+  })
   const off = entry.registerDock('a', { calls: false, companion: true })
+  assert.equal(entry.getActiveCall(), null)
+  assert.equal(entry.getSnapshot()?.callsEnabled, false)
+  assert.equal(entry.getSnapshot()?.companionPreferred, true)
+  assert.equal(entry.getSnapshot()?.companion, false)
+  assert.equal(entry.getSnapshot()?.calling, false)
+
+  entry.getSnapshot().openCompanion()
   const widget = entry.getActiveCall()
-  assert.equal(widget.mode, 'companion')
-  assert.equal(entry.getSnapshot(), null)
+  assert.equal(widget?.mode, 'companion')
+  assert.equal(entry.getSnapshot()?.companion, true)
   assert.equal(entry.start('a'), false)
   assert.equal(entry.setMode('call', widget.id), false)
+  assert.equal(retained.length, 0)
   off()
-  assert.equal(entry.getSnapshot(), null)
-  assert.equal(entry.start('a'), false)
+
   const unmount = entry.registerDock('b', { calls: false, companion: true })
   assert.equal(entry.getActiveCall().id, widget.id)
   assert.equal(entry.getActiveCall().sessionId, 'b')
   assert.equal(entry.getActiveSessionId(), null)
-  assert.equal(retained, 0)
-  unmount()
-  entry.registerDock('b', { calls: true, companion: false })
+  assert.equal(retained.length, 0)
+
+  entry.getSnapshot().close()
   assert.equal(entry.getActiveCall(), null)
-  assert.equal(entry.getSnapshot().companion, false)
+  assert.equal(entry.getSnapshot()?.companion, false)
+  assert.equal(entry.getSnapshot()?.companionPreferred, true)
+  unmount()
+
+  entry.registerDock('b', { calls: true, companion: true })
+  assert.equal(entry.getActiveCall(), null)
+  entry.getSnapshot().openCompanion()
+  const reopened = entry.getActiveCall()
+  assert.equal(reopened?.mode, 'companion')
+  assert.equal(entry.setMode('call', reopened.id), true)
+  assert.equal(entry.getActiveCall()?.id, reopened.id)
+  assert.equal(entry.getActiveCall()?.mode, 'call')
+  assert.equal(retained.length, 1)
+  assert.equal(entry.setMode('companion', reopened.id), true)
+  assert.equal(entry.getActiveCall()?.id, reopened.id)
+  assert.equal(entry.getActiveCall()?.mode, 'companion')
+  assert.equal(released, 1)
   entry.dispose()
+})
+
+test('right-edge drag docking applies rubber-band damping, preview hysteresis, unlatch threshold, and dock anchoring', async () => {
+  const {
+    CALL_DOCK_POINTER_EDGE_PX,
+    CALL_DOCK_UNLATCH_PX,
+    clampCallWindowPosition,
+    resolveCallDragPosition,
+    resolveDockedWindowPosition,
+    shouldUnlatchDockedDrag,
+  } = await import('../src/client/call/call-window-position.ts')
+
+  const panel = { width: 224, height: 320 }
+  const orb = { width: 96, height: 112 }
+  const viewport = { width: 1280, height: 720, chromeTopInset: 40 }
+  const maxLeft = viewport.width - panel.width - 8
+
+  // Non-dockable drags stay strictly clamped with no preview.
+  assert.deepEqual(
+    resolveCallDragPosition({ left: 2000, top: 0 }, panel, viewport, { dockable: false, pointerX: 1279 }),
+    { point: clampCallWindowPosition({ left: 2000, top: 0 }, panel, viewport), dockPreview: null },
+  )
+
+  // Inside the viewport: exact coordinates and no preview.
+  assert.deepEqual(
+    resolveCallDragPosition({ left: 600, top: 200 }, panel, viewport, { dockable: true, pointerX: 680 }),
+    { point: { left: 600, top: 200 }, dockPreview: null },
+  )
+
+  // Small overshoot below threshold: rubber-band shift, still no preview.
+  const slight = resolveCallDragPosition({ left: maxLeft + 10, top: 200 }, panel, viewport, { dockable: true, pointerX: 1200 })
+  assert.ok(slight.point.left > maxLeft && slight.point.left < maxLeft + 10)
+  assert.equal(slight.dockPreview, null)
+
+  // Larger overshoot triggers preview and bounds rubber-band displacement.
+  const maxOvershoot = Math.min(56, Math.max(20, Math.round(panel.width * 0.34)))
+  const preview = resolveCallDragPosition({ left: maxLeft + 300, top: 200 }, panel, viewport, { dockable: true, pointerX: 1260 })
+  assert.ok(preview.point.left > maxLeft && preview.point.left <= maxLeft + maxOvershoot)
+  assert.equal(preview.dockPreview, 'right')
+
+  // Pointer near the right edge strip also triggers preview even with tiny overshoot.
+  const edgeTrigger = resolveCallDragPosition(
+    { left: maxLeft + 2, top: 200 },
+    panel,
+    viewport,
+    { dockable: true, pointerX: viewport.width - CALL_DOCK_POINTER_EDGE_PX },
+  )
+  assert.equal(edgeTrigger.dockPreview, 'right')
+
+  // Hysteresis retains preview slightly below the entry threshold, then clears once pulled back further.
+  const retained = resolveCallDragPosition({ left: maxLeft + 20, top: 200 }, panel, viewport, { dockable: true, wasPreview: true })
+  assert.equal(retained.dockPreview, 'right')
+  const released = resolveCallDragPosition({ left: maxLeft + 10, top: 200 }, panel, viewport, { dockable: true, wasPreview: true })
+  assert.equal(released.dockPreview, null)
+
+  // Unlatch threshold only fires when docked and dragged leftward far enough.
+  assert.equal(shouldUnlatchDockedDrag(1200, 1200, 'right'), false)
+  assert.equal(shouldUnlatchDockedDrag(1200, 1200 - (CALL_DOCK_UNLATCH_PX - 1), 'right'), false)
+  assert.equal(shouldUnlatchDockedDrag(1200, 1200 - CALL_DOCK_UNLATCH_PX, 'right'), true)
+  assert.equal(shouldUnlatchDockedDrag(1200, 1100, null), false)
+
+  // Docked anchoring: compact bar sits flush against the right edge; expanded character sits at maxLeft.
+  assert.deepEqual(resolveDockedWindowPosition(0, { width: 24, height: 64 }, viewport, true), { left: 1256, top: 40 })
+  assert.deepEqual(resolveDockedWindowPosition(999, orb, viewport, true), { left: 1184, top: 600 })
+  assert.deepEqual(resolveDockedWindowPosition(180, panel, viewport, false), { left: maxLeft, top: 180 })
+
+  // Bottom-flush anchoring removes invisible footer/padding gap for docked and companion character modes.
+  assert.deepEqual(
+    resolveDockedWindowPosition(999, panel, viewport, false, { bottomInset: 96, flushBottom: true }),
+    { left: maxLeft, top: 496 },
+  )
+  assert.deepEqual(
+    clampCallWindowPosition({ left: 400, top: 999 }, panel, viewport, { bottomInset: 24, flushBottom: true }),
+    { left: 400, top: 424 },
+  )
+  const bottomFlushDrag = resolveCallDragPosition(
+    { left: maxLeft + 200, top: 999 },
+    panel,
+    viewport,
+    { dockable: true, pointerX: 1260, dockBottomInset: 96 },
+  )
+  assert.equal(bottomFlushDrag.dockPreview, 'right')
+  assert.equal(bottomFlushDrag.point.top, 496)
 })

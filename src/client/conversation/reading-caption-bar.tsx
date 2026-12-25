@@ -42,9 +42,14 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   const showCompanion = companion && isMainSession && available
   const anchor = useRef<HTMLDivElement>(null)
   const open = useCallback(() => {
+    const resolved = resolvedSettingsSnapshot(settings.getSnapshot())
+    if (companion || resolved.voiceCallCompanion) {
+      entry.start(sessionId, undefined, 'companion')
+      return
+    }
     if (!callsEnabled(settings.getSnapshot())) return
     entry.start(sessionId)
-  }, [entry, sessionId, settings])
+  }, [companion, entry, sessionId, settings])
   const calling = activeCall?.sessionId === sessionId
   const lockedByOtherCall = activeCallId !== null && activeCallId !== sessionId
   useEffect(() => {
@@ -63,7 +68,8 @@ export function ReadingCaptionBar({ sessionId, useSession, useAccess, useSession
   }, [showAudioResponse, sessionId, calling, blank])
   const playbackView = useSyncExternalStore(playback.subscribe, playback.getSnapshot, playback.getSnapshot)
   const status = phase === 'transcribing' ? 'thinking' : phase === 'requesting' || phase === 'recording' ? 'listening' : playbackView.sessionId === sessionId && playbackView.status === 'playing' ? 'speaking' : playbackView.sessionId === sessionId && playbackView.status === 'loading' ? 'connecting' : playbackView.sessionId === sessionId && playbackView.status === 'error' ? 'error' : running ? 'thinking' : 'idle'
-  const control = canCall && !lockedByOtherCall ? { label: t('call.start'), onClick: open } : undefined
+  const canOpenFromOrb = !lockedByOtherCall && (showCompanion || canCall)
+  const control = canOpenFromOrb ? { label: t(showCompanion ? 'call.startCompanion' : 'call.start'), onClick: open } : undefined
   const showText = !lockedByOtherCall && showReadingCaptions && view.sessionId === sessionId && !view.paused && !!view.text
   const [retained, setRetained] = useState<{ sessionId: string; text: string; previousText: string } | null>(null)
   useEffect(() => {

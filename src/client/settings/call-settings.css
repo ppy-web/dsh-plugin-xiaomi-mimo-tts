@@ -28,3 +28,4 @@
 .xmimo-call-model-path { max-width: 100%; overflow-wrap: anywhere; text-align: start; white-space: normal; }
 .xmimo-call-model-actions { justify-content: space-between; }
 .xmimo-call-model-gallery { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.xmimo-call-companion-label { display: inline-flex; align-items: center; gap: 5px; }

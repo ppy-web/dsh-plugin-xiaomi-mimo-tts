@@ -24,7 +24,7 @@ import { isImmersiveChromePinned, isImmersiveSurface, resolveImmersiveHideDelay,
 import type { CallMode } from './call-manager.js'
 import { CallSession, INITIAL, type CallOptions, type CallView } from './call-session.js'
 import { CallHoldButton, CallWindowActions, CallWindowHeader, CallWindowStage, CompanionClose } from './call-window-surface.js'
-import { clampCallWindowPosition, exceedsCallDragThreshold, findCallComposer, isDraggableCallTarget, observeCallFrameChrome, readCallViewport, resolveCallWindowPosition, type WindowPoint } from './call-window-position.js'
+import { clampCallWindowPosition, exceedsCallDragThreshold, findCallComposer, isDraggableCallTarget, observeCallFrameChrome, readCallViewport, resolveCallDragPosition, resolveCallWindowPosition, resolveDockedWindowPosition, shouldUnlatchDockedDrag, type CallWindowDock, type WindowPoint } from './call-window-position.js'
 import style from './call.css?raw'
 export { CallLive2dStage } from './call-window-surface.js'
 export type { CallServices } from './call-session.js'
@@ -51,6 +51,8 @@ export interface CallWindowProps extends CallOptions {
   launch: object
   mode?: CallMode | undefined
   onEnterCompanion: () => void
+  canEnterCall?: boolean | undefined
+  onEnterCall?: (() => void) | undefined
   scope: ConfigForm<TtsSettings>
   soundEffects: Pick<SoundEffectsController, 'playRingtone'>
   canPromptAccess?: boolean | undefined
@@ -68,26 +70,116 @@ export interface CallWindowProps extends CallOptions {
   onBack: () => void
 }
 
-export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: boolean) => void) {
+function measureVisibleBottomInset(el: HTMLElement): number {
+  const stage = el.querySelector<HTMLElement>('.xmimo-call-stage')
+  if (!stage) return 0
+  return Math.max(0, el.offsetHeight - (stage.offsetTop + stage.offsetHeight))
+}
+
+export interface FloatingWindowOptions {
+  onDragChange?: (dragging: boolean) => void
+  dockable?: boolean
+  compact?: boolean
+  flushBottom?: boolean
+}
+
+export function useFloatingWindow(sessionId?: string, options?: ((dragging: boolean) => void) | FloatingWindowOptions) {
+  const normalized = typeof options === 'function' ? { onDragChange: options } : options ?? {}
+  const { onDragChange, dockable = false, compact = false, flushBottom = false } = normalized
   const panel = useRef<HTMLElement>(null)
-  const grab = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
+  const grab = useRef<{
+    pointerId: number
+    x: number
+    y: number
+    startX: number
+    startY: number
+    moved: boolean
+    startedDocked: CallWindowDock
+    unlatched: boolean
+  } | null>(null)
   const manualPoint = useRef<WindowPoint | null>(null)
+  const [dock, setDock] = useState<CallWindowDock>(null)
+  const [dockPreview, setDockPreview] = useState<CallWindowDock>(null)
+  const dockRef = useRef<CallWindowDock>(null)
+  const dockPreviewRef = useRef<CallWindowDock>(null)
+  const dockableRef = useRef(dockable)
+  const compactRef = useRef(compact)
+  const flushBottomRef = useRef(flushBottom)
+  const settleTimerRef = useRef<number | null>(null)
   const onDragChangeRef = useRef(onDragChange)
   const stopTrackingRef = useRef<() => void>(() => {})
   const suppressClickRef = useRef<() => void>(() => {})
   onDragChangeRef.current = onDragChange
-  function place(point: WindowPoint | null, dragged = false) {
+  dockableRef.current = dockable
+  compactRef.current = compact
+  flushBottomRef.current = flushBottom
+  const clearSettling = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+    if (panel.current) delete panel.current.dataset.settling
+  }, [])
+  const startSettling = useCallback(() => {
+    clearSettling()
+    const el = panel.current
+    if (!el || prefersReducedMotion()) return
+    el.dataset.settling = 'true'
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null
+      if (panel.current) delete panel.current.dataset.settling
+    }, 360)
+  }, [clearSettling])
+  const updateDockPreview = useCallback((next: CallWindowDock) => {
+    if (dockPreviewRef.current === next) return
+    dockPreviewRef.current = next
+    setDockPreview(next)
+  }, [])
+  const place = useCallback((point: WindowPoint | null, dragged = false) => {
     const el = panel.current
     if (!el) return
     const size = { width: el.offsetWidth, height: el.offsetHeight }
     const viewport = readCallViewport()
+    if (dockRef.current === 'right') {
+      const bottomInset = compactRef.current ? 0 : measureVisibleBottomInset(el)
+      const next = resolveDockedWindowPosition(
+        point?.top ?? el.offsetTop,
+        size,
+        viewport,
+        compactRef.current,
+        compactRef.current ? undefined : { bottomInset, flushBottom: true },
+      )
+      manualPoint.current = next
+      el.style.left = next.left + 'px'
+      el.style.top = next.top + 'px'
+      return undefined
+    }
+    const bottomInset = flushBottomRef.current ? measureVisibleBottomInset(el) : 0
+    const clampOptions = flushBottomRef.current ? { bottomInset, flushBottom: true } : undefined
     const composer = point ? undefined : findCallComposer(el.ownerDocument, viewport, sessionId)
-    const next = point ? clampCallWindowPosition(point, size, viewport) : resolveCallWindowPosition(size, viewport, composer?.rect)
+    const next = point
+      ? clampCallWindowPosition(point, size, viewport, clampOptions)
+      : resolveCallWindowPosition(size, viewport, composer?.rect)
     if (dragged) manualPoint.current = next
     el.style.left = next.left + 'px'
     el.style.top = next.top + 'px'
     return composer?.element
-  }
+  }, [sessionId])
+  const undock = useCallback(() => {
+    if (dockRef.current === null) return
+    dockRef.current = null
+    updateDockPreview(null)
+    const el = panel.current
+    const viewport = readCallViewport()
+    if (el) {
+      manualPoint.current = {
+        left: viewport.width,
+        top: manualPoint.current?.top ?? el.offsetTop,
+      }
+    }
+    startSettling()
+    setDock(null)
+  }, [startSettling, updateDockPreview])
   useLayoutEffect(() => {
     const el = panel.current
     if (!el) return
@@ -106,7 +198,7 @@ export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: 
     }
     const observer = new ResizeObserver(sync)
     const onScroll = () => {
-      if (scrollFrame || manualPoint.current) return
+      if (scrollFrame || manualPoint.current || dockRef.current !== null) return
       scrollFrame = window.requestAnimationFrame(() => { scrollFrame = 0; sync() })
     }
     observer.observe(el)
@@ -121,7 +213,13 @@ export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: 
       window.removeEventListener('scroll', onScroll, true)
       stopChromeWatch()
     }
-  }, [sessionId])
+  }, [place])
+  useLayoutEffect(() => {
+    place(manualPoint.current)
+  }, [dock, compact, flushBottom, place])
+  useEffect(() => {
+    if (!dockable && dockRef.current !== null) undock()
+  }, [dockable, undock])
   function suppressNextClick() {
     suppressClickRef.current()
     const cancel = (event: MouseEvent) => {
@@ -143,18 +241,54 @@ export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: 
     grab.current = null
     stopTrackingRef.current()
     stopTrackingRef.current = () => {}
+    const shouldDock = Boolean(
+      !cancelled
+      && active?.moved
+      && dockableRef.current
+      && (dockPreviewRef.current === 'right' || (active.startedDocked === 'right' && !active.unlatched)),
+    )
+    const stayedDocked = Boolean(active?.startedDocked === 'right' && !active.unlatched)
+    updateDockPreview(null)
     if (panel.current) delete panel.current.dataset.dragging
     if (active?.moved) {
+      if (shouldDock) {
+        dockRef.current = 'right'
+        if (!stayedDocked) {
+          startSettling()
+          setDock('right')
+        }
+        place(manualPoint.current)
+      } else if (!cancelled && panel.current) {
+        const el = panel.current
+        const viewport = readCallViewport()
+        const size = { width: el.offsetWidth, height: el.offsetHeight }
+        const clampOptions = flushBottomRef.current
+          ? { bottomInset: measureVisibleBottomInset(el), flushBottom: true }
+          : undefined
+        const clamped = clampCallWindowPosition(
+          manualPoint.current ?? { left: el.offsetLeft, top: el.offsetTop },
+          size,
+          viewport,
+          clampOptions,
+        )
+        if (manualPoint.current && (clamped.left !== manualPoint.current.left || clamped.top !== manualPoint.current.top)) {
+          startSettling()
+        }
+        manualPoint.current = clamped
+        el.style.left = clamped.left + 'px'
+        el.style.top = clamped.top + 'px'
+      }
       onDragChangeRef.current?.(false)
       if (!cancelled) suppressNextClick()
     }
   }
   useEffect(() => () => {
+    clearSettling()
     stopTrackingRef.current()
     suppressClickRef.current()
     if (grab.current?.moved) onDragChangeRef.current?.(false)
     grab.current = null
-  }, [])
+  }, [clearSettling])
   const handle = {
     onPointerDown(event: PointerEvent<HTMLElement>) {
       suppressClickRef.current()
@@ -168,17 +302,83 @@ export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: 
         startX: event.clientX,
         startY: event.clientY,
         moved: false,
+        startedDocked: dockRef.current,
+        unlatched: false,
       }
       const onMove = (moveEvent: globalThis.PointerEvent) => {
         const current = grab.current
-        if (!current || moveEvent.pointerId !== current.pointerId) return
+        const el = panel.current
+        if (!current || !el || moveEvent.pointerId !== current.pointerId) return
         if (!current.moved) {
           if (!exceedsCallDragThreshold(current.startX, current.startY, moveEvent.clientX, moveEvent.clientY)) return
           current.moved = true
-          if (panel.current) panel.current.dataset.dragging = 'true'
+          clearSettling()
+          el.dataset.dragging = 'true'
           onDragChangeRef.current?.(true)
         }
-        place({ left: moveEvent.clientX - current.x, top: moveEvent.clientY - current.y }, true)
+        const viewport = readCallViewport()
+        if (current.startedDocked === 'right' && !current.unlatched) {
+          const bottomInset = compactRef.current ? 0 : measureVisibleBottomInset(el)
+          const dockOptions = compactRef.current ? undefined : { bottomInset, flushBottom: true }
+          if (!shouldUnlatchDockedDrag(current.startX, moveEvent.clientX, 'right')) {
+            const next = resolveDockedWindowPosition(
+              moveEvent.clientY - current.y,
+              { width: el.offsetWidth, height: el.offsetHeight },
+              viewport,
+              compactRef.current,
+              dockOptions,
+            )
+            manualPoint.current = next
+            el.style.left = next.left + 'px'
+            el.style.top = next.top + 'px'
+            return
+          }
+          current.unlatched = true
+          dockRef.current = null
+          updateDockPreview(null)
+          if (compactRef.current) {
+            current.x = 44
+            current.y = 40
+            const next = clampCallWindowPosition(
+              { left: moveEvent.clientX - current.x, top: moveEvent.clientY - current.y },
+              { width: 88, height: 80 },
+              viewport,
+            )
+            manualPoint.current = next
+            startSettling()
+          } else {
+            const restored = resolveDockedWindowPosition(
+              moveEvent.clientY - current.y,
+              { width: el.offsetWidth, height: el.offsetHeight },
+              viewport,
+              false,
+              flushBottomRef.current ? dockOptions : undefined,
+            )
+            current.x = moveEvent.clientX - restored.left
+            manualPoint.current = restored
+            el.style.left = restored.left + 'px'
+            el.style.top = restored.top + 'px'
+          }
+          setDock(null)
+          return
+        }
+        const visibleBottomInset = compactRef.current ? 0 : measureVisibleBottomInset(el)
+        const result = resolveCallDragPosition(
+          { left: moveEvent.clientX - current.x, top: moveEvent.clientY - current.y },
+          { width: el.offsetWidth, height: el.offsetHeight },
+          viewport,
+          {
+            dockable: dockableRef.current,
+            pointerX: moveEvent.clientX,
+            wasPreview: dockPreviewRef.current === 'right',
+            ...(flushBottomRef.current ? { bottomInset: visibleBottomInset, flushBottom: true } : {}),
+            ...(compactRef.current ? {} : { dockBottomInset: visibleBottomInset }),
+          },
+        )
+        updateDockPreview(result.dockPreview)
+        manualPoint.current = result.point
+        el.style.left = result.point.left + 'px'
+        el.style.top = result.point.top + 'px'
       }
       const onUp = (upEvent: globalThis.PointerEvent) => {
         if (grab.current?.pointerId === upEvent.pointerId) finishGrab(false)
@@ -199,7 +399,7 @@ export function useFloatingWindow(sessionId?: string, onDragChange?: (dragging: 
       }
     },
   }
-  return { panel, handle }
+  return { panel, handle, dock, dockPreview, undock }
 }
 
 function Duration({ since }: { since: number }) {
@@ -216,7 +416,7 @@ function Duration({ since }: { since: number }) {
 export function CallWindow(props: CallWindowProps) {
   useClientStyle('call', style)
   const {
-    t, onBack, sessionId, incoming, ready, launch, mode = 'call', onEnterCompanion, scope, soundEffects, canPromptAccess = true,
+    t, onBack, sessionId, incoming, ready, launch, mode = 'call', onEnterCompanion, canEnterCall = false, onEnterCall, scope, soundEffects, canPromptAccess = true,
     keepOnSwitch = false, detached = false, sessionTitle, waiting, onReturn, onOpenCallSettings,
     observedTurns, variant, captions, playback, running, sessions, audioFocus, automaticReading, stopAllPlayback, onSteer, connectPresence, appendDraft, checkSubmission, questionSource, speakQuestion,
   } = props
@@ -360,7 +560,16 @@ export function CallWindow(props: CallWindowProps) {
       setEditingDraft(false)
     }
   }, [editingDraft, compact, configuring, companion, hasCallError, view.since])
-  const { panel, handle } = useFloatingWindow(sessionId, setDragging)
+  const dockBlocked = configuring || hasCallError || editingDraft || split
+  const { panel, handle, dock, dockPreview, undock } = useFloatingWindow(sessionId, {
+    onDragChange: setDragging,
+    dockable: !dockBlocked,
+    compact,
+    flushBottom: companion && !compact,
+  })
+  const docked = dock === 'right'
+  const undockLabel = t(companion ? 'call.undockCompanion' : compact ? 'call.undockOrb' : 'call.undock')
+  const dockBarLabel = `${label} · ${undockLabel}`
   const hasError = hasCallError || state === 'error'
   const connecting = !companion && state === 'connecting'
   const immersiveState = { immersive, compact, configuring, hasError, connecting, split, hovered, keyboardFocused, dragging }
@@ -509,16 +718,27 @@ export function CallWindow(props: CallWindowProps) {
   const waitingLabel = waiting ? t(`call.${waiting}`) : null
   const showStopSpeech = !hasCallError && (status === 'playing' || status === 'loading')
   return <>{toast}{createPortal(<aside className="xmimo-call" ref={panel} aria-label={t(companion ? 'call.companionMode' : 'call.title')} data-mode={mode} data-mini={compact} data-detached={detached} data-state={state} data-configuring={configuring}
+    data-avatar={avatarMode} data-docked={dock ?? undefined} data-dock-preview={dockPreview ?? undefined}
+    data-keyboard-focused={keyboardFocused || undefined}
     data-immersive={immersiveSurface} data-immersive-idle={immersiveIdle}
     {...handle} onPointerEnter={onPanelPointerEnter} onPointerMove={onPanelPointerMove} onPointerLeave={onPanelPointerLeave}
     onPointerDownCapture={onPanelPointerDownCapture} onFocusCapture={onPanelFocusCapture} onBlurCapture={onPanelBlurCapture}
     onKeyDown={event => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (configuring) setOptions(false)
-      else minimize()
+      else if (!docked) minimize()
     }}>
-    {companion && <CompanionClose t={t} visible={companionCloseVisible} autoFocus={keyboardFocused} onClose={onBack} />}
-    {compact ? <>
+    {companion && <CompanionClose t={t} visible={companionCloseVisible && !docked} autoFocus={keyboardFocused}
+      canEnterCall={canEnterCall} onEnterCall={onEnterCall} onClose={onBack} />}
+    {compact ? docked ? <>
+      <span className="xmimo-call-sr-only" role="status">{label}</span>
+      <Tooltip side="left" label={dockBarLabel} portal>
+        <Button type="button" variant="ghost" className="xmimo-call-dock-bar"
+          aria-label={dockBarLabel} data-xmimo-call-cue="open" onClick={undock}>
+          <span className="xmimo-call-dock-indicator" aria-hidden="true" />
+        </Button>
+      </Tooltip>
+    </> : <>
       {!companion && <header className="xmimo-call-mini-header">
         <Duration since={view.since} />
       </header>}
@@ -598,6 +818,8 @@ export function CallWindow(props: CallWindowProps) {
               onHold={() => { setOptions(false); call.current?.hold() }} />}
         </div>}
       </footer>}
+      {!compact && docked && <Button type="button" variant="ghost" className="xmimo-call-dock-hit"
+        aria-label={undockLabel} data-xmimo-call-cue="open" onClick={undock} />}
     </>}
   </aside>, document.body)}</>
 }

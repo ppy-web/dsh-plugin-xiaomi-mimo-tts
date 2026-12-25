@@ -22,7 +22,7 @@ export function CallWindowPreview({ draft, t, label }: { draft: PreviewSettings;
     onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
     <div className="xmimo-call" inert aria-hidden="true" data-mode={companion ? 'companion' : 'call'} data-state="idle" data-mini="false" data-configuring="false"
       data-immersive={immersive} data-immersive-idle={idle}>
-      {companion ? <CompanionClose t={t} visible={hovered || focused} />
+      {companion ? <CompanionClose t={t} visible={hovered || focused} canEnterCall={draft.voiceCallEnabled} />
         : <CallWindowHeader t={t} callsEnabled={draft.voiceCallEnabled} state="idle" label={t('call.idle')} immersive={immersive} immersiveIdle={idle} readLevel={silent} />}
       <CallWindowStage t={t} state="idle" avatarMode={draft.voiceCallAvatar} modelName={draft.voiceCallModel}
         randomExpressions={draft.voiceCallRandomExpressions} captions={captions} />

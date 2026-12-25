@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { CompanionDollIcon } from '../icons.js'
 import { lazyPanel } from '../lazy-panel.js'
 import type { Translate } from '../localization.js'
 import { useClientStyle } from '../style/inject.js'
@@ -72,8 +73,11 @@ function ToggleRows({ settings, fields }: { settings: CallPreferencesProps; fiel
   return <>{fields.map(key => {
     if (hide(key)) return null
     const label = t(CALL_FIELD_LABELS[key])
+    const headingLabel = key === 'voiceCallCompanion'
+      ? <span className="xmimo-call-companion-label"><CompanionDollIcon size={15} aria-hidden="true" /><span>{label}</span></span>
+      : label
     return <div key={key} className="xmimo-work-row" data-call-setting={key}>
-      <SettingFieldHeading label={label} suffix={<FieldInfo label={label} text={t(TOGGLES[key])} />}
+      <SettingFieldHeading label={headingLabel} suffix={<FieldInfo label={label} text={t(TOGGLES[key])} />}
         overridden={key === 'voiceCallEnabled' && settings.overrides.includes(key)} overriddenLabel={t('settings.overridden')}
         resettable resetLabel={t('settings.reset')} disabled={!writable} onReset={() => settings.resetField(key)} />
       <Switch label={label} checked={draft[key]} disabled={!writable} onChange={next => onSettingChange(key, next)} />

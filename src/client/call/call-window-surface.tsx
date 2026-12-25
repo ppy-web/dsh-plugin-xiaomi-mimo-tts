@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Button, IconStopFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuArrowLeft, LuPencil, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuMoon, LuPhone, LuSmile } from 'react-icons/lu'
-import { LuAudioLines, LuSettings } from '../icons.js'
+import { LuArrowLeft, LuPencil, LuFocus, LuMessageSquareOff, LuMessageSquareText, LuMic, LuMicOff, LuMinimize2, LuMoon, LuPhone } from 'react-icons/lu'
+import { CompanionDollIcon, LuAudioLines, LuSettings, LuX } from '../icons.js'
 import type { CallAvatarMode } from '../../types/voice-call.js'
 import type { OrbState } from '../conversation/voiceorbs/lib/orb-state.js'
 import { observeActivity } from '../conversation/voiceorbs/lib/use-in-view.js'
@@ -58,15 +58,27 @@ function CallStatusWave({ state, visible, readLevel }: { state: OrbState; visibl
   </span>
 }
 
-export function CompanionClose({ t, visible, autoFocus, onClose }: {
-  t: Translate; visible: boolean; autoFocus?: boolean; onClose?: () => void
+export function CompanionClose({ t, visible, autoFocus, canEnterCall = false, onEnterCall, onClose }: {
+  t: Translate
+  visible: boolean
+  autoFocus?: boolean
+  canEnterCall?: boolean
+  onEnterCall?: (() => void) | undefined
+  onClose?: (() => void) | undefined
 }) {
-  const label = t('call.closeCompanion')
+  const closeLabel = t('call.closeCompanion')
+  const callLabel = t('call.switchToCall')
   return <div className="xmimo-call-header-group xmimo-call-companion-close" data-visible={visible}>
-    <Tooltip side="top" label={label} portal>
-      <Button type="button" size="sm" className="xmimo-call-top-btn" aria-label={label} data-xmimo-call-cue="close"
+    {canEnterCall && <Tooltip side="top" label={callLabel} portal>
+      <Button type="button" size="sm" className="xmimo-call-top-btn xmimo-call-toggle-btn" aria-label={callLabel} data-xmimo-call-cue="open"
+        onClick={onEnterCall}>
+        <LuPhone size={13} aria-hidden="true" />
+      </Button>
+    </Tooltip>}
+    <Tooltip side="top" label={closeLabel} portal>
+      <Button type="button" size="sm" className="xmimo-call-top-btn" aria-label={closeLabel} data-xmimo-call-cue="close"
         autoFocus={autoFocus} onClick={onClose}>
-        <LuSmile size={16} aria-hidden="true" />
+        <LuX size={14} aria-hidden="true" />
       </Button>
     </Tooltip>
   </div>
@@ -132,7 +144,7 @@ export function CallWindowHeader({ t, state, label, immersive, immersiveIdle, re
             aria-label={showStopSpeech ? stopSpeechLabel : t('call.companionMode')}
             data-xmimo-call-cue={showStopSpeech ? 'stop' : 'toggle-on'}
             onClick={showStopSpeech ? controls?.stopSpeech : controls?.enterCompanion}>
-            {showStopSpeech ? <IconStopFillRegular /> : <LuSmile size={13} aria-hidden="true" />}
+            {showStopSpeech ? <IconStopFillRegular /> : <CompanionDollIcon size={14} aria-hidden="true" />}
           </Button>
         </Tooltip>}
         {!hasCallError && <Tooltip side="top" label={optionsToggleLabel} portal>

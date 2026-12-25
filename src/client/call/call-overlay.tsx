@@ -152,7 +152,7 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   }, [audioFocus, scope, t])
 
   const unavailable = companion
-    ? !autoCompanion && (active.autoCompanion || !enabled)
+    ? !autoCompanion && !enabled
     : !enabled || !binding || sessionSnapshot.removed || (!keepOnSwitch && detached)
   useEffect(() => {
     if (unavailable) entry.end(id)
@@ -181,6 +181,8 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
       launch={launch}
       mode={mode}
       onEnterCompanion={() => entry.setMode('companion', id)}
+      canEnterCall={enabled && canPrompt}
+      onEnterCall={() => entry.setMode('call', id)}
       sessionId={sessionId}
       incoming={incoming}
       ready={reference?.ready}

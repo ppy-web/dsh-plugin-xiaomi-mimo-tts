@@ -19,9 +19,108 @@ const COMPOSER_GAP = 12
 /** 区分“轻点人物互动”与“拖动通话窗”的最小位移阈值（像素）。 */
 export const CALL_DRAG_THRESHOLD_PX = 5
 
+/** 通话窗右侧自动吸附状态。 */
+export type CallWindowDock = 'right' | null
+
+/** 贴边后向左拖出并解除吸附的最小横向位移（像素）。 */
+export const CALL_DOCK_UNLATCH_PX = 28
+
+/** 指针靠近右边缘触发吸附预告的感应宽度（像素）。 */
+export const CALL_DOCK_POINTER_EDGE_PX = 14
+
+const DOCK_EXIT_HYSTERESIS_PX = 10
+
+export interface CallClampOptions {
+  bottomInset?: number
+  flushBottom?: boolean
+}
+
+export interface CallDragOptions extends CallClampOptions {
+  dockable?: boolean
+  pointerX?: number
+  wasPreview?: boolean
+  dockBottomInset?: number
+}
+
+export interface CallDragResult {
+  point: WindowPoint
+  dockPreview: CallWindowDock
+}
+
+/** 计算拖拽中的浮窗落点：允许右侧橡皮筋过拉并给出带迟滞的吸附预告。 */
+export function resolveCallDragPosition(
+  point: WindowPoint,
+  panel: RectSize,
+  viewport: CallViewport,
+  options?: CallDragOptions,
+): CallDragResult {
+  if (!options?.dockable) {
+    return {
+      point: clampCallWindowPosition(point, panel, viewport, options),
+      dockPreview: null,
+    }
+  }
+  const topFloor = Math.max(EDGE_MARGIN, clampTopInset(viewport.chromeTopInset))
+  const maxLeft = Math.max(EDGE_MARGIN, viewport.width - panel.width - EDGE_MARGIN)
+  const overshoot = point.left - maxLeft
+  const triggerPx = Math.min(28, Math.max(14, Math.round(panel.width * 0.22)))
+  const pointerX = options.pointerX
+  let dockPreview: CallWindowDock
+  if (options.wasPreview) {
+    const exitEdge = typeof pointerX === 'number'
+      && pointerX >= viewport.width - (CALL_DOCK_POINTER_EDGE_PX + DOCK_EXIT_HYSTERESIS_PX)
+      && overshoot >= 0
+    dockPreview = (overshoot >= triggerPx - DOCK_EXIT_HYSTERESIS_PX || exitEdge) ? 'right' : null
+  } else {
+    const pointerAtEdge = typeof pointerX === 'number'
+      && pointerX >= viewport.width - CALL_DOCK_POINTER_EDGE_PX
+      && overshoot >= 0
+    dockPreview = (overshoot >= triggerPx || pointerAtEdge) ? 'right' : null
+  }
+  const previewFlushBottom = dockPreview === 'right' && typeof options.dockBottomInset === 'number'
+  const bottomInset = previewFlushBottom ? options.dockBottomInset : options.bottomInset
+  const bottomMargin = previewFlushBottom || options.flushBottom ? 0 : EDGE_MARGIN
+  const visibleHeight = Math.max(0, panel.height - Math.max(0, bottomInset ?? 0))
+  const maxTop = Math.max(topFloor, viewport.height - visibleHeight - bottomMargin)
+  const top = Math.round(Math.max(topFloor, Math.min(point.top, maxTop)))
+  let left: number
+  if (overshoot <= 0) {
+    left = Math.round(Math.max(EDGE_MARGIN, point.left))
+  } else {
+    const maxOvershoot = Math.min(56, Math.max(20, Math.round(panel.width * 0.34)))
+    const damped = Math.round(maxOvershoot * (1 - Math.exp(-overshoot / 72)))
+    left = Math.round(maxLeft + damped)
+  }
+  return { point: { left, top }, dockPreview }
+}
+
+/** 判断在贴边状态下拖动是否已向左拉出超过解吸附阈值。 */
+export function shouldUnlatchDockedDrag(startX: number, currentX: number, dock: CallWindowDock): boolean {
+  return dock === 'right' && startX - currentX >= CALL_DOCK_UNLATCH_PX
+}
+
+/** 计算右侧贴边态的锚点位置：收起操作条贴紧视口最右边，人物窗口停在 maxLeft 再由 CSS 位移探头。 */
+export function resolveDockedWindowPosition(
+  top: number,
+  panel: RectSize,
+  viewport: CallViewport,
+  compact: boolean,
+  options?: CallClampOptions,
+): WindowPoint {
+  const topFloor = Math.max(EDGE_MARGIN, clampTopInset(viewport.chromeTopInset))
+  const bottomMargin = !compact && options?.flushBottom ? 0 : EDGE_MARGIN
+  const visibleHeight = compact ? panel.height : Math.max(0, panel.height - Math.max(0, options?.bottomInset ?? 0))
+  const maxTop = Math.max(topFloor, viewport.height - visibleHeight - bottomMargin)
+  const clampedTop = Math.round(Math.max(topFloor, Math.min(top, maxTop)))
+  const left = compact
+    ? Math.round(Math.max(0, viewport.width - panel.width))
+    : Math.round(Math.max(EDGE_MARGIN, viewport.width - panel.width - EDGE_MARGIN))
+  return { left, top: clampedTop }
+}
+
 const NON_DRAGGABLE_CALL_SELECTOR = [
-  // 收起态的响应球覆盖着透明展开按钮，轻点展开，拖动时由浮窗取消点击。
-  'button:not(.xmimo-call-mini-orb .xmimo-caption-voice-button)',
+  // 收起态的响应球与贴边隐藏的展开触发区支持轻点展开，拖动时由浮窗取消点击。
+  'button:not(.xmimo-call-mini-orb .xmimo-caption-voice-button, .xmimo-call-dock-bar, .xmimo-call-dock-hit)',
   'a',
   'input',
   'select',
@@ -47,10 +146,12 @@ export function exceedsCallDragThreshold(startX: number, startY: number, x: numb
   return Math.hypot(x - startX, y - startY) >= CALL_DRAG_THRESHOLD_PX
 }
 
-export function clampCallWindowPosition(point: WindowPoint, panel: RectSize, viewport: CallViewport): WindowPoint {
+export function clampCallWindowPosition(point: WindowPoint, panel: RectSize, viewport: CallViewport, options?: CallClampOptions): WindowPoint {
   const topFloor = Math.max(EDGE_MARGIN, clampTopInset(viewport.chromeTopInset))
   const maxLeft = Math.max(EDGE_MARGIN, viewport.width - panel.width - EDGE_MARGIN)
-  const maxTop = Math.max(topFloor, viewport.height - panel.height - EDGE_MARGIN)
+  const bottomMargin = options?.flushBottom ? 0 : EDGE_MARGIN
+  const visibleHeight = Math.max(0, panel.height - Math.max(0, options?.bottomInset ?? 0))
+  const maxTop = Math.max(topFloor, viewport.height - visibleHeight - bottomMargin)
   return {
     left: Math.round(Math.max(EDGE_MARGIN, Math.min(point.left, maxLeft))),
     top: Math.round(Math.max(topFloor, Math.min(point.top, maxTop))),
