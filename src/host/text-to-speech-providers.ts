@@ -7,6 +7,7 @@ import { playbackPcm } from '../passport/audio.js'
 import { TTS_VOICES } from '../types/models.js'
 import { BREEZE_VOICE_PRESETS, FISH_VOICE_PRESETS, ttsSelection } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
+import { isBuiltinProviderEnabled } from './capabilities.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { PcmQueue } from './pcm-queue.js'
@@ -53,12 +54,12 @@ export function textToSpeechProvider(source: Source, current: () => ResolvedTtsS
     availability: {
       snapshot() {
         const settings = read()
-        try { if (!settings.voiceSynthesisService) throw new Error('disabled'); validateSynthesisSettings(settings); return { phase: 'ready' } } catch { return { phase: 'failed', message: 'Configure this speech provider in Voice Studio.' } }
+        try { if (!settings.voiceSynthesisService || !isBuiltinProviderEnabled(settings, source)) throw new Error('disabled'); validateSynthesisSettings(settings); return { phase: 'ready' } } catch { return { phase: 'failed', message: 'Configure this speech provider in Voice Studio.' } }
       },
       subscribe,
     },
     async *synthesize(input, caller) {
-      caller.throwIfAborted(); const settings = read(); if (!settings.voiceSynthesisService) throw await synthesisFailure(new TtsProviderError('service-unavailable', undefined, 503))
+      caller.throwIfAborted(); const settings = read(); if (!settings.voiceSynthesisService || !isBuiltinProviderEnabled(settings, source)) throw await synthesisFailure(new TtsProviderError('service-unavailable', undefined, 503))
       const controller = new AbortController(); const abort = (): void => controller.abort(caller.reason); caller.addEventListener('abort', abort, { once: true })
       const signal = AbortSignal.any([caller, controller.signal]); const timer = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout')), settings.requestTimeoutMs)
       timer.unref(); let task: Promise<void> | undefined

@@ -48,7 +48,7 @@ export const { zh: whaleZh, en: whaleEn } = bilingual([
   ["qq.voiceName", "音色名称", "Voice name"], ["qq.voiceAvailable", "可选音色", "Available voices"], ["qq.voiceSelectedList", "已选音色", "Selected voices"], ["qq.voiceSelect", "勾选", "Select"],
   ["qq.voiceSelectAll", "全选当前结果", "Select all shown"], ["qq.voiceMarked", "已勾选", "Marked"], ["qq.voiceMoveToSelected", "移入已选", "Move to selected"],
   ["qq.voiceMoveToAvailable", "移回可选", "Move to available"], ["qq.voiceAllSelected", "可用音色都已加入。", "All available voices have been added."],
-  ["qq.voiceListHint", "勾选声音并移入已选音色后，可编辑名称方便对话指定。私聊或群可临时选择，也可切换后续语音；未选择时使用宿主默认音色。请先配置对应服务商。", "Move voices from Available to Selected. Edit names for conversation. Choices can apply once or to future replies; the Host default is used otherwise. Configure each provider first."],
+  ["qq.voiceListHint", "仅显示已开启、密钥已配置的服务商及其当前选中模型的音色。勾选并移入已选音色后，可编辑名称方便对话指定。私聊或群可临时选择，也可切换后续语音；未选择时使用宿主默认音色。", "Shows only voices for enabled providers with configured API keys and each provider’s currently selected model. Move voices to Selected and edit names for conversation. Unset chats use the Host default."],
   ["qq.voiceListEmpty", "尚无可用的已选音色，QQ 将使用宿主默认音色。", "No selected voices are currently available. QQ uses the Host default."], ["qq.voiceSearch", "搜索音色", "Search voices"],
   ["qq.voiceSearchHint", "名称、服务商、模型或音色 ID", "Name, provider, model or voice ID"], ["qq.voiceNoMatches", "没有找到匹配的音色。", "No matching voices."],
   ["qq.voiceNoneAvailable", "没有可用音色。请启用服务商并配置密钥。", "No voices are available. Enable a provider and configure its API key."], ["qq.memory", "QQ 记忆回显与修改", "QQ memory review and editing"],

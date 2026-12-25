@@ -10,7 +10,7 @@ import { supportsDuplexTts, ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '..
 import type { TtsProvider } from '../types/providers.js'
 import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './speech-files.js'
-import { speechCapabilities } from './capabilities.js'
+import { filterExposedCapabilities, filterSelectedModels, isBuiltinProviderEnabled, speechCapabilities } from './capabilities.js'
 import { ExternalProviders, externalSpeechText, validateExternalAudio } from './external-providers.js'
 import type { ExternalSpeechAction, PreparedExternalSpeech } from './external-providers.js'
 import { abortable } from './abortable.js'
@@ -29,7 +29,7 @@ import { AudioRequests } from './audio-requests.js'
 import { BuiltinSynthesisConfig, describeExternalSynthesis } from './synthesis-config.js'
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number; voices: readonly QqbotVoice[]; providers?: Partial<Record<TtsProvider, boolean>> } }
+    qqbotSpeechRules: { current(): { maxAutoCharacters: number; maxDurationMs: number; voices: readonly QqbotVoice[]; providers?: Partial<Record<TtsProvider, boolean>>; models?: Partial<Record<TtsProvider, string>> } }
   }
 }
 function engineSettings(value: ResolvedTtsSettings) {
@@ -158,18 +158,50 @@ export class HostSpeechService implements SpeechSynthesisService {
   currentProvider() { return this.effectiveProvider(resolveTtsSettings(this.current())) }
   capabilities() {
     const settings = resolveTtsSettings(this.current())
-    const capabilities = speechCapabilities(settings)
+    const fullCapabilities = speechCapabilities(settings)
     const state = this.external.state(settings)
-    const engine = this.engineStateOf(settings, state, capabilities)
+    const engine = this.engineStateOf(settings, state, fullCapabilities)
     const publicSelection = (selection: NonNullable<SpeechEngineState['selection']>) => ({ model: selection.model, voice: selection.voice })
-    const publicEngine = { ...engine, ...(engine.selection ? { selection: publicSelection(engine.selection) } : {}),
-      ...(engine.external ? { external: { ...engine.external, ...(engine.external.selection ? { selection: publicSelection(engine.external.selection) } : {}) } } : {}) }
-    if (!state) return { ...capabilities, engine: publicEngine }
-    return { ...capabilities, engine: publicEngine, provider: engine.provider, formats: engine.provider === state.provider ? [...state.formats, 'silk' as const] : capabilities.formats, providers: [...capabilities.providers, {
-      id: state.provider, configured: state.ready, ready: state.ready, ...(state.unavailableReason ? { unavailableReason: state.unavailableReason } : {}),
-      selectedModel: state.selection?.model ?? state.modelName ?? '', selectedVoice: state.selection?.voice ?? state.voiceName ?? '', maxTextLength: state.maxTextLength,
-      models: (state.models ?? []).map(model => ({ id: model.id, voices: model.voices, customVoice: false, voiceDesign: false, speechInstruction: model.speechInstruction === true, audioTags: !!model.audioTags?.length, voiceRate: false, streaming: model.streaming === true, duplex: false })),
-    }] }
+    const sanitizeExternal = (external: ExternalSpeechEngineState): ExternalSpeechEngineState => ({
+      ...external,
+      ...(external.selection ? { selection: publicSelection(external.selection) } : {}),
+      ...(external.models ? { models: external.ready ? filterSelectedModels(external.models, external.selection?.model ?? '') : [] } : {}),
+    })
+    const publicEngine: SpeechEngineState = {
+      ...(engine.provider.startsWith('external:') ? sanitizeExternal(engine as ExternalSpeechEngineState) : {
+        ...engine,
+        ...(engine.selection ? { selection: publicSelection(engine.selection) } : {}),
+      }),
+      ...(engine.external ? { external: sanitizeExternal(engine.external) } : {}),
+    }
+    const combined: SpeechCapabilities = !state
+      ? fullCapabilities
+      : {
+        ...fullCapabilities,
+        provider: engine.provider,
+        formats: engine.provider === state.provider ? [...state.formats, 'silk' as const] : fullCapabilities.formats,
+        providers: [...fullCapabilities.providers, {
+          id: state.provider,
+          configured: state.ready,
+          ready: state.ready,
+          ...(state.unavailableReason ? { unavailableReason: state.unavailableReason } : {}),
+          selectedModel: state.selection?.model ?? state.modelName ?? '',
+          selectedVoice: state.selection?.voice ?? state.voiceName ?? '',
+          maxTextLength: state.maxTextLength,
+          models: (state.models ?? []).map(model => ({
+            id: model.id,
+            voices: model.voices,
+            customVoice: false,
+            voiceDesign: false,
+            speechInstruction: model.speechInstruction === true,
+            audioTags: !!model.audioTags?.length,
+            voiceRate: false,
+            streaming: model.streaming === true,
+            duplex: false,
+          })),
+        }],
+      }
+    return { ...filterExposedCapabilities(combined, settings), engine: publicEngine }
   }
   supportsAudioTags(): boolean {
     if (this.isExternalActive()) { const state = this.external.state(this.current()); return !!state?.models?.find(model => model.id === state.selection?.model)?.audioTags?.length }
@@ -357,12 +389,18 @@ export default class SpeechHost {
     const studio = new HostSpeechStudioService(service, config.current, store, undefined, message => ctx.logger.warn(message)); ctx.provide('speechStudio', studio)
     const recognition = new PassportRecognition(config.current); ctx.provide('passportRecognition', recognition)
     ctx.provide('qqbotSpeechRules', { current: () => {
-      const settings = config.current()
+      const settings = resolveTtsSettings(config.current())
       const providers = Object.fromEntries(TTS_PROVIDERS.map(provider => {
-        const enabled = provider === 'xiaomi' || provider === 'doubao' && settings.doubaoEnabled || provider === 'fish' && settings.fishEnabled || provider === 'breeze' && settings.breezeEnabled
-        return [provider, !!enabled && isSupportedTtsApiKey(ttsApiKey({ ...settings, provider }), provider)]
+        const enabled = isBuiltinProviderEnabled(settings, provider)
+        return [provider, enabled && isSupportedTtsApiKey(ttsApiKey({ ...settings, provider }), provider)]
       })) as Record<TtsProvider, boolean>
-      return { maxAutoCharacters: settings.qqbotMaxAutoCharacters ?? 0, maxDurationMs: (settings.qqbotMaxDurationSeconds ?? 0) * 1000, voices: settings.qqbotVoices ?? [], providers }
+      const models: Record<TtsProvider, string> = {
+        xiaomi: settings.model,
+        doubao: settings.doubaoModel,
+        fish: settings.fishModel,
+        breeze: settings.breezeModel,
+      }
+      return { maxAutoCharacters: settings.qqbotMaxAutoCharacters ?? 0, maxDurationMs: (settings.qqbotMaxDurationSeconds ?? 0) * 1000, voices: settings.qqbotVoices ?? [], providers, models }
     } })
     const update = () => {
       const settings = config.current(); service.setAutomaticDeliveryEnabled('qqbot', settings.qqbotEnabled === true); service.refreshEngine(settings); recognition.refresh()

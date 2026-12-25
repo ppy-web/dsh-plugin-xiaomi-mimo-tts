@@ -3,10 +3,37 @@ import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 import { TTS_VOICES, XIAOMI_VOICE_CATALOG } from '../types/models.js'
 import type { BuiltinVoice } from '../types/voice-catalog.js'
 import { BREEZE_TTS_MODELS, DOUBAO_V3_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
+import type { TtsProvider } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { doubaoVoicePresets } from '../doubao-voices.js'
 import { TtsProviderError } from './provider-error.js'
 import { validateSynthesisSettings } from './validation.js'
+
+export function isBuiltinProviderEnabled(settings: ResolvedTtsSettings, provider: TtsProvider): boolean {
+  if (provider === 'xiaomi') return true
+  if (provider === 'doubao') return settings.doubaoEnabled === true
+  if (provider === 'fish') return settings.fishEnabled === true
+  return settings.breezeEnabled === true
+}
+
+export function filterSelectedModels<T extends { id: string }>(models: readonly T[], selectedModel: string): T[] {
+  if (selectedModel) return models.filter(model => model.id === selectedModel)
+  return models.length === 1 ? [...models] : []
+}
+
+export function filterExposedCapabilities(capabilities: SpeechCapabilities, settings: ResolvedTtsSettings): SpeechCapabilities {
+  const providers = capabilities.providers.flatMap(provider => {
+    if (provider.id.startsWith('external:')) {
+      if (provider.ready !== true) return []
+      return [{ ...provider, models: filterSelectedModels(provider.models, provider.selectedModel) }]
+    }
+    if (!TTS_PROVIDERS.includes(provider.id as TtsProvider)) return []
+    if (!isBuiltinProviderEnabled(settings, provider.id as TtsProvider)) return []
+    if (!provider.configured || provider.unavailableReason === 'api-key-not-configured' || provider.unavailableReason === 'api-key-rejected') return []
+    return [{ ...provider, models: filterSelectedModels(provider.models, provider.selectedModel) }]
+  })
+  return { ...capabilities, providers }
+}
 
 function catalogVoice(voice: BuiltinVoice): SpeechVoiceCapabilities {
   return {

@@ -18,6 +18,7 @@ export class QqVoices {
     private readonly voices: () => readonly QqbotVoice[],
     private readonly admitted: (agent: Agent, turn: number) => boolean,
     private readonly providerAvailable: (provider: QqbotVoice['provider']) => boolean = () => true,
+    private readonly modelAvailable: (provider: QqbotVoice['provider'], model: string) => boolean = () => true,
   ) {}
   private async route(agent: Agent, signal: AbortSignal): Promise<string> {
     const route = await this.identity.inspect(agent.id, signal); if (route.kind !== 'qqbot') throw new TtsProviderError('qqbot-identity-unavailable'); return route.identity.key
@@ -33,10 +34,10 @@ export class QqVoices {
     if (voice.provider.startsWith('external:')) {
       const state = this.speech.engineState(); const engine = state.external ?? (state.provider.startsWith('external:') ? state : undefined)
       const model = engine?.models?.find(item => item.id === voice.model)
-      if (!engine || engine.provider !== voice.provider || !engine.ready || (engine.configurationId ?? '') !== voice.configurationId || !engine.selection || !model?.voices.some(item => item.id === voice.voice)) return { selection, fallback: true }
+      if (!engine || engine.provider !== voice.provider || !engine.ready || (engine.configurationId ?? '') !== voice.configurationId || !engine.selection || engine.selection.model !== voice.model || !model?.voices.some(item => item.id === voice.voice)) return { selection, fallback: true }
       return { selection, externalInstructions: { supported: model.speechInstruction === true, ...(model.instructions ? { allowed: model.instructions.map(item => item.id) } : {}), clearSaved: engine.selection.model !== voice.model } }
     }
-    return this.providerAvailable(voice.provider) ? { selection } : { selection, fallback: true }
+    return this.providerAvailable(voice.provider) && this.modelAvailable(voice.provider, voice.model) ? { selection } : { selection, fallback: true }
   }
   catalog(): Array<Pick<QqbotVoice, 'id' | 'name' | 'provider' | 'model'>> {
     return this.voices().filter(voice => !this.selection(voice).fallback) .map(({ id, name, provider, model }) => ({ id, name, provider, model }))

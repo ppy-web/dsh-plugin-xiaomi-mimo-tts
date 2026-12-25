@@ -31,7 +31,8 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
   voices = new QqVoices(new QqVoiceStore(qqCompanionNamespace(ctx, 'speech-delivery-qqbot')), identity, speech,
     () => ctx.get('qqbotSpeechRules')?.current().voices ?? [],
     (agent, turn) => ctx.agents.get(agent.id) === agent && session.admitted(agent) && session.admitted(agent, turn),
-    provider => provider.startsWith('external:') || ctx.get('qqbotSpeechRules')?.current().providers?.[provider as 'xiaomi' | 'doubao' | 'fish' | 'breeze'] !== false)
+    provider => provider.startsWith('external:') || ctx.get('qqbotSpeechRules')?.current().providers?.[provider as 'xiaomi' | 'doubao' | 'fish' | 'breeze'] !== false,
+    (provider, model) => provider.startsWith('external:') || ctx.get('qqbotSpeechRules')?.current().models?.[provider as 'xiaomi' | 'doubao' | 'fish' | 'breeze'] === model)
   ctx.effect(() => () => voices.dispose()); const available = (agent: Agent) => session.admitted(agent) && speech.hasDelivery('qqbot') && !!qqbotSendTool(ctx, agent)
   const lifecycle = new AbortController(); ctx.effect(() => () => lifecycle.abort())
   const reasonForUnavailable = (agent: Agent): string => {

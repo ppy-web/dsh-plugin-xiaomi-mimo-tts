@@ -76,7 +76,7 @@ test('MiMo shares cached audio across ignored rates and rejects stale voices and
 })
 
 test('Breeze fingerprints the normalized provider speed and exposes catalog language metadata', async t => {
-  const { speech, update } = createService(t, { breezeApiKey: 'snapshot-test' })
+  const { speech, update } = createService(t, { breezeApiKey: 'snapshot-test', breezeEnabled: true })
   const options = { provider: 'breeze', format: 'mp3' }
   const regular = speech.prepareSynthesis(options)
   assert.notEqual(speech.prepareSynthesis({ ...options, voiceRate: 1.5 }).configFingerprint, regular.configFingerprint)
@@ -89,6 +89,61 @@ test('Breeze fingerprints the normalized provider speed and exposes catalog lang
   assert.deepEqual(breeze.models[0].voices.find(voice => voice.name === '玲子'), {
     id: 'voc_6tdsy3xy38pz', name: '玲子', language: 'ja', gender: 'female', ageGroup: 'adult',
   })
+})
+
+test('capabilities only expose enabled providers with valid keys and their currently selected model', async t => {
+  const { speech, update } = createService(t, {
+    apiKey: 'sk-valid-key-1234567890',
+    model: 'mimo-v2.5-tts',
+    doubaoApiKey: 'doubao-valid',
+    doubaoEnabled: true,
+    doubaoModel: 'doubao-seed-tts-3.0',
+    fishApiKey: 'fish-valid',
+    fishEnabled: true,
+    fishModel: 's3-pro-free',
+    breezeApiKey: 'breeze-valid',
+    breezeEnabled: false,
+  })
+  const initial = speech.capabilities()
+  assert.deepEqual(initial.providers.map(provider => provider.id), ['xiaomi', 'doubao', 'fish'])
+  assert.deepEqual(initial.providers.find(p => p.id === 'xiaomi').models.map(m => m.id), ['mimo-v2.5-tts'])
+  assert.deepEqual(initial.providers.find(p => p.id === 'doubao').models.map(m => m.id), ['doubao-seed-tts-3.0'])
+  assert.deepEqual(initial.providers.find(p => p.id === 'fish').models.map(m => m.id), ['s3-pro-free'])
+
+  update({ fishEnabled: false, breezeEnabled: true, breezeModel: 'breeze-tts-2-multilingual' })
+  const toggled = speech.capabilities()
+  assert.deepEqual(toggled.providers.map(provider => provider.id), ['xiaomi', 'doubao', 'breeze'])
+  assert.deepEqual(toggled.providers.find(p => p.id === 'breeze').models.map(m => m.id), ['breeze-tts-2-multilingual'])
+
+  let externalReady = true
+  let notifyExternal
+  speech.registerProvider({
+    apiVersion: 1,
+    id: 'external:multi',
+    subscribe(listener) { notifyExternal = listener; return () => {} },
+    getSnapshot: () => ({
+      name: 'Multi External',
+      ready: externalReady,
+      formats: ['wav'],
+      maxTextLength: 100,
+      selection: { model: 'ext-b', voice: 'v2' },
+      models: [
+        { id: 'ext-a', name: 'Model A', voices: [{ id: 'v1', name: 'Voice 1' }] },
+        { id: 'ext-b', name: 'Model B', voices: [{ id: 'v2', name: 'Voice 2' }] },
+      ],
+    }),
+    async synthesize() { throw new Error('unused') },
+  })
+  const withExternal = speech.capabilities()
+  const extProvider = withExternal.providers.find(p => p.id === 'external:multi')
+  assert.deepEqual(extProvider.models.map(m => m.id), ['ext-b'])
+  assert.deepEqual(withExternal.engine.external.models.map(m => m.id), ['ext-b'])
+
+  externalReady = false
+  notifyExternal()
+  const withUnreadyExternal = speech.capabilities()
+  assert.equal(withUnreadyExternal.providers.find(p => p.id === 'external:multi'), undefined)
+  assert.deepEqual(withUnreadyExternal.engine.external.models, [])
 })
 
 test('built-in synthesis fingerprints are scoped to the service instance', t => {

@@ -121,3 +121,84 @@ test('Fish recognition sends a Transcribe 2 Pro request with WAV audio and reads
   })
   assert.equal(text, '听到了')
 })
+
+test('QQ voice catalog, availability, runtime QqVoices and Host TTS provider only expose enabled providers and selected models', async () => {
+  const { qqVoiceAvailable, selectedQqProviderModel } = await import('../src/client/settings/qqbot-voice-catalog.ts')
+  const { QqVoices } = await import('../src/host/qqbot-voices.ts')
+  const { textToSpeechProvider } = await import('../src/host/text-to-speech-providers.ts')
+  const settings = resolveTtsSettings({
+    provider: 'fish',
+    apiKey: 'sk-valid-key-1234567890',
+    model: 'mimo-v2.5-tts',
+    doubaoApiKey: 'doubao-valid',
+    doubaoEnabled: true,
+    doubaoModel: DOUBAO_V3_MODEL,
+    fishApiKey: 'fish-valid',
+    fishEnabled: true,
+    fishModel: 's3-pro-free',
+    breezeApiKey: 'breeze-valid',
+    breezeEnabled: false,
+    breezeModel: 'breeze-tts-2-multilingual',
+  })
+  const externalEngine = {
+    provider: 'external:multi',
+    revision: 1,
+    name: 'External Multi',
+    ready: true,
+    formats: ['wav'],
+    maxTextLength: 100,
+    streaming: false,
+    configurationId: 'cfg-1',
+    selection: { model: 'ext-2', voice: 'v2' },
+    models: [
+      { id: 'ext-1', name: 'Ext 1', voices: [{ id: 'v1', name: 'Voice 1' }] },
+      { id: 'ext-2', name: 'Ext 2', voices: [{ id: 'v2', name: 'Voice 2' }] },
+    ],
+  }
+  const roles = [
+    { id: 'r1', name: 'Fish Selected', color: '#000', provider: 'fish', model: 's3-pro-free', voice: 'custom-fish-1', voiceRate: 1, createdAt: 0, updatedAt: 0 },
+    { id: 'r2', name: 'Fish Other Model', color: '#000', provider: 'fish', model: 's2.1-pro', voice: 'custom-fish-2', voiceRate: 1, createdAt: 0, updatedAt: 0 },
+    { id: 'r3', name: 'Disabled Role', color: '#000', provider: 'fish', model: 's3-pro-free', voice: 'custom-fish-3', voiceRate: 1, enabled: false, createdAt: 0, updatedAt: 0 },
+  ]
+  const catalog = buildQqVoiceCatalog(settings, externalEngine, readVoiceIdLibrary(), roles)
+  assert.deepEqual([...new Set(catalog.filter(v => v.provider === 'fish').map(v => v.model))], ['s3-pro-free'])
+  assert.deepEqual([...new Set(catalog.filter(v => v.provider === 'breeze').map(v => v.model))], ['breeze-tts-2-multilingual'])
+  assert.deepEqual([...new Set(catalog.filter(v => v.provider === 'doubao').map(v => v.model))], [DOUBAO_V3_MODEL])
+  assert.deepEqual([...new Set(catalog.filter(v => v.provider === 'xiaomi').map(v => v.model))], ['mimo-v2.5-tts'])
+  assert.deepEqual([...new Set(catalog.filter(v => v.provider === 'external:multi').map(v => v.model))], ['ext-2'])
+  assert.ok(catalog.some(v => v.voice === 'custom-fish-1'))
+  assert.ok(!catalog.some(v => v.voice === 'custom-fish-2'))
+  assert.ok(!catalog.some(v => v.voice === 'custom-fish-3'))
+  assert.equal(selectedQqProviderModel('xiaomi', { ...settings, model: 'browser-local-fallback' }, null), 'mimo-v2.5-tts')
+
+  const statuses = { xiaomi: 'recognized', doubao: 'recognized', fish: 'recognized', breeze: 'recognized' }
+  assert.equal(qqVoiceAvailable({ provider: 'fish', model: 's3-pro-free', voice: '', name: 'Default', voiceDesignPrompt: '', configurationId: '' }, settings, externalEngine, statuses), true)
+  assert.equal(qqVoiceAvailable({ provider: 'fish', model: 's3-pro', voice: '', name: 'Other', voiceDesignPrompt: '', configurationId: '' }, settings, externalEngine, statuses), false)
+  assert.equal(qqVoiceAvailable({ provider: 'breeze', model: 'breeze-tts-2-multilingual', voice: 'voc_8yud7hz7c9q2', name: 'Breeze', voiceDesignPrompt: '', configurationId: '' }, settings, externalEngine, statuses), false)
+  assert.equal(qqVoiceAvailable({ provider: 'external:multi', model: 'ext-2', voice: 'v2', name: 'V2', voiceDesignPrompt: '', configurationId: 'cfg-1' }, settings, externalEngine, statuses), true)
+  assert.equal(qqVoiceAvailable({ provider: 'external:multi', model: 'ext-1', voice: 'v1', name: 'V1', voiceDesignPrompt: '', configurationId: 'cfg-1' }, settings, externalEngine, statuses), false)
+
+  const configuredVoices = [
+    { id: 'f-selected', name: 'Fish S3 Free', provider: 'fish', model: 's3-pro-free', voice: '', voiceDesignPrompt: '', configurationId: '' },
+    { id: 'f-other', name: 'Fish S2.1', provider: 'fish', model: 's2.1-pro', voice: '', voiceDesignPrompt: '', configurationId: '' },
+    { id: 'e-selected', name: 'Ext 2', provider: 'external:multi', model: 'ext-2', voice: 'v2', voiceDesignPrompt: '', configurationId: 'cfg-1' },
+    { id: 'e-other', name: 'Ext 1', provider: 'external:multi', model: 'ext-1', voice: 'v1', voiceDesignPrompt: '', configurationId: 'cfg-1' },
+  ]
+  const qqVoices = new QqVoices(
+    { load: async () => 'f-other', save: async () => {}, drain: async () => {} },
+    { inspect: async () => ({ kind: 'qqbot', identity: { key: 'qq:1' } }) },
+    { engineState: () => externalEngine },
+    () => configuredVoices,
+    () => true,
+    provider => provider !== 'breeze',
+    (provider, model) => provider === 'fish' && model === 's3-pro-free',
+  )
+  assert.deepEqual(qqVoices.catalog().map(v => v.id), ['f-selected', 'e-selected'])
+  const resolved = await qqVoices.resolve({ id: 'agent-1' }, 1, new AbortController().signal)
+  assert.equal(resolved.fallback, true)
+
+  const disabledBreeze = textToSpeechProvider('breeze', () => settings, () => () => {})
+  assert.equal(disabledBreeze.availability.snapshot().phase, 'failed')
+  const enabledFish = textToSpeechProvider('fish', () => settings, () => () => {})
+  assert.equal(enabledFish.availability.snapshot().phase, 'ready')
+})

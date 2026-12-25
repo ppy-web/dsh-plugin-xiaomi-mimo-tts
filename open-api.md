@@ -153,14 +153,14 @@ Authorization: Bearer <openApiToken>
 | --- | --- |
 | `provider` | 保存的当前服务商。 |
 | `formats` | 当前有效引擎支持的完整音频格式，以及由 WAV 转换的 `silk`。 |
-| `providers[]` | 各服务商的本地配置与模型能力。 |
-| `providers[].id` | `xiaomi` / `doubao` / `breeze`，以及当前已注册的 `external:*`。 |
+| `providers[]` | 仅包含已启用且已配置有效 API Key 的内置服务商（或已就绪的 `external:*` 服务商）。 |
+| `providers[].id` | `xiaomi` / `doubao` / `fish` / `breeze`，以及当前已就绪的 `external:*`。 |
 | `providers[].configured` | 是否保存了非空密钥。 |
 | `providers[].ready` | 当前保存的密钥格式、音色等是否通过本地校验。 |
-| `providers[].unavailableReason` | 未就绪时的稳定错误码，例如 `api-key-not-configured`、`api-key-rejected`、`voice-required`。 |
-| `providers[].selectedModel` / `selectedVoice` | 该服务商保存的模型与音色 ID。 |
+| `providers[].unavailableReason` | 未就绪时的稳定错误码，例如 `voice-required`。 |
+| `providers[].selectedModel` / `selectedVoice` | 该服务商当前选中的模型与音色 ID。 |
 | `providers[].maxTextLength` | 清理后单次文本上限；Breeze 还会取插件上限与 1000 的较小值。 |
-| `providers[].models[]` | 模型能力清单，结构见下表。 |
+| `providers[].models[]` | 仅包含该服务商当前选中的模型（避免多模型共用音色时重复列出），结构见下表。 |
 | `http.formats` | 当前引擎完整二进制 `/synthesize` 支持的格式。内置服务商为 MP3 / WAV，外部必需 WAV、可选 MP3。 |
 | `http.exportFormats` | 当前引擎可导出的格式，包含其完整音频格式及基于 WAV 转换的 SILK。 |
 | `http.downloadTtlMs` | 下载 URL 的有效期，当前为 86400000 毫秒（24 小时）。 |
@@ -179,7 +179,7 @@ Authorization: Bearer <openApiToken>
 | `streaming` | 现有 Web SSE 接口是否支持该模型的流式输出。 |
 | `duplex` | 现有 WebSocket 接口是否支持持续输入文字，支持豆包。 |
 
-查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。豆包、Fish Audio 与 Breeze 的显示开关控制选择界面，宿主与 Open API 中显式指定的服务商使用独立保存的配置。浏览器本地语音和 MOSS 由客户端提供。
+查询不消耗合成请求，不返回密钥、上游地址或保存的声音描述与指令。`ready` 不代表已验证上游账户、额度或音色权限，也不代表浏览器自动朗读已开启。未开启开关、未配置有效密钥或未就绪的服务商，以及各服务商当前未选中的模型，都不会出现在开放能力清单中。浏览器本地语音和 MOSS 由客户端提供。
 
 小米的 `selectedModel` 可能是用于浏览器策略的 `browser-local-fallback`；它不是独立云端模型，不列入 `models`。宿主完整合成会按现有逻辑使用 MiMo 预置模型，调用方也可显式选择清单中的模型。
 
