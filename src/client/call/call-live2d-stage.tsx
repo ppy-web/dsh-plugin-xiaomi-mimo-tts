@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Player } from '@livliv-dev/player'
+import { CallLive2dPlayer } from './live2d-player.js'
 import { CALL_LIVE2D_MODEL_ROUTE } from '../../constants.js'
 import type { CallAvatarMode } from '../../types/voice-call.js'
 import type { Translate } from '../localization.js'
@@ -36,7 +36,7 @@ function approach(current: number, target: number, rate: number, dt: number): nu
   return current + (target - current) * (1 - Math.exp(-rate * dt))
 }
 
-function applyView(player: Player, mode: Live2dAvatarMode) {
+function applyView(player: CallLive2dPlayer, mode: Live2dAvatarMode) {
   if (player.model?.fullBody) {
     player.view.head = false
     player.view.fit = mode === 'live2d-full' ? 'whole' : 'frame'
@@ -80,7 +80,7 @@ export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, 
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
-  const playerRef = useRef<Player | null>(null)
+  const playerRef = useRef<CallLive2dPlayer | null>(null)
   const moodRef = useRef({ state, emotion, switching, randomExpressions })
   const reactionsRef = useRef<ReturnType<typeof createLive2dReactions> | null>(null)
   const modeRef = useRef(mode)
@@ -89,7 +89,7 @@ export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, 
   const tapStartRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const [ready, setReady] = useState(false)
   const [fullBody, setFullBody] = useState(false)
-  const [fallback, setFallback] = useState(() => !Player.isSupported())
+  const [fallback, setFallback] = useState(() => !CallLive2dPlayer.isSupported())
   const [loadFailed, setLoadFailed] = useState(false)
 
   useEffect(() => { captionsRef.current = captions }, [captions])
@@ -109,7 +109,7 @@ export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, 
     if (fallback) return
     const stage = stageRef.current
     const canvas = canvasRef.current
-    if (!stage || !canvas || !Player.isSupported()) {
+    if (!stage || !canvas || !CallLive2dPlayer.isSupported()) {
       setFallback(true)
       return
     }
@@ -122,9 +122,9 @@ export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, 
     let nodX = 0
     let nodV = 0
     let sinceNod = 10
-    let player: Player
+    let player: CallLive2dPlayer
     try {
-      player = new Player(canvas, {
+      player = new CallLive2dPlayer(canvas, {
         idle: !reduced,
         followPointer: reduced ? false : 'page',
         maxPixelRatio: 1.5,
