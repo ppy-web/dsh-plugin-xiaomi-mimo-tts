@@ -1279,9 +1279,9 @@ test('call window stays below the desktop window-control band and re-reads late 
 
   const titler = element(['data-windows-titlebar'], '40px')
   assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: { documentElement: titler } }),
-    { width: 1440, height: 900, chromeTopInset: 40 })
+    { width: 1440, height: 900, chromeTopInset: 40, sidebarInset: 0 })
   assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: { documentElement: null } }),
-    { width: 1440, height: 900, chromeTopInset: 0 })
+    { width: 1440, height: 900, chromeTopInset: 0, sidebarInset: 0 })
 
   const OriginalMutationObserver = globalThis.MutationObserver
   let observed
@@ -1865,4 +1865,88 @@ test('right-edge drag docking applies rubber-band damping, preview hysteresis, u
   )
   assert.equal(bottomFlushDrag.dockPreview, 'right')
   assert.equal(bottomFlushDrag.point.top, 496)
+})
+
+test('call window avoids the sidebar column and springs back to the content area after leftward drag', async () => {
+  const {
+    clampCallWindowPosition,
+    clampSidebarInset,
+    findCallSidebar,
+    readCallViewport,
+    resolveCallDragPosition,
+    resolveCallWindowPosition,
+    sidebarInsetOf,
+  } = await import('../src/client/call/call-window-position.ts')
+
+  assert.equal(clampSidebarInset(undefined), 0)
+  assert.equal(clampSidebarInset(-12), 0)
+  assert.equal(clampSidebarInset(Number.NaN), 0)
+  assert.equal(clampSidebarInset(280), 280)
+
+  const makeSidebarDoc = ({ width = 280, right = width, drawer = false, visibility = 'visible' } = {}) => {
+    const frame = { hasAttribute: name => drawer && name === 'data-sidebar-drawer' }
+    const sidebarCol = {
+      parentElement: frame,
+      getBoundingClientRect: () => ({ left: right - width, right, width, height: 900, top: 0, bottom: 900 }),
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ visibility }) } },
+    }
+    const sidebarSlot = { parentElement: sidebarCol }
+    return {
+      documentElement: null,
+      querySelector: selector => selector === '[data-slot="sidebar"]' ? sidebarSlot : null,
+      sidebarCol,
+    }
+  }
+
+  const expandedDoc = makeSidebarDoc({ width: 280, right: 280.4 })
+  assert.equal(findCallSidebar(expandedDoc), expandedDoc.sidebarCol)
+  assert.equal(sidebarInsetOf(expandedDoc), 281)
+  assert.deepEqual(readCallViewport({ innerWidth: 1440, innerHeight: 900, document: expandedDoc }),
+    { width: 1440, height: 900, chromeTopInset: 0, sidebarInset: 281 })
+
+  // Collapsed desktop sidebar (0px), collapsed Web icon rail (56px), drawer mode, and hidden sidebar.
+  assert.equal(sidebarInsetOf(makeSidebarDoc({ width: 0, right: 0 })), 0)
+  assert.equal(sidebarInsetOf(makeSidebarDoc({ width: 56, right: 56 })), 56)
+  assert.equal(sidebarInsetOf(makeSidebarDoc({ width: 280, right: 280, drawer: true })), 0)
+  assert.equal(sidebarInsetOf(makeSidebarDoc({ width: 280, right: 280, visibility: 'hidden' })), 0)
+  assert.equal(sidebarInsetOf(null), 0)
+
+  // Fallback to [data-slot="main"] parent container when [data-slot="sidebar"] is absent.
+  const mainPanel = { getBoundingClientRect: () => ({ left: 264, right: 1440, width: 1176, height: 900, top: 0, bottom: 900 }) }
+  const mainOnlyDoc = { querySelector: selector => selector === '[data-slot="main"]' ? { parentElement: mainPanel } : null }
+  assert.equal(findCallSidebar(mainOnlyDoc), mainPanel)
+  assert.equal(sidebarInsetOf(mainOnlyDoc), 264)
+
+  const panel = { width: 224, height: 320 }
+  const viewport = { width: 1440, height: 900, chromeTopInset: 40, sidebarInset: 280 }
+  const minLeft = 280 + 8
+
+  // Initial placement without composer centers inside the content area rather than the full viewport.
+  assert.deepEqual(resolveCallWindowPosition(panel, viewport), { left: 748, top: 310 })
+  // Clamping keeps the window out of the sidebar.
+  assert.deepEqual(clampCallWindowPosition({ left: 40, top: 200 }, panel, viewport), { left: minLeft, top: 200 })
+  // Ultra-narrow viewport never pushes the panel off the right edge.
+  assert.deepEqual(
+    clampCallWindowPosition({ left: 10, top: 200 }, panel, { width: 420, height: 720, sidebarInset: 280 }),
+    { left: 188, top: 200 },
+  )
+
+  // Dragging into the sidebar applies elastic resistance (both dockable and non-dockable), and release clamps back to content area.
+  for (const dockable of [true, false]) {
+    const pulled = resolveCallDragPosition({ left: 120, top: 200 }, panel, viewport, { dockable, pointerX: 160 })
+    assert.equal(pulled.dockPreview, null)
+    assert.ok(pulled.point.left < minLeft && pulled.point.left >= 8, `expected elastic dip into sidebar, got ${pulled.point.left}`)
+    const settled = clampCallWindowPosition(pulled.point, panel, viewport)
+    assert.equal(settled.left, minLeft)
+  }
+
+  // Collapsed Web icon rail (56px) caps left elastic dip at the viewport edge (8px).
+  const railViewport = { width: 1280, height: 720, sidebarInset: 56 }
+  const railPull = resolveCallDragPosition({ left: -200, top: 180 }, panel, railViewport, { dockable: true })
+  assert.ok(railPull.point.left >= 8 && railPull.point.left < 64)
+  assert.equal(clampCallWindowPosition(railPull.point, panel, railViewport).left, 64)
+
+  // Without a sidebar, leftward drag stays strictly at the viewport edge.
+  const noSidebarViewport = { width: 1280, height: 720, sidebarInset: 0 }
+  assert.equal(resolveCallDragPosition({ left: -200, top: 180 }, panel, noSidebarViewport, { dockable: true }).point.left, 8)
 })

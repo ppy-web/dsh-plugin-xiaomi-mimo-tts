@@ -24,7 +24,7 @@ import { isImmersiveChromePinned, isImmersiveSurface, resolveImmersiveHideDelay,
 import type { CallMode } from './call-manager.js'
 import { CallSession, INITIAL, type CallOptions, type CallView } from './call-session.js'
 import { CallHoldButton, CallWindowActions, CallWindowHeader, CallWindowStage, CompanionClose } from './call-window-surface.js'
-import { clampCallWindowPosition, exceedsCallDragThreshold, findCallComposer, isDraggableCallTarget, observeCallFrameChrome, readCallViewport, resolveCallDragPosition, resolveCallWindowPosition, resolveDockedWindowPosition, shouldUnlatchDockedDrag, type CallWindowDock, type WindowPoint } from './call-window-position.js'
+import { clampCallWindowPosition, exceedsCallDragThreshold, findCallComposer, findCallSidebar, isDraggableCallTarget, observeCallFrameChrome, readCallViewport, resolveCallDragPosition, resolveCallWindowPosition, resolveDockedWindowPosition, shouldUnlatchDockedDrag, type CallWindowDock, type WindowPoint } from './call-window-position.js'
 import style from './call.css?raw'
 export { CallLive2dStage } from './call-window-surface.js'
 export type { CallServices } from './call-session.js'
@@ -120,11 +120,11 @@ export function useFloatingWindow(sessionId?: string, options?: ((dragging: bool
     }
     if (panel.current) delete panel.current.dataset.settling
   }, [])
-  const startSettling = useCallback(() => {
+  const startSettling = useCallback((mode: 'true' | 'undock' = 'true') => {
     clearSettling()
     const el = panel.current
     if (!el || prefersReducedMotion()) return
-    el.dataset.settling = 'true'
+    el.dataset.settling = mode
     settleTimerRef.current = window.setTimeout(() => {
       settleTimerRef.current = null
       if (panel.current) delete panel.current.dataset.settling
@@ -177,7 +177,7 @@ export function useFloatingWindow(sessionId?: string, options?: ((dragging: bool
         top: manualPoint.current?.top ?? el.offsetTop,
       }
     }
-    startSettling()
+    startSettling('undock')
     setDock(null)
   }, [startSettling, updateDockPreview])
   useLayoutEffect(() => {
@@ -185,9 +185,17 @@ export function useFloatingWindow(sessionId?: string, options?: ((dragging: bool
     if (!el) return
     let composer: HTMLElement | undefined
     let conversation: Element | null = null
+    let sidebar: HTMLElement | null = null
     let scrollFrame = 0
     const sync = () => {
+      if (grab.current?.moved) return
       const next = place(manualPoint.current)
+      const nextSidebar = findCallSidebar(el.ownerDocument)
+      if (nextSidebar !== sidebar) {
+        if (sidebar) observer.unobserve(sidebar)
+        sidebar = nextSidebar
+        if (sidebar) observer.observe(sidebar)
+      }
       if (next === composer) return
       if (composer) observer.unobserve(composer)
       if (conversation) observer.unobserve(conversation)
@@ -258,20 +266,21 @@ export function useFloatingWindow(sessionId?: string, options?: ((dragging: bool
           setDock('right')
         }
         place(manualPoint.current)
-      } else if (!cancelled && panel.current) {
+      } else if (panel.current) {
         const el = panel.current
         const viewport = readCallViewport()
         const size = { width: el.offsetWidth, height: el.offsetHeight }
         const clampOptions = flushBottomRef.current
           ? { bottomInset: measureVisibleBottomInset(el), flushBottom: true }
           : undefined
+        const currentPoint = manualPoint.current ?? { left: el.offsetLeft, top: el.offsetTop }
         const clamped = clampCallWindowPosition(
-          manualPoint.current ?? { left: el.offsetLeft, top: el.offsetTop },
+          currentPoint,
           size,
           viewport,
           clampOptions,
         )
-        if (manualPoint.current && (clamped.left !== manualPoint.current.left || clamped.top !== manualPoint.current.top)) {
+        if (clamped.left !== currentPoint.left || clamped.top !== currentPoint.top) {
           startSettling()
         }
         manualPoint.current = clamped
@@ -345,7 +354,7 @@ export function useFloatingWindow(sessionId?: string, options?: ((dragging: bool
               viewport,
             )
             manualPoint.current = next
-            startSettling()
+            startSettling('undock')
           } else {
             const restored = resolveDockedWindowPosition(
               moveEvent.clientY - current.y,

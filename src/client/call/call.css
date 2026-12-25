@@ -1686,12 +1686,12 @@
 /* 右侧磁吸/隐藏：人物斜探头 + 悬浮球极简状态灯条 */
 .xmimo-call[data-docked="right"],
 .xmimo-call[data-dock-preview="right"],
-.xmimo-call[data-settling="true"],
+.xmimo-call[data-settling],
 .xmimo-call[data-dragging="true"] {
   will-change: transform;
 }
 
-.xmimo-call[data-settling="true"] {
+.xmimo-call[data-settling] {
   transition:
     left 320ms cubic-bezier(0.22, 1, 0.36, 1),
     top 320ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1844,7 +1844,7 @@
 }
 
 .xmimo-call[data-docked="right"][data-mini="true"][data-settling="true"],
-.xmimo-call[data-mini="true"][data-settling="true"]:not([data-docked="right"]) {
+.xmimo-call[data-mini="true"][data-settling="undock"]:not([data-docked="right"]) {
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: right center;
 }
@@ -1936,7 +1936,7 @@
     animation: xmimo-call-dock-bar-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .xmimo-call[data-mini="true"][data-settling="true"]:not([data-docked="right"]) {
+  .xmimo-call[data-mini="true"][data-settling="undock"]:not([data-docked="right"]) {
     animation: xmimo-call-undock-mini 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
@@ -1962,5 +1962,5 @@
   .xmimo-call-dock-indicator { transition: none; }
   .xmimo-call[data-docked="right"][data-mini="true"] .xmimo-call-dock-indicator,
   .xmimo-call[data-docked="right"][data-mini="true"][data-settling="true"],
-  .xmimo-call[data-mini="true"][data-settling="true"]:not([data-docked="right"]) { animation: none; }
+  .xmimo-call[data-mini="true"][data-settling="undock"]:not([data-docked="right"]) { animation: none; }
 }

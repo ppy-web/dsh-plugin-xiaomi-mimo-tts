@@ -186,7 +186,9 @@ function PreviewApp() {
       target?.focus()
     }}>{copy.skipContent}</a>
     <aside className="preview-sidebar" id="preview-sidebar" hidden={drawer}>
-      <PreviewSidebar {...sidebarProps} />
+      <div data-slot="sidebar" style={{ display: 'contents' }}>
+        <PreviewSidebar {...sidebarProps} />
+      </div>
     </aside>
     <div className="preview-main-column">
       <header className="preview-topbar">
