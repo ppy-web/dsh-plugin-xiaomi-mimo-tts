@@ -209,7 +209,7 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 
 ### 插件开发接口
 
-完整契约见[开放能力接口文档](./open-api.md)。在「连接与扩展 → 开放接口」可生成并保存 `openApiToken`，调用 `/capabilities`、`/open-synthesize`、`/export-audio`、`/open-studio` 等接口；下载 URL 最长 24 小时。公开类型从 `dsh-xiaomi-tts/host-api` 导入，声明 `inject = ['speechSynthesis']` 后调用 `ctx.speechSynthesis.synthesize()` 或 `exportAudio()`。渠道插件用 `registerDelivery({ id, format, check?, send })` 注册适配器；`setDeliveryEnabled`、`hasDelivery`、`conversationDelivery('qqbot')`、`deliver()` 等见开放接口文档。无 Web 服务时可将入口设为 `dsh-xiaomi-tts/host`。
+完整契约见[开放能力接口文档](./open-api.md)。在「连接与扩展 → 开放接口」可生成并保存 `openApiToken`，并直接浏览全部已开放的外部能力清单：能力与音色查询（`/capabilities`）、单句语音直出（`/open-synthesize`）、音频导出与 24 小时限时下载（`/export-audio` 与 `/audio/<audioId>`）、多音色合成 / 录音棚（`/open-studio`）、外部主动来电与通知（`/calls`），以及 AI Passport 独立直出端口（`/api/synthesize` 与 `/api/health`）。页面支持按全部或单个接口一键复制接口文档、`curl` 示例和面向外部 AI Agent 的调用提示词（含多音色合成四步工作流），也可点「预览」在弹窗内查看并切换。公开类型从 `dsh-xiaomi-tts/host-api` 导入，声明 `inject = ['speechSynthesis']` 后调用 `ctx.speechSynthesis.synthesize()` 或 `exportAudio()`。渠道插件用 `registerDelivery({ id, format, check?, send })` 注册适配器；`setDeliveryEnabled`、`hasDelivery`、`conversationDelivery('qqbot')`、`deliver()` 等见开放接口文档。无 Web 服务时可将入口设为 `dsh-xiaomi-tts/host`。
 
 ## AI Passport 连接器
 

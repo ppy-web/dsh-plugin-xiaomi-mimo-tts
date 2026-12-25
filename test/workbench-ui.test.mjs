@@ -95,6 +95,8 @@ test('workbench search directs providers, calls, playback and API controls to th
     assert.ok(api.visible.has('openApi'))
     assert.ok(!api.groups.has('maintenance'))
     assert.ok(!search('maintenance.title').groups.has('api'))
+    assert.ok(search('多音色').visible.has('openApi'))
+    assert.ok(search('提示词').visible.has('openApi'))
     assert.deepEqual(search('workbench.connectionTab').pages, ['connections'])
     assert.deepEqual(search('workbench.cards').pages, ['overview'])
     for (const [key, tab] of [['workbench.prefsDisplay', 'display'], ['workbench.prefsSound', 'sound'],

@@ -1,4 +1,4 @@
-.xmimo-workbench, .xmimo-studio-role-modal, .xmimo-studio-prompt-modal {
+.xmimo-workbench, .xmimo-studio-role-modal, .xmimo-studio-prompt-modal, .xmimo-open-api-modal {
   --work-control-height: 36px;
   --work-accent: var(--dsw-alias-brand-primary);
   --work-muted: var(--dsw-alias-label-secondary);
@@ -6,7 +6,7 @@
   --work-surface: var(--dsw-alias-bg-layer-1);
   --work-rule: color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
 }
-.xmimo-workbench, .xmimo-work-provider-modal {
+.xmimo-workbench, .xmimo-work-provider-modal, .xmimo-open-api-modal {
   --work-canvas: light-dark(#f2f4f7, #2e2e30);
   --work-surface: light-dark(#ffffff, #222224);
   --work-rail: light-dark(#f9fafc, #242426);

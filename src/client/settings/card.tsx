@@ -393,8 +393,20 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     resetMaintenanceDraft() { discard(); setLastSavedOpenApiToken(''); invalidateApiKeyStatus() },
   })
   const openApiSettings = useMemo<OpenApiSettingsProps>(() => ({
-    t, writable, status: openApiStatus, value: openApiToken, pendingClear: openApiPendingClear, lastSavedToken: lastSavedOpenApiToken, onChange: actions.changeOpenApiToken, onClear: actions.clearOpenApiToken,
-  }), [t, writable, openApiStatus, openApiToken, openApiPendingClear, lastSavedOpenApiToken, actions])
+    t,
+    writable,
+    status: openApiStatus,
+    value: openApiToken,
+    pendingClear: openApiPendingClear,
+    lastSavedToken: lastSavedOpenApiToken,
+    onChange: actions.changeOpenApiToken,
+    onClear: actions.clearOpenApiToken,
+    voiceCallEnabled: snapshot.voiceCallEnabled,
+    voiceCallExternal: snapshot.voiceCallExternal,
+    onOpenCallSettings: () => actions.navigate('call'),
+    onOpenStudio: () => actions.openStudio('scripts'),
+    onOpenPassportSettings: onOpenComponentSettings ? () => actions.openComponentSettings('passport') : undefined,
+  }), [t, writable, openApiStatus, openApiToken, openApiPendingClear, lastSavedOpenApiToken, actions, snapshot.voiceCallEnabled, snapshot.voiceCallExternal, onOpenComponentSettings])
   const maintenanceControls = useMemo(() => maintenance ? { disabled: !writable || state === 'saving', onReset: actions.resetMaintenanceDraft, history } : undefined, [maintenance, writable, state, actions, history])
   const previewVoiceSummary = useMemo<PreviewVoiceSummary>(() => {
     const rateLabel = formatVoiceRate(voiceRate)

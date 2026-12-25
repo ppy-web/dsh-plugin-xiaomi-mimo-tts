@@ -1,0 +1,229 @@
+.xmimo-tts-open-api-quick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.xmimo-tts-open-api-quick-bar button {
+  gap: 6px;
+  min-height: var(--work-control-height);
+  padding-inline: 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.xmimo-tts-open-api-caps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: .5px solid var(--work-rule);
+}
+.xmimo-tts-open-api-cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.xmimo-tts-open-api-cap-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: .5px solid var(--work-rule);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--work-bg);
+}
+.xmimo-tts-open-api-cap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.xmimo-tts-open-api-cap-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.xmimo-tts-open-api-cap-title-group > strong {
+  color: var(--work-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.xmimo-tts-open-api-cap-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.xmimo-tts-open-api-cap-links button {
+  min-height: 28px;
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-tts-open-api-cap-summary {
+  margin: 0;
+  color: var(--work-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.xmimo-tts-open-api-cap-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.xmimo-tts-open-api-cap-routes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.xmimo-tts-open-api-cap-routes .xmimo-tts-open-api-route-chip {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  gap: 6px;
+  padding: 3px 8px;
+  border: .5px solid var(--work-rule);
+  border-radius: var(--dsw-radius-md);
+  color: var(--work-ink);
+  background: var(--work-surface);
+}
+.xmimo-tts-open-api-route-chip > code {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.xmimo-tts-open-api-route-chip > svg {
+  flex: none;
+  color: var(--work-muted);
+}
+.xmimo-tts-open-api-cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.xmimo-tts-open-api-cap-actions button {
+  gap: 5px;
+  min-height: 28px;
+  padding-inline: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-tts-open-api-cap-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: .5px solid var(--work-rule);
+}
+.xmimo-tts-open-api-cap-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.xmimo-tts-open-api-cap-fields > small {
+  color: var(--work-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-tts-open-api-cap-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.xmimo-tts-open-api-cap-tags > code {
+  padding: 2px 7px;
+  border: .5px solid var(--work-rule);
+  border-radius: var(--dsw-radius-sm);
+  color: var(--work-body);
+  background: var(--work-surface);
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-tts-open-api-cap-code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.xmimo-open-api-modal.xmimo-open-api-modal {
+  width: min(740px, 100%);
+  max-height: 100%;
+  gap: 14px;
+  padding: 0 0 20px;
+  color: var(--work-ink);
+}
+.xmimo-open-api-modal-content {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.xmimo-open-api-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.xmimo-open-api-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.xmimo-open-api-modal-count {
+  color: var(--work-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-open-api-modal-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.xmimo-open-api-modal-scopes button {
+  min-height: 28px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: 12px;
+  line-height: 18px;
+}
+.xmimo-open-api-modal-code {
+  min-width: 0;
+  max-height: 52vh;
+  overflow: auto;
+  border: .5px solid var(--work-rule);
+  border-radius: var(--dsw-radius-md);
+}
+@container xmimo-panel (max-width: 720px) {
+  .xmimo-tts-open-api-cap-item {
+    padding: 10px 12px;
+  }
+  .xmimo-tts-open-api-cap-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .xmimo-tts-open-api-cap-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .xmimo-tts-open-api-quick-bar {
+    width: 100%;
+  }
+}
