@@ -7,7 +7,7 @@ import type { AudioHistory } from '../history/audio-history.js'
 import { buildArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
-import { selectionKey, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
+import { duplexMaxTextLength, selectionKey, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection } from '../../types/providers.js'
 import type { ResolvedTtsSettings } from '../../types/settings.js'
 import { engineMaxTextLength, externalEngine, externalText } from '../engine-state.js'
@@ -109,6 +109,7 @@ export class LiveSpeechController extends SpeechController {
   private timeoutMs = 120000
   private maxPcmBytes = 32 * 1024 * 1024
   private maxTextLength = 12000
+  private duplexTextLimit = 12000
 
   configure(settings: ResolvedTtsSettings): void {
     const next = ttsSelection(settings)
@@ -118,6 +119,7 @@ export class LiveSpeechController extends SpeechController {
     this.timeoutMs = settings.requestTimeoutMs
     this.maxPcmBytes = settings.maxPausedPcmBytes
     this.maxTextLength = engineMaxTextLength(settings.maxTextLength)
+    this.duplexTextLimit = duplexMaxTextLength(next.provider, settings.maxTextLength)
     this.audio.setMaxPausedPcmBytes(settings.maxPausedPcmBytes)
   }
 
@@ -125,7 +127,7 @@ export class LiveSpeechController extends SpeechController {
     return externalEngine() ? externalText(value) : plain?.normalizedFor(value) ?? prepareProviderTtsText(value, this.selection, true)
   }
 
-  isDuplex(): boolean { return !externalEngine() && supportsDuplexTts(this.selection.provider) }
+  isDuplex(): boolean { return !externalEngine() && supportsDuplexTts(this.selection.provider, this.selection.model) }
 
   finishInput(sessionId: string, turn: number, step: number): void {
     if (!this.isDuplex() || this.sessionId !== sessionId || this.active?.turn !== turn || this.active.step !== step) return
@@ -507,8 +509,8 @@ export class LiveSpeechController extends SpeechController {
       ...buildArchiveMetadata(this.selection, this.voiceRate),
     }
     try {
-      for (const part of splitSelectionSegments(text, this.selection, this.maxTextLength, true)) {
-        if (this.duplexStep && this.duplexStep.length + part.length > this.maxTextLength) {
+      for (const part of splitSelectionSegments(text, this.selection, this.duplexTextLimit, true)) {
+        if (this.duplexStep && this.duplexStep.length + part.length > this.duplexTextLimit) {
           this.duplexStep.finished = true
           void this.duplexStep.stream?.finish().catch(() => {})
           this.duplexStep = null
@@ -556,7 +558,7 @@ export class LiveSpeechController extends SpeechController {
       text: batch.text.join(''),
       source: 'conversation',
       status: batch.pcm.isOverflow() ? 'partial' : status,
-      voiceRateApplied: this.selection.provider === 'doubao',
+      voiceRateApplied: usesCloudVoiceRate(this.selection.provider),
       ...(batch.sessionId === null ? {} : { sessionId: batch.sessionId }),
       ...(batch.messageId === null ? {} : { messageId: batch.messageId }),
       ...(batch.configFingerprint === undefined ? {} : { configFingerprint: batch.configFingerprint }),
@@ -573,7 +575,7 @@ export class LiveSpeechController extends SpeechController {
     try {
       while (this.duplexJobs.length && this.isCurrentStream(generation, signal)) {
         const job = this.duplexJobs.peek()!, captionSource = {}
-        const rate = this.selection.provider === 'doubao' ? this.selection.voiceRate ?? 1 : this.audio.getPlaybackRate()
+        const rate = 'voiceRate' in this.selection ? this.selection.voiceRate ?? 1 : this.audio.getPlaybackRate()
         const progress = this.captions && trackPcmProgress()
         let firstChunk = true, captionStarted = false, shownCaption = ''
         const caption = () => readingCaptionText(job.text.join(''), this.selection)
@@ -598,7 +600,7 @@ export class LiveSpeechController extends SpeechController {
           }) : undefined
           firstChunk = false
           await this.audio.enqueueBytes(bytes, onStart, progress?.addChunk)
-        }, this.maxPcmBytes, this.timeoutMs, this.maxTextLength)
+        }, this.maxPcmBytes, this.timeoutMs, this.duplexTextLimit)
         for (const text of job.text) job.stream.append(text)
         if (job.finished) void job.stream.finish().catch(() => {})
         await job.stream.done

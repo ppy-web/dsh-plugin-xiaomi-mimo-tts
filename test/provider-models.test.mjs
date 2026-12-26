@@ -96,6 +96,7 @@ test('Fish S3 and Breeze Multilingual route to the right model and keep provider
   for (const [provider, model, input] of [
     ['fish', 's3-pro-free', '[whispering]Hello'], ['fish', 's3-pro', '[laughing]Hi'],
     ['breeze', 'breeze-tts-2-multilingual', '[笑い]こんにちは'], ['breeze', 'breeze-tts-2', '(singing)Hello'],
+    ['breeze', 'breeze-tts-2.6', '[轻笑]你好世界'],
   ]) {
     const { settings, text } = prepareSpeechRequest(base, { text: input, model, provider })
     assert.equal(ttsSelection(settings).model, model)
@@ -105,6 +106,11 @@ test('Fish S3 and Breeze Multilingual route to the right model and keep provider
     assert.equal(request.body.text, input)
     assert.equal(provider === 'fish' ? request.headers.get('model') : request.body.model_id, model)
   }
+  const breezeCaps = speechCapabilities({ ...base, breezeModel: 'breeze-tts-2.6' }).providers.find(p => p.id === 'breeze')
+  assert.equal(breezeCaps.selectedModel, 'breeze-tts-2.6')
+  assert.equal(breezeCaps.models.find(m => m.id === 'breeze-tts-2.6').duplex, true)
+  assert.equal(breezeCaps.models.find(m => m.id === 'breeze-tts-2').duplex, false)
+  assert.equal(breezeCaps.models.find(m => m.id === 'breeze-tts-2-multilingual').duplex, false)
   assert.throws(() => synthesisOptions(base, { provider: 'breeze', model: 'unknown' }), { code: 'invalid-model' })
 })
 

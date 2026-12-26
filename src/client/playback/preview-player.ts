@@ -8,7 +8,7 @@ import { applyMediaVoiceRate, applySpeechVoiceRate } from './voice-rate.js'
 import type { AudioHistory } from '../history/audio-history.js'
 import { buildArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
-import { ttsSelection, supportsDuplexTts, usesCloudVoiceRate } from '../../types/providers.js'
+import { duplexMaxTextLength, ttsSelection, supportsDuplexTts, usesCloudVoiceRate } from '../../types/providers.js'
 import type { TtsSelection, TtsProvider, DoubaoTtsModel, FishTtsModel } from '../../types/providers.js'
 import { externalFallbackText, externalEngine, registeredExternalEngine, speechRequestBody, splitExternalText } from '../engine-state.js'
 import { resolveTtsSettings } from '../../utils/settings.js'
@@ -128,9 +128,10 @@ export class PreviewPlayer {
     const provider = settings.provider ?? 'xiaomi'
     const source = external ? 'external' : provider === 'xiaomi' ? 'mimo' : provider
     const voiceRateApplied = !external && usesCloudVoiceRate(provider)
+    const duplex = !external && supportsDuplexTts(selection.provider, selection.model)
     const streaming = external
       ? settings.externalSelection ? external.models?.find(model => model.id === settings.externalSelection?.model)?.streaming : external.streaming
-      : provider !== 'breeze' && !(provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign')
+      : duplex || (provider !== 'breeze' && !(provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts-voicedesign'))
     const segments = external
       ? splitExternalText(text, resolved.maxTextLength, settings.externalSelection, false, external)
       : splitBuiltinSegments(text, selection, resolved.maxTextLength, streaming)
@@ -151,8 +152,8 @@ export class PreviewPlayer {
     try {
       for (const part of segments) {
         controller.signal.throwIfAborted()
-        if (!external && supportsDuplexTts(provider)) {
-          const stream = new DuplexPcmStream(selection, controller.signal, consume, resolved.maxPausedPcmBytes, resolved.requestTimeoutMs, resolved.maxTextLength)
+        if (duplex) {
+          const stream = new DuplexPcmStream(selection, controller.signal, consume, resolved.maxPausedPcmBytes, resolved.requestTimeoutMs, duplexMaxTextLength(selection.provider, resolved.maxTextLength))
           stream.append(part)
           await stream.finish()
           continue

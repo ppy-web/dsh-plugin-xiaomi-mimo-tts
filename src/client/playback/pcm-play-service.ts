@@ -8,7 +8,7 @@ import { PcmAudioQueue } from './pcm-audio-queue.js'
 import type { AudioHistory } from '../history/audio-history.js'
 import { buildArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
-import { supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
+import { duplexMaxTextLength, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
 import type { SnapshotSource } from '../plugin-activity.js'
 import { engineCanRequest, engineMaxTextLength, engineText, externalEngine, splitExternalText } from '../engine-state.js'
@@ -109,10 +109,12 @@ export class XiaomiMimoTtsPcmService extends Service implements XiaomiMimoTtsSer
           return
         }
         const selection = ttsSelection(settings)
+        const duplex = supportsDuplexTts(selection.provider, selection.model)
+        const duplexLimit = duplexMaxTextLength(selection.provider, settings.maxTextLength)
         for (const part of splitBuiltinSegments(normalized, selection, settings.maxTextLength, true)) {
           controller.signal.throwIfAborted()
-          if (supportsDuplexTts(settings.provider)) {
-            const stream = new DuplexPcmStream(selection, controller.signal, consume, settings.maxPausedPcmBytes, settings.requestTimeoutMs, settings.maxTextLength)
+          if (duplex) {
+            const stream = new DuplexPcmStream(selection, controller.signal, consume, settings.maxPausedPcmBytes, settings.requestTimeoutMs, duplexLimit)
             stream.append(part)
             await stream.finish()
             continue

@@ -67,7 +67,7 @@ export async function apply(ctx: Context) {
 
 - 豆包的 `seed-tts-2.0`、`seed-icl-2.0` 和 `doubao-seed-tts-3.0` 分别对应标准、复刻和 3.0 音色。3.0 使用[专属音色](https://docs.volcengine.com/docs/doubao-voice/voice-list-3-0-1?lang=zh)。已知的跨模型音色 ID 返回 `voice-unavailable`。3.0 双向流式合成支持[中英文方括号标签](https://docs.volcengine.com/docs/doubao-voice/audio-emotion-tag-inline-best-practices?lang=zh)，例如 `[开心]` 和 `[chuckles]`。复刻 2.0 不发送 `speechInstruction`。
 - Fish Audio 默认使用 `s3-pro-free`，也可选择 `s3-pro`、S2.1 系列或 `drama-3`。留空 `voice` 使用默认声线。S3 Pro 和 S2.1 Pro 支持 `[happy]`、`[sighing]` 等英文标签。
-- Breeze 支持 `breeze-tts-2` 和 `breeze-tts-2-multilingual`，后者可用于日语和韩语等语种。使用与正文语言匹配的[固定标签](https://docs.breezeblue.ai/guides/audio-tags)。
+- Breeze 支持 `breeze-tts-2`、`breeze-tts-2-multilingual`（51 种语言）和 `breeze-tts-2.6`（支持双向流式实时朗读）。使用与正文语言匹配的[固定标签](https://docs.breezeblue.ai/guides/audio-tags)。
 - 小米 `mimo-v2.5-tts` 支持内联声音标签。音色设计模型使用 `voiceDesignPrompt` 和 `speechInstruction`。
 
 以下请求使用已配置的豆包密钥，指定 3.0 音色和本次表达方式。

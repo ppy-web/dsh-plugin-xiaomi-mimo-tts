@@ -2,7 +2,7 @@ import type { SpeechCapabilities, SpeechModelCapabilities, SpeechVoiceCapabiliti
 import { BREEZE_MAX_TEXT_LENGTH } from '../constants.js'
 import { TTS_VOICES, XIAOMI_VOICE_CATALOG } from '../types/models.js'
 import type { BuiltinVoice } from '../types/voice-catalog.js'
-import { BREEZE_TTS_MODELS, DOUBAO_V3_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
+import { BREEZE_TTS_2_6_MODEL, BREEZE_TTS_MODELS, DOUBAO_V3_MODEL, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_PROVIDERS, ttsApiKey, ttsSelection } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import type { ResolvedTtsSettings } from '../types/settings.js'
 import { doubaoVoicePresets } from '../doubao-voices.js'
@@ -70,7 +70,7 @@ export function speechCapabilities(settings: ResolvedTtsSettings): SpeechCapabil
         }))
       } else {
         models = BREEZE_TTS_MODELS.map(model => ({
-          id: model, voices: BREEZE_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: false,
+          id: model, voices: BREEZE_VOICE_PRESETS.map(catalogVoice), customVoice: true, voiceDesign: false, speechInstruction: true, audioTags: true, voiceRate: true, streaming: true, duplex: model === BREEZE_TTS_2_6_MODEL,
         }))
       }
       return {

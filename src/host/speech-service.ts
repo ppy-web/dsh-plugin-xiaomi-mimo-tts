@@ -6,7 +6,7 @@ import type { ExternalSpeechProvider, SpeechEngineState, SpeechAudio, SpeechArti
 import { prepareSpeechRequest, prepareSpeechText, synthesizeCompleteAudio } from './complete-synthesis.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { completeAudioLimit, CompleteAudioResponseError, synthesisOptions, validateSynthesisSettings } from './validation.js'
-import { supportsDuplexTts, ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
+import { ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { cleanupSpeechArtifacts, writeSpeechArtifact } from './speech-files.js'
@@ -281,7 +281,7 @@ export class HostSpeechService implements SpeechSynthesisService {
     if (request.provider === undefined || request.engineRevision !== undefined) this.defaultJobs.add(controller)
     let timeout: ReturnType<typeof setTimeout> | undefined
     try {
-      if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
+      if (settings.provider !== 'doubao') timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
       const data = await synthesizeCompleteAudio(settings, text, snapshot.format === 'silk' ? 'wav' : snapshot.format, controller, this.runtime)
       controller.signal.throwIfAborted()
       return await this.finishAudio(request, snapshot, text, data, controller.signal)

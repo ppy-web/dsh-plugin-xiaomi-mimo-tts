@@ -2,7 +2,7 @@
 
 音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Fish Audio](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#fish)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
 
-使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@5.10.3` 安装或升级到 [5.10.3 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v5.10.3)。需要 DSH `>=0.2.3-alpha.4 || >=0.3.0-0 || >=0.4.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
+使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@5.10.4` 安装或升级到 [5.10.4 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v5.10.4)。需要 DSH `>=0.2.3-alpha.4 || >=0.3.0-0 || >=0.4.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
 
 **从 5.9.3 升级时，实时通话的默认值由开启改为关闭。** 已保存的开关状态会保留。如果输入框旁的电话图标消失，请在「总览」开启「实时通话」并保存。只需陪伴挂件时，可在「实时通话」页单独开启「陪伴模式」并保存，无需使用麦克风。
 
@@ -58,7 +58,7 @@
 | 小米 MiMo | 内置 `mimo-v2.5-tts`；音色设计 `mimo-v2.5-tts-voicedesign` 支持预设或音色描述。 |
 | 豆包 | 默认选[标准 2.0](https://docs.volcengine.com/docs/doubao-voice/tone-list-3?lang=zh)（`seed-tts-2.0`）。复刻 2.0（`seed-icl-2.0`）需先创建音色并填写 ID。[标准 3.0](https://docs.volcengine.com/docs/doubao-voice/seed-tts-3-0-websocket?lang=zh)（`doubao-seed-tts-3.0`）使用独立音色库，需在[服务开通页](https://console.volcengine.com/speech/new/setting/activate?projectName=default)分别开通对应服务。 |
 | Fish Audio 鱼声 | [语音合成](https://docs.fish.audio/developer-guide/models-pricing/models-overview)默认使用 `s3-pro-free`，受免费用量限制。可选 `s3-pro`、原有的 S2.1 系列及 `drama-3`。支持自定义 Reference ID、0.5–2× 语速和流式播放。[录音识别](https://docs.fish.audio/developer-guide/models-pricing/models/transcribe-2)使用 `transcribe-2-pro`，与合成共用 API Key，单独计费。 |
-| Breeze | [中英双语](https://docs.breezeblue.ai/guides/text-to-speech)使用 `breeze-tts-2`。日语、韩语等请选择「多语言」`breeze-tts-2-multilingual`，支持 51 种语言。需 API Key 和音色 ID，支持语音指令和 0.5–2× 语速。插件每次最多提交 1000 字符。 |
+| Breeze | [中英双语](https://docs.breezeblue.ai/guides/text-to-speech)使用 `breeze-tts-2`，日语、韩语等可选「多语言」`breeze-tts-2-multilingual`（51 种语言），[TTS 2.6](https://docs.breezeblue.ai/guides/bidirectional-text-to-speech)（`breeze-tts-2.6`）支持双向流式实时朗读（单轮最多 2000 字符）。需 API Key 和音色 ID，支持语音指令和 0.5–2× 语速。HTTP 合成每次最多提交 1000 字符。 |
 | MOSS-Nano（本地） | 默认关闭；在「服务商」开启并保存后，在「服务商 → 本地语音与播放策略」选择「MOSS 本地」。 |
 
 - 小米始终开启，豆包和 Fish Audio 默认开启，Breeze 默认关闭；关闭正在使用的服务商会切回小米，原配置保留。各服务商的密钥、模型和音色独立保存。Fish Audio 和 Breeze 需要访问海外网络，国内使用前请配置科学上网。

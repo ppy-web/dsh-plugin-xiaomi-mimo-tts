@@ -12,6 +12,7 @@
 .xmimo-tts-archive-path { font-family: var(--dsw-font-mono); opacity: 0.85; }
 .xmimo-tts-maintenance-feedback:not(:empty) { display: grid; gap: var(--xmimo-ui-space-1); margin-block-start: var(--xmimo-ui-space-3); }
 .xmimo-tts-maintenance-feedback > p { margin: 0; }
-.xmimo-tts-doubao-models button { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
+.xmimo-tts-doubao-models button,
+.xmimo-tts-breeze-models button { height: auto; min-height: 28px; white-space: normal; overflow-wrap: anywhere; }
 
 .xmimo-tts-model-selector { width: 100%; justify-content: space-between; }

@@ -1,6 +1,9 @@
 export const TTS_SETTINGS_NAMESPACE = 'xiaomi-mimo-tts'
-export const TTS_VERSION = '5.10.3'
+export const TTS_VERSION = '5.10.4'
 export const BREEZE_MAX_TEXT_LENGTH = 1000
+export const BREEZE_BIDI_MAX_TEXT_LENGTH = 2000
+export const BREEZE_BIDI_MAX_CHUNK_UTF8_BYTES = 2048
+export const BREEZE_BIDI_MAX_INSTRUCTIONS_LENGTH = 1000
 export const TTS_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize'
 export const TTS_STREAM_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize-stream'
 export const TTS_DUPLEX_ROUTE = '/plugins/xiaomi-mimo-tts/synthesize-duplex'

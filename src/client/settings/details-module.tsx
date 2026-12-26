@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { useCallback, useState } from 'react'
 import { SegmentedControl } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { VoiceReadingSelect } from './voice-reading-select.js'
-import { BREEZE_TTS_MODELS, DOUBAO_V3_MODEL, doubaoVoiceField, TTS_LOCAL_SPEECH_MODES, FISH_TTS_MODELS, TTS_MODELS } from '../shared.js'
+import { BREEZE_TTS_2_6_MODEL, BREEZE_TTS_MODEL, DOUBAO_V3_MODEL, doubaoVoiceField, TTS_LOCAL_SPEECH_MODES, FISH_TTS_MODELS, TTS_MODELS } from '../shared.js'
 import type { Translate } from '../localization.js'
 import { BuiltInVoicePicker } from './controls/built-in-voice-picker.js'
 import type { CatalogPreview } from './controls/voice-catalog.js'
@@ -34,7 +34,7 @@ export function ModelControl({ draft, external, t, writable, overrides, resetFie
   const modelField = provider === 'doubao' ? 'doubaoModel' : provider === 'fish' ? 'fishModel' : provider === 'breeze' ? 'breezeModel' : 'model'
   const fieldOverridden = overrides.includes(modelField)
   const hint = provider === 'breeze'
-    ? 'settings.breezeModelHint'
+    ? breezeModel === BREEZE_TTS_2_6_MODEL ? 'settings.breezeV26Hint' : 'settings.breezeModelHint'
     : provider === 'doubao' && doubaoModel === DOUBAO_V3_MODEL
       ? 'settings.doubaoV3Hint'
       : autoPlay
@@ -49,8 +49,12 @@ export function ModelControl({ draft, external, t, writable, overrides, resetFie
         onSelect={next => onChange('fishModel', next as typeof fishModel)} />
       : provider === 'breeze'
         ? <SegmentedControl id={compact ? 'xmimo-tts-breeze-model-bar' : 'xmimo-tts-breeze-model'} value={breezeModel}
-          options={BREEZE_TTS_MODELS.map((value, index) => ({ value, label: t(index ? 'settings.breezeMultilingualModel' : 'settings.breezeStandardModel') }))}
-          label={t('settings.model')} disabled={!writable} onChange={next => onChange('breezeModel', next)} className="xmimo-tts-settings-segmented" />
+          options={[
+            { value: BREEZE_TTS_MODEL, label: t('settings.breezeStandardModel') },
+            { value: 'breeze-tts-2-multilingual', label: t('settings.breezeMultilingualModel') },
+            { value: BREEZE_TTS_2_6_MODEL, label: t('settings.breezeV26Model') },
+          ]}
+          label={t('settings.model')} disabled={!writable} onChange={next => onChange('breezeModel', next)} className="xmimo-tts-settings-segmented xmimo-tts-breeze-models" />
         : <div className="xmimo-tts-settings-segmented-wrap" data-xmimo-select-option="true">
           <SegmentedControl id={compact ? 'xmimo-tts-model-bar' : 'xmimo-tts-model'} value={model} options={[{ value: TTS_MODELS[0], label: t('settings.presetModelShort') }, { value: TTS_MODELS[1], label: t('settings.voiceDesignModelShort') }]} label={t('settings.model')} disabled={!writable} onChange={next => onChange('model', next)} className="xmimo-tts-settings-segmented xmimo-tts-xiaomi-models" />
         </div>

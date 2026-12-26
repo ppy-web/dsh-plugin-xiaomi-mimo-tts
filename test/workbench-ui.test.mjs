@@ -107,6 +107,7 @@ test('workbench search directs providers, calls, playback and API controls to th
     }
     assert.equal(search('workbench.appearance').prefsTab, undefined)
     assert.ok(search('workbench.cloudVoice').pages.includes('providers'))
+    assert.ok(searchSettings('breeze-tts-2.6', t, { provider: 'breeze', maintenance: true }).visible.has('model'))
   }
 })
 

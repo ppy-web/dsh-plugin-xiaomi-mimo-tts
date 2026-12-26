@@ -6,11 +6,15 @@ import type { DoubaoSessionOptions } from './doubao.js'
 import { synthesizeXiaomi } from './xiaomi.js'
 import { synthesizeFish } from './fish.js'
 import { synthesizeBreeze } from './breeze.js'
+import type { BreezeBidiSessionOptions } from './breeze-bidi.js'
 import { TtsProviderError } from './provider-error.js'
 import { completeAudioLimit, synthesisOptions, validateSynthesisSettings } from './validation.js'
 import type { CompleteAudioFormat } from './validation.js'
 import type { SynthesizeBody } from './synthesis.js'
-export interface SynthesisRuntime { connectDoubao?: NonNullable<DoubaoSessionOptions['connect']> }
+export interface SynthesisRuntime {
+  connectDoubao?: NonNullable<DoubaoSessionOptions['connect']>
+  connectBreeze?: NonNullable<BreezeBidiSessionOptions['connect']>
+}
 export function prepareSpeechRequest(current: ResolvedTtsSettings, body: SynthesizeBody): { settings: ResolvedTtsSettings; text: string } {
   const settings = synthesisOptions(current, body)
   const text = prepareSpeechText(settings, body.text)

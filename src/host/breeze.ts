@@ -1,15 +1,18 @@
 import type { ResolvedTtsSettings } from '../types/settings.js'
+import { normalizeVoiceRate } from '../utils/encoding.js'
 import { cancelResponseBody } from './http.js'
 import { TtsProviderError } from './provider-error.js'
 import { checkedProviderStream, readProviderAudio } from './provider-response.js'
 import type { CompleteAudioFormat } from './validation.js'
 const BREEZE_BASE_URL = 'https://api.breeze.blue/v1'
 function voiceEndpoint(settings: ResolvedTtsSettings, format: string, stream = false): string {
-  return `${BREEZE_BASE_URL}/text-to-speech/${encodeURIComponent(settings.breezeVoice.trim())}${stream ? '/stream' : ''}?output_format=${format}`
+  const voice = settings.breezeVoice.trim()
+  if (!voice || voice === '.' || voice === '..') throw new TtsProviderError('voice-unavailable', 'Invalid Breeze voice ID.', 400)
+  return `${BREEZE_BASE_URL}/text-to-speech/${encodeURIComponent(voice)}${stream ? '/stream' : ''}?output_format=${format}`
 }
 function requestBody(settings: ResolvedTtsSettings, text: string): string {
   return JSON.stringify({
-    text, model_id: settings.breezeModel, ...(settings.breezeInstruction.trim() ? { instructions: settings.breezeInstruction.trim() } : {}), voice_settings: { speed: settings.voiceRate },
+    text, model_id: settings.breezeModel, ...(settings.breezeInstruction.trim() ? { instructions: settings.breezeInstruction.trim() } : {}), voice_settings: { speed: normalizeVoiceRate(settings.voiceRate) },
   })
 }
 export async function synthesizeBreeze(settings: ResolvedTtsSettings, text: string, format: CompleteAudioFormat, limit: number, signal: AbortSignal): Promise<Buffer> {

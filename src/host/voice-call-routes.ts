@@ -98,8 +98,15 @@ export function registerVoiceCalls(ctx: Context, enabled: VoiceCalls['enabled'],
       if (event.type === 'turn/start' || event.type === 'turn/end') { turnState.set(session, event.type === 'turn/end'); calls.update() }
     }, { global: true })
     child.on('session/disposed', session => calls.invalidateSession(session.id), { global: true })
-    const onArchived = child.on.bind(child) as (event: 'workspace/session-archived', listener: (event: { sessionId: SessionId }) => void, options: { global: boolean }) => void
-    onArchived('workspace/session-archived', event => calls.invalidateSession(event.sessionId), { global: true })
+    type WorkspaceSessionEvents = {
+      'workspace/session-archived': (event: { sessionId: SessionId }) => void
+      'workspace/session-stop': (event: { sessionIds: readonly SessionId[] }) => void
+      'workspace/session-deleted': (event: { sessionIds: readonly SessionId[] }) => void
+    }
+    const onWorkspace = child.on.bind(child) as <K extends keyof WorkspaceSessionEvents>(event: K, listener: WorkspaceSessionEvents[K], options: { global: boolean }) => void
+    onWorkspace('workspace/session-archived', event => calls.invalidateSession(event.sessionId), { global: true })
+    onWorkspace('workspace/session-stop', ({ sessionIds }) => { for (const sessionId of sessionIds) calls.invalidateSession(sessionId) }, { global: true })
+    onWorkspace('workspace/session-deleted', ({ sessionIds }) => { for (const sessionId of sessionIds) calls.invalidateSession(sessionId) }, { global: true })
   })
   ctx.inject(['tools'], child => child.effect(() => {
     let remove: (() => void) | undefined

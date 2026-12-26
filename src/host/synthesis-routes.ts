@@ -10,10 +10,11 @@ import type { SpeechProviderId, SpeechRequest, SpeechSynthesisService } from '..
 import { synthesisOptions, validateSynthesisSettings, completeAudioFormat, CompleteAudioResponseError } from './validation.js'
 import { TtsProviderError, safeProviderError } from './provider-error.js'
 import { DoubaoSession } from './doubao.js'
+import { BreezeBidiSession } from './breeze-bidi.js'
 import { once } from 'node:events'
 import { streamSynthesis } from './stream-synthesis.js'
 import { pcmConsumer } from './pcm-consumer.js'
-import { supportsDuplexTts, ttsApiKey, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
+import { supportsDuplexTts, ttsApiKey, ttsSelection, ttsSelectionKey, TTS_PROVIDERS } from '../types/providers.js'
 import type { TtsProvider } from '../types/providers.js'
 import type { SynthesisRuntime } from './complete-synthesis.js'
 import { prepareSpeechRequest, synthesizeCompleteAudio } from './complete-synthesis.js'
@@ -78,7 +79,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
           } else {
             const prepared = prepareSpeechRequest(settings, body)
             settings = prepared.settings
-            if (!supportsDuplexTts(settings.provider)) timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
+            if (settings.provider !== 'doubao') timeout = setTimeout(() => controller.abort(new TtsProviderError('tts-timeout', 'Synthesis timed out.', 504)), settings.requestTimeoutMs)
             if (!stream) {
               if (body.format !== undefined && body.format !== 'mp3' && body.format !== 'wav') throw new TtsProviderError('invalid-audio-format', 'Select MP3 or WAV.', 400)
               const format = body.format ?? completeAudioFormat(settings)
@@ -109,7 +110,8 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
       try { const origin = new URL(req.headers.origin ?? ''); sameOrigin = ['http:', 'https:'].includes(origin.protocol) && origin.host === req.headers.host } catch { /* reject missing/malformed Origin */ }
       if (!sameOrigin) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return }
       server.handleUpgrade(req, socket, head, ws => {
-        const controller = new AbortController(); controllers.add(controller); let settings = resolveTtsSettings(current()); let session: DoubaoSession | null = null
+        const controller = new AbortController(); controllers.add(controller); let settings = resolveTtsSettings(current())
+        let session: DoubaoSession | BreezeBidiSession | null = null
         let state: 'initial' | 'starting' | 'ready' | 'finishing' | 'ended' = 'initial'; let offEngine = () => {}; let closeTimer: ReturnType<typeof setTimeout> | undefined
         const initialTimer = setTimeout(() => fail(new TtsProviderError('tts-timeout', 'Start the synthesis session.', 504)), Math.min(10000, settings.requestTimeoutMs))
         const send = (value: unknown) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value)) }
@@ -128,7 +130,7 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
             if (command.type === 'cancel') { state = 'ended'; close(); return }
             if (command.type === 'start' && state === 'initial') {
               clearTimeout(initialTimer); settings = synthesisOptions(resolveTtsSettings(current()), command.selection as SynthesizeBody)
-              if (!supportsDuplexTts(settings.provider)) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
+              if (!supportsDuplexTts(settings.provider, ttsSelection(settings).model)) throw new TtsProviderError('streaming-model-unsupported', undefined, 409)
               const service = (typeof ctx.get === 'function' ? ctx.get('speechSynthesis') : undefined) as SpeechSynthesisService | undefined
               service?.resolveProvider({ provider: settings.provider, ...(command.engineRevision === undefined ? {} : { engineRevision: command.engineRevision as number }) })
               if (service) offEngine = watchRequestEngine(service, current, settings.provider, settings.provider === service.currentProvider?.(), () => fail(new TtsProviderError('speech-engine-changed', undefined, 409)))
@@ -140,7 +142,9 @@ export function registerSynthesisRoutes(ctx: Context, current: () => ResolvedTts
                 if (received > settings.maxWavAudioBytes) throw new TtsProviderError('audio-too-large', undefined, 413)
                 if (ws.bufferedAmount + bytes.length > settings.maxPausedPcmBytes) throw new TtsProviderError('stream-buffer-limit'); ws.send(bytes)
               } }
-              session = new DoubaoSession({ ...options, ...connection })
+              session = settings.provider === 'breeze'
+                ? new BreezeBidiSession({ ...options, ...(runtime.connectBreeze ? { connect: runtime.connectBreeze } : {}) })
+                : new DoubaoSession({ ...options, ...connection })
               void session.ready.then(() => {
                 if (state !== 'starting') return; state = 'ready'; send({ type: 'ready', format: 'pcm', sampleFormat: 's16le', sampleRate: 24000, channels: 1 })
               }).catch(fail)

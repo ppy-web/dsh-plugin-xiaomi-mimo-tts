@@ -15,7 +15,7 @@ const ENTRIES = {
   autoPlay: { group: 'switches', terms: ['settings.autoPlay', 'settings.autoPlayHint', 'settings.autoPlayOnLabel', 'settings.autoPlayOffLabel'], aliases: '自动朗读 autoplay' },
   soundEnabled: { group: 'switches', terms: ['settings.soundEffectsEnabled', 'settings.soundEffectsOnLabel', 'settings.soundEffectsOffLabel', 'settings.soundEffectsTurnOn', 'settings.soundEffectsTurnOff'] },
   provider: { group: 'switches', terms: ['settings.switchProvider', 'settings.provider'] },
-  apiKey: { group: 'credentials', terms: ['settings.apiKey', 'settings.getApiKey'], aliases: '密钥 credential' }, model: { group: 'mixer', terms: ['settings.model', 'settings.doubaoV3Model', 'settings.breezeMultilingualModel'], aliases: '豆包 3.0 doubao-seed-tts-3.0 s3-pro breeze-tts-2-multilingual' },
+  apiKey: { group: 'credentials', terms: ['settings.apiKey', 'settings.getApiKey'], aliases: '密钥 credential' }, model: { group: 'mixer', terms: ['settings.model', 'settings.doubaoV3Model', 'settings.breezeMultilingualModel', 'settings.breezeV26Model'], aliases: '豆包 3.0 doubao-seed-tts-3.0 s3-pro breeze-tts-2-multilingual breeze-tts-2.6 2.6' },
   voice: { group: 'mixer', terms: ['settings.voice'] }, externalVoice: { group: 'mixer', terms: ['settings.voiceReadingVoice'] },
   clonedVoice: { group: 'mixer', terms: ['settings.doubaoClonedVoiceLabel', 'settings.doubaoCloneHint'], aliases: '克隆 clone' },
   voiceDesign: { group: 'mixer', terms: ['settings.voiceDesignPrompt', 'settings.voiceDesignPromptHint'], aliases: '自定义音色 VoiceDesign' },

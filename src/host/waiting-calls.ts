@@ -38,6 +38,8 @@ type HostDomainEvents = {
   'user-questions/request': (req: QuestionRequest, next: () => Promise<unknown>) => Promise<unknown>
   'goal/changed': (event: GoalEvent) => void
   'workspace/session-archived': (event: { sessionId: SessionId }) => void
+  'workspace/session-stop': (event: { sessionIds: readonly SessionId[] }) => void
+  'workspace/session-deleted': (event: { sessionIds: readonly SessionId[] }) => void
 }
 type ObserveDomainEvent = <K extends keyof HostDomainEvents>(event: K, handler: HostDomainEvents[K], options?: { prepend?: boolean; global?: boolean }) => () => boolean
 
@@ -122,6 +124,14 @@ export function registerWaitingCalls(ctx: Context, calls: DispatchSink): void {
       const session = sessions.get(sessionId)
       if (session) retire(session)
     }, { global: true })
+    const retireIds = ({ sessionIds }: { sessionIds: readonly SessionId[] }) => {
+      for (const sessionId of sessionIds) {
+        const session = sessions.get(sessionId)
+        if (session) retire(session)
+      }
+    }
+    observe('workspace/session-stop', retireIds, { global: true })
+    observe('workspace/session-deleted', retireIds, { global: true })
     host.effect(() => () => {
       disposed = true
       for (const stops of waiters.values()) for (const stop of stops) stop()

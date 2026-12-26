@@ -1,3 +1,4 @@
+import { BREEZE_BIDI_MAX_TEXT_LENGTH } from '../constants.js'
 import type { TtsModel } from './models.js'
 import type { ResolvedTtsSettings } from './settings.js'
 import { BreezeBuiltinVoice, FishBuiltinVoice, VoiceCatalog } from './voice-catalog.js'
@@ -70,7 +71,8 @@ export function fishVoiceLabel(voiceId: string): string {
   return FISH_VOICE_CATALOG.labelOf(voiceId, '默认声线')
 }
 export const BREEZE_TTS_MODEL = 'breeze-tts-2' as const
-export const BREEZE_TTS_MODELS = [BREEZE_TTS_MODEL, 'breeze-tts-2-multilingual'] as const
+export const BREEZE_TTS_2_6_MODEL = 'breeze-tts-2.6' as const
+export const BREEZE_TTS_MODELS = [BREEZE_TTS_MODEL, 'breeze-tts-2-multilingual', BREEZE_TTS_2_6_MODEL] as const
 export type BreezeTtsModel = typeof BREEZE_TTS_MODELS[number]
 export const BREEZE_VOICE_CATALOG = new VoiceCatalog('breeze', [
   new BreezeBuiltinVoice({ value: 'voc_8yud7hz7c9q2', name: '大肥鱼（迷糊版）', gender: 'female', ageGroup: 'teen', language: 'zh', description: '软糯迷糊的二次元少女声' }),
@@ -121,8 +123,13 @@ export function ttsSelection(settings: ResolvedTtsSettings): TtsSelection {
 }
 export function selectionKey(selection: TtsSelection): string { return JSON.stringify({ ...selection, voiceRate: undefined }) }
 export function ttsSelectionKey(settings: ResolvedTtsSettings): string { return selectionKey(ttsSelection(settings)) }
-export function supportsDuplexTts(provider: TtsProvider): provider is 'doubao' { return provider === 'doubao' }
-export function usesCloudVoiceRate(provider: TtsProvider): boolean { return provider === 'doubao' || provider === 'fish' || provider === 'breeze' }
+export function supportsDuplexTts(provider: TtsProvider, model?: string): boolean {
+  return provider === 'doubao' || (provider === 'breeze' && model === BREEZE_TTS_2_6_MODEL)
+}
+export function duplexMaxTextLength(provider: TtsProvider, maxTextLength: number): number {
+  return provider === 'breeze' ? Math.min(maxTextLength, BREEZE_BIDI_MAX_TEXT_LENGTH) : maxTextLength
+}
+export function usesCloudVoiceRate(provider: TtsProvider): provider is 'doubao' | 'fish' | 'breeze' { return provider === 'doubao' || provider === 'fish' || provider === 'breeze' }
 export function supportsRealtimeTts(settings: ResolvedTtsSettings): boolean {
   if (settings.provider === 'doubao' || settings.provider === 'fish' || settings.provider === 'breeze') return true
   return settings.provider === 'xiaomi' && settings.model === 'mimo-v2.5-tts'
