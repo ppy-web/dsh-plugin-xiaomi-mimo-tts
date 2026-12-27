@@ -10,6 +10,17 @@ const CLIENT_ENTRY = 'client.js'
 const CLIENT_CHUNK = /^client\.[A-Za-z0-9][A-Za-z0-9._-]*\.js$/u
 const SOURCE_MAP_TRAILER = /\/\/#[ \t]*sourceMappingURL=[^\r\n]*\s*$/u
 
+// dsh-loader 1.3.5 drops the chunk key and replaces require with a sync-only alias.
+// Use its saved DSH loader only while that exact wrapper is active. Never patch the shared facade.
+function clientRegistrationBanner(chunk: { isEntry: boolean; fileName: string }) {
+  const chunkField = chunk.isEntry ? '' : `chunk: ${JSON.stringify(chunk.fileName)},`
+  return `;((loader, spec) => {
+    const wrap = loader[Symbol.for("@dsh-plugin/dsh-loader:load-wrap")]
+    const load = wrap && loader.load === wrap.ours && typeof wrap.original === "function" ? wrap.original : loader.load
+    load.call(loader, spec)
+  })(window.__ModuleLoader__, { id: ${JSON.stringify(PACKAGE_ID)}, ${chunkField} factory: (require) => {`
+}
+
 function bundleVisualizer(target: 'client' | 'host') {
   return visualizer({
     filename: path.resolve('output/bundle-analysis', `${target}.html`),
@@ -247,7 +258,7 @@ export function createClientConfig() {
       exports: 'named',
       entryFileNames: CLIENT_ENTRY,
       chunkFileNames: 'client.[name].js',
-      banner: chunk => `window.__ModuleLoader__.load({ id: ${JSON.stringify(PACKAGE_ID)}, ${chunk.isEntry ? '' : `chunk: ${JSON.stringify(chunk.fileName)}, `}factory: (require) => {`,
+      banner: clientRegistrationBanner,
       footer: 'return module.exports; } });',
       intro: 'var module = { exports: {} }; var exports = module.exports;',
     },
