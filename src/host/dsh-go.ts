@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { getWavFileInfo } from 'silk-wasm'
-import type { SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
+import type { PreparedSpeechSynthesis, SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
 import { applyTtsPlaybackScope, appendTtsSmartTruncationOutro, countTtsSpeechCharacters, splitBreezeTtsSegments, splitTtsSegments, prepareExternalTtsText, prepareProviderTtsText } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { splitProviderText } from '../text/split-provider-text.js'
-export interface DshGoScope { sessionId?: string; turnId?: string; messageId?: string; callId?: string; message?: string }
+export interface DshGoScope { backend?: string; sessionId?: string; turnId?: string; messageId?: string; callId?: string; message?: string }
 export interface DshGoInvokeEvent { locale?: string; signal?: AbortSignal }
 export interface DshGoMediaEvent { key?: string; locale?: string; signal: AbortSignal }
 export interface DshGoCapabilityEvent { instance: string; event: string; reason?: string; seq: number; signal: AbortSignal }
@@ -31,43 +31,76 @@ const MAX_READINGS = 16
 const MAX_MEDIA_BYTES = 16 * 1024 * 1024 - 4096
 const MEDIA_BUDGET_MS = 22_000
 const MAX_SPEECH_CHARACTERS = 3000
-const CAPTION_TEXT_LIMIT = 240
 const CAPTION_TICK_MS = 400
 const ESTIMATED_CHARACTERS_PER_SECOND = 4.2
-interface Reading { key: string; text: string; sessionId?: string; messageId?: string; createdAt: number; durationMs?: number; startedAt?: number }
+
+// The bridge forwards the same scope to media, micro and capability callbacks,
+// but only the invocation receives the message body.
+function scopeKey(scope: DshGoScope): string {
+  return JSON.stringify([scope.backend ?? 'dsh', scope.sessionId, scope.turnId, scope.messageId, scope.callId])
+}
+interface ReadingPlan {
+  text: string
+  prepared: PreparedSpeechSynthesis
+  limit: number
+  tags: string[]
+  voiceRate: number
+  showCaptions: boolean
+}
+interface Reading extends ReadingPlan {
+  key: string
+  controller: AbortController
+  expiry: NodeJS.Timeout
+  captions: Set<NodeJS.Timeout>
+  durationMs?: number
+  startedAt?: number
+}
+function stopCaptions(reading: Reading): void {
+  reading.showCaptions = false
+  for (const timer of reading.captions) clearInterval(timer)
+  reading.captions.clear()
+}
 class ReadingStore {
   private readonly entries = new Map<string, Reading>()
-  add(text: string, scope: DshGoScope): Reading {
-    this.prune()
+
+  add(scope: DshGoScope, plan: ReadingPlan): Reading {
+    const id = scopeKey(scope)
+    this.delete(id)
     const reading: Reading = {
-      key: randomUUID().replaceAll('-', ''), text, ...(scope.sessionId === undefined ? {} : { sessionId: scope.sessionId }),
-      ...(scope.messageId === undefined ? {} : { messageId: scope.messageId }), createdAt: Date.now(),
+      ...plan, key: randomUUID().replaceAll('-', ''), controller: new AbortController(), captions: new Set(),
+      expiry: setTimeout(() => this.delete(id), READING_TTL_MS).unref(),
     }
-    this.entries.set(reading.key, reading)
-    while (this.entries.size > MAX_READINGS) { const oldest = this.entries.keys().next().value; if (oldest === undefined) break; this.entries.delete(oldest) } return reading
+    this.entries.set(id, reading)
+    const oldest = this.entries.keys().next().value
+    if (this.entries.size > MAX_READINGS && oldest !== undefined) this.delete(oldest)
+    return reading
   }
-  get(key: string | undefined, sessionId: string | undefined): Reading | undefined {
-    if (key === undefined) return undefined; this.prune(); const reading = this.entries.get(key); return reading?.sessionId === sessionId ? reading : undefined
+  get(scope: DshGoScope): Reading | undefined { return this.entries.get(scopeKey(scope)) }
+  delete(id: string): void {
+    const reading = this.entries.get(id)
+    if (!reading) return
+    this.entries.delete(id)
+    clearTimeout(reading.expiry)
+    stopCaptions(reading)
+    reading.controller.abort()
   }
-  latest(sessionId: string | undefined): Reading | undefined { this.prune(); return [...this.entries.values()].filter(reading => reading.sessionId === sessionId).at(-1) }
-  delete(key: string): void { this.entries.delete(key) }
-  clear(sessionId: string | undefined): void { for (const [key, reading] of this.entries) { if (reading.sessionId === sessionId) this.entries.delete(key) } }
-  dispose(): void { this.entries.clear() }
-  private prune(): void { const cutoff = Date.now() - READING_TTL_MS; for (const [key, reading] of this.entries) { if (reading.createdAt >= cutoff) continue; this.entries.delete(key) } }
+  dispose(): void { for (const id of this.entries.keys()) this.delete(id) }
 }
+
 interface CaptionChunk { text: string; end: number }
-function scopeKey(scope: DshGoScope): string { return scope.sessionId ?? '' }
+const captionGraphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 export function captionChunks(text: string): CaptionChunk[] {
-  const sentences = text.match(/[^。！？!?；;.\n]+[。！？!?；;.\n]*|[。！？!?；;.\n]+/gu) ?? [text]; const chunks: CaptionChunk[] = []; let current = ''; let end = 0
-  const push = (): void => { const spoken = current.trim(); current = ''; if (spoken.length === 0) return; end += [...spoken].length; chunks.push({ text: spoken, end }) }
-  for (const sentence of sentences) {
-    let rest = sentence
-    while ([...rest].length > 0) {
-      const room = CAPTION_TEXT_LIMIT - [...current].length; if (room <= 0) { push(); continue } const points = [...rest]; current += points.slice(0, room).join('')
-      rest = points.slice(room).join(''); if ([...current].length >= CAPTION_TEXT_LIMIT) push()
-    }
-  }
-  push(); return chunks.length > 0 ? chunks : [{ text: text.slice(0, CAPTION_TEXT_LIMIT), end: text.length }]
+  // Android and iOS render a single line. The protocol's 240 characters
+  // are a transport limit, not a usable line length.
+  const limit = /[\p{Ideographic}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(text) ? 18 : 34
+  // An oversized grapheme must not break the caption feed or alter the spoken text.
+  const line = Array.from(captionGraphemes.segment(text.replace(/\s+/gu, ' ')), ({ segment }) => segment.length > limit ? '…' : segment).join('')
+  let end = 0
+  return splitProviderText(line, limit).map(part => {
+    const spoken = part.trim()
+    end += [...spoken].length
+    return { text: spoken, end }
+  })
 }
 function chunkAt(chunks: readonly CaptionChunk[], progress: number): string {
   const total = chunks.at(-1)?.end ?? 1; const position = Math.min(total, Math.max(0, progress * total))
@@ -111,7 +144,11 @@ function readWavPcm(audio: Buffer): WavPcm {
   const chunks = info.chunkInfo.filter(chunk => chunk.chunkId === 'data'); if (chunks.length === 0) throw new Error('invalid-audio-format')
   return {
     formatCode: info.fmt.formatCode, channels: info.fmt.numberOfChannels, sampleRate: info.fmt.sampleRate, bytesPerSec: info.fmt.bytesPerSec, blockAlign: info.fmt.bytesPerFrame,
-    bitsPerSample: info.fmt.bitsPerSample, data: Buffer.concat(chunks.map(chunk => audio.subarray(chunk.dataOffset, chunk.dataOffset + chunk.dataLength))),
+    // silk-wasm reports offsets in the backing ArrayBuffer, including a pooled Buffer's byteOffset.
+    bitsPerSample: info.fmt.bitsPerSample, data: Buffer.concat(chunks.map(chunk => {
+      const start = chunk.dataOffset - audio.byteOffset
+      return audio.subarray(start, start + chunk.dataLength)
+    })),
   }
 }
 function wavHeader(pcm: WavPcm, dataBytes: number): Buffer {
@@ -126,64 +163,102 @@ export function combineWav(parts: readonly Buffer[]): { data: Buffer; durationMs
     const pcm = index === 0 ? first : readWavPcm(part)
     if (pcm.channels !== first.channels || pcm.sampleRate !== first.sampleRate || pcm.bitsPerSample !== first.bitsPerSample) { throw new Error('invalid-audio-format') } return pcm.data
   })
-  const data = Buffer.concat(samples); return { data: Buffer.concat([wavHeader(first, data.length), data]), durationMs: data.length / first.bytesPerSec * 1000 }
+  const bytes = samples.reduce((total, data) => total + data.length, 0)
+  return { data: Buffer.concat([wavHeader(first, bytes), ...samples]), durationMs: bytes / first.bytesPerSec * 1000 }
 }
 function localize(locale: string | undefined, zh: string, en: string): string { return (locale ?? '').toLowerCase().startsWith('en') ? en : zh }
-export interface DshGoRegistration { dshGo: DshGoService; speech: SpeechSynthesisService; current: () => ResolvedTtsSettings }
-export function registerDshGo({ dshGo, speech, current }: DshGoRegistration): () => void {
-  const readings = new ReadingStore(); const captions = new Map<string, () => void>()
-  const stopCaption = (scope: DshGoScope): void => { const key = scopeKey(scope); captions.get(key)?.(); captions.delete(key) }
+export interface DshGoRegistration {
+  dshGo: DshGoService
+  getSpeech: () => SpeechSynthesisService | undefined
+  current: () => ResolvedTtsSettings
+}
+export function registerDshGo({ dshGo, getSpeech, current }: DshGoRegistration): () => void {
+  const readings = new ReadingStore()
   const disposeRead = dshGo.on('read', (scope, event) => {
-    const settings = current(); const capabilities = speech.capabilities()
-    const active = capabilities.engine ?? capabilities.providers.find(provider => provider.id === capabilities.provider)
-    if (active !== undefined && !active.ready) { return { toast: localize(event?.locale, '语音服务还没有配置好，请先在网页版设置密钥', 'Voice service is not set up yet; set its key on the web') } }
-    const text = typeof scope.message === 'string' ? scope.message : ''; const spoken = nativeReadingText(text, settings, capabilities.engine)
-    if (countTtsSpeechCharacters(spoken) === 0) return { toast: localize(event?.locale, '这条回复没有可读的文字', 'Nothing to read in this reply') }; stopCaption(scope); readings.clear(scope.sessionId)
-    const reading = readings.add(spoken, scope); const instance = `r${reading.key}`
-    const effects: DshGoEffect[] = [ { type: 'audio', op: 'play', instance, src: `media:${READING_MEDIA_ID}`, key: reading.key }]
-    if (settings.showReadingCaptions) effects.push({ type: 'overlay', op: 'show', instance, id: SUBTITLE_OVERLAY }); return effects
-  })
-  const disposeMedia = dshGo.media(READING_MEDIA_ID, async (scope, event) => {
-    const reading = readings.get(event.key, scope.sessionId); if (reading === undefined) throw new Error('reading-not-found'); const settings = current()
-    const capabilities = speech.capabilities(); const engine = capabilities.engine
-    const format = capabilities.formats.includes('wav') ? 'wav' : 'mp3'
-    event.signal.throwIfAborted()
-    const prepared = speech.prepareSynthesis({ provider: capabilities.provider, ...(engine && { engineRevision: engine.revision }), format })
-    const request = { provider: prepared.provider, engineRevision: prepared.engineRevision, expectedConfigFingerprint: prepared.configFingerprint, format: prepared.format, signal: event.signal }
-    if (format === 'mp3') {
-      const audio = await speech.synthesize({ ...request, text: reading.text }); if (audio.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
-      if (audio.durationMs !== undefined) reading.durationMs = audio.durationMs; reading.startedAt = Date.now(); return { body: audio.data, contentType: 'audio/mpeg' }
+    const speech = getSpeech()
+    if (!speech) return { toast: localize(event.locale, '语音服务尚未就绪，请稍后重试', 'Voice service is not ready. Try again.') }
+    const settings = current()
+    const { provider, engine, providers, formats } = speech.capabilities()
+    const active = engine ?? providers.find(item => item.id === provider)
+    if (!active?.ready) return { toast: localize(event.locale, '请先在网页版配置语音服务', 'Set up a voice service on the web first') }
+    const text = nativeReadingText(scope.message ?? '', settings, engine)
+    if (countTtsSpeechCharacters(text) === 0) return { toast: localize(event.locale, '没有可朗读的文字', 'No text to read') }
+
+    const format = formats.includes('wav') ? 'wav' : 'mp3'
+    const limit = Math.min(settings.maxTextLength, active.maxTextLength)
+    if (format === 'mp3' && text.length > limit) {
+      return { toast: localize(event.locale, '当前音色不支持长音频，请选中较短的文字朗读', 'Select less text for this MP3 voice') }
     }
-    const parts: Buffer[] = []; const deadline = Date.now() + MEDIA_BUDGET_MS; let bytes = 0
-    const active = capabilities.engine ?? capabilities.providers.find(provider => provider.id === capabilities.provider)
-    const limit = Math.min(settings.maxTextLength, active?.maxTextLength ?? settings.maxTextLength)
+    // Bind the selection at tap time. Only the media callback may start synthesis.
+    let prepared: PreparedSpeechSynthesis
+    try {
+      prepared = speech.prepareSynthesis({ provider, ...(engine && { engineRevision: engine.revision }), format })
+    } catch {
+      return { toast: localize(event.locale, '请在网页版检查音色和语音服务设置', 'Check voice settings on the web') }
+    }
     const tags = engine?.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
-    for (const chunk of synthesisChunks(reading.text, capabilities.provider, limit, tags)) {
-      if (event.signal.aborted) throw event.signal.reason ?? new Error('tts-canceled')
-      if (parts.length > 0 && (Date.now() >= deadline || bytes >= MAX_MEDIA_BYTES)) throw new Error('audio-too-large-or-timeout')
-      const audio = await speech.synthesize({ ...request, text: chunk }); parts.push(audio.data); bytes += audio.data.length
-    }
-    const combined = combineWav(parts); if (combined.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large'); reading.durationMs = combined.durationMs
-    reading.startedAt = Date.now(); return { body: combined.data, contentType: 'audio/wav' }
+    const reading = readings.add(scope, { text, prepared, limit, tags, voiceRate: settings.voiceRate, showCaptions: settings.showReadingCaptions })
+    const instance = `r${reading.key}`
+    const effects: DshGoEffect[] = [{ type: 'audio', op: 'play', instance, src: `media:${READING_MEDIA_ID}`, key: reading.key }]
+    if (reading.showCaptions) effects.push({ type: 'overlay', op: 'show', instance, id: SUBTITLE_OVERLAY })
+    return effects
   })
+
+  const disposeMedia = dshGo.media(READING_MEDIA_ID, async (scope, event) => {
+    const reading = readings.get(scope)
+    if (!reading || event.key !== reading.key) throw new Error('reading-not-found')
+    const speech = getSpeech()
+    if (!speech) throw new Error('speech-service-unavailable')
+    const { provider, engineRevision, configFingerprint, format } = reading.prepared
+    const signal = AbortSignal.any([event.signal, reading.controller.signal, AbortSignal.timeout(MEDIA_BUDGET_MS)])
+    const request = { provider, engineRevision, expectedConfigFingerprint: configFingerprint, format, signal }
+    signal.throwIfAborted()
+    const chunks = format === 'mp3' ? [reading.text] : synthesisChunks(reading.text, provider, reading.limit, reading.tags)
+    const parts: Buffer[] = []
+    let bytes = 0
+    for (const text of chunks) {
+      const audio = await speech.synthesize({ ...request, text })
+      signal.throwIfAborted()
+      bytes += audio.data.length
+      if (bytes > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
+      if (format === 'mp3') {
+        if (audio.durationMs !== undefined) reading.durationMs = audio.durationMs
+        reading.startedAt = Date.now()
+        return { body: audio.data, contentType: 'audio/mpeg' }
+      }
+      parts.push(audio.data)
+    }
+    const combined = combineWav(parts)
+    if (combined.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
+    reading.durationMs = combined.durationMs
+    reading.startedAt = Date.now()
+    return { body: combined.data, contentType: 'audio/wav' }
+  })
+
   const disposeMicro = dshGo.micro(CAPTION_CHANNEL, {
     data: (scope, emit) => {
-      const reading = readings.latest(scope.sessionId); if (reading === undefined) return () => {}; const chunks = captionChunks(reading.text); const settings = current()
-      const estimated = countTtsSpeechCharacters(reading.text) / (ESTIMATED_CHARACTERS_PER_SECOND * Math.max(0.5, settings.voiceRate)) * 1000; captions.get(scopeKey(scope))?.()
-      emit({ text: chunks[0]?.text ?? '', progress: 0 })
-      const timer = setInterval(() => {
-        if (reading.startedAt === undefined) return; const duration = Math.max(800, reading.durationMs ?? estimated)
-        const progress = Math.min(1, (Date.now() - reading.startedAt) / duration); emit({ text: chunkAt(chunks, progress), progress })
-        if (progress >= 1) { clearInterval(timer); captions.delete(scopeKey(scope)) }
-      }, CAPTION_TICK_MS)
-      timer.unref(); const key = scopeKey(scope); captions.get(key)?.(); const stop = () => { clearInterval(timer); if (captions.get(key) === stop) captions.delete(key) }
-      captions.set(key, stop); return stop
+      const reading = readings.get(scope)
+      if (!reading?.showCaptions) return () => {}
+      const chunks = captionChunks(reading.text)
+      const estimated = countTtsSpeechCharacters(reading.text) / (ESTIMATED_CHARACTERS_PER_SECOND * Math.max(0.5, reading.voiceRate)) * 1000
+      const stop = () => { clearInterval(timer); reading.captions.delete(timer) }
+      const update = () => {
+        const duration = Math.max(800, reading.durationMs ?? estimated)
+        const progress = reading.startedAt === undefined ? 0 : Math.min(1, Math.max(0, (Date.now() - reading.startedAt) / duration))
+        emit({ text: chunkAt(chunks, progress), progress })
+        if (progress >= 1) stop()
+      }
+      const timer = setInterval(() => { if (reading.startedAt !== undefined) update() }, CAPTION_TICK_MS).unref()
+      reading.captions.add(timer)
+      update()
+      return stop
     },
   })
   const disposeCapability = dshGo.onCapability((scope, event) => {
-    const reading = readings.latest(scope.sessionId); if (reading === undefined || event.instance !== `r${reading.key}`) return
-    if (event.event === 'audio.ended' || event.event === 'audio.stopped' || event.event === 'audio.error' || event.event === 'overlay.closed') { stopCaption(scope) }
-    if (event.event.startsWith('audio.')) readings.delete(reading.key)
+    const reading = readings.get(scope)
+    if (!reading || event.instance !== `r${reading.key}`) return
+    if (event.event === 'overlay.closed') stopCaptions(reading)
+    if (event.event === 'audio.ended' || event.event === 'audio.stopped' || event.event === 'audio.error') readings.delete(scopeKey(scope))
   })
-  return () => { disposeCapability(); disposeMicro(); disposeMedia(); disposeRead(); for (const stop of captions.values()) stop(); captions.clear(); readings.dispose() }
+  return () => { disposeCapability(); disposeMicro(); disposeMedia(); disposeRead(); readings.dispose() }
 }

@@ -157,6 +157,9 @@
             "en": "Read aloud"
           },
           "icon": "play",
+          "backends": [
+            "*"
+          ],
           "requires": [
             "audio"
           ]

@@ -16,9 +16,8 @@ function loadLib(rel) {
 }
 
 test('Host plugin apply() registers routes with zero sync asset reads and readConfig normalizes defaults', async () => {
-  const { Config, apply, readConfig, name, inject } = await loadLib('index.js')
+  const { Config, apply, readConfig, name } = await loadLib('index.js')
   assert.equal(name, 'xiaomi-mimo-tts')
-  assert.ok(Array.isArray(inject) && inject.includes('webServer'))
   const fakeConfig = {}
   for (const [k, schema] of Object.entries(Config.dict)) {
     const val = schema.meta?.default ?? (schema.type === 'boolean' ? false : schema.type === 'number' ? 0 : schema.type === 'list' ? [] : '')
@@ -26,16 +25,25 @@ test('Host plugin apply() registers routes with zero sync asset reads and readCo
   }
   const registeredRoutes = []
   const disposers = []
+  const updates = new Set()
+  let engineUpdates = 0
   const fakeCtx = {
-    provide(key, service) { this[key] = service },
-    on: () => () => {},
-    inject: () => {},
+    provide(key, service) { fakeCtx[key] = service },
+    on(event, listener) {
+      if (event !== 'loader/volatile-update' || this !== fakeCtx) return () => {}
+      updates.add(listener)
+      return () => updates.delete(listener)
+    },
+    inject(services, setup) { if (services.length === 1 && services[0] === 'webServer') setup(Object.create(this)) },
+    plugin(_plugin, options) { disposers.push(options.updates(() => { engineUpdates++ })) },
     effect: (fn) => { const d = fn(); if (typeof d === 'function') disposers.push(d) },
     get: () => undefined,
     webServer: { register: (route) => { registeredRoutes.push(route); return () => {} } },
     logger: { warn: () => {}, error: () => {}, info: () => {} },
   }
   apply(fakeCtx, fakeConfig)
+  for (const update of updates) update([['voiceRate']])
+  assert.equal(engineUpdates, 1, 'the loader emits volatile changes only to the owning plugin fiber')
   assert.ok(registeredRoutes.length >= 10, 'expected static asset and status routes to be registered')
   const resolved = readConfig(fakeConfig)
   assert.equal(resolved.provider, 'xiaomi')
@@ -79,8 +87,9 @@ test('director mode delivers the current Studio constraints in its runtime instr
     provide(key, service) { this[key] = service },
     on: () => () => {},
     inject: (services, setup) => {
-      if (services.includes('commands')) setup(ctx)
+      if (services.includes('webServer') || services.includes('commands')) setup(ctx)
     },
+    plugin() {},
     effect: fn => disposers.push(fn()),
     get: () => undefined,
     tools: { include: () => () => {} },

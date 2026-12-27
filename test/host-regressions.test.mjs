@@ -11,7 +11,8 @@ import { serveRoutes, jsonHeaders, sourceRoot } from './support/host-fixtures.mj
 
 const { StudioDiskStore } = await import('../src/host/studio-store.ts')
 const { PassportSession, PassportSessionStore } = await import('../src/passport/session.ts')
-const { registerDshGo } = await import('../src/host/dsh-go.ts')
+const { captionChunks, combineWav, registerDshGo } = await import('../src/host/dsh-go.ts')
+const { encodeWavMono16 } = await import('../src/host/wav-stitcher.ts')
 const { registerEngineRoutes } = await import('../src/host/engine-routes.ts')
 const { registerSynthesisRoutes } = await import('../src/host/synthesis-routes.ts')
 const { HostSpeechService } = await import('../src/host/speech-service.ts')
@@ -217,6 +218,26 @@ test('an error after a PCM chunk aborts the binary response without appending SS
   assert.deepEqual(Buffer.concat(received), chunk)
 })
 
+test('DSH Go captions stay on one line even for long combined characters', () => {
+  assert.deepEqual(captionChunks('第一行\n\t  第二行'), [{ text: '第一行 第二行', end: 7 }])
+  const chunks = captionChunks('开始' + 'a' + '\u0301'.repeat(40) + '结束')
+  assert.deepEqual(chunks, [{ text: '开始…结束', end: 5 }])
+})
+
+test('DSH Go keeps every PCM sample from WAV segments with nonzero buffer offsets', () => {
+  const samples = [Int16Array.of(100, 200, 300), Int16Array.of(-400, -500)]
+  const parts = samples.map((pcm, index) => {
+    const file = encodeWavMono16(pcm, 16000)
+    const offset = 8 + index * 64
+    const slab = Buffer.alloc(offset + file.length + 32, 0xff)
+    file.copy(slab, offset)
+    return slab.subarray(offset, offset + file.length)
+  })
+  const { data, durationMs } = combineWav(parts)
+  assert.deepEqual(data, encodeWavMono16(Int16Array.of(...samples[0], ...samples[1]), 16000))
+  assert.equal(durationMs, 5 / 16000 * 1000)
+})
+
 test('DSH Go rejects stale synthesis between chunks instead of mixing providers', async t => {
   const handlers = new Map()
   const register = (id, callback) => { handlers.set(id, callback); return () => handlers.delete(id) }
@@ -237,7 +258,7 @@ test('DSH Go rejects stale synthesis between chunks instead of mixing providers'
   }
   const off = registerDshGo({
     dshGo: { on: register, media: register, micro: register, onCapability: () => () => {} },
-    speech, current: () => resolveTtsSettings({ maxTextLength: 8 }),
+    getSpeech: () => speech, current: () => resolveTtsSettings({ maxTextLength: 8 }),
   })
   t.after(off)
   const scope = { sessionId: 'test', message: 'The first sentence. The second sentence.' }

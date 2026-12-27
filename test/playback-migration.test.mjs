@@ -116,7 +116,10 @@ test('the Web selector is ready for manual reading while preserving mute; Go ret
   const register = (id, handler) => { handlers.set(id, handler); return () => handlers.delete(id) }
   const stop = registerDshGo({
     dshGo: { on: register, media: register, micro: register, onCapability: () => () => {} },
-    speech: { capabilities: () => ({ provider: 'xiaomi', providers: [{ id: 'xiaomi', ready: true }] }) },
+    getSpeech: () => ({
+      capabilities: () => ({ provider: 'xiaomi', formats: ['wav'], providers: [{ id: 'xiaomi', ready: true, maxTextLength: 1000 }] }),
+      prepareSynthesis: options => ({ ...options, engineRevision: 1, configFingerprint: 'manual' }),
+    }),
     current: () => resolveTtsSettings(value),
   })
   t.after(stop)

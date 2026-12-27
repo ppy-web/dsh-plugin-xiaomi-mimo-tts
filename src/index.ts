@@ -60,7 +60,6 @@ import { TTS_PROVIDERS, DOUBAO_TTS_MODELS, FISH_TTS_MODELS, BREEZE_TTS_MODELS, t
 import type { ResolvedTtsSettings } from './shared.js'
 import type { QqbotVoice } from './types/qqbot-voice.js'
 export const name = 'xiaomi-mimo-tts'
-export const inject = ['webServer']
 export const XIAOMI_MIMO_TTS_SETTINGS_NAMESPACE = TTS_SETTINGS_NAMESPACE
 const QqbotVoiceSchema: z<QqbotVoice> = z.object({
   id: z.string().min(1).max(200), name: z.string().min(1).max(200), provider: z.string().min(1).max(200), model: z.string().min(1).max(200), voice: z.string().max(200).default(''), voiceDesignPrompt: z.string().max(4096).default(''), configurationId: z.string().max(200).default(''),
@@ -144,17 +143,67 @@ const FIELD_DESCRIPTIONS = {
   fishEnabled: { zh: '启用鱼声 Fish Audio', en: 'Enable Fish Audio' }, fishModel: { zh: '鱼声模型', en: 'Fish Audio model' }, fishVoice: { zh: '鱼声音色', en: 'Fish Audio voice' },
   breezeEnabled: { zh: '启用 Breeze', en: 'Enable Breeze' }, breezeVoice: { zh: 'Breeze 音色', en: 'Breeze voice' }, breezeInstruction: { zh: 'Breeze 语音指令', en: 'Breeze instruction' },
   readScope: { zh: '朗读范围', en: 'Reading range' }, maxTextLength: { zh: '单次文本上限', en: 'Text limit' }, voiceVolume: { zh: '语音音量', en: 'Voice volume' },
+  showReadingCaptions: { zh: '朗读字幕', en: 'Reading captions' },
   voiceRate: { zh: '播放语速', en: 'Playback speed' }, savingReplay: { zh: '省流重播', en: 'Save-data replay' },
 } satisfies Partial<Record<keyof Config, { zh: string, en: string }>>
-const MOBILE_VISIBLE_FIELDS = new Set<keyof Config>([
-  'provider', 'model', 'voice', 'voiceDesignCustomPrompt', 'instruction', 'doubaoEnabled', 'doubaoModel', 'doubaoVoice', 'doubaoV3Voice', 'doubaoClonedVoice', 'fishEnabled', 'fishModel', 'fishVoice',
-  'breezeEnabled', 'breezeModel', 'breezeVoice', 'breezeInstruction', 'readScope', 'maxTextLength', 'voiceRate',
-])
-for (const [key, schema] of Object.entries(Config.dict ?? {})) {
-  const field = key as keyof Config; const description = FIELD_DESCRIPTIONS[field as keyof typeof FIELD_DESCRIPTIONS]; if (description !== undefined) schema.meta.description = description
-  if (!MOBILE_VISIBLE_FIELDS.has(field)) schema.meta.hidden = true
+const MOBILE_PROVIDER_GROUPS = [
+  { title: { zh: '小米 MiMo', en: 'Xiaomi MiMo' }, fields: ['model', 'voice', 'voiceDesignCustomPrompt', 'instruction'] },
+  { title: { zh: '豆包', en: 'Doubao' }, fields: ['doubaoEnabled', 'doubaoModel', 'doubaoVoice', 'doubaoV3Voice', 'doubaoClonedVoice'] },
+  { title: { zh: '鱼声 Fish Audio', en: 'Fish Audio' }, fields: ['fishEnabled', 'fishModel', 'fishVoice'] },
+  { title: { zh: 'Breeze', en: 'Breeze' }, fields: ['breezeEnabled', 'breezeModel', 'breezeVoice', 'breezeInstruction'] },
+] as const satisfies readonly { title: { zh: string; en: string }; fields: readonly (keyof Config)[] }[]
+const MOBILE_OPTION_LABELS: Partial<Record<keyof Config, Record<string, { zh: string; en: string }>>> = {
+  provider: {
+    xiaomi: { zh: '小米', en: 'Xiaomi' }, doubao: { zh: '豆包', en: 'Doubao' },
+    fish: { zh: '鱼声', en: 'Fish Audio' }, breeze: { zh: 'Breeze', en: 'Breeze' },
+  },
+  readScope: {
+    smart: { zh: '切片', en: 'Excerpt' }, full: { zh: '全文', en: 'Full text' },
+    concise: { zh: '精简', en: 'Concise' }, 'first-segment': { zh: '精简（旧版）', en: 'Concise (legacy)' },
+  },
+  model: {
+    'mimo-v2.5-tts': { zh: 'MiMo 2.5', en: 'MiMo 2.5' }, 'mimo-v2.5-tts-voicedesign': { zh: '音色设计', en: 'Design' },
+    'browser-local-fallback': { zh: '标准（旧版）', en: 'Legacy' },
+  },
+  doubaoModel: {
+    'seed-tts-2.0': { zh: '标准 2.0', en: 'TTS 2.0' }, 'seed-icl-2.0': { zh: '复刻 2.0', en: 'Clone 2.0' },
+    'doubao-seed-tts-3.0': { zh: '豆包 3.0', en: 'TTS 3.0' },
+  },
+  breezeModel: {
+    'breeze-tts-2': { zh: '中英双语', en: 'EN/ZH' }, 'breeze-tts-2-multilingual': { zh: '多语言', en: 'Multilingual' },
+    'breeze-tts-2.6': { zh: 'TTS 2.6', en: 'TTS 2.6' },
+  },
 }
 const CONFIG_FIELDS = Object.keys(Config.dict!) as (keyof Config)[]
+
+function configureMobileForm(): void {
+  const grouped = new Set<keyof Config>(MOBILE_PROVIDER_GROUPS.flatMap(group => group.fields))
+  const common = new Set<keyof Config>(['provider', 'readScope', 'showReadingCaptions', 'voiceRate', 'maxTextLength'])
+  const fields = Config.dict!
+  for (const key of CONFIG_FIELDS) {
+    const description = FIELD_DESCRIPTIONS[key as keyof typeof FIELD_DESCRIPTIONS]
+    if (description) fields[key].meta.description = description
+    if (!common.has(key) && !grouped.has(key)) fields[key].meta.hidden = true
+    const labels = MOBILE_OPTION_LABELS[key]
+    if (labels) for (const item of fields[key].list ?? []) {
+      if (typeof item.value === 'string' && labels[item.value]) item.meta.description = labels[item.value]
+    }
+  }
+
+  // dsh-Go uses Config.toJSON() for the native form. Only project groups there:
+  // Cordis requires a plain object with fixed paths for live volatile updates.
+  const section = (keys: readonly (keyof Config)[]) => z.object(Object.fromEntries(keys.map(key => [key, fields[key]])))
+  const form = z.intersect([
+    section(CONFIG_FIELDS.filter(key => !grouped.has(key))),
+    ...MOBILE_PROVIDER_GROUPS.map(({ title, fields }) => {
+      const group = section(fields).collapse()
+      group.meta.description = title
+      return group
+    }),
+  ])
+  Object.defineProperty(Config, 'toJSON', { configurable: true, value: () => form.toJSON() })
+}
+configureMobileForm()
 export function readConfig(config: Config): ResolvedTtsSettings {
   const values: Record<string, unknown> = {}
   for (const key of CONFIG_FIELDS) values[key] = config[key].get()
@@ -176,7 +225,16 @@ export function activateExternalProvider(ctx: Context, config: Config): void {
 }
 export function apply(ctx: Context, config: Config): void {
   registerPlaybackMigration(ctx, () => config.enabled.get() === false)
-  const current = () => readConfig(config); const subscribeEngineUpdates = (listener: () => void) => ctx.on('loader/volatile-update', listener)
+  const current = () => readConfig(config)
+  ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'xiaomi-mimo-tts: custom settings page') })
+  ctx.inject(['dshGo'], host => {
+    host.effect(() => registerDshGo({ dshGo: host.dshGo, getSpeech: () => host.get('speechSynthesis'), current }), 'xiaomi-mimo-tts: dsh-go voice')
+  })
+  // The loader delivers live changes to the entry fiber, not its injected children.
+  const subscribe = (listener: () => void) => ctx.on('loader/volatile-update', listener)
+  ctx.inject(['webServer'], host => registerWebHost(host, config, current, subscribe))
+}
+function registerWebHost(ctx: Context, config: Config, current: () => ResolvedTtsSettings, subscribeEngineUpdates: (listener: () => void) => () => void): void {
   registerCallPresence(ctx, () => config.voiceCallEnabled.get(), subscribeEngineUpdates)
   registerVoiceCalls(ctx, source => config.voiceCallEnabled.get() && (source === 'http'
     ? config.voiceCallExternal.get() && !!config.openApiToken.get().trim()
@@ -187,7 +245,7 @@ export function apply(ctx: Context, config: Config): void {
     subscribeEngineUpdates,
     new URL('../assets/ui/call-whale.webp', import.meta.url),
   )
-  ctx.inject(['webServer'], host => { host.plugin(SpeechHost, { current, updates: subscribeEngineUpdates, onExternalActivated: () => activateExternalProvider(ctx, config) }) })
+  ctx.plugin(SpeechHost, { current, updates: subscribeEngineUpdates, onExternalActivated: () => activateExternalProvider(ctx, config) })
   ctx.inject(['speechSynthesis'], host => {
     registerOpenApiRoutes(host, () => config.openApiToken.get())
     registerEngineRoutes(host, {
@@ -203,16 +261,14 @@ export function apply(ctx: Context, config: Config): void {
       subscribe: subscribeEngineUpdates,
     })
   })
-  ctx.inject(['textToSpeech', 'speechSynthesis'], host => { registerTextToSpeechProviders(host, current, listener => ctx.on('loader/volatile-update', listener), host.speechSynthesis) })
+  ctx.inject(['textToSpeech', 'speechSynthesis'], host => { registerTextToSpeechProviders(host, current, subscribeEngineUpdates, host.speechSynthesis) })
   ctx.inject(['speechStudio'], host => { registerStudioRoutes(host) })
   ctx.inject(['speechStudio', 'speechSynthesis', 'commands', 'tools', 'systemPrompt'] as never, host => {
     manageStudioDirectorCommand(host, () => config.directorModeEnabled.get(), subscribeEngineUpdates)
   })
-  ctx.inject(['dshGo', 'speechSynthesis'], host => { host.effect(() => registerDshGo({ dshGo: host.dshGo, speech: host.speechSynthesis, current }), 'xiaomi-mimo-tts: dsh-go voice') })
   ctx.inject(['speechToText', 'passportRecognition'], host => {
-    registerVoiceInputProviders(host, () => config.voiceRecognitionService.get(), listener => ctx.on('loader/volatile-update', listener))
+    registerVoiceInputProviders(host, () => config.voiceRecognitionService.get(), subscribeEngineUpdates)
   })
-  ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'xiaomi-mimo-tts: custom settings page') })
   const staticAssets: ReadonlyArray<readonly [string, string, string, string]> = [
     ...Object.entries(TTS_PROVIDER_LOGO_ASSET_ROUTES).map(([provider, route]) => {
       const filename = route.slice(route.lastIndexOf('/') + 1)
