@@ -24,6 +24,7 @@ import { ANNOUNCEMENT_TOGGLE_FIELDS, HostToggles } from './announcement-settings
 import { AvatarStyleContext } from './controls/voice-avatar.js'
 import { DETAIL_FIELDS, type DetailsModuleProps } from './details-module.js'
 import { type PreviewModuleProps, type PreviewVoiceSummary } from './preview-module.js'
+import { readPreviewText, writePreviewText } from './preview-text.js'
 import { CALL_FIELDS, CALL_FIELD_LABELS, type CallField } from './call-preferences.js'
 import { subscribeCallSettings } from './open-call-settings.js'
 import { speechInstructionLabel } from './controls/speech-instruction-picker.js'
@@ -189,7 +190,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const search = useMemo(() => searchSettings(deferredQuery, t, {
     provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode, maintenance: maintenance === true, hasArchive: !!history,
   }), [deferredQuery, t, provider, externalName, model, doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, localVoiceEngine, minimalMode, maintenance, history])
-  const [previewText, setPreviewText] = useState(() => t('settings.previewDefaultText'))
+  const [customPreviewText, setPreviewText] = useState(readPreviewText)
+  const previewText = customPreviewText ?? t('settings.previewDefaultText')
   const [sample, setSample] = useState<{ value: string; label: string } | null>(null)
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
@@ -383,7 +385,16 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { navigate('studio', tab) },
     sampleVoice(value: string, label: string) { togglePreview(previewText, { value, label }) },
     openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
-    togglePreview() { togglePreview(previewText) }, changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next) },
+    togglePreview() { togglePreview(previewText) },
+    replayPreview() {
+      if (pluginChanges.getSnapshot() || isSpeechBusy(previewPlayer.getView().status)) return
+      audioFocus.claim()
+      if (!audioFocus.canPlay()) return
+      if (!previewView.source || previewView.error) setSample(null)
+      beforePreview?.()
+      void previewPlayer.replay()
+    },
+    changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next); writePreviewText(next) },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
     toggleMinimalMode() { const next = !minimalMode; writeMinimalMode(next); if (next) previewPlayer.stop() }, changeVoiceVolume(v: number) { change('voiceVolume', v) }, changeVoiceRate(v: number) { change('voiceRate', v) }, changeSoundVolume(v: number) { change('soundVolume', v) }, changeSoundPack(v: DraftSettings['soundPack']) { change('soundPack', v) },
@@ -467,7 +478,8 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const preview: PreviewModuleProps = {
     ...previewView, external, t, externalSelection: externalDraft.value, enabled: !changing, text: previewText,
     audioTagProvider: audioTagProvider(draft), multilingual: draft.breezeModel === 'breeze-tts-2-multilingual',
-    onToggle: actions.togglePreview, onTextChange: actions.changePreviewText, recording: previewPlayer.getRecording(), voiceSummary: previewVoiceSummary,
+    onToggle: actions.togglePreview, onReplay: previewPlayer.canReplay() ? actions.replayPreview : null,
+    onTextChange: actions.changePreviewText, recording: previewPlayer.getRecording(), voiceSummary: previewVoiceSummary,
     showAvatars: showAvatarStyle,
     sample: sample && (previewView.source || isSpeechBusy(previewView.status)) ? {
       value: sample.value, label: sample.label, provider, providerLabel: t(providerLabelKey(provider)),

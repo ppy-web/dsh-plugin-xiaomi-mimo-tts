@@ -25,6 +25,9 @@ export type PreviewSource = 'mimo' | 'doubao' | 'fish' | 'breeze' | 'external' |
 export type PreviewError = 'api-key-not-configured' | 'api-key-rejected' | 'rate-limited' | 'timeout' | 'local-voice-unavailable' | 'autoplay-blocked' | 'request-failed' | 'save-key-first' | 'voice-required' | 'voice-unavailable' | 'resource-unavailable' | 'stream-buffer-limit'
 export interface PreviewView { status: PreviewStatus; source: PreviewSource; error: PreviewError | null }
 export interface PreviewRecording { blob: Blob; format: 'mp3' | 'wav'; text: string }
+type LastPreview =
+  | { recording: PreviewRecording; source: PreviewSource; rate: number }
+  | { recording: null; source: 'local'; rate: number; text: string; voice: SpeechSynthesisVoice }
 export interface PreviewSettings {
   useExternalProvider?: boolean; acceptExternalProviders?: boolean; externalSelection?: ExternalSpeechSelection | undefined; provider?: TtsProvider; doubaoModel?: DoubaoTtsModel
   doubaoVoice?: string; doubaoV3Voice?: string; doubaoClonedVoice?: string; doubaoInstruction?: string; fishModel?: FishTtsModel; fishVoice?: string; maxTextLength?: number; breezeModel?: BreezeTtsModel; breezeVoice?: string
@@ -59,12 +62,30 @@ export class PreviewPlayer {
   private generation = 0; private request: AbortController | null = null; private audio: HTMLAudioElement | null = null; private audioUrl: string | null = null
   private finishAudio: (() => void) | null = null; private utterance: SpeechSynthesisUtterance | null = null; private finishUtterance: (() => void) | null = null
   private mossHandle: MossAudioHandle | null = null; private requestBusy = false; private pcmBusy = false; private playPending = false; private status: PreviewStatus = 'idle'
-  private source: PreviewSource = null; private error: PreviewError | null = null; private volume = 1; private voiceRate = 1; private recording: PreviewRecording | null = null
+  private source: PreviewSource = null; private error: PreviewError | null = null; private volume = 1; private voiceRate = 1
+  private lastPreview: LastPreview | null = null
   private remoteStarted = false
   constructor(private readonly onViewChange: (view: PreviewView) => void, private readonly history?: AudioHistory) {}
   getView(): PreviewView { return { status: this.status, source: this.source, error: this.error } }
-  getRecording(): PreviewRecording | null { return this.recording }
-  private setRecording(recording: PreviewRecording | null): void { this.recording = recording; this.onViewChange(this.getView()) }
+  getRecording(): PreviewRecording | null { return this.lastPreview?.recording ?? null }
+  canReplay(): boolean { return this.lastPreview !== null }
+  private remember(preview: LastPreview): void { this.lastPreview = preview; this.onViewChange(this.getView()) }
+  async replay(): Promise<void> {
+    const last = this.lastPreview
+    if (!last) return
+    this.history?.stopReplay()
+    this.stop()
+    const generation = this.generation
+    this.publish('loading', last.source)
+    try {
+      if (last.recording) await this.playBlob(last.recording.blob, generation, last.source, last.rate)
+      else await this.speakBrowser(last.text, last.voice, last.rate, generation)
+    } catch (error) {
+      if (generation === this.generation) this.publish('error', last.source, previewError(error))
+    } finally {
+      if (generation === this.generation) this.musicFocus.release()
+    }
+  }
   setVolume(value: number): void {
     this.volume = clampVolume(value); this.pcm.setVolume(this.volume); if (this.audio !== null) this.audio.volume = this.volume
     if (this.utterance !== null) this.utterance.volume = this.volume
@@ -115,9 +136,9 @@ export class PreviewPlayer {
     if (this.audio !== null) { releaseAudioElement(this.audio, this.audioUrl); this.audio = null; this.audioUrl = null } else if (this.audioUrl !== null) { URL.revokeObjectURL(this.audioUrl); this.audioUrl = null }
     const utterance = this.utterance; this.finishUtterance?.(); this.finishUtterance = null; this.mossHandle?.stop(); this.mossHandle = null
     if (utterance !== null && typeof window !== 'undefined' && window.speechSynthesis !== undefined) { window.speechSynthesis.cancel(); this.utterance = null } this.musicFocus.release()
-    this.publish('idle', null); if (this.recording !== null) this.setRecording(null)
+    this.publish('idle', null)
   }
-  async dispose(): Promise<void> { this.stop(); await this.pcm.dispose() }
+  async dispose(): Promise<void> { this.lastPreview = null; this.stop(); await this.pcm.dispose() }
   private requestBody(text: string, settings: PreviewSettings, format?: 'mp3' | 'wav'): TtsSelection & { text: string; format?: 'mp3' | 'wav' } {
     return { text, ...ttsSelection({ ...resolveTtsSettings(settings), provider: settings.provider ?? 'xiaomi' }), ...(format === undefined ? {} : { format }) }
   }
@@ -182,7 +203,7 @@ export class PreviewPlayer {
       if (generation !== this.generation) return
       blob ??= recording.toWav()
       if (!blob?.size) { void this.history?.reportSkipped(); return }
-      this.setRecording({ blob, text, format })
+      this.remember({ recording: { blob, text, format }, source, rate: voiceRateApplied ? 1 : this.voiceRate })
       void this.history?.add({ blob, text, format, source: 'preview', status: 'complete', voiceRateApplied, ...buildArchiveMetadata(external ? undefined : selection, this.voiceRate) })
     } finally {
       controller.abort()
@@ -199,24 +220,32 @@ export class PreviewPlayer {
         if (generation === this.generation) { if (error === undefined) this.publish('idle', source); else this.publish('error', source, previewError(error)) }
         if (error === undefined) resolve(); else reject(error)
       }
-      this.finishAudio = () => finish(); audio.onended = () => finish(); audio.onerror = () => finish(new PreviewPlaybackError('request-failed', 'preview-audio-failed'))
+      this.finishAudio = finish; audio.onended = () => finish(); audio.onerror = () => finish(new PreviewPlaybackError('request-failed', 'preview-audio-failed'))
       void audio.play().then(() => { if (!settled && generation === this.generation) { this.remoteStarted = true; this.publish('playing', source) } }).catch(() => finish(new PreviewPlaybackError('autoplay-blocked', 'preview-audio-blocked')))
     })
   }
   private playLocal(text: string, settings: Pick<PreviewSettings, 'localVoiceURI' | 'localVoiceEngine' | 'mossBaseURL' | 'mossVoice' | 'voiceVolume' | 'voiceRate'>, generation: number): Promise<void> {
-    if (this.recording !== null) this.setRecording(null); this.publish('loading', 'local'); if (settings.localVoiceEngine === 'moss') return this.playMossLocal(text, settings, generation)
-    if (typeof window === 'undefined' || window.speechSynthesis === undefined) return Promise.reject(new PreviewPlaybackError('local-voice-unavailable', 'local-speech-unavailable'))
+    this.publish('loading', 'local'); if (settings.localVoiceEngine === 'moss') return this.playMossLocal(text, settings, generation)
     const voice = browserVoice(settings.localVoiceURI); if (voice === undefined) return Promise.reject(new PreviewPlaybackError('local-voice-unavailable'))
+    return this.speakBrowser(text, voice, this.voiceRate, generation)
+  }
+  private speakBrowser(text: string, voice: SpeechSynthesisVoice, rate: number, generation: number): Promise<void> {
+    if (typeof window === 'undefined' || window.speechSynthesis === undefined) return Promise.reject(new PreviewPlaybackError('local-voice-unavailable'))
     return new Promise<void>((resolve, reject) => {
       const utterance = new SpeechSynthesisUtterance(text); utterance.voice = voice; utterance.lang = voice.lang; utterance.volume = this.volume
-      applySpeechVoiceRate(utterance, this.voiceRate); this.utterance = utterance; let settled = false
+      applySpeechVoiceRate(utterance, rate); this.utterance = utterance; let settled = false
       const finish = (error?: Error): void => {
         if (settled) return; settled = true; utterance.onstart = utterance.onend = utterance.onerror = null; if (this.utterance === utterance) this.utterance = null
         if (this.finishUtterance === finish) this.finishUtterance = null
         if (generation === this.generation) { if (error === undefined) this.publish('idle', 'local'); else this.publish('error', 'local', previewError(error)) }
         if (error === undefined) resolve(); else reject(error)
       }
-      this.finishUtterance = () => finish(); utterance.onstart = () => { if (generation === this.generation) this.publish('playing', 'local') }; utterance.onend = () => finish()
+      this.finishUtterance = finish
+      utterance.onstart = () => { if (generation === this.generation) this.publish('playing', 'local') }
+      utterance.onend = () => {
+        if (!settled && generation === this.generation) this.remember({ recording: null, source: 'local', text, voice, rate })
+        finish()
+      }
       utterance.onerror = event => {
         if (event.error === 'canceled' || event.error === 'interrupted') finish()
         else if (event.error === 'not-allowed') finish(new PreviewPlaybackError('autoplay-blocked', 'local-speech-not-allowed'))
@@ -231,12 +260,17 @@ export class PreviewPlayer {
     controller.signal.addEventListener('abort', handleAbort, { once: true })
     try {
       const blob = await fetchMossAudio(text, { baseURL: settings.mossBaseURL, voice: settings.mossVoice }, controller.signal)
-      if (generation !== this.generation || controller.signal.aborted) return; if (blob.size > 0) this.setRecording({ blob, text, format: 'wav' })
+      if (generation !== this.generation || controller.signal.aborted) return
       const handle = playMossAudio(blob, {
         volume: this.volume, rate: this.voiceRate, timeoutMs: 120_000, onStart: () => { if (generation === this.generation) this.publish('playing', 'local') },
       })
       this.mossHandle = handle
-      try { await handle.done } catch (error) {
+      try {
+        await handle.done
+        if (generation !== this.generation) return
+        if (blob.size > 0) this.remember({ recording: { blob, text, format: 'wav' }, source: 'local', rate: this.voiceRate })
+        this.publish('idle', 'local')
+      } catch (error) {
         const code = error instanceof Error ? error.message : ''
         throw new PreviewPlaybackError(code === 'autoplay-blocked' ? 'autoplay-blocked' : code === 'local-speech-timeout' ? 'timeout' : 'local-voice-unavailable', code)
       } finally { if (this.mossHandle === handle) this.mossHandle = null }

@@ -6,11 +6,9 @@ import { PlaybackIcon } from '../playback/playback-icon.js'
 import { AudioTagPicker } from './controls/audio-tag-picker.js'
 import { VoiceAvatar } from './controls/voice-avatar.js'
 import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
-import { PREVIEW_PRESETS } from './preview-presets.js'
+import { PREVIEW_TEXT_LIMIT } from './preview-text.js'
 import { HistoryDownloads } from '../history/history-list.js'
 import type { Translate } from '../localization.js'
-
-const PREVIEW_TEXT_LIMIT = 100
 
 export interface PreviewVoiceSummary {
   voiceLabel: string; providerLabel: string; avatar?: { provider: string; id: string; model?: string | undefined } | undefined; instructionLabel?: string | null | undefined
@@ -23,6 +21,7 @@ export interface PreviewControls extends PreviewView {
   enabled: boolean
   text: string
   onToggle(): void
+  onReplay: (() => void) | null
 }
 export interface PreviewModuleProps extends PreviewControls {
   recording: PreviewRecording | null
@@ -41,13 +40,16 @@ export function PreviewSignal({ status }: Pick<PreviewView, 'status'>) {
   </span>
 }
 
-export function PreviewAction({ t, status, enabled, text, onToggle }: PreviewControls) {
+export function PreviewAction({ t, status, enabled, text, onToggle, onReplay }: PreviewControls) {
   const busy = status === 'loading' || status === 'playing'
-  return <Button variant="primary" className="xmimo-work-preview-action"
-    aria-pressed={busy} disabled={!enabled || (!busy && !text.trim())} onClick={onToggle}>
-    <PlaybackIcon state={busy ? 'stop' : 'play'} />
-    <span>{t(busy ? 'settings.previewStop' : status === 'error' ? 'workbench.tryAgain' : 'workbench.preview')}</span>
-  </Button>
+  return <>
+    <Button variant="primary" className="xmimo-work-preview-action"
+      aria-pressed={busy} disabled={!enabled || (!busy && !text.trim())} onClick={onToggle}>
+      <PlaybackIcon state={busy ? 'stop' : 'play'} />
+      <span>{t(busy ? 'settings.previewStop' : status === 'error' ? 'workbench.tryAgain' : 'workbench.preview')}</span>
+    </Button>
+    {onReplay && <Button variant="outline" disabled={!enabled || busy} onClick={onReplay}>{t('workbench.replayPreview')}</Button>}
+  </>
 }
 
 export function PreviewFeedback({ t, external, status, error, source }: PreviewControls) {
@@ -81,7 +83,7 @@ export function PreviewModule(props: PreviewModuleProps & { children?: ReactNode
   const { t, external, externalSelection, text, onTextChange, voiceSummary, recording, onToggle, audioTagProvider, source, enabled, children } = props
   const countId = useId()
   const sampling = props.status === 'playing' || props.status === 'loading'
-  const lastSample = props.sample && recording && !sampling ? t('workbench.sampled').replace('{voice}', props.sample.label) : null
+  const lastSample = props.sample && recording && props.status === 'idle' ? t('workbench.sampled').replace('{voice}', props.sample.label) : null
   const summary = props.sample && sampling ? {
     voiceLabel: props.sample.label, providerLabel: props.sample.providerLabel,
     rateLabel: voiceSummary.rateLabel, instructionLabel: null,
@@ -133,23 +135,16 @@ export function PreviewModule(props: PreviewModuleProps & { children?: ReactNode
               onChange={(event) => { changeText(event.target.value) }}
             />
           </div>
-          <div className="xmimo-tts-preview-tools">
-            <div className="xmimo-tts-preview-presets" role="group" aria-label={t('settings.previewPresets')}>
-              {PREVIEW_PRESETS.map(preset => <Button key={preset.text} size="sm" variant="toolbar" className="xmimo-tts-preview-preset"
-                aria-pressed={text === t(preset.text)}
-                onClick={() => changeText(t(preset.text))}>{t(preset.label)}</Button>)}
-            </div>
-            <div className="xmimo-tts-preview-actions">
-              {external ? externalTags?.length ? <AudioTagPicker provider="external" tags={externalTags} disabled={!enabled} textRef={textRef} onInsert={insertTag} t={t} /> : null : audioTagProvider ? <AudioTagPicker key={audioTagProvider} provider={audioTagProvider} multilingual={props.multilingual} disabled={!enabled || external !== null} textRef={textRef} onInsert={insertTag} t={t} /> : null}
-              <div className="xmimo-tts-preview-playback-actions">
-                <PreviewAction {...props} onToggle={() => { setDownloadFailed(false); onToggle() }} />
-                <Tooltip label={downloadLabel} portal openOnClick side="top">
-                  <Button type="button" variant="outline" className="xmimo-tts-preview-download"
-                    aria-label={downloadLabel} aria-disabled={!recording} onClick={download}>
-                    <RiDownloadLine size={16} aria-hidden="true" /><span>{t('history.download')}</span>
-                  </Button>
-                </Tooltip>
-              </div>
+          <div className="xmimo-tts-preview-actions">
+            {external ? externalTags?.length ? <AudioTagPicker provider="external" tags={externalTags} disabled={!enabled} textRef={textRef} onInsert={insertTag} t={t} /> : null : audioTagProvider ? <AudioTagPicker key={audioTagProvider} provider={audioTagProvider} multilingual={props.multilingual} disabled={!enabled || external !== null} textRef={textRef} onInsert={insertTag} t={t} /> : null}
+            <div className="xmimo-tts-preview-playback-actions">
+              <PreviewAction {...props} onToggle={() => { setDownloadFailed(false); onToggle() }} />
+              <Tooltip label={downloadLabel} portal openOnClick side="top">
+                <Button type="button" variant="outline" className="xmimo-tts-preview-download"
+                  aria-label={downloadLabel} aria-disabled={!recording} onClick={download}>
+                  <RiDownloadLine size={16} aria-hidden="true" /><span>{t('history.download')}</span>
+                </Button>
+              </Tooltip>
             </div>
           </div>
         </div>

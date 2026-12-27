@@ -30,7 +30,7 @@
 .xmimo-work-preview { container: xmimo-preview / inline-size; }
 .xmimo-work-preview > h2 { gap: 8px; }
 .xmimo-work-preview .xmimo-tts-format { gap: 10px; }
-.xmimo-tts-preview-input, .xmimo-tts-preview-editor, .xmimo-tts-preview-tools {
+.xmimo-tts-preview-input, .xmimo-tts-preview-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -67,34 +67,6 @@
 .xmimo-tts-preview-voice-name { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .xmimo-tts-preview-voice-meta { font-size: 12px; color: var(--work-muted); }
 .xmimo-tts-preview-voice-meta > span + span { border-left: .5px solid var(--work-rule); padding-left: 8px; }
-.xmimo-tts-preview-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-@container xmimo-preview (min-width: 468px) {
-  .xmimo-tts-preview-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-@container xmimo-preview (max-width: 238px) {
-  .xmimo-tts-preview-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.xmimo-work-preview .xmimo-tts-preview-preset {
-  height: auto;
-  min-width: 0;
-  min-height: 34px;
-  padding: 6px 4px;
-  border: .5px solid transparent;
-  border-radius: var(--dsw-radius-sm);
-  font-size: 13px;
-  color: var(--work-muted);
-  line-height: 1.5;
-  background: var(--work-bg);
-  white-space: normal;
-}
-@media (hover: hover) {
-  .xmimo-work-preview .xmimo-tts-preview-preset[aria-pressed="false"]:hover { color: var(--work-link); background: var(--work-selection); }
-}
-.xmimo-work-preview .xmimo-tts-preview-preset[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--work-accent) 30%, transparent);
-  background: var(--work-selection);
-  color: var(--work-link);
-}
 .xmimo-tts-preview-actions, .xmimo-tts-preview-playback-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .xmimo-tts-preview-playback-actions { margin-inline-start: auto; }
 .xmimo-tts-preview-actions button[aria-disabled="true"] { color: var(--work-faint); cursor: default; }

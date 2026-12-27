@@ -74,6 +74,8 @@ test('a segmented preview saves the entire recording once across different WAV s
   const { encodeWavMono16, decodeWavMono16 } = await import('../src/host/wav-stitcher.ts')
   const saved = []
   const player = new PreviewPlayer(() => {}, { stopReplay() {}, add(entry) { saved.push(entry) } })
+  assert.equal(player.canReplay(), false)
+  const played = []
   const original = globalThis.Audio
   const engine = engineStateStore.getSnapshot()
   t.after(async () => {
@@ -83,7 +85,7 @@ test('a segmented preview saves the entire recording once across different WAV s
     engineStateStore.publish(engine.status, engine.engine)
   })
   globalThis.Audio = class {
-    async play() { setImmediate(() => this.onended?.()) }
+    async play() { played.push(this); setImmediate(() => this.onended?.()) }
     pause() {}
     load() {}
     removeAttribute() {}
@@ -97,7 +99,7 @@ test('a segmented preview saves the entire recording once across different WAV s
     return new Response(encodeWavMono16(new Int16Array(rate / 100).fill(requests.length), rate))
   })
   const text = '这是一段测试文字'.repeat(3)
-  await player.play(text, resolveTtsSettings({ localSpeechMode: 'disabled' }))
+  await player.play(text, resolveTtsSettings({ localSpeechMode: 'disabled', voiceRate: 1.4 }))
   assert.equal(player.getView().status, 'idle')
   assert.equal(requests.length, 2)
   assert.equal(requests.join(''), text)
@@ -107,6 +109,89 @@ test('a segmented preview saves the entire recording once across different WAV s
   assert.equal(saved[0].blob, recording.blob)
   const { samples } = decodeWavMono16(Buffer.from(await recording.blob.arrayBuffer()))
   assert.deepEqual(samples, new Int16Array(480).fill(1).fill(2, 240))
+  player.stop()
+  player.rejectPreview('mimo', 'save-key-first')
+  assert.equal(player.canReplay(), true)
+  const urls = t.mock.method(URL, 'createObjectURL')
+  await player.replay()
+  assert.equal(urls.mock.calls[0].arguments[0], recording.blob)
+  assert.equal(played.length, 3)
+  assert.equal(played.at(-1).playbackRate, 1.4)
+  assert.equal(requests.length, 2)
+  assert.equal(saved.length, 1)
+  assert.deepEqual(player.getView(), { status: 'idle', source: 'external', error: null })
+  const pending = player.replay()
+  player.stop()
+  await pending
+  assert.equal(player.getRecording(), recording)
+  assert.equal(player.getView().source, null)
+})
+
+test('replay respects cloud speed and a new MOSS preview replaces the last audio', async t => {
+  const { PreviewPlayer } = await import('../src/client/playback/preview-player.ts')
+  const player = new PreviewPlayer(() => {})
+  const { window, Audio } = globalThis
+  t.after(async () => {
+    await player.dispose()
+    if (window) globalThis.window = window
+    else delete globalThis.window
+    if (Audio) globalThis.Audio = Audio
+    else delete globalThis.Audio
+  })
+  globalThis.window = { setTimeout, clearTimeout }
+  const rates = []
+  globalThis.Audio = class {
+    async play() { rates.push(this.playbackRate); setImmediate(() => this.onended?.()) }
+    pause() {}
+    load() {}
+    removeAttribute() {}
+  }
+  const fetch = t.mock.method(globalThis, 'fetch', async (_, init) => new Response(JSON.parse(init.body).text))
+  const settings = resolveTtsSettings({ provider: 'breeze', breezeEnabled: true, voiceRate: 1.5, localSpeechMode: 'disabled' })
+  await player.play('云端', settings)
+  await player.replay()
+  assert.deepEqual(rates, [1, 1])
+  await player.play('本地', { ...settings, localSpeechMode: 'local-first', localVoiceEngine: 'moss', mossBaseURL: 'http://localhost', mossVoice: 'demo' })
+  assert.deepEqual(player.getView(), { status: 'idle', source: 'local', error: null })
+  assert.equal(await player.getRecording().blob.text(), '本地')
+  await player.replay()
+  assert.deepEqual(rates, [1, 1, 1.5, 1.5])
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('browser replay keeps the last completed text, voice and rate across canceled previews', async t => {
+  const { PreviewPlayer } = await import('../src/client/playback/preview-player.ts')
+  const player = new PreviewPlayer(() => {})
+  const voices = [{ voiceURI: 'first', lang: 'zh-CN' }, { voiceURI: 'second', lang: 'en-US' }]
+  const spoken = []
+  const { window, SpeechSynthesisUtterance } = globalThis
+  t.after(async () => {
+    await player.dispose()
+    if (window) globalThis.window = window
+    else delete globalThis.window
+    if (SpeechSynthesisUtterance) globalThis.SpeechSynthesisUtterance = SpeechSynthesisUtterance
+    else delete globalThis.SpeechSynthesisUtterance
+  })
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  globalThis.window = { speechSynthesis: {
+    getVoices: () => voices, cancel() {},
+    speak(utterance) { spoken.push(utterance); utterance.onstart(); setImmediate(() => utterance.onend?.()) },
+  } }
+  const settings = resolveTtsSettings({ localSpeechMode: 'local-first', localVoiceURI: 'first', voiceRate: 1.3 })
+  await player.play('保留这句', settings)
+  assert.equal(player.canReplay(), true)
+  assert.equal(player.getRecording(), null)
+  const canceled = player.play('第二句', { ...settings, localVoiceURI: 'second', voiceRate: 1.8 })
+  player.stop()
+  await canceled
+  await player.replay()
+  assert.equal(spoken.length, 3)
+  assert.equal(spoken[2].text, '保留这句')
+  assert.equal(spoken[2].voice, voices[0])
+  assert.equal(spoken[2].rate, 1.3)
+  assert.equal(player.getView().status, 'idle')
+  await player.dispose()
+  assert.equal(player.canReplay(), false)
 })
 
 test('engine windows ignore superseded responses and clean up in-flight fetches on close', async t => {

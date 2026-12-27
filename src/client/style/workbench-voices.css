@@ -242,7 +242,6 @@
   .xmimo-work-voice > button[data-voice] { gap: 8px; }
   .xmimo-work-providers > button { min-height: 44px; }
   .xmimo-work-fields .xmimo-tts-instruction-tag,
-  .xmimo-work-preview .xmimo-tts-preview-preset,
   .xmimo-work-preview .xmimo-tts-preview-actions button { min-height: 44px; }
   .xmimo-work-key-info :is(a, small) { font-size: 12px; }
   .xmimo-work-panel .xmimo-tts-settings-segmented [role="tab"] { font-size: 12px; }

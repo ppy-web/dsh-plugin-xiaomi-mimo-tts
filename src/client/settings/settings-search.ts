@@ -28,7 +28,7 @@ const ENTRIES = {
   browserVoice: { group: 'local', terms: ['settings.localVoice', 'settings.localVoiceEngineBrowser'], aliases: 'Edge 浏览器音色' },
   localEngine: { group: 'local', terms: ['settings.localVoiceEngine', 'settings.localVoiceEngineMoss'] },
   mossBaseURL: { group: 'local', terms: ['settings.mossBaseURL', 'settings.mossProbe', 'settings.mossCopyDeployHint'] }, mossVoice: { group: 'local', terms: ['settings.mossVoice'] },
-  preview: { group: 'preview', terms: ['settings.previewText', 'settings.previewPlay', 'workbench.preview', 'settings.previewPresets', 'settings.previewDownload'] },
+  preview: { group: 'preview', terms: ['settings.previewText', 'settings.previewPlay', 'workbench.preview', 'workbench.replayPreview', 'settings.previewDownload'] },
   xiaomiEnabled: { group: 'providers', terms: ['settings.providerXiaomi'] }, doubaoEnabled: { group: 'providers', terms: ['settings.providerDoubao'], aliases: 'Doubao Seed' },
   fishEnabled: { group: 'providers', terms: ['settings.providerFish', 'settings.fishEnabled'], aliases: 'Fish Audio 鱼声' },
   breezeEnabled: { group: 'providers', terms: ['settings.breezeEnabled'] }, mossEnabled: { group: 'providers', terms: ['settings.mossProvider'] },

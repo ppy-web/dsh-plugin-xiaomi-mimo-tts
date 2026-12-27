@@ -351,7 +351,7 @@ export function WorkbenchPanels(props: WorkbenchPanelsProps) {
                   <small>{preview.voiceSummary.providerLabel}{preview.voiceSummary.instructionLabel ? ` · ${preview.voiceSummary.instructionLabel}` : ''}</small>
                 </div>
               </div>
-              <PreviewAction {...preview} />
+              <div className="xmimo-work-buttons"><PreviewAction {...preview} /></div>
             </div>
             <PreviewFeedback {...preview} />
             <VoiceSliders settings={details} />

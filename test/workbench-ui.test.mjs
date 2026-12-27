@@ -169,6 +169,25 @@ test('host services, ringtone, microphone and avatar edits save together and res
   assert.deepEqual(Object.fromEntries(writes.map(op => [op.path[0], op.value])), changes)
 })
 
+test('preview text replaces the default locally until cleared and tolerates unavailable storage', async t => {
+  const { readPreviewText, writePreviewText } = await import('../src/client/settings/preview-text.ts')
+  const original = globalThis.window
+  t.after(() => { if (original) globalThis.window = original; else delete globalThis.window })
+  const values = new Map()
+  globalThis.window = { localStorage: {
+    setItem: (key, value) => values.set(key, value), getItem: key => values.get(key) ?? null, removeItem: key => values.delete(key),
+  } }
+  assert.equal(readPreviewText(), null)
+  writePreviewText('第一句')
+  writePreviewText('[轻笑] 第二句')
+  assert.equal(readPreviewText(), '[轻笑] 第二句')
+  writePreviewText(' ')
+  assert.equal(readPreviewText(), null)
+  globalThis.window = { get localStorage() { throw new Error('disabled') } }
+  writePreviewText('临时编辑')
+  assert.equal(readPreviewText(), null)
+})
+
 test('preview validation errors clear on stop after a provider change or key save', async () => {
   const { PreviewPlayer } = await import('../src/client/playback/preview-player.ts')
   const views = []
