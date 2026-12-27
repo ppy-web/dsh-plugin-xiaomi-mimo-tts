@@ -188,6 +188,94 @@ test('preview text replaces the default locally until cleared and tolerates unav
   assert.equal(readPreviewText(), null)
 })
 
+function previewStorage(t, initial = null) {
+  const original = globalThis.window
+  t.after(() => { if (original) globalThis.window = original; else delete globalThis.window })
+  let saved = initial
+  const writes = []
+  globalThis.window = { localStorage: {
+    getItem: () => saved,
+    setItem(_key, value) { writes.push(value); saved = value },
+    removeItem() { writes.push(null); saved = null },
+  } }
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  return writes
+}
+
+test('typing immediately updates the preview but only saves the last value after a pause', async t => {
+  const { createPreviewTextDraft } = await import('../src/client/settings/preview-text.ts')
+  const writes = previewStorage(t)
+  const draft = createPreviewTextDraft()
+  assert.equal(draft.getSnapshot(), null)
+  assert.equal(draft.hasText(), true, 'the initial localized greeting is playable')
+  const seen = []
+  const off = draft.subscribe(() => seen.push(draft.getSnapshot()))
+  for (const value of ['听', '听我', '听我说']) {
+    draft.change(value)
+    t.mock.timers.tick(300)
+    assert.equal(draft.getSnapshot(), value)
+  }
+  assert.deepEqual(seen, ['听', '听我', '听我说'])
+  t.mock.timers.tick(299)
+  assert.deepEqual(writes, [])
+  t.mock.timers.tick(1)
+  assert.deepEqual(writes, ['听我说'])
+  draft.flush()
+  off()
+  draft.change('听我说呀')
+  draft.change('听我说')
+  t.mock.timers.tick(1000)
+  assert.equal(seen.length, 3)
+  assert.deepEqual(writes, ['听我说'], 'undoing an edit should not rewrite the same text')
+})
+
+test('preview composition, immediate exits and clearing keep only the committed draft', async t => {
+  const { createPreviewTextDraft } = await import('../src/client/settings/preview-text.ts')
+  const writes = previewStorage(t, '上次的试听')
+  const draft = createPreviewTextDraft()
+  assert.equal(draft.getSnapshot(), '上次的试听')
+  draft.change('你好')
+  draft.setComposing(true)
+  draft.change('你好shi')
+  t.mock.timers.tick(2000)
+  assert.deepEqual(writes, [])
+  draft.change('你好世界')
+  draft.setComposing(false)
+  t.mock.timers.tick(600)
+  assert.deepEqual(writes, ['你好世界'])
+  draft.change('[轻笑] 新文案')
+  draft.flush()
+  assert.equal(createPreviewTextDraft().getSnapshot(), '[轻笑] 新文案')
+  draft.change('临时编辑')
+  draft.change('  ')
+  assert.equal(draft.hasText(), false)
+  draft.flush()
+  draft.flush()
+  t.mock.timers.tick(2000)
+  assert.deepEqual(writes, ['你好世界', '[轻笑] 新文案', null])
+  assert.equal(createPreviewTextDraft().getSnapshot(), null)
+})
+
+test('an interrupted composition saves only confirmed characters and a failed save can be retried', async t => {
+  const { createPreviewTextDraft } = await import('../src/client/settings/preview-text.ts')
+  const writes = previewStorage(t)
+  const draft = createPreviewTextDraft()
+  draft.change('听')
+  draft.setComposing(true)
+  draft.change('听wo')
+  draft.endEditing()
+  assert.equal(draft.getSnapshot(), '听')
+  assert.deepEqual(writes, ['听'])
+  const storage = window.localStorage
+  window.localStorage = { setItem() { throw new Error('quota') } }
+  draft.change('听我说')
+  t.mock.timers.tick(1000)
+  assert.equal(draft.getSnapshot(), '听我说')
+  window.localStorage = storage
+  draft.flush()
+  assert.deepEqual(writes, ['听', '听我说'])
+})
+
 test('preview validation errors clear on stop after a provider change or key save', async () => {
   const { PreviewPlayer } = await import('../src/client/playback/preview-player.ts')
   const views = []

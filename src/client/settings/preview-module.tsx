@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react'
 import { RiDownloadLine } from '../icons.js'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PreviewRecording, PreviewView } from '../playback/preview-player.js'
@@ -6,7 +6,7 @@ import { PlaybackIcon } from '../playback/playback-icon.js'
 import { AudioTagPicker } from './controls/audio-tag-picker.js'
 import { VoiceAvatar } from './controls/voice-avatar.js'
 import type { ExternalSpeechSelection, SpeechEngineState } from '../../host-api.js'
-import { PREVIEW_TEXT_LIMIT } from './preview-text.js'
+import { PREVIEW_TEXT_LIMIT, type PreviewTextDraft } from './preview-text.js'
 import { HistoryDownloads } from '../history/history-list.js'
 import type { Translate } from '../localization.js'
 
@@ -19,11 +19,12 @@ export interface PreviewControls extends PreviewView {
   t: Translate
   external?: SpeechEngineState | null | undefined
   enabled: boolean
-  text: string
+  hasText: boolean
   onToggle(): void
   onReplay: (() => void) | null
 }
 export interface PreviewModuleProps extends PreviewControls {
+  textDraft: PreviewTextDraft
   recording: PreviewRecording | null
   showAvatars: boolean
   sample: { value: string; label: string; provider: string; providerLabel: string } | null
@@ -40,11 +41,11 @@ export function PreviewSignal({ status }: Pick<PreviewView, 'status'>) {
   </span>
 }
 
-export function PreviewAction({ t, status, enabled, text, onToggle, onReplay }: PreviewControls) {
+export function PreviewAction({ t, status, enabled, hasText, onToggle, onReplay }: PreviewControls) {
   const busy = status === 'loading' || status === 'playing'
   return <>
     <Button variant="primary" className="xmimo-work-preview-action"
-      aria-pressed={busy} disabled={!enabled || (!busy && !text.trim())} onClick={onToggle}>
+      aria-pressed={busy} disabled={!enabled || (!busy && !hasText)} onClick={onToggle}>
       <PlaybackIcon state={busy ? 'stop' : 'play'} />
       <span>{t(busy ? 'settings.previewStop' : status === 'error' ? 'workbench.tryAgain' : 'workbench.preview')}</span>
     </Button>
@@ -80,7 +81,18 @@ export function PreviewFeedback({ t, external, status, error, source }: PreviewC
 }
 
 export function PreviewModule(props: PreviewModuleProps & { children?: ReactNode }): ReactElement {
-  const { t, external, externalSelection, text, onTextChange, voiceSummary, recording, onToggle, audioTagProvider, source, enabled, children } = props
+  const { t, external, externalSelection, textDraft, onTextChange, voiceSummary, recording, onToggle, audioTagProvider, source, enabled, children } = props
+  const text = useSyncExternalStore(textDraft.subscribe, textDraft.getSnapshot, textDraft.getSnapshot) ?? t('settings.previewDefaultText')
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) textDraft.flush() }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', textDraft.flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', textDraft.flush)
+      textDraft.endEditing()
+    }
+  }, [textDraft])
   const countId = useId()
   const sampling = props.status === 'playing' || props.status === 'loading'
   const lastSample = props.sample && recording && props.status === 'idle' ? t('workbench.sampled').replace('{voice}', props.sample.label) : null
@@ -132,6 +144,9 @@ export function PreviewModule(props: PreviewModuleProps & { children?: ReactNode
               aria-label={t('settings.previewText')}
               aria-describedby={countId}
               placeholder={t('settings.previewPlaceholder')}
+              onCompositionStart={() => textDraft.setComposing(true)}
+              onCompositionEnd={() => textDraft.setComposing(false)}
+              onBlur={textDraft.flush}
               onChange={(event) => { changeText(event.target.value) }}
             />
           </div>

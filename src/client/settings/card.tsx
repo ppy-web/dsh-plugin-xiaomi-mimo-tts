@@ -24,7 +24,7 @@ import { ANNOUNCEMENT_TOGGLE_FIELDS, HostToggles } from './announcement-settings
 import { AvatarStyleContext } from './controls/voice-avatar.js'
 import { DETAIL_FIELDS, type DetailsModuleProps } from './details-module.js'
 import { type PreviewModuleProps, type PreviewVoiceSummary } from './preview-module.js'
-import { readPreviewText, writePreviewText } from './preview-text.js'
+import { createPreviewTextDraft } from './preview-text.js'
 import { CALL_FIELDS, CALL_FIELD_LABELS, type CallField } from './call-preferences.js'
 import { subscribeCallSettings } from './open-call-settings.js'
 import { speechInstructionLabel } from './controls/speech-instruction-picker.js'
@@ -190,8 +190,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
   const search = useMemo(() => searchSettings(deferredQuery, t, {
     provider, externalName, voiceDesign: model === 'mimo-v2.5-tts-voicedesign', doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, mossSelected: mossEnabled && localVoiceEngine === 'moss', minimal: minimalMode, maintenance: maintenance === true, hasArchive: !!history,
   }), [deferredQuery, t, provider, externalName, model, doubaoClone, voiceCallEnabled, soundEnabled, mossEnabled, localVoiceEngine, minimalMode, maintenance, history])
-  const [customPreviewText, setPreviewText] = useState(readPreviewText)
-  const previewText = customPreviewText ?? t('settings.previewDefaultText')
+  const [textDraft] = useState(createPreviewTextDraft)
+  const hasPreviewText = useSyncExternalStore(textDraft.subscribe, textDraft.hasText, textDraft.hasText)
+  const previewText = () => textDraft.getSnapshot() ?? t('settings.previewDefaultText')
   const [sample, setSample] = useState<{ value: string; label: string } | null>(null)
   const [previewView, setPreviewView] = useState<PreviewView>({ status: 'idle', source: null, error: null })
   const [previewPlayer] = useState(() => new PreviewPlayer(setPreviewView, history))
@@ -383,9 +384,9 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     navigate,
     openHistory() { navigate('archive') },
     openStudio(tab?: 'scripts' | 'roles' | 'tasks') { navigate('studio', tab) },
-    sampleVoice(value: string, label: string) { togglePreview(previewText, { value, label }) },
+    sampleVoice(value: string, label: string) { togglePreview(previewText(), { value, label }) },
     openComponentSettings(component: ComponentSettingsId) { previewPlayer.stop(); onOpenComponentSettings?.(component) },
-    togglePreview() { togglePreview(previewText) },
+    togglePreview() { togglePreview(previewText()) },
     replayPreview() {
       if (pluginChanges.getSnapshot() || isSpeechBusy(previewPlayer.getView().status)) return
       audioFocus.claim()
@@ -394,7 +395,11 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
       beforePreview?.()
       void previewPlayer.replay()
     },
-    changePreviewText(next: string) { previewPlayer.stop(); setPreviewText(next); writePreviewText(next) },
+    changePreviewText(next: string) {
+      const { status, source } = previewPlayer.getView()
+      if (status !== 'idle' || source !== null) previewPlayer.stop()
+      textDraft.change(next)
+    },
     previewVoiceVolume(next: number) { previewPlayer.setVolume(next) }, cancelVoiceVolume() { previewPlayer.setVolume(voiceVolume) },
     endVoiceVolume(next: number) { if (audioFocus.canPlay()) controller.previewVolume(next) }, endVoiceRate(next: number) { controller.play('success', { playbackRate: next }) },
     toggleMinimalMode() { const next = !minimalMode; writeMinimalMode(next); if (next) previewPlayer.stop() }, changeVoiceVolume(v: number) { change('voiceVolume', v) }, changeVoiceRate(v: number) { change('voiceRate', v) }, changeSoundVolume(v: number) { change('soundVolume', v) }, changeSoundPack(v: DraftSettings['soundPack']) { change('soundPack', v) },
@@ -476,7 +481,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
     onVoiceDesignPromptChange: actions.changeVoiceDesignPrompt, onMossVoiceChange: actions.changeMossVoice,
   }
   const preview: PreviewModuleProps = {
-    ...previewView, external, t, externalSelection: externalDraft.value, enabled: !changing, text: previewText,
+    ...previewView, external, t, externalSelection: externalDraft.value, enabled: !changing, textDraft, hasText: hasPreviewText,
     audioTagProvider: audioTagProvider(draft), multilingual: draft.breezeModel === 'breeze-tts-2-multilingual',
     onToggle: actions.togglePreview, onReplay: previewPlayer.canReplay() ? actions.replayPreview : null,
     onTextChange: actions.changePreviewText, recording: previewPlayer.getRecording(), voiceSummary: previewVoiceSummary,
@@ -536,7 +541,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
             onOpenHistory: actions.openHistory, expanded: studioExpanded || historyExpanded,
             collapse: () => { setStudioExpanded(false); setHistoryExpanded(false) } }}
           samples={{ t, showAvatars: showAvatarStyle, active: isSpeechBusy(previewView.status) ? sample?.value ?? null : null,
-            enabled: !changing && !!previewText.trim(), sample: actions.sampleVoice }}
+            enabled: !changing && hasPreviewText, sample: actions.sampleVoice }}
           providers={{ t, writable, activeProvider: effectiveProvider, pendingKeys, doubaoEnabled, fishEnabled, breezeEnabled, mossEnabled, acceptExternalProviders: draft.acceptExternalProviders,
             onAcceptExternalProvidersChange: actions.changeAcceptExternalProviders, onMossEnabledChange: actions.changeMossEnabled,
             onProviderEnabledChange: actions.changeProviderEnabled,
@@ -577,7 +582,7 @@ const SettingsPage = memo(function SettingsPage({ scope, t: translate, localeRev
           {studioTab !== null && <StudioPage
             t={t} volume={voiceVolume} settings={{ ...resolvedSettingsSnapshot(scope.getSnapshot()), ...draft }}
             savedMossEnabled={snapshot.mossEnabled} savedDirectorModeEnabled={snapshot.directorModeEnabled}
-            sampleText={previewText} tab={studioTab} onTabChange={next => studioWorkspaceStore.setOpenTab(next)}
+            sampleText={previewText()} tab={studioTab} onTabChange={next => studioWorkspaceStore.setOpenTab(next)}
             onWriteWithDsh={onWriteWithDsh} speechActivity={speechActivity} beforePlayback={claimPlayback}
             onConfigureProvider={target => {
               if (target === registeredExternal?.provider && registeredExternal.managementBundle && onOpenProviderSettings) {
