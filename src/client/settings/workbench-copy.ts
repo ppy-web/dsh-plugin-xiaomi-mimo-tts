@@ -197,7 +197,7 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["settings.announcementsSubagents", "子代理结果", "Subagent results"],
   ["settings.announcementsSubagentsHint", "播报当前会话中已观察到的具名及多层子代理结束状态，默认关闭", "Announce observed named and nested subagents in this conversation; off by default"],
   ["settings.soundEffectsScope", "音效范围", "Sound scope"], ["settings.announcementsWhale", "dsh-whale-musume", "dsh-whale-musume"],
-  ["settings.announcementsQuestions", "提问卡片标题", "Question card titles"], ["settings.announcementsPetHint", "播报桌宠闲聊、回复和投喂文字", "Read pet chatter, replies and feeding messages"],
+  ["settings.announcementsQuestions", "提问卡片标题", "Question card titles"], ["settings.announcementsPetHint", "播报桌宠闲聊、回复和投喂文字。已由桌宠安排播报的气泡会跳过。", "Read pet chatter, replies and feeding messages. Skip bubbles that dsh-pet has assigned to its own player."],
   ["settings.announcementsWhaleHint", "语音播报在鲸鱼娘插件中控制", "Control speech in the Whale Girl plugin"],
   ["settings.announcementsQuestionsHint", "随自动播报朗读当前题目；翻题或关闭时停止", "Read the current question title with autoplay; stop on navigation or close"],
   ["settings.announcementsNone", "未启用来源", "No sources enabled"], ["settings.hostIntegration", "宿主适配", "Host integration"],

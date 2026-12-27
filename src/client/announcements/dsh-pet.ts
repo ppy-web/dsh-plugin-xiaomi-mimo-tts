@@ -52,6 +52,7 @@ export class DshPetCollector implements AnnouncementCollector {
         if (!reset) {
           for (const [id, leaf] of changed.sort((a, b) => a[1].counter - b[1].counter)) {
             const data = leaf.data; if (!visible?.has(id) || !data || data.clear === true || data.duration === 0 || typeof data.text !== 'string' || !data.text.trim()) continue
+            if (data.voiceTo === 'web' || data.voiceTo === 'desktop') continue
             emit({ source: this.id, id: JSON.stringify([id, leaf.counter]), text: data.text })
           }
         }
