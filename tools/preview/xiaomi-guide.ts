@@ -1,7 +1,7 @@
 import type { ManualCopy } from './document-page.js'
 import type { PreviewLocale } from './preview-copy.js'
 
-const API_KEYS = 'https://platform.xiaomimimo.com?ref=GQDDDU'
+const API_KEYS = 'https://mimo.mi.com/platform/console/api-keys'
 const DOCS = 'https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/multimodal-understanding/speech-synthesis-v2.5'
 const PRICING = 'https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go'
 

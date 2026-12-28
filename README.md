@@ -64,7 +64,7 @@
 
 快速设置：
 
-1. 从 DSH 插件详情或侧栏打开「音色工坊 → 服务商配置」，填写并保存 [小米 MiMo](https://platform.xiaomimimo.com?ref=GQDDDU)、[豆包语音](https://console.volcengine.com/speech/new/setting/apikeys?projectName=default)、[Fish Audio](https://fish.audio/?aff=EYEI4TKZPE26I) 或 [Breeze](https://breezeblue.ai/zh?code=JHKLSJ) 的 API Key。默认使用小米，Breeze 需要先开启。
+1. 从 DSH 插件详情或侧栏打开「音色工坊 → 服务商配置」，填写并保存 [小米 MiMo](https://mimo.mi.com/platform/console/api-keys)、[豆包语音](https://console.volcengine.com/speech/new/setting/apikeys?projectName=default)、[Fish Audio](https://fish.audio/?aff=EYEI4TKZPE26I) 或 [Breeze](https://breezeblue.ai/zh?code=JHKLSJ) 的 API Key。默认使用小米，Breeze 需要先开启。
 2. 在「声音与试听」选择模型。点音色行右侧的播放按钮可先听效果，点名称选用，搜索框旁的 ID 按钮可复制所选音色的标识。修改试听文本、语音指令或声音标签，满意后保存。
 3. 想试豆包 3.0，可在「豆包语音 → 标准 3.0」选择「团子 3.0」，用 `[开心]早上好！[轻笑]今天想听点什么？` 试听。需要已开通 3.0 的语音 API Key。插件内置 [69 个专属音色](https://docs.volcengine.com/docs/doubao-voice/voice-list-3-0-1?lang=zh)，支持[双向流式合成的 36 组中英标签](https://docs.volcengine.com/docs/doubao-voice/audio-emotion-tag-inline-best-practices?lang=zh)。标准 2.0、复刻 2.0 和标准 3.0 分别记住音色。
 4. 「总览」可切换自动播报、调整语速和音量。在「最近的录音」同时展开录音棚和资料馆，查看录制任务或回放历史音频。多角色剧本可在「录音棚」编排，也可在对话里输入 `/director`。

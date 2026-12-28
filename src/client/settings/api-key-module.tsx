@@ -28,7 +28,7 @@ export function ApiKeyModule({ t, provider, external = null, value, message, sta
         ? 'danger'
         : status === 'recognized' ? 'success' : status === 'pending-save' ? 'pending' : (missing || status === 'missing') ? 'warning' : 'neutral'
   const messageId = useId()
-  const keyUrl = provider === 'doubao' ? 'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default' : provider === 'fish' ? 'https://fish.audio/?aff=EYEI4TKZPE26I' : provider === 'breeze' ? 'https://breezeblue.ai/zh?code=JHKLSJ' : 'https://platform.xiaomimimo.com?ref=GQDDDU'
+  const keyUrl = provider === 'doubao' ? 'https://console.volcengine.com/speech/new/setting/apikeys?projectName=default' : provider === 'fish' ? 'https://fish.audio/?aff=EYEI4TKZPE26I' : provider === 'breeze' ? 'https://breezeblue.ai/zh?code=JHKLSJ' : 'https://mimo.mi.com/platform/console/api-keys'
   const title = external?.name ?? t(providerLabelKey(provider)) + ' · API Key'
   const showWhale = !external && !minimal
   const showMissingRing = !external && writable && (status ? status === 'missing' : missing)
