@@ -1,4 +1,5 @@
-import { BREEZE_TTS_MODELS, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, DOUBAO_V3_MODEL, doubaoVoiceField, doubaoVoiceMatchesModel, doubaoVoicePresets, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, TTS_VOICES } from '../shared.js'
+import { doubaoVoiceMatchesModel, doubaoVoicePresets } from '../../doubao-voices.js'
+import { BREEZE_TTS_MODELS, BREEZE_VOICE_PRESETS, DOUBAO_TTS_MODELS, DOUBAO_V3_MODEL, doubaoVoiceField, FISH_TTS_MODELS, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, TTS_VOICES } from '../shared.js'
 import type { SpeechEngineState } from '../../host-api.js'
 import type { QqbotVoice, ResolvedTtsSettings, StudioRole, TtsProvider } from '../../types/index.js'
 import type { VoiceIdLibrary } from './voice-reading-options.js'

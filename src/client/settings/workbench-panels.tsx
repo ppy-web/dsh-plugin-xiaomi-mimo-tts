@@ -31,10 +31,14 @@ import { ApiKeyModule, type ApiKeyModuleProps } from './api-key-module.js'
 import { ProviderPicker, ProviderPickerDialog, ProviderSettings, type ProviderSettingsProps } from './provider-settings.js'
 import { providerLabelKey } from './provider-label.js'
 import { AnnouncementSettings, HostToggles, type AnnouncementSettingsProps, type HostSettingsProps } from './announcement-settings.js'
-import { CallPreferencesPanel, type CallPreferencesProps } from './call-preferences.js'
+import type { CallPreferencesProps } from './call-preferences.js'
 import { DisplayPanel, SoundEffectsPanel, type SoundEffectsPanelProps } from './sound-effects-module.js'
-import { OpenApiSettings, type OpenApiSettingsProps } from './open-api-settings.js'
+import { lazyPanel } from '../lazy-panel.js'
+import type { OpenApiSettingsProps } from './open-api-settings.js'
 import { MaintenanceSettings, type MaintenanceControlsProps } from './maintenance-settings.js'
+
+const CallPreferencesPanel = lazyPanel<CallPreferencesProps>(() => import('./call-preferences.js').then(module => module.CallPreferencesPanel))
+const OpenApiSettings = lazyPanel<OpenApiSettingsProps>(() => import('./open-api-settings.js').then(module => module.OpenApiSettings))
 
 export interface WorkbenchPanelsProps extends ComponentProps<typeof WorkbenchOverview> {
   page: WorkbenchPage

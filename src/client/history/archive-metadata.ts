@@ -1,10 +1,10 @@
-import { breezeVoiceLabel, doubaoVoicePresets, fishVoiceLabel, normalizeVoiceRate, selectionKey, TTS_VOICE_DESIGN_PRESETS, usesCloudVoiceRate } from '../shared.js'
+import { breezeVoiceLabel, fishVoiceLabel, normalizeVoiceRate, selectionKey, TTS_VOICE_DESIGN_PRESETS, usesCloudVoiceRate } from '../shared.js'
 import type { TtsSelection } from '../../types/providers.js'
 import { externalEngine } from '../engine-state.js'
 
 export interface ArchiveMetadata {
   configFingerprint?: string
-  configLabel?: string
+  configLabel?: string | (() => Promise<string>)
   engine?: string
 }
 
@@ -38,14 +38,17 @@ export function buildArchiveMetadata(selection: TtsSelection | undefined, voiceR
   const engine = `${selection.provider}:${selection.model}`
 
   if (selection.provider === 'doubao') {
-    const isClone = selection.model === 'seed-icl-2.0'
-    const voiceName = isClone
-      ? selection.voice || '复刻音色'
-      : doubaoVoicePresets(selection.model).find(item => item.value === selection.voice)?.name ?? selection.voice
+    const { model, voice } = selection
+    const suffix = ' · ' + formatRate(effectiveRate)
     return {
       engine,
       configFingerprint: fingerprint,
-      configLabel: `${isClone ? '豆包复刻' : '豆包'} · ${voiceName} · ${formatRate(effectiveRate)}`,
+      // Resolve display names on the archive write queue, never on the playback path.
+      configLabel: model === 'seed-icl-2.0' ? '豆包复刻 · ' + (voice || '复刻音色') + suffix : async () => {
+        const catalog = await import('../../doubao-voices.js').catch(() => null)
+        const name = catalog?.doubaoVoicePresets(model).find(item => item.value === voice)?.name
+        return '豆包 · ' + (name ?? voice) + suffix
+      },
     }
   }
   if (selection.provider === 'fish') {

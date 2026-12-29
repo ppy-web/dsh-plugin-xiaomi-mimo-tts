@@ -51,12 +51,12 @@ import { openVoiceWorkbench, registerVoiceSettingsSidebar, VOICE_SETTINGS_PANEL_
 import { requestCallSettings } from './settings/open-call-settings.js'
 import { lazyPanel } from './lazy-panel.js'
 import type { VoiceReadingSectionInjected, VoiceReadingSectionProps } from './settings/voice-reading-section.js'
-const VoiceReadingSection = lazyPanel<VoiceReadingSectionProps>(() => import('./settings/voice-settings-page.js').then(m => m.VoiceReadingSection))
+const VoiceReadingSection = lazyPanel<VoiceReadingSectionProps>(() => import('./settings/voice-reading-section.js').then(m => m.VoiceReadingSection))
 import { createLazySoundEffects } from './sound-effects/lazy.js'
 import { CORE_CLIENT_STYLES } from './style/core.js'
 import { disposePersistentClientStyles, ensureClientStyle } from './style/inject.js'
 import { AudioHistory } from './history/audio-history.js'
-import { isArchiveMigrated } from './history/archive-migration.js'
+import { isArchiveMigrated } from './history/migration-flag.js'
 import { TabAudioFocus } from './playback/tab-audio-focus.js'
 import { SpeechActivity, isSpeechBusy } from './announcements/speech-activity.js'
 import { AnnouncementManager } from './announcements/manager.js'

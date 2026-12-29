@@ -1,3 +1,4 @@
+import type { ArchiveMetadata } from './archive-metadata.js'
 import {
   ARCHIVE_MAX_BYTES,
   ARCHIVE_MAX_ENTRIES,
@@ -18,15 +19,8 @@ import type { ArchiveFormat, ArchiveListResponse, ArchiveRecord, ArchiveSource, 
 import { makeReplyArchiveId } from '../../types/archive.js'
 import { decodeWavMono16, resamplePcm16 } from '../../utils/wav-mono.js'
 import { hostRoute } from '../host-route.js'
-import {
-  createBrowserLegacyIndexedDbDriver,
-  LEGACY_IDB_DATABASE_NAME,
-  LEGACY_IDB_STORE_NAME,
-  runLegacyArchiveMigration,
-  type LegacyIndexedDbDriver,
-  type LegacyIndexedDbRecord,
-  type MigrationFlagStorage,
-} from './archive-migration.js'
+import { isArchiveMigrated, LEGACY_IDB_DATABASE_NAME, LEGACY_IDB_STORE_NAME, type MigrationFlagStorage } from './migration-flag.js'
+import type { LegacyIndexedDbDriver, LegacyIndexedDbRecord } from './archive-migration.js'
 
 export const AUDIO_HISTORY_MAX_ENTRIES = ARCHIVE_MAX_ENTRIES
 export const AUDIO_HISTORY_MAX_BYTES = ARCHIVE_MAX_BYTES
@@ -60,7 +54,7 @@ export interface AudioHistoryEntry {
   getBlob: () => Promise<Blob>
 }
 
-export interface AudioHistoryInput {
+export interface AudioHistoryInput extends ArchiveMetadata {
   id?: string
   replyId?: string
   createdAt?: number
@@ -72,12 +66,9 @@ export interface AudioHistoryInput {
   sessionId?: string
   messageId?: string
   voiceRateApplied?: boolean
-  configFingerprint?: string
-  configLabel?: string
-  engine?: string
 }
 
-export interface AudioHistoryMultipartInit {
+export interface AudioHistoryMultipartInit extends ArchiveMetadata {
   id?: string
   replyId?: string
   text: string
@@ -85,9 +76,6 @@ export interface AudioHistoryMultipartInit {
   sessionId?: string
   messageId?: string
   voiceRateApplied?: boolean
-  configFingerprint?: string
-  configLabel?: string
-  engine?: string
 }
 
 export interface AudioHistoryMultipartSession {
@@ -494,40 +482,43 @@ export class AudioHistory {
 
   startMigration(): void {
     if (this.disposed || this.remote === null || this.mode !== 'remote' || this.migrationPromise !== null) return
+    if (isArchiveMigrated(this.migrationFlagStorage) || (!this.migrationDriver && typeof indexedDB === 'undefined')) return
     const remote = this.remote
-    this.migrationPromise = runLegacyArchiveMigration({
-      driver: this.migrationDriver ?? createBrowserLegacyIndexedDbDriver(),
-      ...(this.migrationFlagStorage !== undefined ? { flagStorage: this.migrationFlagStorage } : {}),
-      isDisposed: () => this.disposed || this.mode !== 'remote',
-      onPendingChange: remaining => {
-        if (this.disposed || this.mode !== 'remote') return
-        this.pendingLegacyEntries = remaining.map(legacyToEntry)
-        this.publishMerged('ready')
-      },
-      onEntryMigrated: () => {
-        if (!this.disposed && this.mode === 'remote') this.channel?.postMessage('changed')
-      },
-      upload: async record => {
-        if (record.blob.size > AUDIO_HISTORY_MAX_ENTRY_BYTES) return 'skipped'
-        await remote.upsertEntry({
-          id: record.id,
-          ...(record.sessionId !== undefined ? { sessionId: record.sessionId } : {}),
-          ...(record.messageId !== undefined ? { messageId: record.messageId } : {}),
-          source: record.source,
-          status: 'recording',
-          createdAt: record.createdAt,
-          text: record.text,
-          format: record.format,
-          voiceRateApplied: record.voiceRateApplied === true,
-        })
-        const uploaded = await remote.putAudio(record.id, record.format, record.blob, 'complete')
-        if (uploaded.entry && !this.disposed && this.mode === 'remote') {
-          this.remoteEntries = mergeEntries([recordToEntry(uploaded.entry)], this.remoteEntries)
+    this.migrationPromise = import('./archive-migration.js').then(async ({ createBrowserLegacyIndexedDbDriver, runLegacyArchiveMigration }) => {
+      if (this.disposed || this.mode !== 'remote') return
+      const outcome = await runLegacyArchiveMigration({
+        driver: this.migrationDriver ?? createBrowserLegacyIndexedDbDriver(),
+        ...(this.migrationFlagStorage !== undefined ? { flagStorage: this.migrationFlagStorage } : {}),
+        isDisposed: () => this.disposed || this.mode !== 'remote',
+        onPendingChange: remaining => {
+          if (this.disposed || this.mode !== 'remote') return
+          this.pendingLegacyEntries = remaining.map(legacyToEntry)
           this.publishMerged('ready')
-        }
-        return uploaded.skipped ? 'skipped' : 'migrated'
-      },
-    }).then(async outcome => {
+        },
+        onEntryMigrated: () => {
+          if (!this.disposed && this.mode === 'remote') this.channel?.postMessage('changed')
+        },
+        upload: async record => {
+          if (record.blob.size > AUDIO_HISTORY_MAX_ENTRY_BYTES) return 'skipped'
+          await remote.upsertEntry({
+            id: record.id,
+            ...(record.sessionId !== undefined ? { sessionId: record.sessionId } : {}),
+            ...(record.messageId !== undefined ? { messageId: record.messageId } : {}),
+            source: record.source,
+            status: 'recording',
+            createdAt: record.createdAt,
+            text: record.text,
+            format: record.format,
+            voiceRateApplied: record.voiceRateApplied === true,
+          })
+          const uploaded = await remote.putAudio(record.id, record.format, record.blob, 'complete')
+          if (uploaded.entry && !this.disposed && this.mode === 'remote') {
+            this.remoteEntries = mergeEntries([recordToEntry(uploaded.entry)], this.remoteEntries)
+            this.publishMerged('ready')
+          }
+          return uploaded.skipped ? 'skipped' : 'migrated'
+        },
+      })
       if (!this.disposed && outcome.migrated > 0 && this.mode === 'remote') {
         await this.reloadFromStorage()
       }
@@ -652,6 +643,7 @@ export class AudioHistory {
 
     if (input.blob && input.blob.size > AUDIO_HISTORY_MAX_ENTRY_BYTES) {
       return this.enqueue(async () => {
+        const configLabel = typeof input.configLabel === 'function' ? await input.configLabel() : input.configLabel
         if (this.disposed) return
         if (this.mode === 'remote' && this.remote !== null) {
           try {
@@ -666,7 +658,7 @@ export class AudioHistory {
               format: input.format,
               voiceRateApplied: input.voiceRateApplied === true,
               ...(input.configFingerprint !== undefined ? { configFingerprint: input.configFingerprint } : {}),
-              ...(input.configLabel !== undefined ? { configLabel: input.configLabel } : {}),
+              ...(configLabel !== undefined ? { configLabel } : {}),
               ...(input.engine !== undefined ? { engine: input.engine } : {}),
             })
             this.remoteEntries = mergeEntries([recordToEntry(record)], this.remoteEntries).slice(0, AUDIO_HISTORY_MAX_ENTRIES)
@@ -685,6 +677,7 @@ export class AudioHistory {
     if (input.blob && input.blob.size === 0 && desiredStatus === 'complete') return Promise.resolve()
 
     return this.enqueue(async () => {
+      const configLabel = typeof input.configLabel === 'function' ? await input.configLabel() : input.configLabel
       if (this.disposed) return
       if (this.mode === 'remote' && this.remote !== null) {
         try {
@@ -700,7 +693,7 @@ export class AudioHistory {
             format: input.format,
             voiceRateApplied: input.voiceRateApplied === true,
             ...(input.configFingerprint !== undefined ? { configFingerprint: input.configFingerprint } : {}),
-            ...(input.configLabel !== undefined ? { configLabel: input.configLabel } : {}),
+            ...(configLabel !== undefined ? { configLabel } : {}),
             ...(input.engine !== undefined ? { engine: input.engine } : {}),
           })
           let finalRecord = entry
@@ -744,7 +737,7 @@ export class AudioHistory {
         ...(input.messageId !== undefined ? { messageId: input.messageId } : {}),
         ...(input.voiceRateApplied !== undefined ? { voiceRateApplied: input.voiceRateApplied } : {}),
         ...(input.configFingerprint !== undefined ? { configFingerprint: input.configFingerprint } : {}),
-        ...(input.configLabel !== undefined ? { configLabel: input.configLabel } : {}),
+        ...(configLabel !== undefined ? { configLabel } : {}),
         ...(input.engine !== undefined ? { engine: input.engine } : {}),
         blob: input.blob,
       })
@@ -758,6 +751,8 @@ export class AudioHistory {
     await this.ensureLoaded()
     if (this.disposed) return null
 
+    const configLabel = typeof init.configLabel === 'function' ? await init.configLabel() : init.configLabel
+    if (this.disposed) return null
     const replyId = init.replyId ?? (init.sessionId && init.messageId ? makeReplyArchiveId(init.sessionId, init.messageId) : undefined)
     const id = init.id ?? replyId ?? generateId()
     const text = init.text.slice(0, ARCHIVE_MAX_TEXT_LENGTH)
@@ -775,7 +770,7 @@ export class AudioHistory {
           format: 'wav',
           voiceRateApplied: init.voiceRateApplied === true,
           ...(init.configFingerprint !== undefined ? { configFingerprint: init.configFingerprint } : {}),
-          ...(init.configLabel !== undefined ? { configLabel: init.configLabel } : {}),
+          ...(configLabel !== undefined ? { configLabel } : {}),
           ...(init.engine !== undefined ? { engine: init.engine } : {}),
         })
         const remote = this.remote
@@ -850,7 +845,7 @@ export class AudioHistory {
           ...(init.messageId !== undefined ? { messageId: init.messageId } : {}),
           ...(init.voiceRateApplied !== undefined ? { voiceRateApplied: init.voiceRateApplied } : {}),
           ...(init.configFingerprint !== undefined ? { configFingerprint: init.configFingerprint } : {}),
-          ...(init.configLabel !== undefined ? { configLabel: init.configLabel } : {}),
+          ...(configLabel !== undefined ? { configLabel } : {}),
           ...(init.engine !== undefined ? { engine: init.engine } : {}),
         })
         return this.view.entries.find(item => item.id === id) ?? null

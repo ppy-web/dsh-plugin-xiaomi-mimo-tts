@@ -1,6 +1,7 @@
+import { CALL_FIELD_LABELS, type CallField } from './call-fields.js'
 import type { ComponentProps } from 'react'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { CompanionDollIcon } from '../icons.js'
+import { CompanionDollIcon } from '../core-icons.js'
 import { lazyPanel } from '../lazy-panel.js'
 import type { Translate } from '../localization.js'
 import { useClientStyle } from '../style/inject.js'
@@ -11,28 +12,8 @@ import { CallAppearanceFields, CallAudioFields, AVATAR_LABELS } from './call-set
 import settingsStyle from './call-settings.css?raw'
 import type { SettingsValues, SettingField } from './types.js'
 
-const CallWindowPreview = lazyPanel(() => import('./call-window-preview.js').then(module => module.CallWindowPreview))
+const CallWindowPreview = lazyPanel(() => import('../call/call-views.js').then(module => module.CallWindowPreview))
 
-export const CALL_FIELD_LABELS = {
-  voiceCallEnabled: 'call.switch',
-  voiceCallKeepOnSwitch: 'call.keepOnSwitch',
-  voiceCallSmartPause: 'call.smartPause',
-  voiceCallShowHoldButton: 'call.showHoldButton',
-  voiceCallIncoming: 'call.allowIncoming',
-  voiceCallExternal: 'call.allowExternal',
-  voiceCallBargeIn: 'call.bargeIn',
-  voiceCallWaitForReply: 'call.waitForReply',
-  voiceCallSensitivity: 'call.sensitivity',
-  voiceCallPause: 'call.pause',
-  voiceCallRingtone: 'call.ringtone',
-  voiceCallAvatar: 'call.avatar',
-  voiceCallModel: 'call.modelSelect',
-  voiceCallRandomExpressions: 'call.randomExpressions',
-  voiceCallImmersive: 'call.immersive',
-  voiceCallCompanion: 'call.companionMode',
-} as const
-export type CallField = keyof typeof CALL_FIELD_LABELS
-export const CALL_FIELDS = Object.keys(CALL_FIELD_LABELS) as CallField[]
 const BEHAVIOR = ['voiceCallKeepOnSwitch', 'voiceCallSmartPause', 'voiceCallShowHoldButton'] as const
 const INCOMING = ['voiceCallIncoming', 'voiceCallExternal'] as const
 const AUDIO = ['voiceCallSensitivity', 'voiceCallPause', 'voiceCallRingtone', 'voiceCallBargeIn', 'voiceCallWaitForReply'] as const

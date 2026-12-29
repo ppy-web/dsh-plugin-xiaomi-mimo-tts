@@ -3,22 +3,12 @@ import { FieldInfo } from './controls/field-info.js'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { engineStateStore } from '../engine-state.js'
 import type { Translate } from '../localization.js'
-import type { QqbotVoice, ResolvedTtsSettings, StudioRole, TtsProvider } from '../../types/index.js'
+import type { QqbotVoice, ResolvedTtsSettings, TtsProvider } from '../../types/index.js'
 import { buildQqVoiceCatalog, qqVoiceAvailable, qqVoiceKey, type QqVoiceCandidate } from './qqbot-voice-catalog.js'
 import { addQqVoices, removeQqVoices } from './qqbot-voice-transfer.js'
 import { readVoiceIdLibrary, subscribeVoiceIds, voiceIdRevision } from './voice-id-history.js'
 import { apiKeyStatusStore } from './api-key-status-store.js'
-function useLazyStudioRoles(): readonly StudioRole[] {
-  const [roles, setRoles] = useState<readonly StudioRole[]>([])
-  useEffect(() => {
-    let disposed = false; let unsub: (() => void) | undefined
-    void import('../studio/studio-client-store.js').then(mod => {
-      if (disposed) return; setRoles(mod.studioClient.getSnapshot().roles); unsub = mod.studioClient.subscribe(() => { if (!disposed) setRoles(mod.studioClient.getSnapshot().roles) })
-    }).catch(() => {})
-    return () => { disposed = true; unsub?.() }
-  }, [])
-  return roles
-}
+import { useStudioState } from '../studio/studio-task-store.js'
 function useBuiltinKeyStatus(provider: TtsProvider) {
   const subscribe = useCallback((listener: () => void) => apiKeyStatusStore.subscribe(provider, listener), [provider])
   const getSnapshot = useCallback(() => apiKeyStatusStore.getSnapshot(provider), [provider]); return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
@@ -30,7 +20,7 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
   const [availableChecked, setAvailableChecked] = useState<Set<string>>(() => new Set()); const [selectedChecked, setSelectedChecked] = useState<Set<string>>(() => new Set())
   const revision = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
   const engineView = useSyncExternalStore(engineStateStore.subscribe, engineStateStore.getSnapshot, engineStateStore.getSnapshot)
-  const engine = engineView.status === 'ready' ? engineView.engine : null; const studioRoles = useLazyStudioRoles()
+  const engine = engineView.status === 'ready' ? engineView.engine : null; const studioRoles = useStudioState().roles
   const xiaomi = useBuiltinKeyStatus('xiaomi'), doubao = useBuiltinKeyStatus('doubao'); const fish = useBuiltinKeyStatus('fish'), breeze = useBuiltinKeyStatus('breeze')
   const library = useMemo(readVoiceIdLibrary, [revision])
   const catalog = useMemo(() => buildQqVoiceCatalog(settings, engine, library, studioRoles), [settings, engine, library, studioRoles])

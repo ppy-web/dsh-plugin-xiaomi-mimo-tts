@@ -846,6 +846,49 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   await history.dispose()
 })
 
+test('a completed migration never touches the legacy database, including manual retries', async () => {
+  let reads = 0
+  const history = new AudioHistory({
+    remote: { list: async () => [] },
+    migrationDriver: { readAll: async () => { reads += 1; return [] } },
+    migrationFlagStorage: { getItem: key => key === ARCHIVE_MIGRATED_STORAGE_KEY ? '1' : null },
+  })
+  try {
+    await history.ensureLoaded()
+    history.startMigration()
+    await history.waitForMigration()
+    assert.equal(history.getSnapshot().status, 'ready')
+    assert.equal(reads, 0)
+  } finally {
+    await history.dispose()
+  }
+})
+
+test('deferred Doubao voice names resolve before storing single clips and multipart archive metadata', async () => {
+  const { buildArchiveMetadata } = await import('../src/client/history/archive-metadata.ts')
+  const metadata = buildArchiveMetadata({ provider: 'doubao', model: 'seed-tts-2.0', voice: 'zh_female_vv_uranus_bigtts' }, 1.2)
+  const local = new AudioHistory({ load: async () => [], replace: async () => {}, close() {} })
+  const writes = []
+  const remote = new AudioHistory({
+    remote: {
+      list: async () => [],
+      upsertEntry: async record => { writes.push(record); return { ...record, bytes: 0 } },
+    },
+    disableMigration: true,
+  })
+  try {
+    const clip = { source: 'preview', text: '试音', ...metadata }
+    await local.add({ ...clip, blob: new Blob([sampleWav(2, 60)]), format: 'wav' })
+    await remote.beginMultipart(clip)
+    const label = '豆包 · Vivi 2.0 · 1.2×'
+    assert.equal(local.getSnapshot().entries[0]?.configLabel, label)
+    assert.equal(writes[0]?.configLabel, label)
+  } finally {
+    await local.dispose()
+    await remote.dispose()
+  }
+})
+
 test('Background IndexedDB migration moves 100 legacy records to host archive and removes them from IndexedDB', async t => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-migrate-'))
   const store = new ArchiveDiskStore({ root: dir.path, freeDiskBytes: async () => 10_000_000_000 })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SoundEffectsController } from '../sound-effects/types.js'
 import type { AudioFocus } from '../playback/tab-audio-focus.js'
-import { useStudioState } from '../studio/studio-client-store.js'
+import { useStudioState } from '../studio/studio-task-store.js'
 
 export function isStudioProgressVisible(state: {
   changing: boolean; studioTab: 'scripts' | 'roles' | 'tasks' | null; historyOpen: boolean; studioExpanded: boolean; minimalMode: boolean; searchActive: boolean; searchShowsStudio: boolean

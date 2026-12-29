@@ -21,8 +21,6 @@ import type { CallWindowProps } from './call-window.js'
 import type { CallServices } from './call-session.js'
 import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
 import { pendingCallInteraction } from './pending-call-interaction.js'
-import { PreviewPlayer } from '../playback/preview-player.js'
-import { renderVoiceQuestionPrompt } from './voice-question-answers.js'
 
 const CallWindow = lazyPanel<CallWindowProps>(() => import('./call-views.js').then(module => module.CallWindow), { silentLoading: true })
 
@@ -143,6 +141,10 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
   const nativeQuestions = props.nativeQuestions
   const questionSource = useMemo(() => nativeQuestions?.(sessionId), [nativeQuestions, sessionId])
   const speakQuestion = useCallback<NonNullable<CallServices['speakQuestion']>>(async (prompt, signal) => {
+    if (signal.aborted || !audioFocus.canPlay()) return
+    const [{ PreviewPlayer }, { renderVoiceQuestionPrompt }] = await Promise.all([
+      import('../playback/preview-player.js'), import('./call-views.js'),
+    ])
     if (signal.aborted || !audioFocus.canPlay()) return
     const player = new PreviewPlayer(() => {})
     const stop = () => player.stop()

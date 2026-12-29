@@ -5,7 +5,7 @@ import type { AudioHistory } from '../history/audio-history.js'
 import { historyTime, recentRecordings } from '../history/history-list.js'
 import { HistoryReplay, isReplayPlaying } from '../history/history-replay.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
-import { studioClient, useStudioState } from '../studio/studio-client-store.js'
+import { studioTasks, useStudioState } from '../studio/studio-task-store.js'
 import type { Translate } from '../localization.js'
 import { waveformSource } from '../history/recording-waveform.js'
 import { RecordingWave } from './recording-wave.js'
@@ -76,7 +76,7 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
         const playable = !!task || (entry.bytes > 0 && !!(entry.audioUrl || entry.blob))
         const recording = task ? {
           id, voiceRateApplied: true, durationMs: task.durationMs ?? 0, bytes: task.audioSize ?? 0,
-          audioUrl: studioClient.audioUrl(task.id) + (status === 'demo' ? '' : '&v=' + task.updatedAt),
+          audioUrl: studioTasks.audioUrl(task.id) + (status === 'demo' ? '' : '&v=' + task.updatedAt),
           format: status === 'demo' ? 'mp3' : 'wav',
         } as const : { ...entry, id }
         return <li key={id} data-playing={playing}>

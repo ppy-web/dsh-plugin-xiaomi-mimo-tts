@@ -4,7 +4,7 @@ import { streamPcmAudio } from '../../pcm-stream.js'
 import { PcmAudioQueue } from './pcm-audio-queue.js'
 import type { LiveMessageIdentity, PlaybackStatus } from './types.js'
 import type { AudioHistory } from '../history/audio-history.js'
-import { buildArchiveMetadata } from '../history/archive-metadata.js'
+import { buildArchiveMetadata, type ArchiveMetadata } from '../history/archive-metadata.js'
 import { PcmRecording } from '../history/pcm-recording.js'
 import { DuplexPcmStream } from './duplex-pcm.js'
 import { duplexMaxTextLength, selectionKey, supportsDuplexTts, ttsSelection, usesCloudVoiceRate } from '../../types/providers.js'
@@ -28,7 +28,7 @@ function isAutoplayBlockedError(error: unknown): boolean {
 
 interface DuplexJob { length: number; text: string[]; finished: boolean; stream: DuplexPcmStream | null; batch: DuplexRecording; updateCaption?: () => void; audioComplete?: boolean }
 
-interface DuplexRecording {
+interface DuplexRecording extends ArchiveMetadata {
   text: string[]
   pcm: PcmRecording
   sessionId: string | null
@@ -37,12 +37,9 @@ interface DuplexRecording {
   finished: boolean
   saveReady: boolean
   finalized: boolean
-  configFingerprint?: string
-  configLabel?: string
-  engine?: string
 }
 
-interface ReplyStreamRecording {
+interface ReplyStreamRecording extends ArchiveMetadata {
   sessionId: string | null
   messageId: string | null
   replyId?: string
@@ -50,9 +47,6 @@ interface ReplyStreamRecording {
   fullText?: string
   pcm: PcmRecording
   voiceRateApplied: boolean
-  configFingerprint?: string
-  configLabel?: string
-  engine?: string
   readyToComplete: boolean
   finalized: boolean
 }

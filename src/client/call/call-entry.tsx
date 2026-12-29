@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LuPhone } from 'react-icons/lu'
-import { CompanionDollIcon } from '../core-icons.js'
+import { CompanionDollIcon, LuPhone } from '../core-icons.js'
 import type { Translate } from '../localization.js'
 import { CallEntry } from './call-manager.js'
 

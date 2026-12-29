@@ -1,8 +1,7 @@
 import type { ArchiveFormat, ArchiveSource } from '../../types/archive.js'
 
-export const ARCHIVE_MIGRATED_STORAGE_KEY = 'xiaomi-mimo-tts:archive-migrated'
-export const LEGACY_IDB_DATABASE_NAME = 'dsh-xiaomi-tts-audio-history'
-export const LEGACY_IDB_STORE_NAME = 'audio'
+import { defaultFlagStorage, isArchiveMigrated, LEGACY_IDB_DATABASE_NAME, LEGACY_IDB_STORE_NAME, markArchiveMigrated, type MigrationFlagStorage } from './migration-flag.js'
+export { ARCHIVE_MIGRATED_STORAGE_KEY, isArchiveMigrated, LEGACY_IDB_DATABASE_NAME, LEGACY_IDB_STORE_NAME, markArchiveMigrated, type MigrationFlagStorage } from './migration-flag.js'
 
 export interface LegacyIndexedDbRecord {
   id: string
@@ -21,35 +20,6 @@ export type LegacyMigrationUploadResult = 'migrated' | 'skipped' | 'retry'
 export interface LegacyIndexedDbDriver {
   readAll(): Promise<LegacyIndexedDbRecord[]>
   remove(id: string): Promise<void>
-}
-
-export interface MigrationFlagStorage {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-}
-
-function defaultFlagStorage(): MigrationFlagStorage | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null
-  } catch {
-    return null
-  }
-}
-
-export function isArchiveMigrated(flagStorage: MigrationFlagStorage | null = defaultFlagStorage()): boolean {
-  try {
-    return flagStorage?.getItem(ARCHIVE_MIGRATED_STORAGE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function markArchiveMigrated(flagStorage: MigrationFlagStorage | null = defaultFlagStorage()): void {
-  try {
-    flagStorage?.setItem(ARCHIVE_MIGRATED_STORAGE_KEY, '1')
-  } catch {
-    // Ignore storage quota or private-mode restrictions.
-  }
 }
 
 function openLegacyIndexedDb(): Promise<IDBDatabase> {

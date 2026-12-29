@@ -4,13 +4,9 @@ import { createPortal } from 'react-dom'
 import { FieldInfo } from './field-info.js'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiArrowDownSLine, RiPushpinFill, RiPushpinLine } from '../../icons.js'
-import { breezeAudioTagGroups, type BreezeAudioTagLanguage } from '../breeze-audio-tags.js'
-import { DOUBAO_INLINE_TAG_GROUPS, FISH_INLINE_TAG_GROUPS } from '../../../text/inline-audio-tags.js'
-import type { AudioTagProvider } from '../../../text/provider-text.js'
-import { XIAOMI_AUDIO_TAG_GROUPS } from '../../../text/xiaomi-audio-tags.js'
+import type { BreezeAudioTagLanguage } from '../breeze-audio-tags.js'
+import type { TagSource } from './audio-tag-catalog.js'
 import type { Translate } from '../../localization.js'
-type TagSource = AudioTagProvider | 'external'
-type TagGroup = { label: string; tags: readonly string[]; placement?: 'start' }
 type PickerProps = {
   provider: TagSource
   multilingual?: boolean
@@ -28,23 +24,6 @@ const tagHints = {
   breeze: 'settings.breezeAudioTagsHint',
   external: 'settings.externalOptionsHint',
 } as const
-
-function tagGroups(provider: TagSource, language: BreezeAudioTagLanguage, t: Translate, tags: PickerProps['tags']): readonly TagGroup[] {
-  const chinese = language === 'zh'
-  switch (provider) {
-    case 'xiaomi': return XIAOMI_AUDIO_TAG_GROUPS.map(group => ({
-      label: chinese ? group.zh : group.en,
-      tags: (chinese ? group.tags : group.english).map(tag => `(${tag})`),
-      ...('placement' in group ? { placement: group.placement } : {}),
-    }))
-    case 'doubao': return DOUBAO_INLINE_TAG_GROUPS.map(group => ({
-      label: chinese ? group.zh : group.en, tags: chinese ? group.tags : group.english,
-    }))
-    case 'fish': return FISH_INLINE_TAG_GROUPS
-    case 'breeze': return breezeAudioTagGroups(language)
-    case 'external': return [{ label: t('settings.breezeAudioTags'), tags: (tags ?? []).map(tag => tag.value) }]
-  }
-}
 
 export function AudioTagPicker({ provider, multilingual = false, disabled, textRef, onInsert, t, tags }: PickerProps): ReactElement {
   const [selectedLanguage, setLanguage] = useState<BreezeAudioTagLanguage>('zh'); const [open, setOpen] = useState(false); const [continuous, setContinuous] = useState(false)
@@ -77,10 +56,22 @@ export function AudioTagPicker({ provider, multilingual = false, disabled, textR
     }
     document.addEventListener('keydown', onKeyDown); return () => document.removeEventListener('keydown', onKeyDown)
   }, [expanded])
+  const [catalog, setCatalog] = useState<typeof import('./audio-tag-catalog.js')>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!expanded || catalog) return
+    let active = true
+    void import('./audio-tag-catalog.js').then(module => {
+      if (active) setCatalog(module)
+    }, () => {
+      if (active) setFailed(true)
+    })
+    return () => { active = false }
+  }, [expanded, catalog])
   const languages: readonly BreezeAudioTagLanguage[] = provider === 'breeze' && multilingual ? ['zh', 'en', 'ja', 'ko'] : ['zh', 'en']
   const language = languages.includes(selectedLanguage) ? selectedLanguage : 'zh'
   const languageLabel = { zh: t('settings.breezeAudioTagsChinese'), en: t('settings.breezeAudioTagsEnglish'), ja: '日本語', ko: '한국어' }
-  const groups = expanded ? tagGroups(provider, language, t, tags) : []
+  const groups = expanded && catalog ? catalog.tagGroups(provider, language, t, tags) : []
   return <div ref={rootRef} className={expanded ? 'xmimo-tts-breeze-audio-tags xmimo-tts-breeze-audio-tags-open' : 'xmimo-tts-breeze-audio-tags'}>
     <button
       type="button"
@@ -91,7 +82,10 @@ export function AudioTagPicker({ provider, multilingual = false, disabled, textR
       aria-controls={expanded ? panelId : undefined}
       aria-haspopup="dialog"
       disabled={disabled}
-      onClick={() => setOpen(value => !value)}
+      onClick={() => {
+        setFailed(false)
+        setOpen(value => !value)
+      }}
     >
       <span>{t('settings.breezeAudioTags')}</span>
       <RiArrowDownSLine className="xmimo-tts-chevron" size={14} aria-hidden="true" focusable="false" />
@@ -110,6 +104,7 @@ export function AudioTagPicker({ provider, multilingual = false, disabled, textR
           </Button>
         </Tooltip>
       </div>
+      {!catalog && <div role={failed ? 'alert' : 'status'}>{t(failed ? 'panel.loadFailed' : 'panel.loading')}</div>}
       {groups.map(group => <div key={group.label} className="xmimo-tts-breeze-audio-tag-group">
         <strong>{group.label}</strong>
         <div className="xmimo-tts-breeze-audio-tag-list">

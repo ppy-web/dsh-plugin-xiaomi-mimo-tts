@@ -1,4 +1,5 @@
-import { BREEZE_VOICE_PRESETS, DOUBAO_V3_MODEL, DOUBAO_V3_VOICE_CATALOG, DOUBAO_VOICE_CATALOG, doubaoVoicePresets, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, breezeVoiceLabel, fishVoiceLabel } from '../../shared.js'
+import { BREEZE_VOICE_PRESETS, DOUBAO_V3_MODEL, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, breezeVoiceLabel, fishVoiceLabel } from '../shared.js'
+import { DOUBAO_V3_VOICE_CATALOG, DOUBAO_VOICE_CATALOG, doubaoVoicePresets } from '../../doubao-voices.js'
 import type { ResolvedTtsSettings, StudioRole } from '../../shared.js'
 import type { VoiceIdHistoryKind } from '../settings/voice-id-history.js'
 import { registeredExternalEngine } from '../engine-state.js'

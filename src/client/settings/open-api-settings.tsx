@@ -1,3 +1,5 @@
+import { useClientStyle } from '../style/inject.js'
+import openApiStyle from '../style/open-api.css?raw'
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Button, CodeBlock, Tag, Tooltip, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
@@ -149,6 +151,7 @@ export function OpenApiSettings({
   onOpenStudio,
   onOpenPassportSettings,
 }: OpenApiSettingsProps): ReactElement {
+  useClientStyle('open-api', openApiStyle)
   const { hide } = useSettingsSearch()
   const inputId = useId()
   const hintId = useId()

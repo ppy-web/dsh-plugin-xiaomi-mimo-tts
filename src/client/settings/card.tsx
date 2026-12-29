@@ -1,9 +1,10 @@
+import { doubaoVoicePresets } from '../../doubao-voices.js'
 import { availableTtsProviders, TTS_PROVIDERS, TTS_PROVIDER_SWITCH, type SelectableTtsProvider, type TtsProvider } from '../../types/providers.js'
 import type { StudioRoleProvider } from '../../types/studio.js'
 import { useExternalSelection } from './external-selection.js'
 import { memo, useCallback, useDeferredValue, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type RefObject } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { audioTagProvider, doubaoVoiceField, doubaoVoicePresets, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
+import { audioTagProvider, doubaoVoiceField, TTS_VOICE_DESIGN_PRESETS, fishVoiceLabel, breezeVoiceLabel, getSoundEffectsModeFlags, isSupportedTtsApiKey, resolveSoundEffectsScope, resolveTtsSettings, type TtsSettings, type SoundEffectsScope } from '../shared.js'
 import { saveSettingsDraft, validateSettingsDraft, EDITABLE_SETTING_FIELDS, SaveSettingsError } from './save-settings.js'
 import { EMPTY_DRAFT, conflictingDraftFields, draftFieldDirty, editApiKeyDraft, editDraft, editOpenApiTokenDraft, hasLayerField, hasPendingOpenApiToken, hasPendingProviderKey, isApiKeyField, pruneDraftEdits, type DraftSettings } from './draft.js'
 import { useOpenApiTokenStatus } from './api-key-status-store.js'
@@ -25,12 +26,12 @@ import { AvatarStyleContext } from './controls/voice-avatar.js'
 import { DETAIL_FIELDS, type DetailsModuleProps } from './details-module.js'
 import { type PreviewModuleProps, type PreviewVoiceSummary } from './preview-module.js'
 import { createPreviewTextDraft } from './preview-text.js'
-import { CALL_FIELDS, CALL_FIELD_LABELS, type CallField } from './call-preferences.js'
+import { CALL_FIELDS, CALL_FIELD_LABELS, type CallField } from './call-fields.js'
 import { subscribeCallSettings } from './open-call-settings.js'
 import { speechInstructionLabel } from './controls/speech-instruction-picker.js'
 import { providerLabelKey } from './provider-label.js'
 import { formatVoiceRate } from './voice-reading-options.js'
-import { StudioModule } from './studio-module.js'
+import type { StudioModuleProps } from './studio-module.js'
 import { HistoryModule } from './history-module.js'
 import { PERSONALIZATION_FIELDS } from './sound-effects-module.js'
 import { withSidebarLoading } from './sidebar-loading.js'
@@ -81,7 +82,7 @@ function useSettingsActions<T extends Record<string, (...args: never[]) => unkno
   useCommitEffect(() => { current.current = actions }, [actions])
   return useMemo(() => Object.fromEntries(Object.keys(current.current).map(name => [name, (...args: never[]) => current.current[name]?.(...args)])) as T, [])
 }
-const SettingsStudio = memo(StudioModule)
+const SettingsStudio = memo(lazyPanel<StudioModuleProps>(() => import('./studio-module.js').then(module => module.StudioModule)))
 const SettingsHistory = memo(HistoryModule)
 const API_KEY_VIEW_KEYS: Record<string, LocaleKey> = {
   loading: 'settings.apiKeyLoading', missing: 'settings.apiKeyMissing', unrecognized: 'settings.apiKeyUnsupportedSaved', unavailable: 'settings.apiKeyUnavailable', 'pending-save': 'settings.apiKeyPendingSave',

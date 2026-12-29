@@ -7,7 +7,7 @@ import { historyFileSize, historyTime } from '../history/history-list.js'
 import type { Translate } from '../localization.js'
 import { CollapsibleModule } from './collapsible-module.js'
 import { SplitBar, type SplitSegment } from '../studio/split-bar.js'
-import { studioClient, studioErrorMessage, useStudioState } from '../studio/studio-client-store.js'
+import { studioTasks, studioTaskErrorMessage, useStudioState } from '../studio/studio-task-store.js'
 import type { SpeechActivity } from '../announcements/speech-activity.js'
 import { releaseAudioElement } from '../playback/playback-helpers.js'
 const RECENT_ARCHIVE_COUNT = 6
@@ -50,13 +50,13 @@ export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, on
     const player = new Audio(); audioRef.current = player
     const finish = (failed: boolean): void => { if (audioRef.current !== player) return; releaseAudio(); setPlayingTaskId(null); if (failed) setActionError(t('studio.error.audioPlayback')) }
     player.addEventListener('ended', () => finish(false), { once: true }); player.addEventListener('error', () => finish(true), { once: true })
-    player.volume = Math.min(1, Math.max(0, volume)); player.src = studioClient.audioUrl(task.id); setPlayingTaskId(task.id); void player.play().catch(() => finish(true))
+    player.volume = Math.min(1, Math.max(0, volume)); player.src = studioTasks.audioUrl(task.id); setPlayingTaskId(task.id); void player.play().catch(() => finish(true))
   }
   const locale = typeof document === 'undefined' ? undefined : document.documentElement?.lang || undefined
   const archiveDateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
   const progressSegments = useMemo(() => (activeTask ? buildTaskProgressSegments(activeTask, t) : []), [activeTask, t])
   const controlTask = (action: 'pause' | 'resume', taskId: string): void => {
-    setActionError(null); void studioClient.taskAction(action, taskId).catch(error => setActionError(studioErrorMessage(error, t)))
+    setActionError(null); void studioTasks.taskAction(action, taskId).catch(error => setActionError(studioTaskErrorMessage(error, t)))
   }
   return <CollapsibleModule
     className="xmimo-tts-settings-module xmimo-tts-studio-module" ariaLabel={t('studio.title')}

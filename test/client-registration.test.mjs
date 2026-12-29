@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkClientBundles } from '../tools/scripts/check-client-bundles.mjs'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
@@ -26,7 +27,7 @@ function installWrapper(loader) {
 }
 
 for (const timing of ['before entry', 'after entry']) {
-  test('DSH loads settings and Studio with dsh-loader installed ' + timing, async t => {
+  test('DSH loads independent voice panels with dsh-loader installed ' + timing, async t => {
     const loader = { mode: 'queue', pendingQueue: [], load(spec) { this.pendingQueue.push(spec) } }
     const context = vm.createContext({ window: { __ModuleLoader__: loader }, console, URL, TextEncoder, TextDecoder, AbortController })
     vm.runInContext(modulesCode, context)
@@ -66,18 +67,45 @@ for (const timing of ['before entry', 'after entry']) {
     if (timing === 'after entry') installWrapper(loader)
     const wrapped = loader[wrapKey].ours
     assert.equal(loader.load, wrapped)
+    // Request by name without any preload hints. The chunk manifest must declare
+    // all static dependencies, even when another view has never been opened.
+    const load = name => entryRequire.async('./client.' + name + '.js')
+    const first = timing === 'before entry' ? 'voice-reading-section' : 'call-views'
+    const view = await load(first)
+    assert.equal(typeof view[first === 'call-views' ? 'CallWindow' : 'VoiceReadingSection'], 'function')
+    assert.ok(!loaded.includes('client.voice-settings-page.js'))
+    assert.ok(!loaded.includes(first === 'call-views' ? 'client.voice-reading-section.js' : 'client.call-views.js'))
+    assert.ok(!loaded.includes('client.generated-voice-avatar.js'))
+    const [reading, calls] = await Promise.all([load('voice-reading-section'), load('call-views')])
+    assert.equal(typeof reading.VoiceReadingSection, 'function')
+    for (const key of ['CallWindow', 'IncomingWindow', 'CallWindowPreview']) assert.equal(typeof calls[key], 'function', key)
     const settings = './client.voice-settings-page.js'
     const [page, same] = await Promise.all([entryRequire.async(settings), entryRequire.async(settings)])
     assert.equal(page, same)
     assert.equal(typeof page.SettingsCard, 'function')
-    assert.equal(typeof page.VoiceReadingSection, 'function')
-    const studio = await entryRequire.async('./client.studio-page.js')
-    assert.equal(typeof studio.StudioPage, 'function')
-    assert.deepEqual(loaded, ['client.js', 'client.voice-settings-page.js', 'client.studio-page.js'])
+    assert.equal(typeof page.VoiceSettingsPage, 'function')
+    const panels = {
+      'open-api-settings': 'OpenApiSettings',
+      'audio-tag-catalog': 'tagGroups',
+      'studio-page': 'StudioPage',
+      'archive-migration': 'runLegacyArchiveMigration',
+      'audio-history-page': 'AudioHistoryPage',
+      'call-preferences': 'CallPreferencesPanel',
+      concise: 'prepareConciseTtsText',
+    }
+    for (const name of Object.keys(panels)) assert.ok(!loaded.includes('client.' + name + '.js'), name)
+    await Promise.all(Object.entries(panels).map(async ([name, key]) => {
+      const panel = await load(name)
+      assert.equal(typeof panel[key], 'function', name)
+    }))
+    assert.equal(new Set(loaded).size, loaded.length, 'concurrent requests share each download')
+    assert.equal(await load('call-views'), calls)
     assert.equal(loader.load, wrapped)
     modules.invalidate(id, '2')
     assert.notEqual(await modules.import(id), entry)
     assert.notEqual(await entryRequire.async(settings), page)
+    assert.notEqual(await load('voice-reading-section'), reading)
+    assert.notEqual(await load('call-views'), calls)
     assert.equal(loader.load, wrapped)
   })
 }
@@ -99,4 +127,8 @@ test('client registrations respect the current loader when wrapper metadata is s
   loader[wrapKey] = { original: null, ours: loader.load }
   runBundle(context, 'client.voice-settings-page.js')
   assert.ok(seen.has('client.voice-settings-page.js'))
+})
+
+test('entry and settings bundles stay within budget and exclude deferred code', () => {
+  checkClientBundles()
 })

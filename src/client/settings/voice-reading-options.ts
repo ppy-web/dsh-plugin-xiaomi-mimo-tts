@@ -1,4 +1,5 @@
-import { BREEZE_VOICE_PRESETS, doubaoVoiceField, doubaoVoicePresets, DOUBAO_V3_MODEL, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
+import { doubaoVoicePresets } from '../../doubao-voices.js'
+import { BREEZE_VOICE_PRESETS, doubaoVoiceField, DOUBAO_V3_MODEL, FISH_VOICE_PRESETS, TTS_VOICE_DESIGN_PRESETS, TTS_VOICE_PRESETS, ttsSelection } from '../shared.js'
 import type { BuiltinVoice, ResolvedTtsSettings, TtsReadScope, VoiceGender } from '../shared.js'
 import type { LocaleKey } from '../localization.js'
 import type { VoiceIdHistoryKind } from './voice-id-history.js'

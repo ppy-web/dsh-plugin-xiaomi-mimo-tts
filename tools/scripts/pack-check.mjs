@@ -1,3 +1,4 @@
+import { checkClientBundles } from './check-client-bundles.mjs'
 import { spawnSync } from 'node:child_process'
 
 const isWindows = process.platform === 'win32'
@@ -9,3 +10,4 @@ const args = isWindows
 const result = spawnSync(command, args, { stdio: 'inherit' })
 if (result.error) throw result.error
 process.exitCode = result.status ?? 1
+if (result.status === 0) checkClientBundles()

@@ -3,17 +3,18 @@ import path from 'node:path'
 import { defineConfig, Rolldown } from 'tsdown'
 import type { TsdownPlugin } from 'tsdown'
 import { visualizer } from 'rollup-plugin-visualizer'
-import { SourceMapConsumer, SourceMapGenerator } from 'source-map-js'
 
 const PACKAGE_ID = 'dsh-xiaomi-tts'
 const CLIENT_ENTRY = 'client.js'
 const CLIENT_CHUNK = /^client\.[A-Za-z0-9][A-Za-z0-9._-]*\.js$/u
-const SOURCE_MAP_TRAILER = /\/\/#[ \t]*sourceMappingURL=[^\r\n]*\s*$/u
 
 // dsh-loader 1.3.5 drops the chunk key and replaces require with a sync-only alias.
 // Use its saved DSH loader only while that exact wrapper is active. Never patch the shared facade.
-function clientRegistrationBanner(chunk: { isEntry: boolean; fileName: string }) {
-  const chunkField = chunk.isEntry ? '' : `chunk: ${JSON.stringify(chunk.fileName)},`
+function clientRegistrationBanner(chunk: { isEntry: boolean; fileName: string; imports: string[] }) {
+  // The manifest is authoritative for cold loads. require.async hints fetch these
+  // dependencies in parallel, including when two views first open together.
+  const deps = chunk.imports.filter(file => CLIENT_CHUNK.test(file)).map(file => './' + file)
+  const chunkField = chunk.isEntry ? '' : `chunk: ${JSON.stringify(chunk.fileName)}, deps: ${JSON.stringify(deps)},`
   return `;((loader, spec) => {
     const wrap = loader[Symbol.for("@dsh-plugin/dsh-loader:load-wrap")]
     const load = wrap && loader.load === wrap.ours && typeof wrap.original === "function" ? wrap.original : loader.load
@@ -85,7 +86,7 @@ function rawTextImports() {
 function clientChunkImports(): TsdownPlugin {
   return {
     name: 'dsh-client-chunk-imports',
-    renderChunk(code, chunk) {
+    renderChunk(code, chunk, _options, meta) {
       const transformed = new Rolldown.RolldownMagicString(code)
       const imports = chunk.dynamicImports.map(file => file.replace(/^\.\//u, '')).filter(file => CLIENT_CHUNK.test(file))
       const asyncImports = new Set(imports)
@@ -95,127 +96,29 @@ function clientChunkImports(): TsdownPlugin {
         if (asyncFile) {
           if (!imports.includes(asyncFile)) continue
           asyncImports.delete(asyncFile)
-          transformed.overwrite(match.index, match.index + match[0].length, `require.async(${JSON.stringify(`./${asyncFile}`)})`)
-        } else {
-          const id = file === CLIENT_ENTRY ? PACKAGE_ID : `${PACKAGE_ID}/${file}`
-          transformed.overwrite(match.index, match.index + match[0].length, `require(${JSON.stringify(id)})`)
+          const deps = new Set<string>()
+          const collect = (file: string) => {
+            for (const imported of meta.chunks[file]?.imports ?? []) {
+              if (!CLIENT_CHUNK.test(imported) || deps.has(imported) || imported === asyncFile) continue
+              deps.add(imported)
+              collect(imported)
+            }
+          }
+          collect(asyncFile)
+          const hints = deps.size ? `, { deps: ${JSON.stringify([...deps].map(dep => './' + dep))} }` : ''
+          transformed.overwrite(match.index, match.index + match[0].length, `require.async(${JSON.stringify(`./${asyncFile}`)}${hints})`)
+        } else if (file === CLIENT_ENTRY) {
+          transformed.overwrite(match.index, match.index + match[0].length, `require(${JSON.stringify(PACKAGE_ID)})`)
         }
       }
       if (asyncImports.size > 0) throw new Error(`Cannot find the generated imports for ${[...asyncImports].join(', ')}`)
       return transformed.hasChanged() ? transformed : null
     },
-    generateBundle: {
-      order: 'post',
-      handler(_options, bundle) {
-        const entry = bundle[CLIENT_ENTRY]
-        if (entry?.type !== 'chunk') throw new Error(`Missing ${CLIENT_ENTRY}`)
-        const chunks = Object.values(bundle).filter(file => file.type === 'chunk')
-        const shared = chunks.filter(chunk => !chunk.isEntry && !chunk.isDynamicEntry)
-        const deferred = new Set(chunks.filter(chunk => chunk.isDynamicEntry).map(chunk => chunk.fileName))
-        for (const chunk of chunks) {
-          const callers = chunks.filter(caller => caller.dynamicImports.includes(chunk.fileName))
-          for (const dependency of chunk.imports.filter(file => deferred.has(file))) {
-            if (!chunk.isDynamicEntry || callers.length === 0 || callers.some(caller => caller.fileName !== dependency)) {
-              throw new Error(`${chunk.fileName} requires deferred chunk ${dependency} before it has loaded`)
-            }
-          }
-        }
-        if (shared.length === 0) return
-
-        // Place each shared chunk into the narrowest host chunk that is guaranteed to load
-        // before every consumer: either a single parent dynamic chunk (e.g. voice-settings-page
-        // for chunks shared only with its child studio-page) or the entry script.
-        const dynamicByName = new Map(chunks.filter(c => c.isDynamicEntry).map(c => [c.fileName, c]))
-        const importersOf = (fileName: string) => chunks.filter(c => c.imports.includes(fileName))
-        const dynamicAncestors = (fileName: string): Set<string> => {
-          const parents = new Set<string>()
-          const stack = [fileName]
-          const seen = new Set<string>(stack)
-          while (stack.length > 0) {
-            const cur = stack.pop()!
-            for (const c of chunks) {
-              if (c.dynamicImports.includes(cur) || c.imports.includes(cur)) {
-                if (c.isEntry) { parents.add(entry.fileName); continue }
-                if (c.isDynamicEntry) parents.add(c.fileName)
-                if (!seen.has(c.fileName)) { seen.add(c.fileName); stack.push(c.fileName) }
-              }
-            }
-          }
-          return parents
-        }
-        const hostAssignments = new Map<typeof entry, typeof shared>()
-        const assignTo = (host: typeof entry, chunk: typeof entry) => {
-          const list = hostAssignments.get(host) ?? []
-          list.push(chunk)
-          hostAssignments.set(host, list)
-        }
-        for (const chunk of shared) {
-          const direct = importersOf(chunk.fileName)
-          let target: typeof entry = entry
-          if (!direct.some(c => c.isEntry)) {
-            // Find dynamic chunks that dominate every direct importer (either the importer itself or its sole dynamic caller).
-            const roots = new Set<string>()
-            let entryNeeded = false
-            for (const imp of direct) {
-              if (imp.isDynamicEntry) {
-                const callers = chunks.filter(c => c.dynamicImports.includes(imp.fileName))
-                if (callers.length === 1 && callers[0]!.isDynamicEntry) {
-                  roots.add(callers[0]!.fileName)
-                } else {
-                  roots.add(imp.fileName)
-                }
-              } else {
-                const anc = dynamicAncestors(imp.fileName)
-                if (anc.has(entry.fileName)) entryNeeded = true
-                else for (const a of anc) roots.add(a)
-              }
-            }
-            if (!entryNeeded && roots.size === 1) {
-              const onlyRoot = dynamicByName.get([...roots][0]!)
-              if (onlyRoot) target = onlyRoot
-            }
-          }
-          assignTo(target, chunk)
-        }
-
-        const mergeIntoHost = (host: typeof entry, prepend: typeof shared) => {
-          const startup: string[] = []
-          const combinedMap = new SourceMapGenerator({ file: host.fileName })
-          let lineOffset = 0
-          for (const chunk of [...prepend, host]) {
-            const code = chunk.code.replace(SOURCE_MAP_TRAILER, '')
-            if (chunk.map) {
-              const map = new SourceMapConsumer(JSON.parse(chunk.map.toString()))
-              map.eachMapping(mapping => {
-                const generated = { line: mapping.generatedLine + lineOffset, column: mapping.generatedColumn }
-                if (mapping.source === null || mapping.originalLine === null || mapping.originalColumn === null) {
-                  combinedMap.addMapping({ generated })
-                } else {
-                  combinedMap.addMapping({ generated, source: mapping.source, name: mapping.name,
-                    original: { line: mapping.originalLine, column: mapping.originalColumn } })
-                }
-              })
-              for (const source of map.sources) combinedMap.setSourceContent(source, map.sourceContentFor(source, true))
-            }
-            startup.push(code)
-            lineOffset += code.split('\n').length
-          }
-          const map = bundle[`${host.fileName}.map`]
-          host.code = startup.join('\n') + '\n'
-          if (map?.type === 'asset') {
-            map.source = combinedMap.toString()
-            host.code += `//# sourceMappingURL=${map.fileName}\n`
-          }
-          const removed = new Set(prepend.map(c => c.fileName))
-          host.imports = host.imports.filter(file => !removed.has(file))
-          for (const chunk of prepend) {
-            delete bundle[chunk.fileName]
-            delete bundle[`${chunk.fileName}.map`]
-          }
-        }
-
-        for (const [host, list] of hostAssignments) mergeIntoHost(host, list)
-      },
+    generateBundle(_options, bundle) {
+      const entry = bundle[CLIENT_ENTRY]
+      if (entry?.type !== 'chunk') throw new Error(`Missing ${CLIENT_ENTRY}`)
+      const dependencies = entry.imports.filter(file => CLIENT_CHUNK.test(file))
+      if (dependencies.length) throw new Error(`Unexpected startup chunks: ${dependencies.join(', ')}`)
     },
   }
 }
@@ -254,6 +157,15 @@ export function createClientConfig() {
       },
     }, clientChunkImports(), ...(process.env.DSH_BUNDLE_ANALYZE === '1' ? [bundleVisualizer('client')] : [])],
     outputOptions: {
+      // Keep the entry self-contained. Independent panels share only the dependencies that
+      // DSH loads for their registrations. Isolate the icon library from the CJS runtime.
+      codeSplitting: {
+        groups: [
+          { name: 'core', tags: ['$initial'] },
+          { name: 'view-icons', test: /[\\/]react-icons[\\/]/u, includeDependenciesRecursively: false },
+          { name: 'reading-controls', test: /[\\/]settings[\\/](?:voice-reading-select|plugin-links|controls[\\/]field-info|voice-id-history|controls[\\/]tactile-button)\.tsx?$/u, includeDependenciesRecursively: false },
+        ],
+      },
       comments: { legal: true },
       exports: 'named',
       entryFileNames: CLIENT_ENTRY,
