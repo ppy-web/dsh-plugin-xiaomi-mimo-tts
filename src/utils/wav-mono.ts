@@ -35,12 +35,21 @@ export function inspectWav(buffer: Uint8Array) {
 }
 
 export function decodeWavMono16(buffer: Uint8Array, borrowSamples = false): DecodedWavMono {
-  const { sampleRate, audioFormat, channels, bytesPerSample, frameBytes, frameCount, dataChunks } = inspectWav(buffer)
+  const format = inspectWav(buffer)
+  const { frameBytes, frameCount, dataChunks } = format
   const rawData = dataChunks.length === 1 ? dataChunks[0]! : new Uint8Array(frameBytes * frameCount)
   if (dataChunks.length > 1) {
     let position = 0
     for (const chunk of dataChunks) { rawData.set(chunk, position); position += chunk.byteLength }
   }
+  return decodePcmMono16(rawData, format, borrowSamples)
+}
+
+export function decodePcmMono16(rawData: Uint8Array,
+  { sampleRate, audioFormat, channels, bytesPerSample }: Pick<ReturnType<typeof inspectWav>, 'sampleRate' | 'audioFormat' | 'channels' | 'bytesPerSample'>,
+  borrowSamples = false): DecodedWavMono {
+  const frameBytes = channels * bytesPerSample
+  const frameCount = rawData.byteLength / frameBytes
   const view = new DataView(rawData.buffer, rawData.byteOffset, rawData.byteLength)
   if (IS_LITTLE_ENDIAN && audioFormat === 1 && channels === 1 && bytesPerSample === 2) {
     if (borrowSamples && rawData.byteOffset % 2 === 0) {

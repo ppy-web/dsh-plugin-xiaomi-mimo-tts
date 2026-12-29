@@ -941,6 +941,60 @@ test('recent replay resumes a paused clip and switches sources without applying 
   assert.equal(replay.getSnapshot().status, 'idle')
 })
 
+test('waveform seeks during playback and resumes paused or ended audio at the selected position', async t => {
+  const events = []
+  const instances = installFakeAudio(t, events)
+  let claims = 0
+  const replay = new HistoryReplay(null, () => { claims += 1 })
+  t.after(() => replay.dispose())
+  const entry = { id: 'history:one', audioUrl: '/one.wav' }
+  await replay.playAt(entry, 0.5)
+  const audio = instances[0]
+  assert.equal(audio.currentTime, 0.75)
+  await replay.playAt(entry, 0.25)
+  assert.equal(audio.currentTime, 0.375)
+  assert.equal(replay.getSnapshot().currentTime, 0.375)
+  assert.equal(events.length, 1)
+  assert.equal(claims, 1)
+  replay.pause()
+  await replay.playAt(entry, 0)
+  assert.equal(audio.paused, false)
+  assert.equal(audio.currentTime, 0)
+  audio.emit('ended')
+  await replay.playAt(entry, 0.75)
+  assert.equal(audio.currentTime, 1.125)
+  assert.equal(replay.getSnapshot().status, 'playing')
+  assert.equal(instances.length, 1)
+})
+
+test('waveform waits for duration, keeps the last click and drops pending seeks when switching recordings', async t => {
+  const instances = installFakeAudio(t)
+  globalThis.Audio = class extends globalThis.Audio {
+    duration = NaN
+  }
+  const replay = new HistoryReplay(null, () => true)
+  t.after(() => replay.dispose())
+  const entry = { id: 'history:one', audioUrl: '/one.wav' }
+  const starting = replay.playAt(entry, 0.2)
+  await replay.playAt(entry, 0.6)
+  await starting
+  instances[0].duration = 10
+  instances[0].emit('loadedmetadata')
+  assert.equal(instances[0].currentTime, 6)
+  instances[0].currentTime = 7
+  instances[0].emit('timeupdate')
+  assert.equal(replay.getSnapshot().currentTime, 7)
+  await replay.playAt({ id: 'studio:two', audioUrl: '/two.wav', durationMs: 8000 }, 0.25)
+  assert.equal(replay.getSnapshot().currentTime, 2)
+  await replay.toggle(entry)
+  instances[1].duration = 8
+  instances[1].emit('loadedmetadata')
+  instances[2].duration = 10
+  instances[2].emit('durationchange')
+  assert.equal(instances[2].currentTime, 0)
+  assert.equal(replay.getSnapshot().currentTime, 0)
+})
+
 test('Background IndexedDB migration retains failed entries for retry on next startup without marking completed', async t => {
   const { runLegacyArchiveMigration } = await import('../src/client/history/archive-migration.ts')
   const wavBlob = new Blob([sampleWav(2, 60)], { type: 'audio/wav' })

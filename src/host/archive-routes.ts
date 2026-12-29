@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises'
+import { sendWavWaveform } from './wav-waveform.js'
 import type { IncomingMessage } from 'node:http'
 import { pipeline } from 'node:stream/promises'
 import type { Context } from '@deepseek-ai/cordis'
@@ -247,6 +248,11 @@ export function registerArchiveRoutes(ctx: Context, store = new ArchiveDiskStore
         const audio = await store.getAudioFile(id)
         const file = await open(audio.path, 'r')
         try {
+          if (params.get('waveform') === '1') {
+            if (audio.record.format !== 'wav') { json(res, 415, { error: 'invalid-audio-format' }); return }
+            await sendWavWaveform(file, res, req.method === 'HEAD')
+            return
+          }
           const info = await file.stat()
           const range = parseByteRange(req.headers.range, info.size)
           res.setHeader('accept-ranges', 'bytes')

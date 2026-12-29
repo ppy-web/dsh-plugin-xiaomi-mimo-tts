@@ -22,6 +22,7 @@ export class HistoryReplay {
   private view = idle()
   private listeners = new Set<() => void>()
   private media: HTMLAudioElement | null = null
+  private pendingPosition: number | null = null
   private objectUrl: string | null = null
   private cleanup: (() => void) | null = null
   private epoch = 0
@@ -77,7 +78,14 @@ export class HistoryReplay {
     else await this.play(entry)
   }
 
-  async play(entry: ReplayEntry): Promise<void> {
+  playAt = async (entry: ReplayEntry, position: number): Promise<void> => {
+    if (!Number.isFinite(position)) return
+    const fraction = Math.max(0, Math.min(1, position))
+    if (isReplayPlaying(this.view, entry.id)) this.seekToPosition(fraction)
+    else await this.play(entry, fraction)
+  }
+
+  async play(entry: ReplayEntry, position?: number): Promise<void> {
     if (this.disposed) return
     if (this.beforePlayback() === false) return
     if (this.view.entryId !== entry.id || this.media === null || this.view.status === 'error') {
@@ -100,10 +108,14 @@ export class HistoryReplay {
         media.volume = this.volume
         applyMediaVoiceRate(media, this.voiceRateApplied ? 1 : this.voiceRate)
         const valid = (): boolean => !this.disposed && this.media === media && this.epoch === epoch
+        const fallbackDuration = entry.durationMs !== undefined && entry.durationMs > 0 ? entry.durationMs / 1000 : 0
         const timing = (): void => {
           if (valid()) {
-            const fallbackDuration = entry.durationMs !== undefined && entry.durationMs > 0 ? entry.durationMs / 1000 : 0
             const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : fallbackDuration
+            if (this.pendingPosition !== null && duration > 0) {
+              media.currentTime = this.pendingPosition * duration
+              this.pendingPosition = null
+            }
             this.publish({ ...this.view, currentTime: Number.isFinite(media.currentTime) ? media.currentTime : 0, duration })
           }
         }
@@ -127,8 +139,7 @@ export class HistoryReplay {
           media.removeEventListener('ended', ended)
           media.removeEventListener('error', error)
         }
-        const initialDuration = entry.durationMs !== undefined && entry.durationMs > 0 ? entry.durationMs / 1000 : 0
-        this.publish({ ...idle(), entryId: entry.id, duration: initialDuration })
+        this.publish({ ...idle(), entryId: entry.id, duration: fallbackDuration })
       } catch {
         this.release()
         this.publish({ ...idle(), entryId: entry.id, status: 'error', error: 'failed' })
@@ -136,7 +147,8 @@ export class HistoryReplay {
       }
     }
     const media = this.media!
-    if (this.view.status === 'ended') media.currentTime = 0
+    if (position !== undefined) this.seekToPosition(position)
+    else if (this.view.status === 'ended') media.currentTime = 0
     const attempt = ++this.attempt
     const epoch = this.epoch
     this.publish({ ...this.view, status: 'loading', error: null })
@@ -162,8 +174,22 @@ export class HistoryReplay {
     this.publish({ ...this.view, status: 'paused' })
   }
 
+  private seekToPosition(position: number): void {
+    // Keep the latest click until the browser knows the clip's actual duration.
+    if (this.media && Number.isFinite(this.media.duration) && this.media.duration > 0) {
+      this.pendingPosition = null
+      const currentTime = position * this.media.duration
+      this.media.currentTime = currentTime
+      this.publish({ ...this.view, currentTime, duration: this.media.duration })
+    } else {
+      this.pendingPosition = position
+      this.publish({ ...this.view, currentTime: position * this.view.duration })
+    }
+  }
+
   seek(seconds: number): void {
     if (this.media === null || this.view.duration <= 0 || !Number.isFinite(seconds)) return
+    this.pendingPosition = null
     const currentTime = Math.max(0, Math.min(this.view.duration, seconds))
     this.media.currentTime = currentTime
     this.publish({ ...this.view, currentTime, status: this.view.status === 'ended' ? 'paused' : this.view.status })
@@ -181,6 +207,7 @@ export class HistoryReplay {
   }
 
   private release(): void {
+    this.pendingPosition = null
     this.epoch += 1
     this.attempt += 1
     this.musicFocus.release()

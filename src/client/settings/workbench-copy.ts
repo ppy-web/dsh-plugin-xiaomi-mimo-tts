@@ -548,6 +548,7 @@ export const { zh: workbenchZh, en: workbenchEn } = bilingual([
   ["archive.emptyHint", "对话朗读、试听和服务播报的录音会显示在这里。", "Conversation audio, previews and announcements appear here."],
   ["archive.recentLabel", "最近收录音频", "Recent archived audio"], ["archive.untitled", "未命名音频", "Untitled audio"],
   ["archive.quickPlay", "播放：{title}", "Play: {title}"], ["archive.quickStop", "暂停：{title}", "Pause: {title}"],
+  ["archive.playAt", "定位播放：{title}", "Seek and play: {title}"],
   ["archive.playbackError", "音频播放失败，可进入资料馆重试或下载。", "Could not play audio. Open the archive to retry or download."],
   ["archive.viewAll", "查看全部", "View all"],
   ["archive.partialTag", "不完整", "Partial"],

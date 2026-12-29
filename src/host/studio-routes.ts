@@ -1,4 +1,5 @@
 import { open } from 'node:fs/promises'
+import { sendWavWaveform } from './wav-waveform.js'
 import { pipeline } from 'node:stream/promises'
 import { studioEvents } from './studio-events.js'
 import type { IncomingMessage } from 'node:http'
@@ -120,6 +121,10 @@ export function registerStudioRoutes(ctx: Context): void {
       try {
         const audio = await studio.getTaskAudioFile(taskId); const file = await open(audio.path, 'r')
         try {
+          if (params.get('waveform') === '1') {
+            await sendWavWaveform(file, res, req.method === 'HEAD')
+            return
+          }
           const info = await file.stat(); const range = parseByteRange(req.headers.range, info.size); res.setHeader('accept-ranges', 'bytes'); res.setHeader('content-type', 'audio/wav')
           res.setHeader('cache-control', 'no-store'); res.setHeader('x-content-type-options', 'nosniff')
           if (params.get('download') === '1') res.setHeader('content-disposition', safeDownloadFilename(audio.task.title, taskId))

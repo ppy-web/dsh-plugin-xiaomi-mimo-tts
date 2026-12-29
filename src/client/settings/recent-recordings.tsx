@@ -7,6 +7,7 @@ import { HistoryReplay, isReplayPlaying } from '../history/history-replay.js'
 import { isSpeechBusy, type SpeechActivity } from '../announcements/speech-activity.js'
 import { studioClient, useStudioState } from '../studio/studio-client-store.js'
 import type { Translate } from '../localization.js'
+import { waveformSource } from '../history/recording-waveform.js'
 import { RecordingWave } from './recording-wave.js'
 
 const noHistory = () => undefined
@@ -29,7 +30,7 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
   expanded, collapse, children }: RecentProps) {
   const [bySource, setBySource] = useState(false)
   const grouped = bySource || expanded
-  const { tasks } = useStudioState()
+  const { tasks, status } = useStudioState()
   const archive = useSyncExternalStore(history?.subscribe ?? noSubscription, history?.getSnapshot ?? noHistory, noHistory)
   const items = useMemo(() => recentRecordings(archive?.entries ?? [], tasks), [archive?.entries, tasks])
   const activeTask = tasks.some(task => task.status !== 'completed' && task.status !== 'canceled')
@@ -73,10 +74,11 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
         const playing = isReplayPlaying(playback, id)
         const duration = active && playback.duration > 0 ? playback.duration : ((task ?? entry).durationMs ?? 0) / 1000
         const playable = !!task || (entry.bytes > 0 && !!(entry.audioUrl || entry.blob))
-        const toggle = () => {
-          if (task) void replay.toggle({ id, audioUrl: studioClient.audioUrl(task.id), voiceRateApplied: true })
-          else void replay.toggle({ ...entry, id })
-        }
+        const recording = task ? {
+          id, voiceRateApplied: true, durationMs: task.durationMs ?? 0, bytes: task.audioSize ?? 0,
+          audioUrl: studioClient.audioUrl(task.id) + (status === 'demo' ? '' : '&v=' + task.updatedAt),
+          format: status === 'demo' ? 'mp3' : 'wav',
+        } as const : { ...entry, id }
         return <li key={id} data-playing={playing}>
           <span className="xmimo-record-cover" data-cover={task ? 'coast' : entry.source} aria-hidden="true" />
           <div className="xmimo-work-record-copy">
@@ -86,10 +88,11 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
             </small>
             {active && playback.status === 'error' && <small className="xmimo-tts-failed" role="alert">{t(task ? 'studio.error.audioPlayback' : 'archive.playbackError')}</small>}
           </div>
-          <RecordingWave elapsed={active ? playback.currentTime : 0} duration={duration} />
+          <RecordingWave source={waveformSource(recording)} elapsed={active ? playback.currentTime : 0} duration={duration} disabled={!playable} playing={playing}
+            label={t('archive.playAt').replace('{title}', title.slice(0, 60))} onPlayAt={position => void replay.playAt(recording, position)} />
           <span className="xmimo-work-record-time">{duration > 0 ? historyTime(active ? playback.currentTime : duration) : '—'}</span>
           <Button type="button" variant="ghost" disabled={!playable} className="xmimo-work-record-play"
-            aria-label={t(playing ? 'archive.quickStop' : 'archive.quickPlay').replace('{title}', title.slice(0, 60))} onClick={toggle}>
+            aria-label={t(playing ? 'archive.quickStop' : 'archive.quickPlay').replace('{title}', title.slice(0, 60))} onClick={() => void replay.toggle(recording)}>
             {playing ? <LuPause size={15} aria-hidden="true" /> : <LuPlay size={15} aria-hidden="true" />}
           </Button>
         </li>

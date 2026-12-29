@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import type { ReactElement, ReactNode } from 'react'
 import { Button, IconRefreshOutlineMedium, Modal, SegmentedControl, Tag, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { WorkbenchInput } from '../settings/controls/workbench-input.js'
+import { waveformSource } from './recording-waveform.js'
 import { RecordingWave } from '../settings/recording-wave.js'
 import { LuChevronDown, LuDownload, LuSearch, LuTrash2 } from 'react-icons/lu'
 import type { AudioHistory, AudioHistoryEntry } from './audio-history.js'
@@ -42,6 +43,7 @@ interface HistoryRowProps {
   expanded: boolean
   pending: boolean
   onTogglePlay(entry: AudioHistoryEntry): void
+  onPlayAt(entry: AudioHistoryEntry, position: number): void
   onSeek(time: number): void
   onToggleExpand(id: string): void
   onDownload(entry: AudioHistoryEntry): void
@@ -49,7 +51,7 @@ interface HistoryRowProps {
 }
 
 const HistoryRow = memo(function HistoryRow({
-  entry, t, activePlayback, expanded, pending, onTogglePlay, onSeek, onToggleExpand, onDownload, onDeleteClick,
+  entry, t, activePlayback, expanded, pending, onTogglePlay, onPlayAt, onSeek, onToggleExpand, onDownload, onDeleteClick,
 }: HistoryRowProps): ReactElement {
   const detailsId = useId()
   const label = entry.text.trim() || t('history.untitled')
@@ -63,8 +65,8 @@ const HistoryRow = memo(function HistoryRow({
   const busy = isReplayPlaying(activePlayback, entry.id)
   const playbackLabel = !playable ? t('history.unavailableAudio') : activePlayback
     ? t(busy ? 'history.pause' : activePlayback.status === 'error' ? 'history.retry' : 'history.play') : t('history.listen')
-  const durationLabel = activePlayback && activePlayback.duration > 0 ? historyTime(activePlayback.duration)
-    : entry.durationMs && entry.durationMs > 0 ? historyTime(entry.durationMs / 1000) : '—'
+  const duration = activePlayback?.duration || (entry.durationMs ?? 0) / 1000
+  const durationLabel = duration > 0 ? historyTime(duration) : '—'
   return <li className="xmimo-archive-row" data-active={!!activePlayback}>
     <div className="xmimo-archive-summary">
       <span className="xmimo-record-cover" data-cover={entry.source} aria-hidden="true" />
@@ -80,7 +82,8 @@ const HistoryRow = memo(function HistoryRow({
         <span className="xmimo-archive-meta">{[t(`history.${entry.source}`), entry.configLabel, durationLabel].filter(Boolean).join(' · ')}</span>
         <LuChevronDown size={15} aria-hidden="true" />
       </Button>
-      <RecordingWave elapsed={activePlayback?.currentTime ?? 0} duration={activePlayback?.duration ?? 0} />
+      <RecordingWave source={waveformSource(entry)} elapsed={activePlayback?.currentTime ?? 0} duration={duration} disabled={!playable} playing={busy}
+        label={t('archive.playAt').replace('{title}', shortLabel)} onPlayAt={position => onPlayAt(entry, position)} />
       <Tag tone={entry.status === 'complete' ? 'success' : entry.status === 'failed' ? 'danger' : 'warning'}>{t(`history.status.${entry.status}`)}</Tag>
       <div className="xmimo-archive-actions">
         <Tooltip label={playable ? t('history.download') : t('history.unavailableAudio')} portal side="top">
@@ -212,7 +215,7 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
         : <ul className="xmimo-archive-items" ref={listRef} tabIndex={0} aria-label={t('history.readings')}>
           {entries.map(entry => <HistoryRow key={entry.id} entry={entry} t={t}
             activePlayback={entry.id === playback.entryId ? playback : null} expanded={expanded === entry.id}
-            pending={pending} onTogglePlay={replay.toggle} onSeek={seek} onToggleExpand={toggleExpand}
+            pending={pending} onTogglePlay={replay.toggle} onPlayAt={replay.playAt} onSeek={seek} onToggleExpand={toggleExpand}
             onDownload={download} onDeleteClick={setConfirm} />)}
         </ul>}
     </section>

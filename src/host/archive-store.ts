@@ -18,6 +18,7 @@ import { renameWithRetry } from './atomic-json.js'
 import { hasMp3Header, hasWavHeader } from './audio-format.js'
 import { TtsProviderError } from './provider-error.js'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
+import { readWavLayout } from '../utils/wav-file.js'
 import { stitchWavSegments, wavHeader } from './wav-stitcher.js'
 
 export const ARCHIVE_DATA_ROOT = join(SPEECH_DATA_ROOT, 'archive')
@@ -82,15 +83,6 @@ export interface ArchiveAudioFile {
   path: string
   record: ArchiveRecord
   contentType: 'audio/wav' | 'audio/mpeg'
-}
-
-interface ParsedWavLayout {
-  audioFormat: number
-  channels: number
-  sampleRate: number
-  bytesPerSample: number
-  dataChunks: Array<{ offset: number; length: number }>
-  totalDataBytes: number
 }
 
 interface ArchiveSnapshot {
@@ -186,65 +178,9 @@ async function defaultFreeDiskBytes(directory: string): Promise<number> {
   }
 }
 
-async function inspectWavFileLayout(filePath: string): Promise<ParsedWavLayout> {
-  const handle = await open(filePath, 'r')
-  try {
-    const fileSize = (await handle.stat()).size
-    if (fileSize < 44) throw new TtsProviderError('invalid-audio-format', 'Truncated WAV file.', 400)
-    const riff = Buffer.allocUnsafe(12)
-    await handle.read(riff, 0, 12, 0)
-    if (riff.toString('ascii', 0, 4) !== 'RIFF' || riff.toString('ascii', 8, 12) !== 'WAVE') {
-      throw new TtsProviderError('invalid-audio-format', 'Expected a RIFF WAVE file.', 400)
-    }
-    let audioFormat = 0
-    let channels = 0
-    let sampleRate = 0
-    let bitsPerSample = 0
-    const dataChunks: Array<{ offset: number; length: number }> = []
-    let offset = 12
-    const chunkHeader = Buffer.allocUnsafe(8)
-    while (offset + 8 <= fileSize) {
-      const { bytesRead } = await handle.read(chunkHeader, 0, 8, offset)
-      if (bytesRead < 8) break
-      const chunkId = chunkHeader.toString('ascii', 0, 4)
-      const chunkSize = chunkHeader.readUInt32LE(4)
-      const bodyStart = offset + 8
-      const bodyEnd = bodyStart + chunkSize
-      if (bodyEnd > fileSize) throw new TtsProviderError('invalid-audio-format', 'Truncated WAV chunk.', 400)
-      if (chunkId === 'fmt ') {
-        if (chunkSize < 16) throw new TtsProviderError('invalid-audio-format', 'Truncated WAV fmt chunk.', 400)
-        const fmtLen = Math.min(chunkSize, 40)
-        const fmt = Buffer.allocUnsafe(fmtLen)
-        await handle.read(fmt, 0, fmtLen, bodyStart)
-        const rawFormat = fmt.readUInt16LE(0)
-        channels = fmt.readUInt16LE(2)
-        sampleRate = fmt.readUInt32LE(4)
-        bitsPerSample = fmt.readUInt16LE(14)
-        audioFormat = rawFormat === 0xfffe && fmtLen >= 26 ? fmt.readUInt16LE(24) : rawFormat
-      } else if (chunkId === 'data' && chunkSize > 0) {
-        dataChunks.push({ offset: bodyStart, length: chunkSize })
-      }
-      offset = bodyEnd + (chunkSize % 2)
-    }
-    const bytesPerSample = bitsPerSample / 8
-    const totalDataBytes = dataChunks.reduce((sum, item) => sum + item.length, 0)
-    const frameBytes = bytesPerSample * channels
-    if (
-      (audioFormat !== 1 && audioFormat !== 3)
-      || channels < 1 || channels > 8
-      || sampleRate < 4000 || sampleRate > 192000
-      || ![1, 2, 3, 4].includes(bytesPerSample)
-      || (audioFormat === 3 && bytesPerSample !== 4)
-      || frameBytes <= 0
-      || totalDataBytes <= 0
-      || totalDataBytes % frameBytes !== 0
-    ) {
-      throw new TtsProviderError('invalid-audio-format', 'Unsupported WAV parameters.', 400)
-    }
-    return { audioFormat, channels, sampleRate, bytesPerSample, dataChunks, totalDataBytes }
-  } finally {
-    await handle.close()
-  }
+async function inspectWavFileLayout(filePath: string) {
+  await using handle = await open(filePath, 'r')
+  return await readWavLayout(handle)
 }
 
 async function copyFileSlice(src: FileHandle, dest: FileHandle, offset: number, length: number): Promise<void> {
