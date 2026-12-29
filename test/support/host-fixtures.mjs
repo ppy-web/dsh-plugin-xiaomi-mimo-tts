@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { registerHooks, stripTypeScriptTypes } from 'node:module'
+import { listenForFetch } from './http-server.mjs'
 
 export const sourceRoot = new URL('../../src/', import.meta.url).href
 registerHooks({
@@ -30,13 +30,12 @@ export async function serveRoutes(t, speech, register) {
     webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } },
   })
   const server = createServer((req, res) => { void routes.get(req.url.split('?')[0]).handler(req, res) })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  const base = await listenForFetch(server)
   t.after(async () => {
     for (const dispose of disposers.reverse()) dispose()
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections() })
   })
-  return `http://127.0.0.1:${server.address().port}`
+  return base
 }
 
 export const jsonHeaders = { 'content-type': 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' }

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { crc32, deflateRawSync } from 'node:zlib'
+import { listenForFetch } from './support/http-server.mjs'
 
 const sourceRoot = new URL('../src/', import.meta.url).href
 registerHooks({
@@ -146,10 +147,9 @@ async function createSamplePackZip(tempDir, options = {}) {
 
 async function startLocalServer(handler) {
   const server = http.createServer(handler)
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const address = server.address()
+  const baseUrl = await listenForFetch(server)
   return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
+    baseUrl,
     close: () => new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())),
   }
 }

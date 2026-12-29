@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { jsonHeaders } from './support/host-fixtures.mjs'
+import { listenForFetch } from './support/http-server.mjs'
 
 const { VoiceCalls } = await import('../src/host/voice-call-service.ts')
 const { registerCallTool, registerInvitationRoutes, registerVoiceCalls } = await import('../src/host/voice-call-routes.ts')
@@ -195,9 +195,7 @@ test('HTTP invites require bearer auth and user-only controls use an authenticat
       : req.headers['x-test-peer'] === 'other' ? { ...owner, id: 'other' } : owner
     void route.handler(req, res, peer)
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + server.address().port
+  const base = await listenForFetch(server)
   t.after(async () => {
     calls.dispose()
     disposers.reverse().forEach(fn => fn())

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import { jsonHeaders } from './support/host-fixtures.mjs'
+import { listenForFetch } from './support/http-server.mjs'
 
 const { registerCallPresence } = await import('../src/host/call-presence.ts')
 const { CALL_PRESENCE_HEARTBEAT_MS, CALL_PRESENCE_ROUTE } = await import('../src/constants.ts')
@@ -53,9 +53,7 @@ async function fixture(t, resumeStored = async () => {}) {
     if (req.url !== route?.path) { res.writeHead(404).end(); return }
     void route.handler(req, res, peers[req.headers['x-test-peer'] ?? 'owner'])
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const url = `http://127.0.0.1:${server.address().port}${CALL_PRESENCE_ROUTE}`
+  const url = await listenForFetch(server) + CALL_PRESENCE_ROUTE
   let disposed = false
   const dispose = () => {
     if (disposed) return

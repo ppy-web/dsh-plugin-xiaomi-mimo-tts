@@ -3,11 +3,11 @@ import test from 'node:test'
 import { setImmediate as tick } from 'node:timers/promises'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { serveRoutes, jsonHeaders } from './support/host-fixtures.mjs'
+import { listenForFetch } from './support/http-server.mjs'
 
 const { VoiceGate } = await import('../src/client/call/voice-gate.ts')
 const { CallSession } = await import('../src/client/call/call-session.ts')
@@ -400,10 +400,8 @@ test('opening the model directory is owner-only and creates only the fixed direc
   let fail = false
   const handler = createCallModelDirectoryHandler({ directory, prepare: async () => {}, launch: async path => { if (fail) throw new Error('no desktop'); opened.push(path) } })
   const server = createServer((req, res) => void handler(req, res, { principal: { kind: principal } }))
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
+  const url = await listenForFetch(server) + '/'
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections() }))
-  const url = `http://127.0.0.1:${server.address().port}/`
   assert.equal((await fetch(url)).status, 405)
   principal = 'guest'
   assert.equal((await fetch(url, { method: 'POST', headers: jsonHeaders })).status, 403)
