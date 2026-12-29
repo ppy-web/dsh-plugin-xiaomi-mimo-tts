@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
-import { Button, SegmentedControl, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { IncomingWindow } from '../../src/client/call/incoming-window.js'
 import { CallEntry, VoiceCallButton } from '../../src/client/call/call-entry.js'
 import { CallOverlay } from '../../src/client/call/call-overlay.js'
@@ -630,7 +630,6 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
           <div className="xmimo-tts-announcement-heading">
             <strong>{t('call.title')}</strong>
             <FieldInfo label={t('call.title')} text={t('call.hint')} />
-            <Tag tone="warning">{t('call.experimental')}</Tag>
           </div>
         </div>
         <Switch checked={callEnabled} label={t('call.title')} onChange={checked => { void runtime.settings.set('voiceCallEnabled', checked) }} />

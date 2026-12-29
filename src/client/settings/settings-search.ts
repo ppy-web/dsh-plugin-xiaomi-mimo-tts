@@ -37,7 +37,7 @@ const ENTRIES = {
   'settings.readAloudWave': { group: 'portraits', terms: ['settings.readAloudWave', 'settings.readAloudWaveHint', 'settings.readAloudWaveEffects', 'settings.readAloudWaveDefault', 'settings.readAloudWaveStagger', 'settings.readAloudWaveDots', 'settings.readAloudWaveFlow'], aliases: '波形 音柱 点阵 声波 朗读 waveform wave' },
   'settings.readAloudWaveRainbow': { group: 'portraits', terms: ['settings.readAloudWaveRainbowLabel', 'settings.readAloudWaveRainbowHint'], aliases: '彩虹 波形 音柱 rainbow waveform' },
   'settings.readingCaptions': { group: 'portraits', terms: ['settings.readingCaptions', 'settings.readingCaptionsHint'], aliases: '字幕 captions subtitles' },
-  'settings.savingReplay': { group: 'host', terms: ['settings.savingReplay', 'settings.experimental', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 节流重播 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
+  'settings.savingReplay': { group: 'host', terms: ['settings.savingReplay', 'settings.savingReplayHint', 'settings.savingReplayOffHint'], aliases: '省流 节流重播 缓存 重播 费用 资料馆 复用 quota save-data cache replay' },
   'settings.voiceSynthesisService': { group: 'host', terms: ['settings.voiceSynthesisService', 'settings.voiceSynthesisServiceHint'], aliases: '宿主语音服务 tts' },
   'settings.voiceRecognitionService': { group: 'host', terms: ['settings.voiceRecognitionService', 'settings.voiceRecognitionServiceHint'], aliases: '语音识别 听写 asr speech recognition' },
   voiceCallEnabled: { group: 'calls', terms: ['call.switch', 'call.title'], aliases: '实时双向语音对话 电话 识别器 麦克风 asr microphone voice call' },

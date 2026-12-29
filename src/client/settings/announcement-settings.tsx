@@ -1,4 +1,4 @@
-import { Button, Switch, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { RiSettings3Line } from '../icons.js'
 import { DSH_MEME_REPO_URL } from '../../types/meme-packs.js'
 import { ANNOUNCEMENT_SOURCES, type AnnouncementSourceId } from '../../types/settings.js'
@@ -25,7 +25,7 @@ const SOURCE_GROUPS = [
   { label: 'settings.announcementsPlugins', hint: 'settings.announcementsPluginsHint', options: PLUGIN_SOURCE_OPTIONS },
 ] as const
 const HOST_TOGGLE_ROWS = [
-  { field: 'savingReplay', label: 'settings.savingReplay', hint: 'settings.savingReplayHint', offHint: 'settings.savingReplayOffHint', badge: 'settings.experimental' },
+  { field: 'savingReplay', label: 'settings.savingReplay', hint: 'settings.savingReplayHint', offHint: 'settings.savingReplayOffHint' },
   { field: 'voiceSynthesisService', label: 'settings.voiceSynthesisService', hint: 'settings.voiceSynthesisServiceHint' },
   { field: 'voiceRecognitionService', label: 'settings.voiceRecognitionService', hint: 'settings.voiceRecognitionServiceHint' },
   { field: 'directorModeEnabled', label: 'settings.directorMode', hint: 'settings.directorModeHint' },
@@ -33,7 +33,7 @@ const HOST_TOGGLE_ROWS = [
   { field: 'showInHostSettings', label: 'settings.showInHostSettings', hint: 'settings.showInHostSettingsHint' },
   { field: 'showFeatureGuide', label: 'settings.showFeatureGuide', hint: 'settings.showFeatureGuideHint' },
   { field: 'importantAnnouncementsFirst', label: 'settings.importantAnnouncementsFirst', hint: 'settings.importantAnnouncementsFirstHint' },
-] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, offHint?: string, badge?: string }[]
+] as const satisfies readonly { field: AnnouncementToggleField, label: string, hint: string, offHint?: string }[]
 export const ANNOUNCEMENT_TOGGLE_FIELDS = HOST_TOGGLE_ROWS.map(row => row.field)
 
 export interface HostSettingsProps {
@@ -50,10 +50,9 @@ export function HostToggles({ t, writable, draft, fields, overrides, onChange, r
   return <>{HOST_TOGGLE_ROWS.filter(row => fields.includes(row.field) && !hide(row.label)).map(row => {
     const value = draft[row.field]
     return <div key={row.field} className="xmimo-work-row">
-      <SettingFieldHeading label={t(row.label)} suffix={<>
-        {'badge' in row && <Tag tone="warning">{t(row.badge)}</Tag>}
-        <FieldInfo label={t(row.label)} text={t('offHint' in row && !value ? row.offHint : row.hint)} />
-      </>} overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
+      <SettingFieldHeading label={t(row.label)}
+        suffix={<FieldInfo label={t(row.label)} text={t('offHint' in row && !value ? row.offHint : row.hint)} />}
+        overriddenLabel={t('settings.overridden')} resetLabel={t('settings.reset')}
         overridden={overrides.includes(row.field)} resettable disabled={!writable} onReset={() => resetField(row.field)} />
       <Switch checked={value} disabled={!writable} label={t(row.label)} onChange={next => onChange(row.field, next)} />
     </div>

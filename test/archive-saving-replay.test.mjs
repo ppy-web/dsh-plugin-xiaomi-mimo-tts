@@ -185,7 +185,7 @@ test('savingReplay defaults to false across host schema, readConfig, resolveTtsS
   assert.equal(resolveTtsSettings({ savingReplay: true }).savingReplay, true)
   assert.deepEqual(savingReplayWriteOps(true), [{ op: 'set', path: ['savingReplay'], value: true }])
 
-  for (const query of ['省流', '节流重播', '缓存', '重播', '实验性', '重新生成', 'Shift', 'quota', 'Experimental']) {
+  for (const query of ['省流', '节流重播', '缓存', '重播', '重新生成', 'Shift', 'quota', 'replay']) {
     const dict = /^[a-z]/i.test(query) ? coreEn : coreZh
     const hit = searchSettings(query, key => dict[key] ?? key, {
       provider: 'xiaomi', voiceDesign: false, doubaoClone: false, soundEnabled: false,
