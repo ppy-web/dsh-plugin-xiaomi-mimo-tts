@@ -281,6 +281,46 @@ test('ArchiveDiskStore refreshes its cached index when another instance writes',
   assert.equal((await storeA.getStats()).count, 1)
 })
 
+test('interleaved stores preserve foreign entries when updating their own cached index and enforcing quota', async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-interleaved-'))
+  const options = { root: dir.path, maxEntries: 2, minFreeDiskBytes: 0 }
+  const first = new ArchiveDiskStore(options)
+  const second = new ArchiveDiskStore(options)
+  await first.list()
+  await second.upsertEntry({ id: 'remote', source: 'conversation', text: 'remote', createdAt: 1 })
+  await second.putAudio('remote', 'wav', sampleWav(1, 120))
+  await first.upsertEntry({ id: 'local', source: 'conversation', text: 'local', createdAt: 2 })
+  await first.putAudio('local', 'wav', sampleWav(2, 120))
+  assert.deepEqual((await first.list()).entries.map(entry => entry.id), ['local', 'remote'])
+  await second.upsertEntry({ id: 'newest', source: 'conversation', text: 'third', createdAt: 3 })
+  await second.putAudio('newest', 'wav', sampleWav(3, 120))
+  assert.equal(await first.getEntry('remote'), null)
+  assert.deepEqual((await first.list()).entries.map(entry => entry.id), ['newest', 'local'])
+})
+
+test('a slow archive stream cannot block deletion or resurrect the deleted record', { timeout: 5000 }, async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-slow-'))
+  const first = new ArchiveDiskStore({ root: dir.path, minFreeDiskBytes: 0 })
+  const second = new ArchiveDiskStore({ root: dir.path, minFreeDiskBytes: 0 })
+  const started = Promise.withResolvers()
+  const resume = Promise.withResolvers()
+  async function* pending() {
+    started.resolve()
+    await resume.promise
+    yield sampleWav(3, 120)
+  }
+  await first.upsertEntry({ id: 'slow', source: 'conversation', text: 'slow' })
+  const upload = first.putAudio('slow', 'wav', pending())
+  await started.promise
+  try {
+    assert.equal(await second.deleteEntry('slow'), true)
+  } finally {
+    resume.resolve()
+  }
+  await assert.rejects(upload, { code: 'archive-entry-not-found' })
+  assert.equal((await first.list()).total, 0)
+})
+
 test('ArchiveDiskStore enforces atomic writes, hashed path safety, quotas, disk-space guard, size limits, and self-healing', async () => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-store-'))
   let clock = 1_700_000_000_000
