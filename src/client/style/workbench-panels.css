@@ -202,7 +202,7 @@
   width: 72%;
   height: 100%;
   background: var(--work-song) 54% 36% / cover no-repeat;
-  mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 26%) 17%, rgb(0 0 0 / 75%) 41%, #000 61%);
+  mask-image: linear-gradient(to right, transparent 0%, color-mix(in srgb, currentColor 26%, transparent) 17%, color-mix(in srgb, currentColor 75%, transparent) 41%, currentColor 61%);
   transform-origin: 72% 48%;
   pointer-events: none;
 }
@@ -285,8 +285,10 @@
   gap: 12px;
   transition: opacity 180ms ease;
 }
-.xmimo-work-adjust[data-setup-required="true"] { opacity: .72; }
-.xmimo-work-adjust[data-setup-required="true"]:is(:hover, :focus-within) { opacity: 1; }
+@media (hover: hover) {
+  .xmimo-work-adjust[data-setup-required="true"] { opacity: .72; }
+  .xmimo-work-adjust[data-setup-required="true"]:is(:hover, :focus-within) { opacity: 1; }
+}
 .xmimo-work-scope, .xmimo-work-sliders[data-compact="true"] > div {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
@@ -524,8 +526,8 @@
   overflow: hidden;
   border-radius: 11px;
   border: 1px solid var(--work-line);
-  background: light-dark(#ffffff, #f4f6fa);
-  box-shadow: 0 1px 3px rgb(21 27 40 / 6%);
+  background: var(--dsw-alias-label-on-color);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 25%, transparent);
   flex: none;
 }
 .xmimo-work-provider-icon > img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; }

@@ -1,0 +1,9 @@
+{
+  "contentFixed": [
+    "src/client/conversation/voiceorbs/lib/orb-color.ts",
+    "src/client/conversation/voiceorbs/lib/orb-state.ts",
+    "src/client/conversation/voiceorbs/orbe/aura-field/aura-field.tsx",
+    "src/client/conversation/voiceorbs/orbe/siri-sheet/siri-sheet.tsx",
+    "src/client/conversation/voiceorbs/orbe/siri-wave-line/siri-wave-line.tsx"
+  ]
+}

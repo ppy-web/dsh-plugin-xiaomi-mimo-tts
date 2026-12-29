@@ -507,7 +507,7 @@ export function StudioScriptsTab({
                   key={line.id}
                   className="xmimo-studio-line-card"
                   data-playing={rehearsingLineId === line.id ? 'true' : undefined}
-                  style={{ '--role-color': role?.color ?? '#3b82f6' } as CSSProperties}
+                  style={{ '--role-color': role?.color ?? 'var(--dsw-alias-state-business-primary)' } as CSSProperties}
                 >
                   <div className="xmimo-studio-line-head">
                     <div className="xmimo-studio-line-meta">

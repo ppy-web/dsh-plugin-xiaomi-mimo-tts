@@ -4,27 +4,27 @@ button.xmimo-tts-action { color: var(--dsw-alias-label-tertiary); }
 @media (hover: hover) {
   .xmimo-tts-action:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
 }
-.xmimo-tts-action.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary, #dc2626); }
+.xmimo-tts-action.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary); }
 .xmimo-tts-action:disabled { cursor: default; opacity: 0.45; }
 .xmimo-tts-pulse { animation: xmimo-pulse 1.2s ease-in-out infinite; }
-.xmimo-tts-audio-line { stroke: var(--dsw-alias-state-business-primary, #4f6ef7); }
-.xmimo-tts-audio-dot { fill: var(--dsw-alias-state-business-primary, #4f6ef7); stroke: none; }
-.xmimo-tts-audio-flow { stroke: var(--dsw-alias-state-business-primary, #4f6ef7); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(1) { stroke: light-dark(#c42f45, #ff7886); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(2) { stroke: light-dark(#a65b00, #ffc15c); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(3) { stroke: light-dark(#168064, #6bd8b1); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(4) { stroke: light-dark(#2568c8, #79b4ff); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(5) { stroke: light-dark(#8846c6, #c49aff); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="0"] { fill: light-dark(#c42f45, #ff7886); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="1"] { fill: light-dark(#a65b00, #ffc15c); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="2"] { fill: light-dark(#168064, #6bd8b1); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="3"] { fill: light-dark(#2568c8, #79b4ff); }
-[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="4"] { fill: light-dark(#8846c6, #c49aff); }
-.xmimo-tts-wave-color-0 { stop-color: light-dark(#c42f45, #ff7886); }
-.xmimo-tts-wave-color-1 { stop-color: light-dark(#a65b00, #ffc15c); }
-.xmimo-tts-wave-color-2 { stop-color: light-dark(#168064, #6bd8b1); }
-.xmimo-tts-wave-color-3 { stop-color: light-dark(#2568c8, #79b4ff); }
-.xmimo-tts-wave-color-4 { stop-color: light-dark(#8846c6, #c49aff); }
+.xmimo-tts-audio-line { stroke: var(--dsw-alias-state-business-primary); }
+.xmimo-tts-audio-dot { fill: var(--dsw-alias-state-business-primary); stroke: none; }
+.xmimo-tts-audio-flow { stroke: var(--dsw-alias-state-business-primary); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(1) { stroke: var(--xmimo-wave-0); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(2) { stroke: var(--xmimo-wave-1); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(3) { stroke: var(--xmimo-wave-2); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(4) { stroke: var(--xmimo-wave-3); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-line:nth-child(5) { stroke: var(--xmimo-wave-4); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="0"] { fill: var(--xmimo-wave-0); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="1"] { fill: var(--xmimo-wave-1); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="2"] { fill: var(--xmimo-wave-2); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="3"] { fill: var(--xmimo-wave-3); }
+[data-wave-rainbow="true"] .xmimo-tts-audio-dot[data-tone="4"] { fill: var(--xmimo-wave-4); }
+.xmimo-tts-wave-color-0 { stop-color: var(--xmimo-wave-0); }
+.xmimo-tts-wave-color-1 { stop-color: var(--xmimo-wave-1); }
+.xmimo-tts-wave-color-2 { stop-color: var(--xmimo-wave-2); }
+.xmimo-tts-wave-color-3 { stop-color: var(--xmimo-wave-3); }
+.xmimo-tts-wave-color-4 { stop-color: var(--xmimo-wave-4); }
 @media (prefers-reduced-motion: no-preference) {
   [data-wave-style]:not([data-wave-paused="true"]) .xmimo-tts-audio-line { transform-box: view-box; transform-origin: center; animation: xmimo-tts-audio-wave 880ms ease-in-out infinite backwards; }
   [data-wave-style="stagger"]:not([data-wave-paused="true"]) .xmimo-tts-audio-line { animation-name: xmimo-tts-audio-gentle-wave; }

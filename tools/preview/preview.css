@@ -32,6 +32,9 @@
   --dsw-alias-border-l3: #c2c7d0;
   --dsw-alias-label-caption: #8d949e;
   --dsw-alias-label-primary-foreground: #ffffff;
+  --dsw-alias-label-primary-inverted: var(--dsw-alias-bg-layer-1);
+  --dsw-alias-label-on-color: var(--dsw-static-neutral-00);
+  --dsw-alias-link: var(--preview-link);
   --dsw-alias-switch-thumb: #ffffff;
   --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
   --dsw-alias-button-primary-hover: #3f5ed8;
@@ -71,6 +74,7 @@
   --dsw-alias-label-secondary: #c0c5ce;
   --dsw-alias-label-tertiary: #9299a5;
   --dsw-alias-label-dimmed: #747b86;
+  --dsw-alias-bg-base: #17191d;
   --dsw-alias-bg-layer-1: #23262c;
   --dsw-alias-bg-layer-2: #2b2f36;
   --dsw-alias-bg-mask-1: rgba(0, 0, 0, 0.5);

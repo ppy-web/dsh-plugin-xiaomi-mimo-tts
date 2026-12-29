@@ -1,0 +1,10 @@
+/* dsh-ui file-role: content-fixed — 全息卡辉光和头像背景取自角色原画，随插画保持固定。 */
+.xmimo-tts-character-control { --xmimo-card-glow: rgb(185, 194, 242); }
+.xmimo-tts-character-toggle:nth-child(2) .xmimo-tts-character-control { --xmimo-card-glow: rgb(113, 200, 243); }
+.xmimo-tts-character-toggle:nth-child(3) .xmimo-tts-character-control { --xmimo-card-glow: rgb(175, 136, 251); }
+.xmimo-tts-provider-toggle .xmimo-tts-character-control { --xmimo-card-glow: rgb(128, 211, 255); }
+
+.xmimo-work-voice:nth-child(4n+1) img.xmimo-tts-voice-avatar { background: #e5edf8; }
+.xmimo-work-voice:nth-child(4n+2) img.xmimo-tts-voice-avatar { background: #ffebe8; }
+.xmimo-work-voice:nth-child(4n+3) img.xmimo-tts-voice-avatar { background: #d9f4f0; }
+.xmimo-work-voice:nth-child(4n+4) img.xmimo-tts-voice-avatar { background: #f1e8ff; }

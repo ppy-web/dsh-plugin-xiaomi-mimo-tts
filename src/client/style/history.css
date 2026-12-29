@@ -38,7 +38,9 @@
 .xmimo-archive-row .xmimo-archive-play { border-radius: 50%; corner-shape: round; }
 .xmimo-archive-play svg { width: 16px; height: 16px; }
 .xmimo-archive-actions > button { color: var(--work-muted); }
-.xmimo-archive-actions .xmimo-danger-action:hover { color: var(--dsw-alias-state-error-primary); }
+@media (hover: hover) {
+  .xmimo-archive-actions .xmimo-danger-action:hover { color: var(--dsw-alias-state-error-primary); }
+}
 .xmimo-archive-summary .xmimo-archive-copy {
   flex: 1;
   display: grid;

@@ -14,8 +14,7 @@ button.xmimo-call-launch[data-active="true"] svg { rotate: 135deg; stroke-width:
 .xmimo-reading-caption-previous, .xmimo-reading-caption-current { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xmimo-reading-caption-previous { color: var(--dsw-alias-label-secondary); font-size: 12px; animation: xmimo-caption-fade-previous 650ms ease-out both; }
 .xmimo-reading-caption-current { animation: xmimo-caption-current 360ms cubic-bezier(.2, .75, .2, 1) both; }
-.xmimo-reading-caption:focus-visible { outline: none; }
-.xmimo-reading-caption:focus-visible .xmimo-reading-caption-current { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 2px; }
+.xmimo-reading-caption:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 2px; border-radius: 2px; }
 @keyframes xmimo-caption-fade-previous {
   from { opacity: 1; transform: translateY(4px); }
   to { opacity: .48; transform: translateY(0); }

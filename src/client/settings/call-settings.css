@@ -1,5 +1,6 @@
 .xmimo-call-settings { display: grid; gap: 8px; }
 .xmimo-call-setting-field { display: grid; min-width: 0; gap: 4px; }
+.xmimo-call-ringtone { min-width: 0; padding: 0; margin: 0; border: 0; }
 .xmimo-call-setting-label {
   display: inline-flex;
   align-items: center;

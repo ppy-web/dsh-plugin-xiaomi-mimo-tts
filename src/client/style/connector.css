@@ -50,7 +50,7 @@
 .xmimo-qq-field { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .xmimo-qq-field > span { font-weight: 500; }
 .xmimo-qq-field small { color: var(--xmimo-ui-text-muted); }
-.xmimo-qq-field :is(input, textarea, select), .xmimo-qq-memory-row input {
+.xmimo-qq-field :is(input, textarea), .xmimo-qq-memory-row input {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -67,9 +67,9 @@
 .xmimo-qq-field textarea { resize: vertical; min-height: 64px; }
 .xmimo-qq-field :is(input, textarea)[readonly] { background: var(--xmimo-ui-surface); color: var(--xmimo-ui-text-muted); }
 .xmimo-qq-field :is(input, textarea)::placeholder { color: var(--xmimo-ui-text-muted); }
-.xmimo-qq-settings :is(input, textarea, select):focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
-.xmimo-qq-field :is(input, textarea, select):disabled { opacity: .65; cursor: not-allowed; }
-.xmimo-qq-settings :is(input, textarea, select, button) { scroll-margin-block: 66px 88px; }
+.xmimo-qq-settings :is(input, textarea):focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; }
+.xmimo-qq-field :is(input, textarea):disabled { opacity: .65; cursor: not-allowed; }
+.xmimo-qq-settings :is(input, textarea, button) { scroll-margin-block: 66px 88px; }
 .xmimo-qq-footer {
   position: sticky;
   z-index: 1;
@@ -88,7 +88,7 @@
   .xmimo-connector-tabs [role="tab"] { min-width: 0; padding-inline: 4px; min-height: 36px; }
   .xmimo-qq-footer .xmimo-tts-card-action-buttons button:not(.xmimo-tts-field-info-button) { min-height: 40px; }
   .xmimo-qq-settings button.xmimo-tts-field-info-button { width: 30px; height: 30px; }
-  .xmimo-qq-field :is(input, select) { min-height: 40px; }
+  .xmimo-qq-field input, .xmimo-passport-select > button { min-height: 40px; }
 }
 @media (max-height: 480px) {
   .xmimo-connector-tabs, .xmimo-qq-footer { position: static; }

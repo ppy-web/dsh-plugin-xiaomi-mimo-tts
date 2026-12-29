@@ -117,8 +117,10 @@
   background: transparent;
 }
 
-.xmimo-call-draft-edit:hover {
-  background: rgba(235, 242, 255, 0.08);
+@media (hover: hover) {
+  .xmimo-call-draft-edit:hover {
+    background: rgba(235, 242, 255, 0.08);
+  }
 }
 
 .xmimo-call-draft-edit { min-height: 24px; }

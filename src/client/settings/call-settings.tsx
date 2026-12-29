@@ -147,29 +147,40 @@ function RingtoneField({ t, tone, disabled, soundEnabled, audioFocus, onToneChan
   useEffect(() => {
     if (!soundEnabled) return
     const off = audioFocus.subscribe(() => { if (!audioFocus.canPlay()) stopPreview() })
-    return () => { off(); stopPreview() }
+    return () => {
+      off()
+      stopPreview()
+    }
   }, [audioFocus, soundEnabled, stopPreview])
 
+  const previewTone = (selected: CallTone): void => {
+    if (disabled || !soundEnabled || !audioFocus.canPlay()) return
+    stopPreview()
+    const stop = onPreviewRingtone(selected)
+    if (!stop) return
+    const timer = setTimeout(stopPreview, 4500)
+    preview.current = () => {
+      clearTimeout(timer)
+      stop()
+    }
+  }
+
   return <div className="xmimo-call-setting-field" data-call-setting="voiceCallRingtone">
-    <span className="xmimo-call-setting-label"><span>{t('call.ringtone')}</span>
+    <span className="xmimo-call-setting-label"><span id={id + '-label'}>{t('call.ringtone')}</span>
       <SettingHint label={t('call.ringtone')} hint={t(soundEnabled ? 'call.ringtoneHint' : 'call.ringtoneMuted')} />
     </span>
-    <div data-xmimo-sound-preview="" onClick={event => {
-      if (!soundEnabled || !(event.target instanceof Element)) return
-      const tab = event.target.closest<HTMLButtonElement>('[role="tab"]')
-      if (!tab || tab.disabled) return
-      const selected = CALL_TONES.find(value => tab.id === id + '-' + value)
-      // Activation also previews the already selected tab, which does not emit onChange.
-      if (!selected) return
-      stopPreview()
-      const stop = onPreviewRingtone(selected)
-      if (!stop) return
-      const timer = setTimeout(stopPreview, 4500)
-      preview.current = () => { clearTimeout(timer); stop() }
-    }}>
+    <fieldset className="xmimo-call-ringtone" aria-labelledby={id + '-label'} data-xmimo-sound-preview="" disabled={disabled}
+      onClickCapture={event => {
+        // SegmentedControl emits no change when the current button is activated again.
+        if (event.target instanceof Element && event.target.closest('button[role="tab"][aria-selected="true"]:enabled')) previewTone(tone)
+      }}>
       <SegmentedControl id={id} label={t('call.ringtone')} value={tone} disabled={disabled}
-        options={CALL_TONES.map(value => ({ value, label: t(`call.ringtone.${value}`) }))} onChange={onToneChange} />
-    </div>
+        options={CALL_TONES.map(value => ({ value, label: t(`call.ringtone.${value}`) }))}
+        onChange={selected => {
+          onToneChange(selected)
+          previewTone(selected)
+        }} />
+    </fieldset>
   </div>
 }
 

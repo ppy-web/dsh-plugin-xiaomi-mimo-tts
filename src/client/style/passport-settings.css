@@ -8,7 +8,10 @@
 .xmimo-passport-prompt-action { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .xmimo-passport-prompt-action > span { color: var(--xmimo-ui-text-muted); font-size: 12px; }
 .xmimo-passport-control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.xmimo-passport-control-row > select { flex: 1 1 180px; width: auto; min-width: 0; }
+.xmimo-passport-settings .xmimo-passport-select { display: flex; min-width: 0; max-width: 100%; }
+.xmimo-passport-control-row > .xmimo-passport-select { flex: 1 1 180px; }
+.xmimo-passport-settings .xmimo-passport-select > button { width: 100%; min-width: 0; justify-content: space-between; }
+.xmimo-passport-select .xmimo-voice-reading-selector-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xmimo-passport-control-row > button { flex: 0 0 auto; max-width: 100%; }
 .xmimo-passport-settings button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .xmimo-passport-settings button svg { width: 16px; height: 16px; flex-shrink: 0; }
@@ -27,8 +30,8 @@
 .xmimo-passport-device-art { position: relative; grid-area: 1 / 2; width: var(--device-width); }
 .xmimo-passport-device-art > img:first-child { display: block; width: 100%; height: auto; }
 .xmimo-passport-device-screen { position: absolute; left: 20.7%; top: 15.4%; width: 48.8%; height: 41.7%; border-radius: 7%; }
-.xmimo-passport-device-reply { box-sizing: border-box; position: absolute; left: 11%; top: 68.5%; width: 64%; height: 20%; padding: 6px 8px; overflow: auto; border-radius: 4px; background: rgba(23, 28, 30, .94); color: #fff; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
-.xmimo-passport-device-reply span { color: #b8c6c5; font-size: 10px; }
+.xmimo-passport-device-reply { box-sizing: border-box; position: absolute; left: 11%; top: 68.5%; width: 64%; height: 20%; padding: 6px 8px; overflow: auto; border-radius: 4px; background: var(--dsw-alias-tooltip-bg); color: var(--dsw-alias-tooltip-label); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.xmimo-passport-device-reply span { color: color-mix(in srgb, var(--dsw-alias-tooltip-label) 78%, var(--dsw-alias-tooltip-bg)); font-size: 10px; }
 .xmimo-passport-device-reply p { margin: 4px 0 0; white-space: pre-wrap; }
 /* Pin locations are measured from the nearest side of the 480 × 739 device artwork. */
 .xmimo-passport-callout {

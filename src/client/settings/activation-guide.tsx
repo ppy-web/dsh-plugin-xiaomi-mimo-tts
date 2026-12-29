@@ -13,21 +13,46 @@ import type { Translate } from '../localization.js'
 import { IDLE_PLUGIN_CHANGES, type SnapshotSource } from '../plugin-activity.js'
 import { hostRoute } from '../host-route.js'
 import { SOURCE_URL } from './plugin-links.js'
-const CONFETTI = [-116, -90, -60, -28, 28, 60, 90, 116].map((x, index) => ({ '--confetti-x': `${x}px`, '--confetti-y': `${-58 - (index % 3) * 24}px`, '--confetti-turn': `${x * 2}deg` }) as CSSProperties)
+const CONFETTI_COLORS = ['#e6b749', '#67b9df', '#7c9de3'] as const // dsh-ui-allow: 纸屑与鲸鱼插画同色
+const CONFETTI = [-116, -90, -60, -28, 28, 60, 90, 116].map((x, index) => ({
+  '--confetti-x': x + 'px',
+  '--confetti-y': (-58 - (index % 3) * 24) + 'px',
+  '--confetti-turn': (x * 2) + 'deg',
+  backgroundColor: CONFETTI_COLORS[(index + 1) % 3 === 0 ? 2 : index % 2],
+}) as CSSProperties)
 function splitDiaryParagraphs(text: string): string[] { return text.split(/\r?\n+/).map(line => line.trim()).filter(Boolean) }
 export interface ActivationGuideProps extends PluginActivationOwnerProps {
   t: Translate; scope: ConfigForm<TtsSettings>; preview?: boolean; onOpenWorkbench: () => void; openWorkbenchLabel?: string; onNeverRemind?: (() => void) | undefined; changes?: SnapshotSource<boolean> | undefined
 }
 export function ActivationGuide({ t, scope, preview = false, onOpenWorkbench, openWorkbenchLabel = t('onboarding.configure'), onNeverRemind, onDismiss, changes = IDLE_PLUGIN_CHANGES }: ActivationGuideProps): ReactElement | null {
-  useClientStyle('activation-guide', activationGuideCss); const dismissed = useRef(false); const dismiss = (): void => { if (!dismissed.current) { dismissed.current = true; onDismiss() } }
-  const [artReady, setArtReady] = useState(false); const [saving, setSaving] = useState(false); const [failed, setFailed] = useState(false)
-  const enabled = resolveTtsSettings(useSettingsSnapshot(scope).value).showFeatureGuide; useEffect(() => { if (!preview && !enabled) dismiss() }, [preview, enabled, onDismiss])
-  const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot); const openWorkbench = (): void => { dismiss(); onOpenWorkbench() }
-  const neverRemind = async (): Promise<void> => {
-    setSaving(true); setFailed(false)
-    try { if (!await scope.mutate([{ op: 'set', path: ['showFeatureGuide'], value: false }])) throw new Error('host-rejected'); onNeverRemind?.(); dismiss() } catch { setFailed(true) } finally { setSaving(false) }
+  useClientStyle('activation-guide', activationGuideCss)
+  const dismissed = useRef(false)
+  const dismiss = (): void => { if (!dismissed.current) {
+    dismissed.current = true
+    onDismiss()
+  } }
+  const [artReady, setArtReady] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const enabled = resolveTtsSettings(useSettingsSnapshot(scope).value).showFeatureGuide
+  useEffect(() => { if (!preview && !enabled) dismiss() }, [preview, enabled, onDismiss])
+  const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
+  const openWorkbench = (): void => {
+    dismiss()
+    onOpenWorkbench()
   }
-  if (!preview && !enabled) return null; const diaryParagraphs = splitDiaryParagraphs(t('onboarding.diary')); const starNote = t('onboarding.starNote').trim()
+  const neverRemind = async (): Promise<void> => {
+    setSaving(true)
+    setFailed(false)
+    try {
+      if (!await scope.mutate([{ op: 'set', path: ['showFeatureGuide'], value: false }])) throw new Error('host-rejected')
+      onNeverRemind?.()
+      dismiss()
+    } catch { setFailed(true) } finally { setSaving(false) }
+  }
+  if (!preview && !enabled) return null
+  const diaryParagraphs = splitDiaryParagraphs(t('onboarding.diary'))
+  const starNote = t('onboarding.starNote').trim()
   return <Modal open title={t('onboarding.title')} headless onClose={dismiss} className="xmimo-ui-scope xmimo-tts-activation-dialog" >
     <Button type="button" variant="ghost" size="sm" data-modal-autofocus className="xmimo-tts-activation-close" aria-label={t('onboarding.dismiss')} onClick={dismiss}>
       <IconCloseOutlineRegular size={16} />

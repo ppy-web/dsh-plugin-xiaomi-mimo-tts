@@ -1,13 +1,16 @@
-.xmimo-tts-api-key-warning { color: var(--dsw-alias-state-error-primary, #dc2626) !important; }
-.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary, #dc2626); }
+.xmimo-tts-api-key-warning { color: var(--dsw-alias-state-error-primary) !important; }
+.xmimo-tts-failed { color: var(--dsw-alias-state-error-primary); }
 .xmimo-tts-status-badge { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--xmimo-ui-border) 72%, transparent); border-radius: 999px; corner-shape: round; color: var(--xmimo-ui-text-muted); background: color-mix(in srgb, var(--xmimo-ui-border) 18%, transparent); font-size: 11.5px; font-weight: 600; line-height: 18px; overflow-wrap: anywhere; }
 .xmimo-tts-status-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; corner-shape: round; background: currentColor; }
-.xmimo-tts-status-badge[data-tone='success'] { color: var(--dsw-alias-status-success, #16a34a); border-color: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 28%, transparent); background: color-mix(in srgb, var(--dsw-alias-status-success, #16a34a) 12%, transparent); }
+.xmimo-tts-status-badge[data-tone='success'] { color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 64%, var(--dsw-alias-label-primary)); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); }
 .xmimo-tts-status-badge[data-tone='pending'] { color: var(--xmimo-ui-brand); border-color: color-mix(in srgb, var(--xmimo-ui-brand) 30%, transparent); background: color-mix(in srgb, var(--xmimo-ui-brand) 12%, transparent); }
-.xmimo-tts-status-badge[data-tone='warning'] { color: #d97706; border-color: color-mix(in srgb, #f59e0b 32%, transparent); background: color-mix(in srgb, #f59e0b 14%, transparent); }
-.xmimo-tts-status-badge[data-tone='danger'] { color: var(--dsw-alias-state-error-primary, #dc2626); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #dc2626) 12%, transparent); }
-button.xmimo-danger-action { --dsh-button-outline-color: var(--dsw-alias-state-error-primary, #dc2626); color: var(--dsh-button-outline-color); }
-button.xmimo-danger-action:is(:hover, :focus-visible, :active):not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, currentColor 10%, transparent)); }
-.xmimo-tts-voice-avatar { box-sizing: border-box; display: block; width: 36px; height: 36px; flex: none; border: 1px solid color-mix(in srgb, var(--xmimo-ui-border, #d7dbe2) 60%, transparent); border-radius: 10px; object-fit: cover; background: light-dark(#fff, color-mix(in srgb, #fff 84%, var(--xmimo-ui-surface, #23262c))); }
-.xmimo-tts-voice-avatar-fallback { display: grid; place-items: center; color: var(--dsw-alias-brand-primary, #4f6ef7); background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4f6ef7) 12%, var(--dsw-alias-bg-layer-1, #fff)); font-size: 16px; font-weight: 600; }
+.xmimo-tts-status-badge[data-tone='warning'] { color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 64%, var(--dsw-alias-label-primary)); border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); }
+.xmimo-tts-status-badge[data-tone='danger'] { color: var(--dsw-alias-state-error-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); }
+button.xmimo-danger-action { --dsh-button-outline-color: var(--dsw-alias-state-error-primary); color: var(--dsh-button-outline-color); }
+button.xmimo-danger-action:is(:focus-visible, :active):not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, currentColor 10%, transparent)); }
+@media (hover: hover) {
+  button.xmimo-danger-action:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover-danger, color-mix(in srgb, currentColor 10%, transparent)); }
+}
+.xmimo-tts-voice-avatar { box-sizing: border-box; display: block; width: 36px; height: 36px; flex: none; border: 0.5px solid color-mix(in srgb, var(--xmimo-ui-border, var(--dsw-alias-border-l2)) 60%, transparent); border-radius: 10px; object-fit: cover; background: var(--dsw-alias-label-on-color); }
+.xmimo-tts-voice-avatar-fallback { display: grid; place-items: center; color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, var(--dsw-alias-bg-layer-1)); font-size: 16px; font-weight: 600; }
 .xmimo-tts-voice-avatar-compact { width: 20px; height: 20px; font-size: 11px; }

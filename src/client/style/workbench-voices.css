@@ -124,10 +124,6 @@
   .xmimo-work-voice[data-full], .xmimo-work-catalog .xmimo-work-note { grid-column: 1 / -1; }
 }
 .xmimo-work-voice .xmimo-tts-voice-avatar { border-radius: 50%; }
-.xmimo-work-voice:nth-child(4n+1) img.xmimo-tts-voice-avatar { background: #e5edf8; }
-.xmimo-work-voice:nth-child(4n+2) img.xmimo-tts-voice-avatar { background: #ffebe8; }
-.xmimo-work-voice:nth-child(4n+3) img.xmimo-tts-voice-avatar { background: #d9f4f0; }
-.xmimo-work-voice:nth-child(4n+4) img.xmimo-tts-voice-avatar { background: #f1e8ff; }
 @media (hover: hover) {
   .xmimo-work-providers > button:enabled[aria-pressed="false"]:hover,
   .xmimo-work-voice:not([data-selected="true"]):hover { background: var(--work-bg); }

@@ -330,7 +330,8 @@ export function CallLive2dStage({ t, mode, modelName, state, randomExpressions, 
 
   const canInteract = ready && !switching && state !== 'connecting' && state !== 'error' && state !== 'disabled'
   return <div ref={stageRef} className="xmimo-call-stage xmimo-call-stage-live2d" data-state={state} data-avatar={mode} data-model-body={fullBody ? 'full' : undefined}
-    role="button" aria-label={t('call.avatarInteract')} aria-disabled={!canInteract} tabIndex={canInteract ? 0 : -1} data-xmimo-call-cue="press"
+    role="button" /* dsh-ui-allow: Live2D 画布需区分拖拽与轻触，同时响应 Enter 和空格 */
+    aria-label={t('call.avatarInteract')} aria-disabled={!canInteract} tabIndex={canInteract ? 0 : -1} data-xmimo-call-cue="press"
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave}
     onClick={event => { if (event.detail === 0) reactToTap() }} onKeyDown={event => {
       if (event.key === 'Enter' || event.key === ' ') {

@@ -57,8 +57,10 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
     return () => { mounted.current = false }
   }, [])
   const [memory, setMemory] = useState<{ status: 'loading' | 'ready' | 'unavailable'; peers: QqMemoryPeer[] }>({ status: 'loading', peers: [] })
-  const [memoryDrafts, setMemoryDrafts] = useState<Record<string, string>>({}); const [memoryState, setMemoryState] = useState<string>('')
-  const [memoryBusy, setMemoryBusy] = useState(false); const [showDeleteError, deleteErrorToast] = useWarningToast()
+  const [memoryDrafts, setMemoryDrafts] = useState<Record<string, string>>({})
+  const [memoryState, setMemoryState] = useState<string>('')
+  const [memoryBusy, setMemoryBusy] = useState(false)
+  const [showDeleteError, deleteErrorToast] = useWarningToast()
   const reportDeleteError = (): void => showDeleteError(t('qq.memoryError'))
   const discardMemoryEdits = (ids: readonly string[]): void => {
     setMemoryDrafts(current => {
@@ -70,10 +72,17 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
   }
   const refreshMemory = (): void => { void loadQqMemory().then(peers => setMemory({ status: 'ready', peers })).catch(() => setMemory({ status: 'unavailable', peers: [] })) }
   const runMemoryAction = async (action: () => Promise<unknown>, onError = () => setMemoryState('qq.memoryError')): Promise<void> => {
-    if (memoryBusy) return; setMemoryBusy(true); setMemoryState('')
-    try { await action(); refreshMemory(); setMemoryState('qq.memorySaved') } catch { onError() } finally { setMemoryBusy(false) }
+    if (memoryBusy) return
+    setMemoryBusy(true)
+    setMemoryState('')
+    try {
+      await action()
+      refreshMemory()
+      setMemoryState('qq.memorySaved')
+    } catch { onError() } finally { setMemoryBusy(false) }
   }
-  useEffect(() => { refreshMemory() }, []); const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
+  useEffect(() => { refreshMemory() }, [])
+  const resolved = useMemo(() => resolveTtsSettings(snapshot.value), [snapshot.value])
   const accepted: QqSpeechDraft = { qqbotEnabled: resolved.qqbotEnabled, qqbotMaxAutoCharacters: resolved.qqbotMaxAutoCharacters, qqbotMaxDurationSeconds: resolved.qqbotMaxDurationSeconds, qqbotVoices: resolved.qqbotVoices }
   const value = speechDraft?.value ?? accepted
   const acceptedPersona = useMemo(() => persona.value && { ...persona.value, persona: resolveQqPersona(persona.value.persona) }, [persona.value])
@@ -106,14 +115,17 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
     if (state !== 'partial') setState('idle')
   }
   const discard = (): void => {
-    setSpeechDraft(null); setPersonaDraft(null); setState('idle')
+    setSpeechDraft(null)
+    setPersonaDraft(null)
+    setState('idle')
   }
   const save = async (): Promise<void> => {
     if (validationKey || changes.getSnapshot() || saveInFlight.current) return
     const speechToSave = canSaveDraft(speechDraft, scope.getSnapshot()) ? speechDraft : null
     const personaToSave = canSaveDraft(personaDraft, personaScope.getSnapshot()) ? personaDraft : null
     if (!speechToSave && !personaToSave) return
-    saveInFlight.current = true; setState('saving')
+    saveInFlight.current = true
+    setState('saving')
     let speechSaved = false
     try {
       // DSH commits one namespace per write. Clear each draft only after its own write succeeds.
@@ -138,7 +150,10 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
   return <div className="xmimo-ui-scope xmimo-qq-settings">
     {changing ? <p role="status">{t('plugin.changing')}</p> : null}
     {tabs.bar}
-    <form id={formId} aria-label={t('qq.settings')} noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+    <form id={formId} aria-label={t('qq.settings')} noValidate onSubmit={event => {
+      event.preventDefault()
+      void save()
+    }}>
       <div {...tabs.panel('speech')}>
         <section>
           <div className="xmimo-qq-heading">
@@ -180,11 +195,19 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
         <div className="xmimo-qq-memory-list">
           {memory.peers.map(peer => <div className="xmimo-qq-memory-peer" key={peer.key}>
             <div className="xmimo-qq-heading"><strong>{peer.scope === 'group' ? `${t('qq.group')} ${peer.peerId}` : `${t('qq.private')} ${peer.peerId}`}</strong>
-              <div className="xmimo-qq-memory-actions"><Button type="button" variant="outline" size="sm" disabled={memoryBusy} onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>{peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}</Button>
-              <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy} onClick={() => { void runMemoryAction(async () => {
-                await updateQqMemory({ key: peer.key, action: 'clear' })
-                discardMemoryEdits([...peer.entries, ...peer.topics].map(item => item.id))
-              }, reportDeleteError) }}>{t('qq.clearMemory')}</Button></div>
+              <div className="xmimo-qq-memory-actions" role="group" aria-label={t('qq.memory') + ' · ' + peer.peerId}>
+                <Button type="button" variant="outline" size="sm" disabled={memoryBusy}
+                  onClick={() => { void runMemoryAction(() => updateQqMemory({ key: peer.key, action: peer.memoryEnabled ? 'pause' : 'resume' })) }}>
+                  {peer.memoryEnabled ? t('qq.pauseMemory') : t('qq.resumeMemory')}
+                </Button>
+                <Button type="button" variant="outline" size="sm" className="xmimo-danger-action" disabled={memoryBusy}
+                  onClick={() => { void runMemoryAction(async () => {
+                    await updateQqMemory({ key: peer.key, action: 'clear' })
+                    discardMemoryEdits([...peer.entries, ...peer.topics].map(item => item.id))
+                  }, reportDeleteError) }}>
+                  {t('qq.clearMemory')}
+                </Button>
+              </div>
             </div>
             {[...peer.entries.map(item => ({ id: item.id, kind: item.kind, text: item.text })), ...peer.topics.map(item => ({ id: item.id, kind: 'topic' as const, text: item.title }))].map(item => <div className="xmimo-qq-memory-row" key={item.id}>
               <span className="xmimo-qq-memory-kind">{t(`qq.memoryKind.${item.kind}` as never)}</span>

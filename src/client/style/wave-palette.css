@@ -1,0 +1,8 @@
+/* dsh-ui file-role: content-fixed — 彩虹声波的五档色谱，供线条、点阵和渐变共用。 */
+[data-wave-rainbow="true"] {
+  --xmimo-wave-0: light-dark(#c42f45, #ff7886);
+  --xmimo-wave-1: light-dark(#a65b00, #ffc15c);
+  --xmimo-wave-2: light-dark(#168064, #6bd8b1);
+  --xmimo-wave-3: light-dark(#2568c8, #79b4ff);
+  --xmimo-wave-4: light-dark(#8846c6, #c49aff);
+}

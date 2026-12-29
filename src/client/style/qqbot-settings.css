@@ -76,5 +76,7 @@ label.xmimo-qq-transfer-row { cursor: pointer; }
 .xmimo-qq-meme-item[data-oversized="true"] { opacity: .78; }
 .xmimo-qq-meme-oversized-hint { color: var(--dsw-alias-state-warn-primary); font-size: 12px; }
 .xmimo-qq-meme-link { color: var(--xmimo-ui-brand); text-decoration: none; white-space: nowrap; }
-.xmimo-qq-meme-link:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .xmimo-qq-meme-link:hover { text-decoration: underline; }
+}
 .xmimo-qq-meme-link:focus-visible { outline: var(--xmimo-ui-focus); outline-offset: 2px; border-radius: 3px; }

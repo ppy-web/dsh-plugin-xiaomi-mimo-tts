@@ -4,9 +4,8 @@
 .xmimo-tts-activation-art:focus-visible { outline: 2px solid var(--xmimo-ui-brand); outline-offset: 4px; }
 .xmimo-tts-activation-art img { position: relative; z-index: 1; display: block; width: 124px; height: 124px; margin-inline: auto; object-fit: contain; transform-origin: 50% 85%; }
 .xmimo-tts-activation-confetti { position: absolute; inset: 0; pointer-events: none; }
-.xmimo-tts-activation-confetti i { position: absolute; inset-block-start: 65%; inset-inline-start: 50%; width: 6px; height: 10px; border-radius: 2px; background: #e6b749; opacity: 0; }
-.xmimo-tts-activation-confetti i:nth-child(2n) { background: #67b9df; }
-.xmimo-tts-activation-confetti i:nth-child(3n) { width: 7px; height: 7px; border-radius: 50%; corner-shape: round; background: #7c9de3; }
+.xmimo-tts-activation-confetti i { position: absolute; inset-block-start: 65%; inset-inline-start: 50%; width: 6px; height: 10px; border-radius: 2px; opacity: 0; }
+.xmimo-tts-activation-confetti i:nth-child(3n) { width: 7px; height: 7px; border-radius: 50%; corner-shape: round; }
 .xmimo-tts-activation-heading { flex: none; text-align: center; }
 .xmimo-tts-activation-heading h2 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.4; }
 .xmimo-tts-activation-heading > p { margin: 5px 0 0; color: var(--xmimo-ui-text-muted); font-size: 12.5px; line-height: 1.5; text-wrap: pretty; }

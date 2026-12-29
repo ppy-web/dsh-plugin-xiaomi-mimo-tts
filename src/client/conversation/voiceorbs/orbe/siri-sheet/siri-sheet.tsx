@@ -1,7 +1,7 @@
-'use client';
+'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import {
   blendStates,
   clamp01,
@@ -11,27 +11,27 @@ import {
   orbVars,
   type OrbProps,
   type OrbState,
-} from '../../lib/orb-state.js';
-import { mixRgb, type Rgb } from '../../lib/orb-color.js';
-import { useOrbAnimator, type OrbFrame } from '../../lib/use-orb-animator.js';
-import { useWebGLSupport } from '../../lib/use-webgl-support.js';
-import { createOrbProgram } from '../../lib/orb-webgl.js';
+} from '../../lib/orb-state.js'
+import { mixRgb, type Rgb } from '../../lib/orb-color.js'
+import { useOrbAnimator, type OrbFrame } from '../../lib/use-orb-animator.js'
+import { useWebGLSupport } from '../../lib/use-webgl-support.js'
+import { createOrbProgram } from '../../lib/orb-webgl.js'
 
-type Vec3 = [number, number, number];
+type Vec3 = [number, number, number]
 
 interface SheetParams extends Record<string, number> {
-  speed: number;
-  warp: number;
-  ridge: number;
-  sharp: number;
-  zoom: number;
-  exposure: number;
-  mute: number;
-  glow: number;
-  rim: number;
-  hear: number;
-  voice: number;
-  fade: number;
+  speed: number
+  warp: number
+  ridge: number
+  sharp: number
+  zoom: number
+  exposure: number
+  mute: number
+  glow: number
+  rim: number
+  hear: number
+  voice: number
+  fade: number
 }
 
 const STATE_TABLE: Record<OrbState, SheetParams> = {
@@ -42,51 +42,51 @@ const STATE_TABLE: Record<OrbState, SheetParams> = {
   speaking: { speed: 0.78, warp: 0.72, ridge: 0.9, sharp: 1, zoom: 1, exposure: 0.96, mute: 0, glow: 0.34, rim: 0.8, hear: 0, voice: 1, fade: 1 },
   error: { speed: 0.5, warp: 0.7, ridge: 0.8, sharp: 1, zoom: 0.98, exposure: 0.94, mute: 0, glow: 0.3, rim: 0.8, hear: 0, voice: 0, fade: 1 },
   disabled: { speed: 0, warp: 0.42, ridge: 0.36, sharp: 0.88, zoom: 0.93, exposure: 0.42, mute: 0.92, glow: 0, rim: 0.35, hear: 0, voice: 0, fade: 0.62 },
-};
+}
 
-const toUnit = ([r, g, b]: Rgb): Vec3 => [r / 255, g / 255, b / 255];
+const toUnit = ([r, g, b]: Rgb): Vec3 => [r / 255, g / 255, b / 255]
 
 const rotateHue = ([r, g, b]: Rgb, degrees: number): Rgb => {
-  const a = (degrees * Math.PI) / 180;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const k = 1 / 3;
-  const q = Math.sqrt(k);
-  const m0 = c + (1 - c) * k;
-  const m1 = k * (1 - c) - q * s;
-  const m2 = k * (1 - c) + q * s;
-  const clampC = (v: number) => Math.min(255, Math.max(0, v));
+  const a = (degrees * Math.PI) / 180
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  const k = 1 / 3
+  const q = Math.sqrt(k)
+  const m0 = c + (1 - c) * k
+  const m1 = k * (1 - c) - q * s
+  const m2 = k * (1 - c) + q * s
+  const clampC = (v: number) => Math.min(255, Math.max(0, v))
   return [
     clampC(r * m0 + g * m1 + b * m2),
     clampC(r * m2 + g * m0 + b * m1),
     clampC(r * m1 + g * m2 + b * m0),
-  ];
-};
+  ]
+}
 
 const muteRgb = (rgb: Rgb, amount: number): Rgb => {
-  const lum = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-  return mixRgb(rgb, [lum, lum, lum], amount);
-};
+  const lum = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+  return mixRgb(rgb, [lum, lum, lum], amount)
+}
 
-const WHITE: Rgb = [255, 255, 255];
+const WHITE: Rgb = [255, 255, 255]
 
 interface Palette {
-  a: Vec3;
-  b: Vec3;
-  c: Vec3;
-  d: Vec3;
-  hi: Vec3;
-  cool: Vec3;
-  warm: Vec3;
-  glow: Vec3;
+  a: Vec3
+  b: Vec3
+  c: Vec3
+  d: Vec3
+  hi: Vec3
+  cool: Vec3
+  warm: Vec3
+  glow: Vec3
 }
 
 const buildPalette = (from: Rgb, to: Rgb, mute: number): Palette => {
-  const a = muteRgb(from, mute);
-  const b = muteRgb(to, mute);
-  const c = muteRgb(rotateHue(mixRgb(from, to, 0.35), -38), mute);
-  const d = muteRgb(rotateHue(mixRgb(from, to, 0.65), 42), mute);
-  const mid = mixRgb(a, b, 0.5);
+  const a = muteRgb(from, mute)
+  const b = muteRgb(to, mute)
+  const c = muteRgb(rotateHue(mixRgb(from, to, 0.35), -38), mute)
+  const d = muteRgb(rotateHue(mixRgb(from, to, 0.65), 42), mute)
+  const mid = mixRgb(a, b, 0.5)
   return {
     a: toUnit(a),
     b: toUnit(b),
@@ -96,15 +96,15 @@ const buildPalette = (from: Rgb, to: Rgb, mute: number): Palette => {
     cool: toUnit(mixRgb(a, WHITE, 0.15)),
     warm: toUnit(mixRgb(d, WHITE, 0.1)),
     glow: toUnit(mid),
-  };
-};
+  }
+}
 
 const VERT = `
 attribute vec2 aPos;
 void main() {
   gl_Position = vec4(aPos, 0.0, 1.0);
 }
-`;
+`
 
 const FRAG = `
 precision highp float;
@@ -298,7 +298,7 @@ void main() {
   float a = clamp(max(ballA, max(col.r, max(col.g, col.b))), 0.0, 1.0);
   gl_FragColor = vec4(col, a) * uFade;
 }
-`;
+`
 
 const UNIFORMS = [
   'uSize',
@@ -321,11 +321,11 @@ const UNIFORMS = [
   'uCool',
   'uWarm',
   'uGlowCol',
-] as const;
+] as const
 
-type UniformName = (typeof UNIFORMS)[number];
+type UniformName = (typeof UNIFORMS)[number]
 
-const SHAKE_TIME = 0.55;
+const SHAKE_TIME = 0.55
 
 const fallbackLayer = (from: string, to: string, size: number): CSSProperties => ({
   position: 'absolute',
@@ -336,7 +336,7 @@ const fallbackLayer = (from: string, to: string, size: number): CSSProperties =>
   boxShadow: `0 0 calc(${Math.round(size * 0.05)}px + var(--orb-level, 0) * ${Math.round(size * 0.14)}px) color-mix(in oklab, ${to} 50%, transparent), inset 0 0 ${Math.round(size * 0.04)}px color-mix(in oklab, ${from} 55%, transparent)`,
   transform: 'scaleY(calc(1 + var(--orb-level, 0) * 0.05))',
   transition: 'opacity 0.4s ease',
-});
+})
 
 export const SiriSheet = ({
   state = 'idle',
@@ -349,103 +349,103 @@ export const SiriSheet = ({
   label = 'Siri Sheet orb',
   className,
 }: OrbProps) => {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const colorRef = useRef({ from: colorFrom, to: colorTo });
-  const drawRef = useRef<((frame: OrbFrame) => void) | null>(null);
-  const motionRef = useRef({ sheet: 1.7, lastPhase: 0, errorAge: SHAKE_TIME, prevState: state });
-  const [lost, setLost] = useState(false);
-  const support = useWebGLSupport();
-  const showCanvas = support === true && !lost;
+  const hostRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const colorRef = useRef({ from: colorFrom, to: colorTo })
+  const drawRef = useRef<((frame: OrbFrame) => void) | null>(null)
+  const motionRef = useRef({ sheet: 1.7, lastPhase: 0, errorAge: SHAKE_TIME, prevState: state })
+  const [lost, setLost] = useState(false)
+  const support = useWebGLSupport()
+  const showCanvas = support === true && !lost
 
-  const showCanvasRef = useRef(showCanvas);
-  showCanvasRef.current = showCanvas;
+  const showCanvasRef = useRef(showCanvas)
+  showCanvasRef.current = showCanvas
 
   const onFrame = useCallback((frame: OrbFrame) => {
-    const host = hostRef.current;
-    const motion = motionRef.current;
-    if (frame.state === 'error' && motion.prevState !== 'error') motion.errorAge = 0;
-    motion.prevState = frame.state;
-    motion.errorAge = Math.min(SHAKE_TIME, motion.errorAge + frame.dt);
+    const host = hostRef.current
+    const motion = motionRef.current
+    if (frame.state === 'error' && motion.prevState !== 'error') motion.errorAge = 0
+    motion.prevState = frame.state
+    motion.errorAge = Math.min(SHAKE_TIME, motion.errorAge + frame.dt)
     if (host) {
       // Only update the CSS fallback custom property when the WebGL canvas is not rendering.
-      if (!showCanvasRef.current) host.style.setProperty('--orb-level', frame.level.toFixed(3));
-      const age = motion.errorAge;
+      if (!showCanvasRef.current) host.style.setProperty('--orb-level', frame.level.toFixed(3))
+      const age = motion.errorAge
       const shake =
         frame.reduced || age >= SHAKE_TIME
           ? 0
-          : Math.sin(age * Math.PI * 2 * 7) * Math.sin((Math.PI * age) / SHAKE_TIME) * 0.022;
-      const nextTransform = shake === 0 ? '' : `translateX(${(shake * 100).toFixed(2)}%)`;
-      if (host.style.transform !== nextTransform) host.style.transform = nextTransform;
+          : Math.sin(age * Math.PI * 2 * 7) * Math.sin((Math.PI * age) / SHAKE_TIME) * 0.022
+      const nextTransform = shake === 0 ? '' : `translateX(${(shake * 100).toFixed(2)}%)`
+      if (host.style.transform !== nextTransform) host.style.transform = nextTransform
     }
-    drawRef.current?.(frame);
-  }, []);
+    drawRef.current?.(frame)
+  }, [])
 
-  const { frameRef } = useOrbAnimator(hostRef, { state, levelRef, speed, paused, onFrame });
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
-  const resizeRef = useRef<((nextSize: number) => void) | null>(null);
+  const { frameRef } = useOrbAnimator(hostRef, { state, levelRef, speed, paused, onFrame })
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  const resizeRef = useRef<((nextSize: number) => void) | null>(null)
 
   useEffect(() => {
-    if (!showCanvas) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const setup = createOrbProgram(canvas, VERT, FRAG);
+    if (!showCanvas) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const setup = createOrbProgram(canvas, VERT, FRAG)
     if (!setup) {
-      setLost(true);
-      return;
+      setLost(true)
+      return
     }
-    const { gl, program, dropResources } = setup;
+    const { gl, program, dropResources } = setup
 
     const applySize = (nextSize: number) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const px = Math.max(1, Math.round(nextSize * dpr));
-      canvas.width = px;
-      canvas.height = px;
-      gl.viewport(0, 0, px, px);
-      gl.uniform1f(loc.uSize, px);
-    };
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const px = Math.max(1, Math.round(nextSize * dpr))
+      canvas.width = px
+      canvas.height = px
+      gl.viewport(0, 0, px, px)
+      gl.uniform1f(loc.uSize, px)
+    }
 
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(program, 'aPos');
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    const buffer = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+    const aPos = gl.getAttribLocation(program, 'aPos')
+    gl.enableVertexAttribArray(aPos)
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0)
 
-    const loc = {} as Record<UniformName, WebGLUniformLocation | null>;
-    for (const name of UNIFORMS) loc[name] = gl.getUniformLocation(program, name);
-    applySize(sizeRef.current);
+    const loc = {} as Record<UniformName, WebGLUniformLocation | null>
+    for (const name of UNIFORMS) loc[name] = gl.getUniformLocation(program, name)
+    applySize(sizeRef.current)
     resizeRef.current = (nextSize) => {
-      applySize(nextSize);
-      drawRef.current?.(frameRef.current);
-    };
+      applySize(nextSize)
+      drawRef.current?.(frameRef.current)
+    }
 
-    const errFrom = hexToRgb(ERROR_COLOR_FROM);
-    const errTo = hexToRgb(ERROR_COLOR_TO);
-    const set3 = (name: UniformName, v: Vec3) => gl.uniform3f(loc[name], v[0], v[1], v[2]);
-    let paletteKey = '';
-    let cachedFromHex = '';
-    let cachedToHex = '';
-    let cachedFromRgb: Rgb = [0, 0, 0];
-    let cachedToRgb: Rgb = [0, 0, 0];
-    let cachedPalette: Palette | null = null;
+    const errFrom = hexToRgb(ERROR_COLOR_FROM)
+    const errTo = hexToRgb(ERROR_COLOR_TO)
+    const set3 = (name: UniformName, v: Vec3) => gl.uniform3f(loc[name], v[0], v[1], v[2])
+    let paletteKey = ''
+    let cachedFromHex = ''
+    let cachedToHex = ''
+    let cachedFromRgb: Rgb = [0, 0, 0]
+    let cachedToRgb: Rgb = [0, 0, 0]
+    let cachedPalette: Palette | null = null
 
     drawRef.current = (frame) => {
-      const w = frame.weights;
-      const p = blendStates(w, STATE_TABLE);
-      const level = clamp01(frame.level);
-      const motion = motionRef.current;
-      const dPhase = Math.max(0, frame.phase - motion.lastPhase);
-      motion.lastPhase = frame.phase;
-      const voice = p.voice * level;
-      motion.sheet += dPhase * p.speed * (1 + 0.7 * voice);
+      const w = frame.weights
+      const p = blendStates(w, STATE_TABLE)
+      const level = clamp01(frame.level)
+      const motion = motionRef.current
+      const dPhase = Math.max(0, frame.phase - motion.lastPhase)
+      motion.lastPhase = frame.phase
+      const voice = p.voice * level
+      motion.sheet += dPhase * p.speed * (1 + 0.7 * voice)
 
-      const { from: fromHex, to: toHex } = colorRef.current;
-      const mute = clamp01(p.mute);
-      const nextPaletteKey = `${fromHex}|${toHex}|${Math.round(w.error * 1000)}|${Math.round(mute * 1000)}`;
+      const { from: fromHex, to: toHex } = colorRef.current
+      const mute = clamp01(p.mute)
+      const nextPaletteKey = `${fromHex}|${toHex}|${Math.round(w.error * 1000)}|${Math.round(mute * 1000)}`
       if (nextPaletteKey !== paletteKey || !cachedPalette) {
-        paletteKey = nextPaletteKey;
+        paletteKey = nextPaletteKey
         if (fromHex !== cachedFromHex) {
           cachedFromHex = fromHex
           cachedFromRgb = hexToRgb(fromHex)
@@ -454,68 +454,68 @@ export const SiriSheet = ({
           cachedToHex = toHex
           cachedToRgb = hexToRgb(toHex)
         }
-        const from = mixRgb(cachedFromRgb, errFrom, w.error);
-        const to = mixRgb(cachedToRgb, errTo, w.error);
-        cachedPalette = buildPalette(from, to, mute);
-        set3('uColA', cachedPalette.a);
-        set3('uColB', cachedPalette.b);
-        set3('uColC', cachedPalette.c);
-        set3('uColD', cachedPalette.d);
-        set3('uHi', cachedPalette.hi);
-        set3('uCool', cachedPalette.cool);
-        set3('uWarm', cachedPalette.warm);
-        set3('uGlowCol', cachedPalette.glow);
+        const from = mixRgb(cachedFromRgb, errFrom, w.error)
+        const to = mixRgb(cachedToRgb, errTo, w.error)
+        cachedPalette = buildPalette(from, to, mute)
+        set3('uColA', cachedPalette.a)
+        set3('uColB', cachedPalette.b)
+        set3('uColC', cachedPalette.c)
+        set3('uColD', cachedPalette.d)
+        set3('uHi', cachedPalette.hi)
+        set3('uCool', cachedPalette.cool)
+        set3('uWarm', cachedPalette.warm)
+        set3('uGlowCol', cachedPalette.glow)
       }
 
-      gl.uniform1f(loc.uPhase, motion.sheet);
-      gl.uniform1f(loc.uLevel, level);
-      gl.uniform1f(loc.uWarp, p.warp * 3.2 + 0.85 * voice);
-      gl.uniform1f(loc.uRidge, p.ridge + 0.35 * voice + 0.25 * p.hear * level);
-      gl.uniform1f(loc.uSharp, p.sharp * 2.2);
-      gl.uniform1f(loc.uZoom, p.zoom);
-      gl.uniform1f(loc.uExposure, p.exposure * 1.9 * (1 + 0.12 * voice + 0.1 * p.hear * level));
-      gl.uniform1f(loc.uGlow, p.glow * 0.45);
-      gl.uniform1f(loc.uRim, p.rim);
-      gl.uniform1f(loc.uHear, p.hear);
-      gl.uniform1f(loc.uFade, p.fade);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
+      gl.uniform1f(loc.uPhase, motion.sheet)
+      gl.uniform1f(loc.uLevel, level)
+      gl.uniform1f(loc.uWarp, p.warp * 3.2 + 0.85 * voice)
+      gl.uniform1f(loc.uRidge, p.ridge + 0.35 * voice + 0.25 * p.hear * level)
+      gl.uniform1f(loc.uSharp, p.sharp * 2.2)
+      gl.uniform1f(loc.uZoom, p.zoom)
+      gl.uniform1f(loc.uExposure, p.exposure * 1.9 * (1 + 0.12 * voice + 0.1 * p.hear * level))
+      gl.uniform1f(loc.uGlow, p.glow * 0.45)
+      gl.uniform1f(loc.uRim, p.rim)
+      gl.uniform1f(loc.uHear, p.hear)
+      gl.uniform1f(loc.uFade, p.fade)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
 
-    drawRef.current(frameRef.current);
+    drawRef.current(frameRef.current)
 
     const onLost = (event: Event) => {
-      event.preventDefault();
-      drawRef.current = null;
-      resizeRef.current = null;
-      setLost(true);
-    };
-    canvas.addEventListener('webglcontextlost', onLost);
+      event.preventDefault()
+      drawRef.current = null
+      resizeRef.current = null
+      setLost(true)
+    }
+    canvas.addEventListener('webglcontextlost', onLost)
 
     return () => {
-      drawRef.current = null;
-      resizeRef.current = null;
-      canvas.removeEventListener('webglcontextlost', onLost);
-      gl.deleteBuffer(buffer);
-      dropResources();
+      drawRef.current = null
+      resizeRef.current = null
+      canvas.removeEventListener('webglcontextlost', onLost)
+      gl.deleteBuffer(buffer)
+      dropResources()
       queueMicrotask(() => {
-        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
-      });
-    };
-  }, [showCanvas, frameRef]);
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext()
+      })
+    }
+  }, [showCanvas, frameRef])
 
   useEffect(() => {
-    if (!showCanvas) return;
-    resizeRef.current?.(size);
-  }, [size, showCanvas]);
+    if (!showCanvas) return
+    resizeRef.current?.(size)
+  }, [size, showCanvas])
 
   useEffect(() => {
-    colorRef.current = { from: colorFrom, to: colorTo };
-    drawRef.current?.(frameRef.current);
-  }, [colorFrom, colorTo, frameRef]);
+    colorRef.current = { from: colorFrom, to: colorTo }
+    drawRef.current?.(frameRef.current)
+  }, [colorFrom, colorTo, frameRef])
 
-  const isError = state === 'error';
-  const isDisabled = state === 'disabled';
-  const fallbackOpacity = state === 'idle' ? 0.82 : state === 'connecting' ? 0.9 : 1;
+  const isError = state === 'error'
+  const isDisabled = state === 'disabled'
+  const fallbackOpacity = state === 'idle' ? 0.82 : state === 'connecting' ? 0.9 : 1
 
   return (
     <div
@@ -552,5 +552,5 @@ export const SiriSheet = ({
         </div>
       )}
     </div>
-  );
-};
+  )
+}

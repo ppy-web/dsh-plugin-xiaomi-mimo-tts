@@ -7,24 +7,24 @@
   --work-rule: color-mix(in srgb, var(--dsw-alias-border-l2) 60%, transparent);
 }
 .xmimo-workbench, .xmimo-work-provider-modal, .xmimo-open-api-modal {
-  --work-canvas: light-dark(#f2f4f7, #2e2e30);
-  --work-surface: light-dark(#ffffff, #222224);
-  --work-rail: light-dark(#f9fafc, #242426);
-  --work-control: light-dark(#f1f3f6, #303136);
-  --work-hover: light-dark(#eaeef5, #3a3b41);
-  --work-selection: light-dark(#e8f0ff, #414145);
-  --work-ink: light-dark(#1d2028, #f5f5f6);
-  --work-body: light-dark(#373e4a, #e2e3e8);
-  --work-muted: light-dark(#626c7a, #adb0ba);
-  --work-faint: light-dark(#7d8696, #8f939e);
-  --work-line: light-dark(#e9ebef, rgb(255 255 255 / 8%));
-  --work-rule: light-dark(#18223814, rgb(255 255 255 / 5%));
-  --work-border: light-dark(#dfe3ea, rgb(255 255 255 / 13%));
-  --work-link: light-dark(#245abe, #a4c9ff);
-  --work-solid: light-dark(#152033, #f3f4f7);
-  --work-on-solid: light-dark(#ffffff, #1d1e22);
-  --work-q-on: light-dark(#168269, #75d9bc);
-  --work-shade: light-dark(0 1px 2px rgb(21 27 40 / 5%), 0 1px 2px rgb(0 0 0 / 8%));
+  --work-canvas: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 70%, var(--dsw-alias-bg-base));
+  --work-surface: var(--dsw-alias-bg-layer-1);
+  --work-rail: color-mix(in srgb, var(--work-canvas) 42%, var(--work-surface));
+  --work-control: var(--dsw-alias-bg-module-platform);
+  --work-hover: var(--dsw-alias-interactive-bg-hover);
+  --work-selection: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--work-surface));
+  --work-ink: var(--dsw-alias-label-primary);
+  --work-body: color-mix(in srgb, var(--work-ink) 70%, var(--work-muted));
+  --work-muted: var(--dsw-alias-label-secondary);
+  --work-faint: var(--dsw-alias-label-tertiary);
+  --work-line: var(--dsw-alias-border-l2);
+  --work-rule: var(--dsw-alias-border-l1);
+  --work-border: var(--dsw-alias-border-l3);
+  --work-link: var(--dsw-alias-link);
+  --work-solid: var(--dsw-alias-label-primary);
+  --work-on-solid: var(--dsw-alias-label-primary-inverted);
+  --work-q-on: color-mix(in srgb, var(--dsw-alias-state-success-primary) 64%, var(--dsw-alias-label-primary));
+  --work-shade: 0 1px 2px var(--dsw-alias-border-l1);
 }
 .xmimo-workbench {
   container: xmimo-work / inline-size;
@@ -160,7 +160,7 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   .xmimo-work-frame .xmimo-work-nav-item:hover { background: var(--work-hover); color: var(--work-ink); }
 }
 .xmimo-work-frame .xmimo-work-nav-item[data-current="true"] {
-  background: light-dark(#e5eaf1, #383a42);
+  background: var(--work-selection);
   color: var(--work-ink);
   font-weight: 580;
 }

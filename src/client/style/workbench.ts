@@ -5,6 +5,7 @@ import card from './card.css?raw'
 import fields from './fields.css?raw'
 import voice from './voice.css?raw'
 import character from './character.css?raw'
+import illustrationPalette from './illustration-palette.css?raw'
 import characterFoil from './character-foil.css?raw'
 import details from './details.css?raw'
 import tactileControl from './tactile-control.css?raw'
@@ -20,5 +21,5 @@ import layout from './workbench-layout.css?raw'
 import voices from './workbench-voices.css?raw'
 import panels from './workbench-panels.css?raw'
 export const WORKBENCH_CLIENT_STYLES = [
-  volume, voiceReading, readScope, card, fields, voice, character, characterFoil, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard, titleFont, layout, panels, voices,
+  volume, voiceReading, readScope, card, fields, voice, character, illustrationPalette, characterFoil, details, tactileControl, preview, sections, sound, minimal, responsive, splitBar, studioCard, titleFont, layout, panels, voices,
 ].join('\n')

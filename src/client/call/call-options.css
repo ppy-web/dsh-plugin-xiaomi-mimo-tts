@@ -155,8 +155,13 @@
   color: var(--dsw-alias-label-secondary);
   text-align: start;
 }
-.xmimo-call-options .xmimo-call-more-settings:is(:hover, :focus-visible, :active) {
+.xmimo-call-options .xmimo-call-more-settings:is(:focus-visible, :active) {
   background: var(--dsw-alias-interactive-bg-hover);
+}
+@media (hover: hover) {
+  .xmimo-call-options .xmimo-call-more-settings:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 .xmimo-call-more-settings > span { flex: 1; }
 .xmimo-call-more-settings > svg { flex: none; }
