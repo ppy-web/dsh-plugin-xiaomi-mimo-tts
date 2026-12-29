@@ -2,7 +2,7 @@ import { LuAudioLines, LuSettings2, LuVolume2, LuMessageSquare, LuPhone, LuCircl
 import type { IconType } from 'react-icons'
 import type { PreviewCopy, PreviewView } from './preview-copy.js'
 import pluginIcon from '../../assets/plugin-icons/avatar.webp'
-import { TTS_VERSION } from '../../src/shared.js'
+import { TTS_VERSION } from '../../src/constants.js'
 import { SOURCE_URL } from '../../src/client/settings/plugin-links.js'
 
 const GROUPS: { label: 'speech' | 'plugin'; items: { view: PreviewView; icon: IconType }[] }[] = [

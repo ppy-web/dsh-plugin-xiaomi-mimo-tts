@@ -1,14 +1,12 @@
+import { DEFAULT_TTS_SETTINGS, isSupportedTtsApiKey, type TtsSettings } from '../../src/types/settings.js'
+import { resolveTtsSettings } from '../../src/utils/settings.js'
 import {
-  DEFAULT_TTS_SETTINGS,
-  resolveTtsSettings,
-  isSupportedTtsApiKey,
   TTS_API_KEY_STATUS_ROUTE,
   TTS_MOSS_PROBE_ROUTE,
   TTS_MOSS_SYNTH_ROUTE,
   TTS_ROUTE,
   TTS_STREAM_ROUTE,
-} from '../../src/shared.js'
-import type { TtsSettings } from '../../src/shared.js'
+} from '../../src/constants.js'
 import type { ExternalSpeechEngineState } from '../../src/host-api.js'
 import { TTS_PROVIDERS, ttsApiKey } from '../../src/types/providers.js'
 import type { TtsProvider } from '../../src/types/providers.js'
@@ -73,7 +71,10 @@ export function componentScope<T extends object>(initial: Readonly<T>): PreviewC
   }
   return {
     getSnapshot: () => snapshot,
-    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
     reset() {
       value = structuredClone(base)
       snapshot = { ...snapshot, value, user: {}, revision: ++revision }
@@ -346,7 +347,10 @@ function createPreviewMemeState(): { handle: (method: string, bodyText?: string)
     job: mode === 'error' ? { status: 'failed', packId: recommended.id, error: 'pack-offline' } : { status: 'idle' },
   }
   const clearTimer = (): void => {
-    if (timer !== undefined) { clearInterval(timer); timer = undefined }
+    if (timer !== undefined) {
+      clearInterval(timer)
+      timer = undefined
+    }
   }
   return {
     dispose: clearTimer,
@@ -636,7 +640,11 @@ export function installPreviewFetch(
     }
     return originalFetch(input, init)
   }
-  return () => { previewMemes.dispose(); globalThis.fetch = originalFetch; restoreSockets() }
+  return () => {
+    previewMemes.dispose()
+    globalThis.fetch = originalFetch
+    restoreSockets()
+  }
 }
 
 /** Standalone previews exercise the real duplex consumer using a local synthetic tone. */
@@ -653,7 +661,10 @@ function installPreviewSockets(): () => void {
     constructor() {
       super()
       sockets.add(this)
-      queueMicrotask(() => { if (this.readyState === 0) { this.readyState = 1; this.onopen?.(new Event('open')) } })
+      queueMicrotask(() => { if (this.readyState === 0) {
+        this.readyState = 1
+        this.onopen?.(new Event('open'))
+      } })
     }
     private emit(data: unknown): void { if (this.readyState === 1) this.onmessage?.(new MessageEvent('message', { data })) }
     send(raw: string): void {
@@ -661,7 +672,10 @@ function installPreviewSockets(): () => void {
       queueMicrotask(() => {
         if (command.type === 'start') this.emit(JSON.stringify({ type: 'ready', sampleRate: 24000, channels: 1, sampleFormat: 's16le', format: 'pcm' }))
         if (command.type === 'text') this.emit(previewPcm())
-        if (command.type === 'finish') { this.emit(JSON.stringify({ type: 'done' })); this.close() }
+        if (command.type === 'finish') {
+          this.emit(JSON.stringify({ type: 'done' }))
+          this.close()
+        }
         if (command.type === 'cancel') this.close()
       })
     }
@@ -678,5 +692,8 @@ function installPreviewSockets(): () => void {
   }
   Object.assign(PreviewSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
   globalThis.WebSocket = PreviewSocket as unknown as typeof WebSocket
-  return () => { for (const socket of sockets) socket.close(); globalThis.WebSocket = NativeSocket }
+  return () => {
+    for (const socket of sockets) socket.close()
+    globalThis.WebSocket = NativeSocket
+  }
 }

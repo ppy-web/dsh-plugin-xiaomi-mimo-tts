@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { effectiveReadAloudWaveStyle, resolveTtsSettings } from '../../src/shared.js'
+import { effectiveReadAloudWaveStyle } from '../../src/types/settings.js'
+import { resolveTtsSettings } from '../../src/utils/settings.js'
 import type { PreviewSettingsScope } from './mock-settings.js'
 import { ReadingCaptionLines } from '../../src/client/conversation/reading-caption-bar.js'
 import { CaptionVisual, CaptionVisualPicker } from '../../src/client/conversation/caption-visual.js'
@@ -79,7 +80,10 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
   }, [])
 
   useEffect(() => {
-    if (!isPlaying && simulatedState !== 'speaking') { setCaptionIndex(0); return }
+    if (!isPlaying && simulatedState !== 'speaking') {
+      setCaptionIndex(0)
+      return
+    }
     const timer = window.setInterval(() => setCaptionIndex(value => (value + 1) % 3), 3000)
     return () => window.clearInterval(timer)
   }, [isPlaying, simulatedState])
@@ -135,9 +139,18 @@ export function ConversationPreview({ scope, soundEffects }: ConversationPreview
         ref={audioRef}
         preload="auto"
         src={`${import.meta.env.BASE_URL}plugins/xiaomi-mimo-tts/preview-audio/hello.mp3`}
-        onPlay={() => { setIsPlaying(true); setIsPaused(false) }}
-        onPause={event => { setIsPlaying(false); setIsPaused(!event.currentTarget.ended && event.currentTarget.currentTime > 0) }}
-        onEnded={() => { setIsPlaying(false); setIsPaused(false) }}
+        onPlay={() => {
+          setIsPlaying(true)
+          setIsPaused(false)
+        }}
+        onPause={event => {
+          setIsPlaying(false)
+          setIsPaused(!event.currentTarget.ended && event.currentTarget.currentTime > 0)
+        }}
+        onEnded={() => {
+          setIsPlaying(false)
+          setIsPaused(false)
+        }}
         aria-label="对话模拟朗读音频"
       />
     </div>

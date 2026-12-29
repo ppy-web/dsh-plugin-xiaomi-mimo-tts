@@ -1,7 +1,6 @@
 import { breezeAudioTagGroups, type BreezeAudioTagLanguage } from '../breeze-audio-tags.js'
-import { DOUBAO_INLINE_TAG_GROUPS, FISH_INLINE_TAG_GROUPS } from '../../../text/inline-audio-tags.js'
+import { DOUBAO_INLINE_TAG_GROUPS, FISH_INLINE_TAG_GROUPS, XIAOMI_AUDIO_TAG_GROUPS } from '../../../text/audio-tag-groups.js'
 import type { AudioTagProvider } from '../../../text/provider-text.js'
-import { XIAOMI_AUDIO_TAG_GROUPS } from '../../../text/xiaomi-audio-tags.js'
 import type { Translate } from '../../localization.js'
 
 export type TagSource = AudioTagProvider | 'external'

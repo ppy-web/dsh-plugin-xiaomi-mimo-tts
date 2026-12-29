@@ -1,7 +1,7 @@
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { ExternalSpeechEngineState, SpeechEngineState } from '../../src/host-api.js'
-import { resolveTtsSettings } from '../../src/shared.js'
-import type { TtsSettings } from '../../src/shared.js'
+import { resolveTtsSettings } from '../../src/utils/settings.js'
+import type { TtsSettings } from '../../src/types/settings.js'
 import { engineStateStore } from '../../src/client/engine-state.js'
 
 function externalFixture(mode: string): ExternalSpeechEngineState {
@@ -35,7 +35,10 @@ export class PreviewExternalTakeover {
   }
 
   getSnapshot = (): boolean => this.enabled
-  subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
   set = (enabled: boolean): void => {
     if (this.enabled === enabled) return
     this.enabled = enabled
@@ -43,7 +46,10 @@ export class PreviewExternalTakeover {
     this.sync()
     for (const listener of this.listeners) listener()
   }
-  dispose(): void { this.offSettings(); this.listeners.clear() }
+  dispose(): void {
+    this.offSettings()
+    this.listeners.clear()
+  }
 
   private builtin(revision: number): SpeechEngineState {
     const settings = resolveTtsSettings(this.scope.getSnapshot().value)

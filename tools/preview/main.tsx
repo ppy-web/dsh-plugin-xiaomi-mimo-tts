@@ -29,7 +29,7 @@ import { UserManual } from './user-manual.js'
 import { BundleComponents } from './bundle-components.js'
 import { ReleasesPage } from './releases-page.js'
 import { resolvedSettingsSnapshot, useSettingsSnapshot } from '../../src/client/settings/scope.js'
-import { TTS_VERSION } from '../../src/shared.js'
+import { TTS_VERSION } from '../../src/constants.js'
 import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
 import { AudioHistory, type AudioHistoryEntry } from '../../src/client/history/audio-history.js'
 import { ConversationPreview } from './conversation-preview.js'
@@ -98,7 +98,15 @@ const KEY_STATUS_LABELS: Record<ApiKeyStatus, LocaleKey> = {
   unavailable: 'detail.keyUnavailable',
 }
 
-if (import.meta.hot) import.meta.hot.dispose(() => { for (const remove of removePreviewStyles) remove(); externalTakeover.dispose(); unbindApiKeyStatus(); restorePreviewFetch(); restorePreviewHostIcons(); void soundEffects.dispose(); void history.dispose() })
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  for (const remove of removePreviewStyles) remove()
+  externalTakeover.dispose()
+  unbindApiKeyStatus()
+  restorePreviewFetch()
+  restorePreviewHostIcons()
+  void soundEffects.dispose()
+  void history.dispose()
+})
 
 function translator(locale: PreviewLocale): Translate {
   const dictionary: Record<LocaleKey, string> = { zh, en }[locale]
@@ -160,7 +168,10 @@ function PreviewApp() {
     return () => query.removeEventListener('change', update)
   }, [])
 
-  const openActivation = (): void => { setNavigationOpen(false); setActivationOpen(true) }
+  const openActivation = (): void => {
+    setNavigationOpen(false)
+    setActivationOpen(true)
+  }
   const savedSettings = useSettingsSnapshot(scope)
   const pluginChanging = useSyncExternalStore(previewPluginChanges.subscribe, previewPluginChanges.getSnapshot)
   const externalTakenOver = useSyncExternalStore(externalTakeover.subscribe, externalTakeover.getSnapshot)
@@ -305,8 +316,14 @@ function PreviewApp() {
       <div id="preview-mobile-navigation"><PreviewSidebar {...sidebarProps} onClose={() => setNavigationOpen(false)} /></div>
     </Modal> : null}
     {activationOpen ? <ActivationGuide packageName="dsh-xiaomi-tts" t={t} scope={scope} preview
-      onOpenWorkbench={() => { setActivationOpen(false); window.location.hash = 'workbench' }}
-      onOpenDetails={() => { setActivationOpen(false); window.location.hash = 'settings' }} onDismiss={() => setActivationOpen(false)} /> : null}
+      onOpenWorkbench={() => {
+        setActivationOpen(false)
+        window.location.hash = 'workbench'
+      }}
+      onOpenDetails={() => {
+        setActivationOpen(false)
+        window.location.hash = 'settings'
+      }} onDismiss={() => setActivationOpen(false)} /> : null}
   </div>
 }
 

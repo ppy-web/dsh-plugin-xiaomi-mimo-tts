@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { LuArrowUpRight, LuCheck, LuCopy, LuDownload, LuRefreshCw, LuSearch, LuSparkles, LuX } from 'react-icons/lu'
-import { TTS_VERSION } from '../../src/shared.js'
+import { TTS_VERSION } from '../../src/constants.js'
 import type { PreviewLocale } from './preview-copy.js'
 import {
   fetchLiveGitHubReleases,
