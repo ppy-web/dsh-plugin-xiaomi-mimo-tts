@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Menu, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { LuPanelLeft, LuChevronRight, LuPalette } from 'react-icons/lu'
 import { BundleSettingsCard } from '../../src/client/settings/bundle-settings.js'
-import { VoiceSettingsPage } from '../../src/client/settings/voice-settings-page.js'
+import { lazyPanel } from '../../src/client/lazy-panel.js'
 import { DEFAULT_WHALE_SETTINGS } from '../../src/types/whale.js'
 import { DEFAULT_PASSPORT_SETTINGS, type PassportSettings } from '../../src/types/passport.js'
 import { PluginDetailActions, PluginDetailBadge } from '../../src/client/settings/plugin-detail.js'
@@ -30,11 +30,8 @@ import { BundleComponents } from './bundle-components.js'
 import { ReleasesPage } from './releases-page.js'
 import { resolvedSettingsSnapshot, useSettingsSnapshot } from '../../src/client/settings/scope.js'
 import { TTS_VERSION } from '../../src/constants.js'
-import { ActivationGuide } from '../../src/client/settings/activation-guide.js'
 import { AudioHistory, type AudioHistoryEntry } from '../../src/client/history/audio-history.js'
 import { ConversationPreview } from './conversation-preview.js'
-import { CallPreview } from './call-preview.js'
-import { VoiceReadingPreview } from './voice-reading-preview.js'
 import { bindApiKeyStatus } from '../../src/client/settings/api-key-status-store.js'
 import {
   DEMO_VIDEOS,
@@ -54,6 +51,12 @@ import { enableStudioDemo } from '../../src/client/studio/studio-client-store.js
 import './preview.css'
 import './preview-shell.css'
 import './preview-palettes.css'
+
+// Mirror the host's lazy boundaries so the gallery can test first visits too.
+const VoiceSettingsPage = lazyPanel(() => import('../../src/client/settings/voice-settings-page.js').then(module => module.VoiceSettingsPage))
+const ActivationGuide = lazyPanel(() => import('../../src/client/settings/activation-guide.js').then(module => module.ActivationGuide), { silentLoading: true })
+const CallPreview = lazyPanel(() => import('./call-preview.js').then(module => module.CallPreview))
+const VoiceReadingPreview = lazyPanel(() => import('./voice-reading-preview.js').then(module => module.VoiceReadingPreview))
 
 const scope = new PreviewSettingsScope()
 function openPreviewCallSettings() {

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { Button, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { IncomingWindow } from '../../src/client/call/incoming-window.js'
 import { CallEntry, VoiceCallButton } from '../../src/client/call/call-entry.js'
 import { CallOverlay } from '../../src/client/call/call-overlay.js'
-import { CallLive2dStage } from '../../src/client/call/call-live2d-stage.js'
+import { CallLive2dStage } from '../../src/client/call/call-window-surface.js'
 import { CallLoadingStage } from '../../src/client/call/call-loading-stage.js'
 import { CallStage } from '../../src/client/call/call-stage.js'
 import callStyle from '../../src/client/call/call-styles.js'
@@ -753,8 +753,10 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
             ? <CallLoadingStage avatarMode={avatarMode} />
             : avatarMode === 'whale'
               ? <CallStage state={stageState} captions={runtime.captions} readLevel={() => demoLevel} />
-              : <CallLive2dStage key={resolved.voiceCallModel} t={t} mode={avatarMode} modelName={resolved.voiceCallModel} state={stageState}
-                randomExpressions={callWriteState.patch.voiceCallRandomExpressions ?? resolved.voiceCallRandomExpressions} captions={runtime.captions} readLevel={() => demoLevel} />}
+              : <Suspense fallback={<CallLoadingStage avatarMode={avatarMode} />}>
+                <CallLive2dStage key={resolved.voiceCallModel} t={t} mode={avatarMode} modelName={resolved.voiceCallModel} state={stageState}
+                  randomExpressions={callWriteState.patch.voiceCallRandomExpressions ?? resolved.voiceCallRandomExpressions} captions={runtime.captions} readLevel={() => demoLevel} />
+              </Suspense>}
           <small>{copy.states[stageState]}</small>
         </div>)}
       </div>
