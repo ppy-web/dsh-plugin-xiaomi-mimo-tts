@@ -150,7 +150,10 @@ function ActiveCallOverlay(props: Omit<CallOverlayProps, 'entry'> & { entry: Cal
     const stop = () => player.stop()
     signal.addEventListener('abort', stop, { once: true })
     try { await player.play(renderVoiceQuestionPrompt(prompt, t('call.start') === '语音通话'), resolvedSettingsSnapshot(scope.getSnapshot())) }
-    finally { signal.removeEventListener('abort', stop); await player.dispose() }
+    finally {
+      signal.removeEventListener('abort', stop)
+      await player.dispose()
+    }
   }, [audioFocus, scope, t])
 
   const unavailable = companion

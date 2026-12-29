@@ -60,18 +60,52 @@ export function checkFileNaming(root) {
   return errors
 }
 
+// Only sibling statements count. A loop header, a type member or a semicolon in
+// a string/comment cannot separate two statements in the same statement list.
+function packedStatementLines(sf, node) {
+  const list = ts.isClassLike(node) ? node.members : node.statements
+  if (!list || list.length < 2) return []
+  const lines = []
+  let previous
+  for (const item of list) {
+    if (ts.isEmptyStatement(item) || ts.isSemicolonClassElement(item)) continue
+    const startLine = sf.getLineAndCharacterOfPosition(item.getStart(sf)).line
+    if (previous !== undefined && previous === startLine) lines.push(startLine + 1)
+    previous = sf.getLineAndCharacterOfPosition(item.getEnd() - 1).line
+  }
+  return lines
+}
+
+function packedBaseline(root) {
+  const file = path.join(root, 'tools/scripts/packed-lines-baseline.json')
+  if (!existsSync(file)) return new Map()
+  return new Map(Object.entries(JSON.parse(readFileSync(file, 'utf8'))))
+}
+
 export function checkTypeScriptStyle(root) {
   const errors = []
-  const tsFiles = walkFiles(path.join(root, 'src'), root)
-    .filter(({ rel }) => /\.(?:ts|tsx)$/u.test(rel) && !isVendored(rel))
+  const baseline = packedBaseline(root)
+  const tsFiles = [
+    ...walkFiles(path.join(root, 'src'), root),
+    ...walkFiles(path.join(root, 'test'), root),
+    ...walkFiles(path.join(root, 'tools/preview'), root),
+    ...walkFiles(path.join(root, 'tools/start'), root),
+    ...walkFiles(path.join(root, 'tools/scripts'), root),
+    ...readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isFile())
+      .map(entry => ({ full: path.join(root, entry.name), rel: entry.name })),
+  ]
+    .filter(({ rel }) => /\.(?:ts|tsx)$/u.test(rel))
 
   for (const { full, rel } of tsFiles) {
     const text = readFileSync(full, 'utf8')
-    if (text.includes('\t')) {
+    const source = rel.startsWith('src/') && !isVendored(rel)
+    if (source && text.includes('\t')) {
       errors.push(`${rel}: use two-space indentation instead of tabs`)
     }
     const lines = text.split(/\r?\n/u)
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
+    const packed = []
     const reportedSemicolons = new Set()
     const endsWithEmptyBody = node => {
       if (ts.isWhileStatement(node) || ts.isForStatement(node) || ts.isForInStatement(node) || ts.isForOfStatement(node) || ts.isWithStatement(node)) {
@@ -83,7 +117,8 @@ export function checkTypeScriptStyle(root) {
       return false
     }
     const visit = node => {
-      if (ts.isStatement(node) && !ts.isBlock(node) && !ts.isEmptyStatement(node) && !endsWithEmptyBody(node)) {
+      packed.push(...packedStatementLines(sf, node))
+      if (source && ts.isStatement(node) && !ts.isBlock(node) && !ts.isEmptyStatement(node) && !endsWithEmptyBody(node)) {
         const end = node.getEnd()
         if (text[end - 1] === ';' && !reportedSemicolons.has(end - 1)) {
           const { line, character } = sf.getLineAndCharacterOfPosition(end - 1)
@@ -97,6 +132,17 @@ export function checkTypeScriptStyle(root) {
       ts.forEachChild(node, visit)
     }
     visit(sf)
+
+    const allowance = baseline.get(rel) ?? 0
+    if (baseline.has(rel) && (!Number.isSafeInteger(allowance) || allowance < 1)) {
+      errors.push(`${rel}: invalid allowance in packed-lines-baseline.json`)
+    }
+    baseline.delete(rel)
+    if (packed.length > allowance) {
+      errors.push(`${rel}:${packed[allowance]}: use one statement per line (${packed.length} packed pairs, allowed ${allowance})`)
+    } else if (packed.length < allowance) {
+      errors.push(`${rel}: reduce or remove the allowance in packed-lines-baseline.json (now ${packed.length})`)
+    }
 
     // Cordis plugin entrypoints in src/*.ts or src/client/index.tsx must declare inject/name.
     const isTopLevelEntry = /^src\/[^/]+\.ts$/u.test(rel) || rel === 'src/client/index.tsx'
@@ -128,6 +174,7 @@ export function checkTypeScriptStyle(root) {
       }
     }
   }
+  for (const rel of baseline.keys()) errors.push(`${rel}: remove missing file from packed-lines-baseline.json`)
   return errors
 }
 

@@ -446,8 +446,14 @@ export const SiriSheet = ({
       const nextPaletteKey = `${fromHex}|${toHex}|${Math.round(w.error * 1000)}|${Math.round(mute * 1000)}`;
       if (nextPaletteKey !== paletteKey || !cachedPalette) {
         paletteKey = nextPaletteKey;
-        if (fromHex !== cachedFromHex) { cachedFromHex = fromHex; cachedFromRgb = hexToRgb(fromHex); }
-        if (toHex !== cachedToHex) { cachedToHex = toHex; cachedToRgb = hexToRgb(toHex); }
+        if (fromHex !== cachedFromHex) {
+          cachedFromHex = fromHex
+          cachedFromRgb = hexToRgb(fromHex)
+        }
+        if (toHex !== cachedToHex) {
+          cachedToHex = toHex
+          cachedToRgb = hexToRgb(toHex)
+        }
         const from = mixRgb(cachedFromRgb, errFrom, w.error);
         const to = mixRgb(cachedToRgb, errTo, w.error);
         cachedPalette = buildPalette(from, to, mute);

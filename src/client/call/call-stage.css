@@ -1,0 +1,351 @@
+/* dsh-ui file-role: content-fixed — 通话人物舞台、头像与 Live2D 光效，需适应固定夜空底面 */
+/* Stage (shared by standalone CallPreview gallery and WeChat call window) */
+.xmimo-call-stage {
+  --energy: 0;
+  --stage-accent: var(--dsw-alias-brand-primary);
+  position: relative;
+  height: clamp(112px, 28dvh, 192px);
+  display: grid;
+  place-items: center;
+  margin-block: 8px 6px;
+  overflow: hidden;
+  border-radius: var(--dsw-radius-xl, var(--dsw-radius-panel));
+  isolation: isolate;
+  cursor: pointer;
+  user-select: none;
+}
+
+.xmimo-call-stage[data-state="listening"] { --stage-accent: var(--dsw-alias-state-success-primary, var(--dsw-alias-brand-primary)); }
+.xmimo-call-stage[data-state="thinking"] { --stage-accent: var(--dsw-alias-state-warn-primary, var(--dsw-alias-brand-primary)); }
+.xmimo-call-stage[data-state="error"] { --stage-accent: var(--dsw-alias-state-error-primary); cursor: default; }
+.xmimo-call-stage[data-state="disabled"] { --stage-accent: var(--dsw-alias-label-tertiary); cursor: default; }
+
+.xmimo-call .xmimo-call-stage {
+  --stage-accent: var(--call-accent);
+  height: clamp(118px, 26dvh, 176px);
+  margin-block: 6px 0;
+  border-radius: var(--dsw-radius-md);
+  touch-action: none;
+}
+
+.xmimo-call .xmimo-call-stage[data-state="disabled"],
+.xmimo-call .xmimo-call-stage[data-state="error"],
+.xmimo-call .xmimo-call-stage-loading {
+  cursor: grab;
+}
+
+.xmimo-call-aura {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.xmimo-call-glow {
+  position: absolute;
+  width: 82%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  corner-shape: round;
+  background: radial-gradient(circle, color-mix(in srgb, var(--stage-accent) 30%, transparent) 0%, color-mix(in srgb, var(--stage-accent) 11%, transparent) 48%, transparent 72%);
+  transform: scale(calc(.86 + var(--energy) * .32));
+  opacity: calc(.72 + var(--energy) * .28);
+  transition: background 240ms ease, opacity 180ms ease;
+}
+
+.xmimo-call .xmimo-call-glow {
+  width: 108%;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--stage-accent) 36%, transparent) 0%,
+    color-mix(in srgb, var(--stage-accent) 16%, transparent) 48%,
+    color-mix(in srgb, var(--stage-accent) 4%, transparent) 78%,
+    transparent 100%
+  );
+  opacity: calc(.68 + var(--energy) * .32);
+  transition: width 300ms ease, background 260ms ease, opacity 200ms ease;
+}
+
+.xmimo-call-stage[data-state="disabled"] .xmimo-call-glow { opacity: .2; }
+
+.xmimo-call-ring {
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  corner-shape: round;
+  border: 0.5px solid color-mix(in srgb, var(--stage-accent) 46%, transparent);
+  opacity: 0;
+  transition: border-color 240ms ease, opacity 220ms ease;
+}
+
+.xmimo-call-ring-inner {
+  transform: scale(calc(.94 + var(--energy) * .22));
+}
+
+.xmimo-call-ring-outer {
+  width: 90%;
+  border-color: color-mix(in srgb, var(--stage-accent) 30%, transparent);
+}
+
+.xmimo-call-stage[data-state="speaking"] .xmimo-call-ring-inner,
+.xmimo-call-stage[data-state="listening"] .xmimo-call-ring-inner {
+  opacity: calc(.32 + var(--energy) * .68);
+}
+
+.xmimo-call-stage[data-state="speaking"] .xmimo-call-ring-outer,
+.xmimo-call-stage[data-state="listening"] .xmimo-call-ring-outer {
+  animation: xmimo-call-ripple 2.1s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+
+.xmimo-call-stage[data-state="connecting"] .xmimo-call-ring-inner,
+.xmimo-call-stage[data-state="thinking"] .xmimo-call-ring-inner {
+  opacity: .55;
+  border-style: dashed;
+  animation: xmimo-call-orbit 9s linear infinite;
+}
+
+.xmimo-call .xmimo-call-stage:not(.xmimo-call-stage-loading) .xmimo-call-ring-inner {
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 54%, transparent 92%);
+  mask-image: linear-gradient(to bottom, currentColor 54%, transparent 92%);
+}
+
+.xmimo-call .xmimo-call-stage[data-state="speaking"] .xmimo-call-ring-inner,
+.xmimo-call .xmimo-call-stage[data-state="listening"] .xmimo-call-ring-inner {
+  opacity: calc(.16 + var(--energy) * .36);
+}
+
+.xmimo-call .xmimo-call-stage[data-state="thinking"] .xmimo-call-ring-inner,
+.xmimo-call .xmimo-call-stage[data-state="connecting"] .xmimo-call-ring-inner {
+  opacity: .24;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--stage-accent) 34%, transparent);
+  animation: none;
+}
+
+.xmimo-call .xmimo-call-stage:not(.xmimo-call-stage-loading) .xmimo-call-ring-outer {
+  border-color: color-mix(in srgb, var(--stage-accent) 24%, transparent);
+}
+
+.xmimo-call .xmimo-call-stage .xmimo-call-bars,
+.xmimo-call .xmimo-call-stage .xmimo-call-dots {
+  display: none;
+}
+
+.xmimo-call-figure {
+  position: relative;
+  height: 104%;
+  margin-top: 8px;
+  aspect-ratio: 1;
+  transform-origin: bottom center;
+  will-change: transform;
+  transition: filter 220ms ease, opacity 220ms ease;
+}
+
+.xmimo-call-figure .xmimo-call-face {
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 80%, transparent 98%);
+  mask-image: linear-gradient(to bottom, currentColor 80%, transparent 98%);
+}
+
+.xmimo-call .xmimo-call-figure {
+  height: 92%;
+  margin-top: 8px;
+}
+
+.xmimo-call .xmimo-call-figure .xmimo-call-face {
+  -webkit-mask-image: linear-gradient(to bottom, currentColor 76%, transparent 97%);
+  mask-image: linear-gradient(to bottom, currentColor 76%, transparent 97%);
+}
+
+.xmimo-call-stage[data-state="disabled"] .xmimo-call-figure {
+  filter: saturate(.45);
+  opacity: .56;
+}
+
+.xmimo-call-face {
+  position: absolute;
+  inset: 0;
+  background-image: var(--whale-image);
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  z-index: 0;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.xmimo-call-face[data-face="smile"] { background-position: 0 0; }
+.xmimo-call-face[data-face="listen"] { background-position: 50% 0; }
+.xmimo-call-face[data-face="think"] { background-position: 100% 0; }
+.xmimo-call-face[data-face="talk"] { background-position: 0 100%; }
+.xmimo-call-face[data-face="blink"] { background-position: 50% 100%; }
+.xmimo-call-face[data-face="error"] { background-position: 100% 100%; }
+
+.xmimo-call-stage[data-avatar="live2d-full"] {
+  height: clamp(220px, 44dvh, 336px);
+}
+
+.xmimo-call .xmimo-call-stage[data-avatar="live2d-full"] {
+  height: clamp(184px, 35dvh, 250px);
+}
+
+.xmimo-call-stage[data-avatar="live2d-full"] .xmimo-call-glow { width: min(82%, 196px); }
+.xmimo-call-stage[data-avatar="live2d-full"] .xmimo-call-ring { width: min(78%, 184px); }
+.xmimo-call-stage[data-avatar="live2d-full"] .xmimo-call-ring-outer { width: min(90%, 212px); }
+
+.xmimo-call-live2d-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 280ms ease, filter 280ms ease;
+  pointer-events: none;
+}
+
+.xmimo-call-live2d-canvas[data-ready="true"] {
+  opacity: 1;
+}
+
+.xmimo-call-stage-live2d[aria-disabled="false"] { cursor: pointer; }
+.xmimo-call-stage-live2d:focus-visible { outline: 2px solid var(--stage-accent); outline-offset: -2px; }
+
+.xmimo-call-stage[data-avatar="live2d-bust"] .xmimo-call-live2d-canvas {
+  mask-image: linear-gradient(to bottom, currentColor 78%, transparent 98%);
+}
+
+.xmimo-call-stage[data-avatar="live2d-full"] .xmimo-call-live2d-canvas {
+  mask-image: linear-gradient(to bottom, currentColor 90%, transparent 100%);
+}
+
+.xmimo-call-stage[data-avatar="live2d-full"][data-model-body="full"] .xmimo-call-live2d-canvas {
+  mask-image: none;
+}
+
+.xmimo-call-stage[data-state="disabled"] .xmimo-call-live2d-canvas[data-ready="true"] {
+  filter: saturate(.45);
+  opacity: .58;
+}
+
+.xmimo-call-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.xmimo-call-stage-loading { cursor: default; }
+
+.xmimo-call-calling-center {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+}
+
+.xmimo-call-phone-badge {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  corner-shape: round;
+  color: var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 16%, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--stage-accent) 32%, transparent), var(--dsw-elevation-soft, var(--dsw-elevation-prominent));
+}
+
+.xmimo-call .xmimo-call-phone-badge {
+  width: 48px;
+  height: 48px;
+}
+
+.xmimo-call-phone-ringing {
+  transform-origin: center;
+  animation: xmimo-call-ring-shake 1.35s ease-in-out infinite;
+}
+
+.xmimo-call-ring-pulse {
+  width: 66px;
+  height: 66px;
+  border-color: color-mix(in srgb, var(--stage-accent) 44%, transparent);
+  animation: xmimo-call-calling-ripple 1.6s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+
+.xmimo-call .xmimo-call-ring-pulse {
+  width: 54px;
+  height: 54px;
+}
+
+.xmimo-call-ring-pulse-delay {
+  animation-delay: .8s;
+}
+
+.xmimo-call-dots {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 200ms ease, transform 200ms ease;
+  pointer-events: none;
+}
+
+.xmimo-call-stage[data-state="thinking"] .xmimo-call-dots,
+.xmimo-call-stage[data-state="connecting"] .xmimo-call-dots {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.xmimo-call-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--stage-accent);
+  animation: xmimo-call-dot 1.2s ease-in-out infinite;
+}
+
+.xmimo-call-dots span:nth-child(2) { animation-delay: .16s; }
+.xmimo-call-dots span:nth-child(3) { animation-delay: .32s; }
+
+.xmimo-call-bars {
+  position: absolute;
+  z-index: 2;
+  bottom: 4px;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 18px;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.xmimo-call-stage[data-state="speaking"] .xmimo-call-bars,
+.xmimo-call-stage[data-state="listening"] .xmimo-call-bars {
+  opacity: .85;
+}
+
+.xmimo-call-bars span {
+  width: 3px;
+  height: 100%;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--stage-accent);
+  transform: scaleY(.22);
+  transform-origin: bottom center;
+  will-change: transform;
+}

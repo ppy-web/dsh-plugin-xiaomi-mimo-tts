@@ -11,31 +11,51 @@ import { apiKeyStatusStore } from './api-key-status-store.js'
 import { useStudioState } from '../studio/studio-task-store.js'
 function useBuiltinKeyStatus(provider: TtsProvider) {
   const subscribe = useCallback((listener: () => void) => apiKeyStatusStore.subscribe(provider, listener), [provider])
-  const getSnapshot = useCallback(() => apiKeyStatusStore.getSnapshot(provider), [provider]); return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  const getSnapshot = useCallback(() => apiKeyStatusStore.getSnapshot(provider), [provider])
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
   value: readonly QqbotVoice[]; settings: ResolvedTtsSettings; disabled: boolean; t: Translate; onChange: (value: QqbotVoice[]) => void
 }): ReactElement {
-  const [availableQuery, setAvailableQuery] = useState(''); const [selectedQuery, setSelectedQuery] = useState('')
-  const [availableChecked, setAvailableChecked] = useState<Set<string>>(() => new Set()); const [selectedChecked, setSelectedChecked] = useState<Set<string>>(() => new Set())
+  const [availableQuery, setAvailableQuery] = useState('')
+  const [selectedQuery, setSelectedQuery] = useState('')
+  const [availableChecked, setAvailableChecked] = useState<Set<string>>(() => new Set())
+  const [selectedChecked, setSelectedChecked] = useState<Set<string>>(() => new Set())
   const revision = useSyncExternalStore(subscribeVoiceIds, voiceIdRevision, () => 0)
   const engineView = useSyncExternalStore(engineStateStore.subscribe, engineStateStore.getSnapshot, engineStateStore.getSnapshot)
-  const engine = engineView.status === 'ready' ? engineView.engine : null; const studioRoles = useStudioState().roles
-  const xiaomi = useBuiltinKeyStatus('xiaomi'), doubao = useBuiltinKeyStatus('doubao'); const fish = useBuiltinKeyStatus('fish'), breeze = useBuiltinKeyStatus('breeze')
+  const engine = engineView.status === 'ready' ? engineView.engine : null
+  const studioRoles = useStudioState().roles
+  const xiaomi = useBuiltinKeyStatus('xiaomi'), doubao = useBuiltinKeyStatus('doubao')
+  const fish = useBuiltinKeyStatus('fish'), breeze = useBuiltinKeyStatus('breeze')
   const library = useMemo(readVoiceIdLibrary, [revision])
   const catalog = useMemo(() => buildQqVoiceCatalog(settings, engine, library, studioRoles), [settings, engine, library, studioRoles])
   const selected = useMemo(() => new Set(value.map(qqVoiceKey)), [value])
-  const availableCatalog = useMemo(() => { const statuses = { xiaomi, doubao, fish, breeze }; return catalog.filter(item => qqVoiceAvailable(item, settings, engine, statuses)) }, [catalog, settings, engine, xiaomi, doubao, fish, breeze])
-  const selectedVoices = useMemo(() => { const statuses = { xiaomi, doubao, fish, breeze }; return value.filter(item => qqVoiceAvailable(item, settings, engine, statuses)) }, [value, settings, engine, xiaomi, doubao, fish, breeze])
-  const availableVoices = availableCatalog.filter(item => !selected.has(qqVoiceKey(item))); const external = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : null)
+  const availableCatalog = useMemo(() => {
+    const statuses = { xiaomi, doubao, fish, breeze }
+    return catalog.filter(item => qqVoiceAvailable(item, settings, engine, statuses))
+  }, [catalog, settings, engine, xiaomi, doubao, fish, breeze])
+  const selectedVoices = useMemo(() => {
+    const statuses = { xiaomi, doubao, fish, breeze }
+    return value.filter(item => qqVoiceAvailable(item, settings, engine, statuses))
+  }, [value, settings, engine, xiaomi, doubao, fish, breeze])
+  const availableVoices = availableCatalog.filter(item => !selected.has(qqVoiceKey(item)))
+  const external = engine?.external ?? (engine?.provider.startsWith('external:') ? engine : null)
   const providerName = (item: QqVoiceCandidate): string => item.provider === external?.provider ? external.name : item.provider
   const matches = (item: QqVoiceCandidate, query: string): boolean => !query || `${item.name} ${providerName(item)} ${item.provider} ${item.model} ${item.voice}`.toLocaleLowerCase().includes(query)
-  const availableSearch = availableQuery.trim().toLocaleLowerCase(); const selectedSearch = selectedQuery.trim().toLocaleLowerCase()
-  const visibleAvailable = availableVoices.filter(item => matches(item, availableSearch)); const visibleSelected = selectedVoices.filter(item => matches(item, selectedSearch))
-  const availableKeys = visibleAvailable.map(qqVoiceKey); const selectedKeys = visibleSelected.map(item => item.id)
-  const markedAvailable = availableVoices.filter(item => availableChecked.has(qqVoiceKey(item))); const markedSelected = selectedVoices.filter(item => selectedChecked.has(item.id))
+  const availableSearch = availableQuery.trim().toLocaleLowerCase()
+  const selectedSearch = selectedQuery.trim().toLocaleLowerCase()
+  const visibleAvailable = availableVoices.filter(item => matches(item, availableSearch))
+  const visibleSelected = selectedVoices.filter(item => matches(item, selectedSearch))
+  const availableKeys = visibleAvailable.map(qqVoiceKey)
+  const selectedKeys = visibleSelected.map(item => item.id)
+  const markedAvailable = availableVoices.filter(item => availableChecked.has(qqVoiceKey(item)))
+  const markedSelected = selectedVoices.filter(item => selectedChecked.has(item.id))
   const toggle = (setter: typeof setAvailableChecked, keys: readonly string[], checked: boolean): void => {
-    setter(current => { const next = new Set(current); for (const key of keys) checked ? next.add(key) : next.delete(key); return next })
+    setter(current => {
+      const next = new Set(current)
+      for (const key of keys) checked ? next.add(key) : next.delete(key)
+      return next
+    })
   }
   const addVoices = (): void => {
     if (disabled || !markedAvailable.length) return
@@ -43,7 +63,9 @@ export function QqbotVoicePicker({ value, settings, disabled, t, onChange }: {
     toggle(setAvailableChecked, markedAvailable.map(qqVoiceKey), false)
   }
   const removeVoices = (): void => {
-    if (disabled || !markedSelected.length) return; const ids = new Set(markedSelected.map(item => item.id)); onChange(removeQqVoices(value, markedSelected))
+    if (disabled || !markedSelected.length) return
+    const ids = new Set(markedSelected.map(item => item.id))
+    onChange(removeQqVoices(value, markedSelected))
     toggle(setSelectedChecked, [...ids], false)
   }
   const selectAll = (keys: string[], checked: Set<string>, setter: typeof setAvailableChecked, label: string): ReactElement => {

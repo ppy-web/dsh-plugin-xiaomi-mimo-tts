@@ -322,7 +322,10 @@ export function OpenApiSettings({
               data-form-type="other"
               placeholder={t(pendingClear ? 'settings.openApiPendingClearPlaceholder' : savedConfigured ? 'settings.openApiConfiguredPlaceholder' : 'settings.openApiPlaceholder')}
               disabled={!writable}
-              onChange={event => { onChange(event.target.value); setCopiedWithReset('idle') }}
+              onChange={event => {
+                onChange(event.target.value)
+                setCopiedWithReset('idle')
+              }}
             />
             <Tooltip label={revealLabel} side="top" openOnClick portal>
               <Button
@@ -342,10 +345,17 @@ export function OpenApiSettings({
         </div>
         <div className="xmimo-tts-open-api-side">
           <div className="xmimo-tts-open-api-actions">
-            <Button type="button" variant="outline" size="sm" disabled={!writable} onClick={() => { onChange(generateOpenApiToken()); setRevealed(true); setCopiedWithReset('idle') }}>
+            <Button type="button" variant="outline" size="sm" disabled={!writable} onClick={() => {
+              onChange(generateOpenApiToken())
+              setRevealed(true)
+              setCopiedWithReset('idle')
+            }}>
               <RiKey2Line size={14} aria-hidden="true" /><span>{t('settings.openApiGenerate')}</span>
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={!writable || (!savedConfigured && !hasDraft)} onClick={() => { onClear(); setCopiedWithReset('idle') }}>
+            <Button type="button" variant="ghost" size="sm" disabled={!writable || (!savedConfigured && !hasDraft)} onClick={() => {
+              onClear()
+              setCopiedWithReset('idle')
+            }}>
               <RiDeleteBin6Line size={14} aria-hidden="true" /><span>{t('settings.openApiClear')}</span>
             </Button>
           </div>

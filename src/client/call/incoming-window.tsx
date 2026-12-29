@@ -10,8 +10,9 @@ import type { SoundEffectsController } from '../sound-effects/types.js'
 import { useClientStyle } from '../style/inject.js'
 import { CallStage } from './call-stage.js'
 import { CallLoadingStage } from './call-loading-stage.js'
-import { CallLive2dStage, useFloatingWindow } from './call-window.js'
-import style from './call.css?raw'
+import { CallLive2dStage } from './call-window-surface.js'
+import { useFloatingWindow } from './use-floating-window.js'
+import style from './call-styles.js'
 
 export interface IncomingWindowProps {
   t: Translate

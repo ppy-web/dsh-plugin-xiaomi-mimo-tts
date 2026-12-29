@@ -1,0 +1,171 @@
+/* dsh-ui file-role: content-fixed — 固定深色通话卡片内的动作与选项面板，与卡片同步 */
+@keyframes xmimo-call-island-text {
+  from { opacity: 0; transform: translateY(3px) scale(0.96); }
+}
+
+@keyframes xmimo-call-slot-in {
+  from { opacity: 0; transform: translateY(2px); }
+}
+
+@keyframes xmimo-call-breathe {
+  0%, 100% { scale: 0.98; }
+  50% { scale: 1.07; }
+}
+
+@keyframes xmimo-call-ripple {
+  0% { opacity: .55; transform: scale(.88); }
+  100% { opacity: 0; transform: scale(1.28); }
+}
+
+@keyframes xmimo-call-orbit {
+  to { rotate: 360deg; }
+}
+
+@keyframes xmimo-call-dot {
+  0%, 80%, 100% { opacity: .3; transform: translateY(0) scale(.85); }
+  40% { opacity: 1; transform: translateY(-4px) scale(1.08); }
+}
+
+@keyframes xmimo-call-ring-shake {
+  0%, 46%, 100% { transform: rotate(0deg) scale(1); }
+  6% { transform: rotate(-15deg) scale(1.05); }
+  12% { transform: rotate(15deg) scale(1.06); }
+  18% { transform: rotate(-13deg) scale(1.05); }
+  24% { transform: rotate(12deg) scale(1.04); }
+  30% { transform: rotate(-8deg) scale(1.02); }
+  36% { transform: rotate(5deg) scale(1.01); }
+}
+
+@keyframes xmimo-call-calling-ripple {
+  0% { opacity: .6; transform: scale(.92); }
+  100% { opacity: 0; transform: scale(2.25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmimo-call-stage .xmimo-call-ring,
+  .xmimo-call-stage .xmimo-call-phone-ringing,
+  .xmimo-call-stage .xmimo-call-dots span,
+  .xmimo-call-stage .xmimo-call-glow,
+  .xmimo-call-status-pill .xmimo-call-status-text,
+  .xmimo-call-caption-slot > *,
+  .xmimo-call-caption[data-active="true"] { animation: none; }
+  .xmimo-call::before,
+  .xmimo-call-header,
+  .xmimo-call-header-group,
+  .xmimo-call-footer,
+  .xmimo-call-actions,
+  .xmimo-call-caption,
+  .xmimo-call-timer,
+  .xmimo-call-status-pill,
+  .xmimo-call-top-btn,
+  .xmimo-call-detached-bar,
+  .xmimo-call-stage .xmimo-call-live2d-canvas,
+  .xmimo-call-stage .xmimo-call-glow,
+  .xmimo-call-circle { transition: none; }
+  .xmimo-call[data-immersive="true"][data-immersive-idle="true"] .xmimo-call-header,
+  .xmimo-call[data-immersive="true"][data-immersive-idle="true"] .xmimo-call-footer,
+  .xmimo-call[data-immersive="true"][data-immersive-idle="true"] .xmimo-call-caption[data-active="false"],
+  .xmimo-call[data-immersive="true"][data-immersive-idle="true"] .xmimo-call-timer { transform: none; }
+  .xmimo-call-caption-viewport[data-overflow="true"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .xmimo-call-caption-track {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: none;
+  }
+}
+
+/* Options / Settings view inside the dark WeChat call card */
+.xmimo-call-meter {
+  width: 88px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  corner-shape: round;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 7px auto;
+}
+
+.xmimo-call-meter::before {
+  content: '';
+  display: block;
+  width: var(--level, 0%);
+  height: 100%;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 100ms linear;
+}
+
+.xmimo-call-options {
+  text-align: start;
+  margin-top: 6px;
+  max-height: min(352px, calc(100dvh - 168px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 4px;
+}
+
+.xmimo-call-mic-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.xmimo-call-mic-select {
+  min-width: 0;
+  width: 100%;
+}
+
+.xmimo-call-mic-select > span {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.xmimo-call-mic-row .xmimo-voice-reading-button-selector {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: space-between;
+  margin-block: 0;
+}
+
+.xmimo-call-options .xmimo-call-meter { margin: 6px 0 4px; width: 100%; }
+.xmimo-call-options .xmimo-voice-reading-selector-label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
+.xmimo-call-options .xmimo-voice-reading-chevron { flex: none; }
+.xmimo-call-options p { margin-block: 6px 3px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }
+.xmimo-call-options-navigation { margin-top: 4px; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.xmimo-call-options .xmimo-call-more-settings {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  text-align: start;
+}
+.xmimo-call-options .xmimo-call-more-settings:is(:hover, :focus-visible, :active) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.xmimo-call-more-settings > span { flex: 1; }
+.xmimo-call-more-settings > svg { flex: none; }
+
+.xmimo-call-model-failure { margin: 0 8px; font-size: 11px; line-height: 16px; text-align: center; color: var(--dsw-alias-label-secondary); }
+
+.xmimo-call-options small {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}

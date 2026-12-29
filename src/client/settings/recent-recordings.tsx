@@ -42,7 +42,10 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
   useEffect(() => {
     replay.activate()
     const stop = history?.onStopReplay(() => replay.pause())
-    return () => { stop?.(); replay.deactivate() }
+    return () => {
+      stop?.()
+      replay.deactivate()
+    }
   }, [history, replay])
   useEffect(() => speechActivity?.register(() => isSpeechBusy(replay.getSnapshot().status), () => replay.stop()), [speechActivity, replay])
   useEffect(() => { replay.configure(volume, voiceRate, beforePlayback) }, [replay, volume, voiceRate, beforePlayback])
@@ -58,7 +61,10 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
       <h2>{t('workbench.recent')}</h2>
       <div className="xmimo-work-record-tools">
         {!!items.length && <Button type="button" variant="ghost" size="sm" aria-pressed={grouped}
-          onClick={() => { if (grouped) collapse(); setBySource(!grouped) }}>
+          onClick={() => {
+            if (grouped) collapse()
+            setBySource(!grouped)
+          }}>
           {t(grouped ? 'workbench.timeline' : activeTask ? 'workbench.tasks' : 'workbench.bySource')}
         </Button>}
         {history && !showGroups && <Button type="button" variant="ghost" size="sm" className="xmimo-work-subtle-link" onClick={onOpenHistory}>

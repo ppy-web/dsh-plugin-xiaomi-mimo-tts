@@ -10,7 +10,8 @@ export function resolveTtsSettings(value: TtsSettings | undefined): ResolvedTtsS
   const { enabled, ...resolved } = { ...DEFAULT_TTS_SETTINGS, ...value }
   const soundVolume = Number.isFinite(resolved.soundVolume) ? Math.max(0, Math.min(1, resolved.soundVolume)) : DEFAULT_TTS_SETTINGS.soundVolume
   const voiceVolume = Number.isFinite(resolved.voiceVolume) ? Math.max(0, Math.min(1, resolved.voiceVolume)) : DEFAULT_TTS_SETTINGS.voiceVolume
-  const voiceRate = normalizeVoiceRate(resolved.voiceRate); const savedReadScope = value?.readScope === 'first-segment' ? 'concise' : value?.readScope
+  const voiceRate = normalizeVoiceRate(resolved.voiceRate)
+  const savedReadScope = value?.readScope === 'first-segment' ? 'concise' : value?.readScope
   const readScope = savedReadScope !== undefined && TTS_READ_SCOPES.includes(savedReadScope)
     ? savedReadScope
     : value?.voiceDesignPlaybackMode === 'first-segment' ? 'concise' : DEFAULT_TTS_SETTINGS.readScope

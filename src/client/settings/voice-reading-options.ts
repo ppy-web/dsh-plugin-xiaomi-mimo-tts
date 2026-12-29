@@ -6,8 +6,10 @@ import type { VoiceIdHistoryKind } from './voice-id-history.js'
 import type { ApiKeyStatus } from './api-key-state.js'
 export function voiceReadingWarningKey(settings: ResolvedTtsSettings, apiKeyStatus: ApiKeyStatus): LocaleKey | null {
   if (apiKeyStatus === 'missing') return 'settings.voiceReadingWarningApiKeyMissing'
-  if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'; if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
-  if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'; return null
+  if (apiKeyStatus === 'unrecognized') return 'settings.voiceReadingWarningApiKeyInvalid'
+  if (apiKeyStatus === 'unavailable') return 'settings.voiceReadingWarningApiKeyUnavailable'
+  if (settings.provider !== 'fish' && !ttsSelection(settings).voice.trim()) return 'settings.voiceReadingWarningVoiceRequired'
+  return null
 }
 export type VoiceReadingField = 'voice' | 'voiceDesignPrompt' | 'doubaoVoice' | 'doubaoV3Voice' | 'doubaoClonedVoice' | 'fishVoice' | 'breezeVoice'
 export interface VoiceReadingChoice { value: string; label: string; gender?: VoiceGender | undefined; avatarId?: string }
@@ -22,10 +24,12 @@ function presetChoice({ value, name, gender }: BuiltinVoice): VoiceReadingChoice
   return { value, label: name, gender }
 }
 function voiceChoices(presets: readonly BuiltinVoice[], current: string, library: VoiceIdLibrary, kind: VoiceIdHistoryKind): VoiceReadingChoice[] {
-  const saved = library[kind]; const choices = new Map(presets.map(voice => [voice.value, presetChoice(voice)]))
+  const saved = library[kind]
+  const choices = new Map(presets.map(voice => [voice.value, presetChoice(voice)]))
   for (const id of [current, ...saved?.history ?? []]) { if (id.trim() && !choices.has(id)) choices.set(id, { value: id, label: id }) }
   return [...choices.values()].map(choice => {
-    const remark = saved?.names && Object.hasOwn(saved.names, choice.value) ? saved.names[choice.value]?.trim() : ''; return remark ? { ...choice, label: remark } : choice
+    const remark = saved?.names && Object.hasOwn(saved.names, choice.value) ? saved.names[choice.value]?.trim() : ''
+    return remark ? { ...choice, label: remark } : choice
   })
 }
 export function buildVoiceReadingVoiceSource(
@@ -72,7 +76,8 @@ export function buildVoiceReadingVoiceSource(
 }
 export function voiceChoiceWriteOps(source: VoiceReadingVoiceSource, value: string): VoiceReadingWriteOp[] {
   const ops: VoiceReadingWriteOp[] = [{ op: 'set', path: [source.field], value }]
-  if (source.field === 'voiceDesignPrompt') { ops.push({ op: 'set', path: ['voiceDesignCustomPrompt'], value }) } return ops
+  if (source.field === 'voiceDesignPrompt') { ops.push({ op: 'set', path: ['voiceDesignCustomPrompt'], value }) }
+  return ops
 }
 export function autoPlayWriteOps(next: boolean): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['autoPlay'], value: next }] }
 export function savingReplayWriteOps(next: boolean): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['savingReplay'], value: next }] }
@@ -87,6 +92,8 @@ export function formatVoiceRate(rate: number): string { return `${rate.toFixed(1
 export function volumeWriteOps(volume: number): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['voiceVolume'], value: volume }] }
 export function rateWriteOps(rate: number): VoiceReadingWriteOp[] { return [{ op: 'set', path: ['voiceRate'], value: rate }] }
 export function soundWriteOps(next: boolean, current: ResolvedTtsSettings): VoiceReadingWriteOp[] {
-  if (!next) { return [{ op: 'set', path: ['soundEnabled'], value: false }] } const ops: VoiceReadingWriteOp[] = [{ op: 'set', path: ['soundEnabled'], value: true }]
-  if (!current.taskSounds && !current.clickSounds) { ops.push( { op: 'set', path: ['taskSounds'], value: true }, { op: 'set', path: ['clickSounds'], value: true }) } return ops
+  if (!next) { return [{ op: 'set', path: ['soundEnabled'], value: false }] }
+  const ops: VoiceReadingWriteOp[] = [{ op: 'set', path: ['soundEnabled'], value: true }]
+  if (!current.taskSounds && !current.clickSounds) { ops.push( { op: 'set', path: ['taskSounds'], value: true }, { op: 'set', path: ['clickSounds'], value: true }) }
+  return ops
 }

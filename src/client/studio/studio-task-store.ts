@@ -24,7 +24,9 @@ let stateRequest: AbortController | null = null
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 const emit = (): void => { for (const listener of listeners) listener() }
 function applyHostSnapshot(snap: StudioSnapshot): void {
-  if (state.instanceId === snap.instanceId && snap.revision < state.revision) return; state = { ...snap, status: 'ready', errorCode: null }; emit()
+  if (state.instanceId === snap.instanceId && snap.revision < state.revision) return
+  state = { ...snap, status: 'ready', errorCode: null }
+  emit()
 }
 
 type TaskAction = 'pause' | 'resume' | 'cancel' | 'retry-line'
@@ -38,16 +40,38 @@ export function publishDemoSnapshot(snapshot: StudioSnapshot, taskAction: DemoTa
   emit()
 }
 
-function scheduleRefresh(): void { if (listeners.size === 0 || retryTimer !== undefined) return; retryTimer = setTimeout(() => { retryTimer = undefined; void refreshStudioState() }, 2500) }
-function disconnect(): void { clearTimeout(retryTimer); retryTimer = undefined; stateRequest?.abort(); stateRequest = null; const source = eventSource; eventSource = null; source?.close() }
+function scheduleRefresh(): void {
+  if (listeners.size === 0 || retryTimer !== undefined) return
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined
+    void refreshStudioState()
+  }, 2500)
+}
+function disconnect(): void {
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  stateRequest?.abort()
+  stateRequest = null
+  const source = eventSource
+  eventSource = null
+  source?.close()
+}
 function studioSnapshot(value: unknown): StudioSnapshot {
   const snap = value as Partial<StudioSnapshot> | null
   if (!snap || !Array.isArray(snap.roles) || !Array.isArray(snap.scripts) || !Array.isArray(snap.tasks) || typeof snap.storageBytes !== 'number' || typeof snap.maxStorageBytes !== 'number' || !Number.isSafeInteger(snap.revision)) { throw new StudioRequestError('studio-unavailable') }
   return snap as StudioSnapshot
 }
-function connectionFailed(code = 'studio-unavailable'): void { state = { ...state, status: 'error', errorCode: code }; emit(); scheduleRefresh() }
+function connectionFailed(code = 'studio-unavailable'): void {
+  state = { ...state, status: 'error', errorCode: code }
+  emit()
+  scheduleRefresh()
+}
 function connectEvents(): void {
-  if (listeners.size === 0 || eventSource !== null) return; if (typeof EventSource === 'undefined') { scheduleRefresh(); return }
+  if (listeners.size === 0 || eventSource !== null) return
+  if (typeof EventSource === 'undefined') {
+    scheduleRefresh()
+    return
+  }
   try {
     const query = new URLSearchParams({ progress: '1', instance: state.instanceId ?? '', revision: String(state.revision) })
     const source = new EventSource(`${hostRoute(TTS_STUDIO_EVENTS_ROUTE)}?${query}`)
@@ -62,15 +86,26 @@ function connectEvents(): void {
         retryTimer = undefined
       } catch { void refreshStudioState() }
     }
-    source.onerror = () => { if (eventSource !== source) return; if (source.readyState === EventSource.CLOSED) eventSource = null; connectionFailed() }
+    source.onerror = () => {
+      if (eventSource !== source) return
+      if (source.readyState === EventSource.CLOSED) eventSource = null
+      connectionFailed()
+    }
   } catch { scheduleRefresh() }
 }
 export async function refreshStudioState(): Promise<void> {
-  if (state.status === 'demo' || stateRequest !== null || typeof fetch === 'undefined') return; clearTimeout(retryTimer); retryTimer = undefined; const controller = new AbortController()
+  if (state.status === 'demo' || stateRequest !== null || typeof fetch === 'undefined') return
+  clearTimeout(retryTimer)
+  retryTimer = undefined
+  const controller = new AbortController()
   stateRequest = controller
   try {
-    const response = await fetch(hostRoute(TTS_STUDIO_STATE_ROUTE), { headers: { accept: 'application/json' }, signal: controller.signal }); const payload: unknown = await response.json()
-    if (!response.ok) throw StudioRequestError.fromResponse(payload, 'studio-unavailable'); if (controller.signal.aborted) return; applyHostSnapshot(studioSnapshot(payload)); connectEvents()
+    const response = await fetch(hostRoute(TTS_STUDIO_STATE_ROUTE), { headers: { accept: 'application/json' }, signal: controller.signal })
+    const payload: unknown = await response.json()
+    if (!response.ok) throw StudioRequestError.fromResponse(payload, 'studio-unavailable')
+    if (controller.signal.aborted) return
+    applyHostSnapshot(studioSnapshot(payload))
+    connectEvents()
   } catch (error) { if (!controller.signal.aborted) connectionFailed(error instanceof StudioRequestError ? error.message : undefined) } finally { if (stateRequest === controller) stateRequest = null }
 }
 export class StudioRequestError extends Error {
@@ -83,11 +118,15 @@ export class StudioRequestError extends Error {
 export function studioTaskErrorMessage(error: unknown, t: Translate): string {
   const code = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
   const line = error instanceof StudioRequestError ? error.lineNumber : undefined
-  if (line !== undefined && STUDIO_LINE_ERROR_KEYS[code]) return t(STUDIO_LINE_ERROR_KEYS[code]!).replace('{line}', String(line)); return t(STUDIO_ERROR_KEYS[code] ?? 'studio.error.failed')
+  if (line !== undefined && STUDIO_LINE_ERROR_KEYS[code]) return t(STUDIO_LINE_ERROR_KEYS[code]!).replace('{line}', String(line))
+  return t(STUDIO_ERROR_KEYS[code] ?? 'studio.error.failed')
 }
 async function studioFetch<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init); const payload = await response.json().catch(() => ({})) as T & { state?: StudioSnapshot }
-  if (!response.ok) throw StudioRequestError.fromResponse(payload); if (payload?.state) applyHostSnapshot(payload.state); return payload
+  const response = await fetch(url, init)
+  const payload = await response.json().catch(() => ({})) as T & { state?: StudioSnapshot }
+  if (!response.ok) throw StudioRequestError.fromResponse(payload)
+  if (payload?.state) applyHostSnapshot(payload.state)
+  return payload
 }
 export function writeStudioJson<T>(route: string, body: unknown, method: 'POST' | 'PATCH' = 'POST'): Promise<T> {
   return studioFetch<T>(hostRoute(route), { method, headers: { 'content-type': 'application/json', accept: 'application/json', [TTS_DESKTOP_WRITE_HEADER]: '1' }, body: JSON.stringify(body) })
@@ -98,7 +137,12 @@ export const deleteStudioQuery = (route: string, id: string): Promise<void> => s
 )
 export const studioTasks = {
   subscribe(listener: () => void): () => void {
-    listeners.add(listener); if (listeners.size === 1) void refreshStudioState(); return () => { listeners.delete(listener); if (listeners.size === 0) disconnect() }
+    listeners.add(listener)
+    if (listeners.size === 1) void refreshStudioState()
+    return () => {
+      listeners.delete(listener)
+      if (listeners.size === 0) disconnect()
+    }
   },
   getSnapshot: (): StudioClientView => state,
   audioUrl(taskId: string, download = false): string {

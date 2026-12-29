@@ -6,7 +6,7 @@ import { CallOverlay } from '../../src/client/call/call-overlay.js'
 import { CallLive2dStage } from '../../src/client/call/call-live2d-stage.js'
 import { CallLoadingStage } from '../../src/client/call/call-loading-stage.js'
 import { CallStage } from '../../src/client/call/call-stage.js'
-import callStyle from '../../src/client/call/call.css?raw'
+import callStyle from '../../src/client/call/call-styles.js'
 import { AutomaticReading } from '../../src/client/conversation/automatic-reading.js'
 import { ReadingCaptionBar } from '../../src/client/conversation/reading-caption-bar.js'
 import { SessionPlaybackObserver } from '../../src/client/conversation/session-playback-observer.js'
@@ -563,7 +563,10 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
   const activeCallId = useSyncExternalStore(runtime.entry.activeSession.subscribe, runtime.entry.activeSession.getSnapshot, runtime.entry.activeSession.getSnapshot)
   useEffect(() => {
     if (!ringing) return
-    if (!callEnabled || active?.calling) { setRinging(false); return }
+    if (!callEnabled || active?.calling) {
+      setRinging(false)
+      return
+    }
     const timer = setTimeout(() => setRinging(false), 30000)
     return () => clearTimeout(timer)
   }, [ringing, callEnabled, active?.calling])
@@ -714,7 +717,10 @@ export function CallPreview({ locale, t, soundEffects, soundPreferences, onOpenC
             {events.length ? events.map((item, index) => <span key={index} className="preview-call-chip">{item}</span>)
               : <span className="preview-call-log-empty">{copy.emptyEvents}</span>}
           </div>
-          {(events.length > 0 || cues.length > 0) ? <Button variant="ghost" size="sm" onClick={() => { setEvents([]); setCues([]) }}>{copy.clear}</Button> : null}
+          {(events.length > 0 || cues.length > 0) ? <Button variant="ghost" size="sm" onClick={() => {
+            setEvents([])
+            setCues([])
+          }}>{copy.clear}</Button> : null}
         </div>
         {cues.length > 0 ? <div className="preview-call-log-row">
           <span className="preview-call-log-label">{copy.cues}</span>

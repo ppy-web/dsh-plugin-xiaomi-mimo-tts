@@ -15,13 +15,15 @@ const ARCHIVE_CARD_MAX_ROLES = 3
 interface ArchiveCastItem { id: string; name: string; color: string }
 function summarizeArchiveCast(task: StudioTask): ArchiveCastItem[] {
   const seen = new Map<string, ArchiveCastItem>()
-  for (const line of task.lines) if (!seen.has(line.roleId)) seen.set(line.roleId, { id: line.roleId, name: line.roleName, color: line.roleColor }); return [...seen.values()]
+  for (const line of task.lines) if (!seen.has(line.roleId)) seen.set(line.roleId, { id: line.roleId, name: line.roleName, color: line.roleColor })
+  return [...seen.values()]
 }
 export interface StudioModuleProps {
   t: Translate; open: boolean; speechActivity?: SpeechActivity | undefined; volume: number; onToggleOpen: () => void; onOpenStudio: (tab?: 'scripts' | 'roles' | 'tasks') => void; onPreloadStudio?: () => void; beforePlayback?: () => boolean
 }
 export function buildTaskProgressSegments(task: StudioTask, t: Translate): SplitSegment[] {
-  const counts = { completed: 0, running: 0, failed: 0, pending: 0 }; for (const line of task.lines) counts[line.status] += 1
+  const counts = { completed: 0, running: 0, failed: 0, pending: 0 }
+  for (const line of task.lines) counts[line.status] += 1
   const defs: Array<[keyof typeof counts, string, string]> = [
     ['completed', t('studio.progress.completed'), '#10b981'], ['running', t('studio.progress.running'), '#3b82f6'], ['failed', t('studio.progress.failed'), '#ef4444'],
     ['pending', t('studio.progress.pending'), '#94a3b8'],
@@ -29,7 +31,9 @@ export function buildTaskProgressSegments(task: StudioTask, t: Translate): Split
   return defs.filter(([k]) => counts[k] > 0).map(([id, label, color]) => ({ id, label, value: counts[id], color }))
 }
 export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, onOpenStudio, onPreloadStudio, beforePlayback }: StudioModuleProps): ReactElement {
-  const studio = useStudioState(); const audioRef = useRef<HTMLAudioElement | null>(null); const [playingTaskId, setPlayingTaskId] = useState<string | null>(null)
+  const studio = useStudioState()
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [playingTaskId, setPlayingTaskId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const activeTask = useMemo(
     () => studio.tasks.find(task => task.status === 'running' || task.status === 'queued' || task.status === 'failed' || task.status === 'paused') ?? null,
@@ -39,24 +43,54 @@ export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, on
     const completed = studio.tasks.filter(task => task.status === 'completed').sort((a, b) => (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt))
     return { completedCount: completed.length, recentArchives: completed.slice(0, RECENT_ARCHIVE_COUNT) }
   }, [studio.tasks])
-  const releaseAudio = useCallback((): void => { const audio = audioRef.current; if (!audio) return; audioRef.current = null; releaseAudioElement(audio) }, [])
-  useEffect(() => { if (audioRef.current) audioRef.current.volume = Math.min(1, Math.max(0, volume)) }, [volume]); useEffect(() => releaseAudio, [releaseAudio])
-  const stopPlayback = useCallback(() => { releaseAudio(); setPlayingTaskId(null) }, [releaseAudio])
+  const releaseAudio = useCallback((): void => {
+    const audio = audioRef.current
+    if (!audio) return
+    audioRef.current = null
+    releaseAudioElement(audio)
+  }, [])
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = Math.min(1, Math.max(0, volume)) }, [volume])
+  useEffect(() => releaseAudio, [releaseAudio])
+  const stopPlayback = useCallback(() => {
+    releaseAudio()
+    setPlayingTaskId(null)
+  }, [releaseAudio])
   useEffect(() => speechActivity?.register(() => audioRef.current !== null, stopPlayback), [speechActivity, stopPlayback])
   useEffect(() => { if (!open) stopPlayback() }, [open, stopPlayback])
-  useEffect(() => { if (playingTaskId && !recentArchives.some(task => task.id === playingTaskId)) { releaseAudio(); setPlayingTaskId(null) } }, [playingTaskId, recentArchives, releaseAudio])
+  useEffect(() => { if (playingTaskId && !recentArchives.some(task => task.id === playingTaskId)) {
+    releaseAudio()
+    setPlayingTaskId(null)
+  } }, [playingTaskId, recentArchives, releaseAudio])
   const toggleQuickPlay = (task: StudioTask): void => {
-    if (playingTaskId === task.id) { releaseAudio(); setPlayingTaskId(null); return } if (beforePlayback && !beforePlayback()) return; releaseAudio(); setActionError(null)
-    const player = new Audio(); audioRef.current = player
-    const finish = (failed: boolean): void => { if (audioRef.current !== player) return; releaseAudio(); setPlayingTaskId(null); if (failed) setActionError(t('studio.error.audioPlayback')) }
-    player.addEventListener('ended', () => finish(false), { once: true }); player.addEventListener('error', () => finish(true), { once: true })
-    player.volume = Math.min(1, Math.max(0, volume)); player.src = studioTasks.audioUrl(task.id); setPlayingTaskId(task.id); void player.play().catch(() => finish(true))
+    if (playingTaskId === task.id) {
+      releaseAudio()
+      setPlayingTaskId(null)
+      return
+    }
+    if (beforePlayback && !beforePlayback()) return
+    releaseAudio()
+    setActionError(null)
+    const player = new Audio()
+    audioRef.current = player
+    const finish = (failed: boolean): void => {
+      if (audioRef.current !== player) return
+      releaseAudio()
+      setPlayingTaskId(null)
+      if (failed) setActionError(t('studio.error.audioPlayback'))
+    }
+    player.addEventListener('ended', () => finish(false), { once: true })
+    player.addEventListener('error', () => finish(true), { once: true })
+    player.volume = Math.min(1, Math.max(0, volume))
+    player.src = studioTasks.audioUrl(task.id)
+    setPlayingTaskId(task.id)
+    void player.play().catch(() => finish(true))
   }
   const locale = typeof document === 'undefined' ? undefined : document.documentElement?.lang || undefined
   const archiveDateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
   const progressSegments = useMemo(() => (activeTask ? buildTaskProgressSegments(activeTask, t) : []), [activeTask, t])
   const controlTask = (action: 'pause' | 'resume', taskId: string): void => {
-    setActionError(null); void studioTasks.taskAction(action, taskId).catch(error => setActionError(studioTaskErrorMessage(error, t)))
+    setActionError(null)
+    void studioTasks.taskAction(action, taskId).catch(error => setActionError(studioTaskErrorMessage(error, t)))
   }
   return <CollapsibleModule
     className="xmimo-tts-settings-module xmimo-tts-studio-module" ariaLabel={t('studio.title')}
@@ -68,7 +102,10 @@ export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, on
     summary={<span className="xmimo-ui-summary">
       <Button type="button" size="sm" variant="ghost" className="xmimo-tts-studio-enter-tag"
         onPointerEnter={onPreloadStudio} onFocus={onPreloadStudio}
-        onClick={event => { event.stopPropagation(); onOpenStudio('scripts') }}
+        onClick={event => {
+          event.stopPropagation()
+          onOpenStudio('scripts')
+        }}
       >
         <RiExternalLinkLine size={12} aria-hidden="true" /><span>{t('studio.enter')}</span>
       </Button>
@@ -113,7 +150,8 @@ export function StudioModule({ t, open, speechActivity, volume, onToggleOpen, on
         {recentArchives.length > 0 ? <section className="xmimo-tts-studio-archive-strip" aria-label={t('studio.card.recentArchives')}>
           <ul className="xmimo-tts-studio-archive-list">
             {recentArchives.map((archive, index) => {
-              const playing = playingTaskId === archive.id; const label = t(playing ? 'studio.card.quickStop' : 'studio.card.quickPlay').replace('{title}', archive.title)
+              const playing = playingTaskId === archive.id
+              const label = t(playing ? 'studio.card.quickStop' : 'studio.card.quickPlay').replace('{title}', archive.title)
               const cast = summarizeArchiveCast(archive), visibleCast = cast.slice(0, ARCHIVE_CARD_MAX_ROLES)
               const extraCast = cast.length - visibleCast.length, lineCount = archive.totalLines || archive.lines.length
               const finishedAt = archive.completedAt ?? archive.updatedAt ?? archive.createdAt

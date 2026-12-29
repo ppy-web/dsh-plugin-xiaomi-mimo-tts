@@ -10,7 +10,8 @@ function FallbackAvatar({ label, fallback, compact = false }: VoiceAvatarProps):
 const GeneratedVoiceAvatar = lazy<ComponentType<VoiceAvatarProps>>(() => import('./generated-voice-avatar.js').catch(() => ({ default: FallbackAvatar })))
 
 export const VoiceAvatar = memo(function VoiceAvatar(props: VoiceAvatarProps): ReactElement {
-  const style = useContext(AvatarStyleContext); if (!props.voice?.id.trim()) return <FallbackAvatar {...props} />
+  const style = useContext(AvatarStyleContext)
+  if (!props.voice?.id.trim()) return <FallbackAvatar {...props} />
   return <Suspense fallback={<FallbackAvatar {...props} />}>
     <GeneratedVoiceAvatar {...props} avatarStyle={props.avatarStyle ?? style} />
   </Suspense>

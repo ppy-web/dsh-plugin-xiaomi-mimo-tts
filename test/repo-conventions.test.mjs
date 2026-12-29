@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, mkdtempDisposable, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { checkPackageContracts } from '../tools/scripts/lint-repo.mjs'
+import { checkPackageContracts, checkTypeScriptStyle } from '../tools/scripts/lint-repo.mjs'
 
 function validDraft(version = '1.2.3-beta.2', compare = 'https://github.com/example/tts/compare/v1.2.3-beta.1...v1.2.3-beta.2') {
   return [
@@ -69,4 +69,34 @@ test('a local release draft enforces required sections, versioned package specif
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('TypeScript style separates statements without matching loop headers, type members or literal text', async () => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'dsh-packed-'))
+  const root = dir.path
+  await mkdir(path.join(root, 'src'))
+  await mkdir(path.join(root, 'tools/scripts'), { recursive: true })
+  const baseline = path.join(root, 'tools/scripts/packed-lines-baseline.json')
+  const file = path.join(root, 'src/example.ts')
+  const valid = [
+    'type Options = { key: string; value: string }',
+    'for (;;) { break }',
+    'for (let n = 0; n < 4; n++) { log("a(); b()") } // one(); two()',
+    'const value = /a;b/u',
+    'if (ready) run()',
+    'else skip()',
+  ].join('\n')
+  await writeFile(file, valid)
+  assert.deepEqual(checkTypeScriptStyle(root), [])
+  const packed = 'function work() { a(); b(); c() }'
+  await writeFile(file, packed)
+  assert.match(checkTypeScriptStyle(root).join('\n'), /src\/example\.ts:1:.*one statement per line/u)
+  await writeFile(baseline, JSON.stringify({ 'src/example.ts': 2 }))
+  assert.deepEqual(checkTypeScriptStyle(root), [])
+  await writeFile(file, packed + '\nclass Items { count = 0; max = 4 }')
+  assert.match(checkTypeScriptStyle(root).join('\n'), /one statement per line/u)
+  await writeFile(file, valid)
+  assert.match(checkTypeScriptStyle(root).join('\n'), /packed-lines-baseline/u)
+  await writeFile(path.join(root, 'src/new-panel.tsx'), 'switch (id) { case 1: play(); break }')
+  assert.match(checkTypeScriptStyle(root).join('\n'), /new-panel\.tsx:1:.*one statement per line/u)
 })

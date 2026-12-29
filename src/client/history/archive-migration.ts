@@ -1,4 +1,7 @@
-import type { ArchiveFormat, ArchiveSource } from '../../types/archive.js'
+import { ARCHIVE_MAX_ENTRY_BYTES } from '../../constants.js'
+import type { RemoteArchiveClient } from './archive-client.js'
+import type { AudioHistoryEntry } from './history-entry.js'
+import { makeReplyArchiveId, type ArchiveFormat, type ArchiveSource, type ArchiveRecord } from '../../types/archive.js'
 
 import { defaultFlagStorage, isArchiveMigrated, LEGACY_IDB_DATABASE_NAME, LEGACY_IDB_STORE_NAME, markArchiveMigrated, type MigrationFlagStorage } from './migration-flag.js'
 export { ARCHIVE_MIGRATED_STORAGE_KEY, isArchiveMigrated, LEGACY_IDB_DATABASE_NAME, LEGACY_IDB_STORE_NAME, markArchiveMigrated, type MigrationFlagStorage } from './migration-flag.js'
@@ -13,6 +16,28 @@ export interface LegacyIndexedDbRecord {
   messageId?: string
   voiceRateApplied?: boolean
   blob: Blob
+}
+
+export function legacyToEntry(record: LegacyIndexedDbRecord): AudioHistoryEntry {
+  const replyId = record.sessionId && record.messageId ? makeReplyArchiveId(record.sessionId, record.messageId) : undefined
+  const text = record.text ?? ''
+  return {
+    id: record.id,
+    createdAt: record.createdAt,
+    updatedAt: record.createdAt,
+    text,
+    textLength: Array.from(text).length,
+    source: record.source,
+    status: 'complete',
+    format: record.format,
+    bytes: record.blob.size,
+    ...(replyId !== undefined ? { replyId } : {}),
+    ...(record.sessionId !== undefined ? { sessionId: record.sessionId } : {}),
+    ...(record.messageId !== undefined ? { messageId: record.messageId } : {}),
+    ...(record.voiceRateApplied !== undefined ? { voiceRateApplied: record.voiceRateApplied } : {}),
+    blob: record.blob,
+    getBlob: () => Promise.resolve(record.blob),
+  }
 }
 
 export type LegacyMigrationUploadResult = 'migrated' | 'skipped' | 'retry'
@@ -36,11 +61,17 @@ function openLegacyIndexedDb(): Promise<IDBDatabase> {
       }
     }
     request.onsuccess = () => {
-      if (blocked) { request.result.close(); return }
+      if (blocked) {
+        request.result.close()
+        return
+      }
       resolve(request.result)
     }
     request.onerror = () => reject(request.error)
-    request.onblocked = () => { blocked = true; reject(new Error('audio-history-blocked')) }
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('audio-history-blocked'))
+    }
   })
 }
 
@@ -157,4 +188,27 @@ export async function runLegacyArchiveMigration(options: RunArchiveMigrationOpti
     markArchiveMigrated(flagStorage)
   }
   return { migrated, failed, completed }
+}
+
+
+export async function uploadLegacyRecord(
+  remote: RemoteArchiveClient,
+  record: LegacyIndexedDbRecord,
+  onSaved: (entry: ArchiveRecord) => void,
+): Promise<LegacyMigrationUploadResult> {
+  if (record.blob.size > ARCHIVE_MAX_ENTRY_BYTES) return 'skipped'
+  await remote.upsertEntry({
+    id: record.id,
+    ...(record.sessionId !== undefined ? { sessionId: record.sessionId } : {}),
+    ...(record.messageId !== undefined ? { messageId: record.messageId } : {}),
+    source: record.source,
+    status: 'recording',
+    createdAt: record.createdAt,
+    text: record.text,
+    format: record.format,
+    voiceRateApplied: record.voiceRateApplied === true,
+  })
+  const uploaded = await remote.putAudio(record.id, record.format, record.blob, 'complete')
+  if (uploaded.entry) onSaved(uploaded.entry)
+  return uploaded.skipped ? 'skipped' : 'migrated'
 }

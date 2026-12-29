@@ -26,14 +26,21 @@ const tagHints = {
 } as const
 
 export function AudioTagPicker({ provider, multilingual = false, disabled, textRef, onInsert, t, tags }: PickerProps): ReactElement {
-  const [selectedLanguage, setLanguage] = useState<BreezeAudioTagLanguage>('zh'); const [open, setOpen] = useState(false); const [continuous, setContinuous] = useState(false)
-  const panelId = useId(); const anchorName = `--xmimo-audio-tags-${panelId.replaceAll(':', '')}`; const rootRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null); const panelRef = useRef<HTMLDivElement>(null); const expanded = open && !disabled
+  const [selectedLanguage, setLanguage] = useState<BreezeAudioTagLanguage>('zh')
+  const [open, setOpen] = useState(false)
+  const [continuous, setContinuous] = useState(false)
+  const panelId = useId()
+  const anchorName = `--xmimo-audio-tags-${panelId.replaceAll(':', '')}`
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const expanded = open && !disabled
   useEffect(() => {
     if (!expanded) return
     const dismissOutside = (event: Event): void => {
       const target = event.target
-      if (!(target instanceof Node) || rootRef.current?.contains(target) || panelRef.current?.contains(target) || (continuous && textRef.current?.contains(target))) return; setOpen(false)
+      if (!(target instanceof Node) || rootRef.current?.contains(target) || panelRef.current?.contains(target) || (continuous && textRef.current?.contains(target))) return
+      setOpen(false)
     }
     // CSS hides an anchored panel when the trigger scrolls away. Keep aria-expanded
     // and focusable controls in sync across scroll, resize and orientation changes.
@@ -50,11 +57,18 @@ export function AudioTagPicker({ provider, multilingual = false, disabled, textR
     }
   }, [expanded, continuous, textRef])
   useEffect(() => {
-    if (!expanded) return; panelRef.current?.querySelector('button')?.focus({ preventScroll: true })
+    if (!expanded) return
+    panelRef.current?.querySelector('button')?.focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); triggerRef.current?.focus({ preventScroll: true }) }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        setOpen(false)
+        triggerRef.current?.focus({ preventScroll: true })
+      }
     }
-    document.addEventListener('keydown', onKeyDown); return () => document.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
   }, [expanded])
   const [catalog, setCatalog] = useState<typeof import('./audio-tag-catalog.js')>()
   const [failed, setFailed] = useState(false)
@@ -108,7 +122,10 @@ export function AudioTagPicker({ provider, multilingual = false, disabled, textR
       {groups.map(group => <div key={group.label} className="xmimo-tts-breeze-audio-tag-group">
         <strong>{group.label}</strong>
         <div className="xmimo-tts-breeze-audio-tag-list">
-          {group.tags.map(tag => <Button key={tag} type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => { if (!continuous) setOpen(false); onInsert(tag, group.placement) }}>{tag}</Button>)}
+          {group.tags.map(tag => <Button key={tag} type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => {
+            if (!continuous) setOpen(false)
+            onInsert(tag, group.placement)
+          }}>{tag}</Button>)}
         </div>
       </div>)}
     </div>, document.body) : null}

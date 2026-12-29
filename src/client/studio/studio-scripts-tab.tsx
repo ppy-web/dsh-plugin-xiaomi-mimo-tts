@@ -35,8 +35,12 @@ function makeLineId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 }
 function engineLabel(provider: StudioRoleProvider, t: Translate): string {
-  if (provider === 'xiaomi') return t('settings.providerXiaomi'); if (provider === 'doubao') return t('settings.providerDoubao'); if (provider === 'fish') return t('settings.providerFish')
-  if (provider === 'breeze') return t('settings.providerBreeze'); if (provider === 'moss') return 'MOSS'; const external = registeredExternalEngine()
+  if (provider === 'xiaomi') return t('settings.providerXiaomi')
+  if (provider === 'doubao') return t('settings.providerDoubao')
+  if (provider === 'fish') return t('settings.providerFish')
+  if (provider === 'breeze') return t('settings.providerBreeze')
+  if (provider === 'moss') return 'MOSS'
+  const external = registeredExternalEngine()
   return external?.provider === provider ? external.name : provider.slice('external:'.length)
 }
 export function StudioScriptsTab({
@@ -57,37 +61,66 @@ export function StudioScriptsTab({
   onOpenRoles,
   onDeleteError,
 }: StudioScriptsTabProps): ReactElement {
-  const { script, scriptDrafts, scriptOperation } = useStudioWorkspaceState(); const { selectedId, description, lines, editorMode, rawText, textDirty, dirty, syncedUpdatedAt } = script
+  const { script, scriptDrafts, scriptOperation } = useStudioWorkspaceState()
+  const { selectedId, description, lines, editorMode, rawText, textDirty, dirty, syncedUpdatedAt } = script
   const [showLibrary, setShowLibrary] = useState(false)
-  const activeKey = studioScriptKey(script); const savedScript = scripts.find(item => item.id === selectedId); const hasEditsToSave = savedScript && studioScriptHasEdits(script, savedScript)
+  const activeKey = studioScriptKey(script)
+  const savedScript = scripts.find(item => item.id === selectedId)
+  const hasEditsToSave = savedScript && studioScriptHasEdits(script, savedScript)
   const deletableScript = dirty ? undefined : savedScript
   const copyTitleFor = (draft: StudioScriptDraft): string => {
-    if (draft.dirty && savedScript && draft.title !== savedScript.title) return draft.title; const titles = [...scripts.map(item => item.title), ...scriptDrafts.map(item => item.title)]
+    if (draft.dirty && savedScript && draft.title !== savedScript.title) return draft.title
+    const titles = [...scripts.map(item => item.title), ...scriptDrafts.map(item => item.title)]
     return studioScriptCopyTitle(draft.title, titles, t('studio.scripts.copySuffix'))
   }
-  const title = hasEditsToSave ? copyTitleFor(script) : script.title; const busy = scriptOperation !== null; const [error, setError] = useState<string | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false); const [issuesOpen, setIssuesOpen] = useState(false); const [lineQuery, setLineQuery] = useState(''); const editorId = useId()
-  const lineListRef = useRef<HTMLFieldSetElement>(null); const lineRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map()); const draftTextRef = useRef<HTMLTextAreaElement>(null)
-  const pendingFocus = useRef<{ lineId: string; chooseRole: boolean } | 'text' | null>(null); const mounted = useRef(false)
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, []); const roleMap = useMemo(() => new Map(roles.map(role => [role.id, role])), [roles])
+  const title = hasEditsToSave ? copyTitleFor(script) : script.title
+  const busy = scriptOperation !== null
+  const [error, setError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [issuesOpen, setIssuesOpen] = useState(false)
+  const [lineQuery, setLineQuery] = useState('')
+  const editorId = useId()
+  const lineListRef = useRef<HTMLFieldSetElement>(null)
+  const lineRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map())
+  const draftTextRef = useRef<HTMLTextAreaElement>(null)
+  const pendingFocus = useRef<{ lineId: string; chooseRole: boolean } | 'text' | null>(null)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  const roleMap = useMemo(() => new Map(roles.map(role => [role.id, role])), [roles])
   const narratorName = t('studio.roles.narratorDefault')
   const recordingCheck = useMemo(() => {
-    try { const source = editorMode === 'text' ? { rawText, narratorName } : { lines }; return { ...checkStudioRecording(source, roles, keyStatuses, mossEnabled), error: null } } catch (err) { return { lineCount: 0, issues: [], error: studioErrorMessage(err, t) } }
+    try {
+      const source = editorMode === 'text' ? { rawText, narratorName } : { lines }
+      return { ...checkStudioRecording(source, roles, keyStatuses, mossEnabled), error: null }
+    } catch (err) { return { lineCount: 0, issues: [], error: studioErrorMessage(err, t) } }
   }, [editorMode, rawText, narratorName, lines, roles, keyStatuses, mossEnabled, t])
   const hasMissingLineRole = recordingCheck.issues.some(issue => !issue.role)
   useEffect(() => {
-    if (busy || dirty || !selectedId) return; const found = scripts.find(item => item.id === selectedId); if (!found) { studioWorkspaceStore.syncScriptFromHost(null); return }
+    if (busy || dirty || !selectedId) return
+    const found = scripts.find(item => item.id === selectedId)
+    if (!found) {
+      studioWorkspaceStore.syncScriptFromHost(null)
+      return
+    }
     if (syncedUpdatedAt !== found.updatedAt) {
-      const formatted = formatStudioScriptText(found.lines, roles, narratorName); const forceBlocks = found.lines.some(line => !roleMap.has(line.roleId))
+      const formatted = formatStudioScriptText(found.lines, roles, narratorName)
+      const forceBlocks = found.lines.some(line => !roleMap.has(line.roleId))
       studioWorkspaceStore.syncScriptFromHost(found, formatted, { keepMode: !forceBlocks })
     }
   }, [busy, dirty, selectedId, syncedUpdatedAt, scripts, roles, roleMap, narratorName])
   const scriptOptions = useMemo<VoiceReadingSelectOption[]>(() => {
-    const drafts = new Map(scriptDrafts.map(item => [studioScriptKey(item), item])); if (script.dirty) drafts.set(studioScriptKey(script), script)
+    const drafts = new Map(scriptDrafts.map(item => [studioScriptKey(item), item]))
+    if (script.dirty) drafts.set(studioScriptKey(script), script)
     const options = scripts.map(item => {
-      const draft = drafts.get(item.id); drafts.delete(item.id); return { id: item.id, label: draft ? `${draft.title || item.title} · ${t('studio.scripts.draft')}` : item.title }
+      const draft = drafts.get(item.id)
+      drafts.delete(item.id)
+      return { id: item.id, label: draft ? `${draft.title || item.title} · ${t('studio.scripts.draft')}` : item.title }
     })
-    for (const [id, draft] of drafts) { options.push({ id, label: `${draft.title.trim() || t('studio.scripts.untitled')} · ${t('studio.scripts.draft')}` }) } return options
+    for (const [id, draft] of drafts) { options.push({ id, label: `${draft.title.trim() || t('studio.scripts.untitled')} · ${t('studio.scripts.draft')}` }) }
+    return options
   }, [scripts, scriptDrafts, script, t])
   const roleOptions = useMemo<VoiceReadingSelectOption[]>(
     () => roles.map(role => {
@@ -111,10 +144,17 @@ export function StudioScriptsTab({
   const { indexedLines, castShareSegments } = useScriptLines(lines, roleMap, lineQuery, narratorName)
   const focusEditor = (): void => {
     const target = pendingFocus.current
-    if (target === 'text') { draftTextRef.current?.focus(); pendingFocus.current = null } else if (target) {
-      const field = lineRefs.current.get(target.lineId); if (!field) return; pendingFocus.current = null
+    if (target === 'text') {
+      draftTextRef.current?.focus()
+      pendingFocus.current = null
+    } else if (target) {
+      const field = lineRefs.current.get(target.lineId)
+      if (!field) return
+      pendingFocus.current = null
       if (target.chooseRole) {
-        const selector = field.closest('.xmimo-studio-line-card')?.querySelector<HTMLButtonElement>('.xmimo-studio-line-role-select'); selector?.focus(); selector?.click()
+        const selector = field.closest('.xmimo-studio-line-card')?.querySelector<HTMLButtonElement>('.xmimo-studio-line-role-select')
+        selector?.focus()
+        selector?.click()
       } else field.focus()
     }
   }
@@ -123,57 +163,98 @@ export function StudioScriptsTab({
     setShowLibrary(false)
     if (id === activeKey) return
     stopRehearsal()
-    setError(null); setLineQuery(''); if (lineListRef.current && id !== activeKey) lineListRef.current.scrollTop = 0; const found = scripts.find(item => item.id === id)
+    setError(null)
+    setLineQuery('')
+    if (lineListRef.current && id !== activeKey) lineListRef.current.scrollTop = 0
+    const found = scripts.find(item => item.id === id)
     if (found) {
-      const formatted = formatStudioScriptText(found.lines, roles, narratorName); const forceBlocks = found.lines.some(line => !roleMap.has(line.roleId))
+      const formatted = formatStudioScriptText(found.lines, roles, narratorName)
+      const forceBlocks = found.lines.some(line => !roleMap.has(line.roleId))
       studioWorkspaceStore.openScript(found, formatted, forceBlocks ? 'blocks' : editorMode)
     } else studioWorkspaceStore.openScriptDraft(id)
   }
   const createNewScript = (mode: 'blocks' | 'text'): void => {
     setShowLibrary(false)
     stopRehearsal()
-    setError(null); setLineQuery('')
+    setError(null)
+    setLineQuery('')
     const line = mode === 'blocks' && firstReadyRoleId ? { id: makeLineId(), roleId: firstReadyRoleId, text: '', pauseAfterMs: STUDIO_DEFAULT_PAUSE_MS } : null
-    pendingFocus.current = line ? { lineId: line.id, chooseRole: false } : 'text'; studioWorkspaceStore.newScript(t('studio.scripts.untitled'), line ? 'blocks' : 'text', line ? [line] : [])
+    pendingFocus.current = line ? { lineId: line.id, chooseRole: false } : 'text'
+    studioWorkspaceStore.newScript(t('studio.scripts.untitled'), line ? 'blocks' : 'text', line ? [line] : [])
   }
   const switchMode = (next: 'blocks' | 'text'): void => {
-    if (next === 'text' && !textDirty && hasMissingLineRole) { setError(t('studio.error.missingRole')); return } setError(null)
+    if (next === 'text' && !textDirty && hasMissingLineRole) {
+      setError(t('studio.error.missingRole'))
+      return
+    }
+    setError(null)
     const formatted = next === 'text' && !textDirty ? formatStudioScriptText(lines.filter(line => line.text.trim()), roles, narratorName) : ''
     studioWorkspaceStore.setScriptMode(next, formatted)
   }
   const editScript = (edit: (draft: StudioScriptDraft) => Partial<StudioScriptDraft> | null): void => {
     studioWorkspaceStore.updateScript(draft => {
-      const changes = edit(draft); if (!changes) return draft; const next = { ...draft, ...changes, dirty: true }; if (!draft.selectedId) return next
+      const changes = edit(draft)
+      if (!changes) return draft
+      const next = { ...draft, ...changes, dirty: true }
+      if (!draft.selectedId) return next
       return { ...next, selectedId: '', syncedUpdatedAt: null, title: changes.title ?? copyTitleFor(draft) }
     })
     setError(null)
   }
   const addLine = (after?: StudioLine): void => {
-    if (lines.length >= STUDIO_MAX_LINES_PER_SCRIPT) return; const preceding = after ?? lines.at(-1); const previousRole = preceding ? roleMap.get(preceding.roleId) : undefined
-    const fallbackRole = previousRole && previousRole.enabled !== false ? previousRole.id : firstReadyRoleId; if (!fallbackRole) { pendingFocus.current = 'text'; switchMode('text'); return }
-    const line = { id: makeLineId(), roleId: fallbackRole, text: '', pauseAfterMs: STUDIO_DEFAULT_PAUSE_MS }; pendingFocus.current = { lineId: line.id, chooseRole: false }; setLineQuery('')
+    if (lines.length >= STUDIO_MAX_LINES_PER_SCRIPT) return
+    const preceding = after ?? lines.at(-1)
+    const previousRole = preceding ? roleMap.get(preceding.roleId) : undefined
+    const fallbackRole = previousRole && previousRole.enabled !== false ? previousRole.id : firstReadyRoleId
+    if (!fallbackRole) {
+      pendingFocus.current = 'text'
+      switchMode('text')
+      return
+    }
+    const line = { id: makeLineId(), roleId: fallbackRole, text: '', pauseAfterMs: STUDIO_DEFAULT_PAUSE_MS }
+    pendingFocus.current = { lineId: line.id, chooseRole: false }
+    setLineQuery('')
     editScript(cur => {
-      const index = after ? cur.lines.findIndex(item => item.id === after.id) : cur.lines.length - 1; const next = [...cur.lines]; next.splice(index + 1, 0, line); return { lines: next }
+      const index = after ? cur.lines.findIndex(item => item.id === after.id) : cur.lines.length - 1
+      const next = [...cur.lines]
+      next.splice(index + 1, 0, line)
+      return { lines: next }
     })
   }
   const updateLine = (id: string, patch: Partial<StudioLine>): void => { editScript(cur => ({ lines: cur.lines.map(item => (item.id === id ? { ...item, ...patch } : item)) })) }
   const replaceRole = (fromId: string, toId: string): void => {
-    const target = roleMap.get(toId); if (fromId === toId || !target || target.enabled === false) return
-    editScript(cur => cur.lines.some(line => line.roleId === fromId) ? { lines: cur.lines.map(line => line.roleId === fromId ? { ...line, roleId: toId } : line) } : null); setLineQuery('')
+    const target = roleMap.get(toId)
+    if (fromId === toId || !target || target.enabled === false) return
+    editScript(cur => cur.lines.some(line => line.roleId === fromId) ? { lines: cur.lines.map(line => line.roleId === fromId ? { ...line, roleId: toId } : line) } : null)
+    setLineQuery('')
   }
   const moveLine = (index: number, delta: -1 | 1): void => {
-    const target = index + delta; if (target < 0 || target >= lines.length) return
-    editScript(cur => { const next = [...cur.lines]; const [removed] = next.splice(index, 1); next.splice(target, 0, removed!); return { lines: next } })
+    const target = index + delta
+    if (target < 0 || target >= lines.length) return
+    editScript(cur => {
+      const next = [...cur.lines]
+      const [removed] = next.splice(index, 1)
+      next.splice(target, 0, removed!)
+      return { lines: next }
+    })
   }
   const removeLine = (id: string): void => { editScript(cur => ({ lines: cur.lines.filter(item => item.id !== id) })) }
   const insertAudioTag = (line: StudioLine, tag: string, placement?: 'start'): void => {
-    const el = lineRefs.current.get(line.id); const start = placement === 'start' ? 0 : el?.selectionStart ?? line.text.length
-    const end = placement === 'start' ? 0 : el?.selectionEnd ?? start; const spacer = start > 0 && !/\s$/u.test(line.text.slice(0, start)) ? ' ' : ''
-    const next = `${line.text.slice(0, start)}${spacer}${tag}${line.text.slice(end)}`; updateLine(line.id, { text: Array.from(next).slice(0, STUDIO_MAX_LINE_CHARACTERS).join('') })
+    const el = lineRefs.current.get(line.id)
+    const start = placement === 'start' ? 0 : el?.selectionStart ?? line.text.length
+    const end = placement === 'start' ? 0 : el?.selectionEnd ?? start
+    const spacer = start > 0 && !/\s$/u.test(line.text.slice(0, start)) ? ' ' : ''
+    const next = `${line.text.slice(0, start)}${spacer}${tag}${line.text.slice(end)}`
+    updateLine(line.id, { text: Array.from(next).slice(0, STUDIO_MAX_LINE_CHARACTERS).join('') })
   }
   const saveScript = async (record: boolean): Promise<void> => {
-    if (recordingCheck.error || !recordingCheck.lineCount || hasMissingLineRole) return; if (record && recordingCheck.issues.length > 0) return
-    if (!title.trim() && editorMode === 'blocks') { setError(t('studio.error.titleRequired')); return } if (!studioWorkspaceStore.beginScriptOperation(record ? 'record' : 'save')) return
+    if (recordingCheck.error || !recordingCheck.lineCount || hasMissingLineRole) return
+    if (record && recordingCheck.issues.length > 0) return
+    if (!title.trim() && editorMode === 'blocks') {
+      setError(t('studio.error.titleRequired'))
+      return
+    }
+    if (!studioWorkspaceStore.beginScriptOperation(record ? 'record' : 'save')) return
     setError(null)
     try {
       const fields = { title: title.trim() || t('studio.scripts.untitled'), ...(description.trim() ? { description: description.trim() } : {}) }
@@ -186,18 +267,32 @@ export function StudioScriptsTab({
       const latestRoles = studioClient.getSnapshot().roles
       studioWorkspaceStore.syncScriptFromHost( saved, formatStudioScriptText(saved.lines, latestRoles, narratorName), { keepTextDraft: editorMode === 'blocks' })
       if (record) {
-        const checked = checkStudioRecording({ lines: saved.lines }, latestRoles, keyStatuses, mossEnabled); if (checked.issues.length > 0) { setIssuesOpen(true); return }
-        const task = await studioClient.startTask({ scriptId: saved.id }); if (mounted.current) onTaskStarted(task.id)
+        const checked = checkStudioRecording({ lines: saved.lines }, latestRoles, keyStatuses, mossEnabled)
+        if (checked.issues.length > 0) {
+          setIssuesOpen(true)
+          return
+        }
+        const task = await studioClient.startTask({ scriptId: saved.id })
+        if (mounted.current) onTaskStarted(task.id)
       }
     } catch (err) { setError(studioErrorMessage(err, t)) } finally { studioWorkspaceStore.endScriptOperation() }
   }
   const deleteCurrentScript = async (): Promise<void> => {
-    setConfirmDelete(false); if (!studioWorkspaceStore.beginScriptOperation('delete')) return; setError(null)
-    try { if (deletableScript) await studioClient.deleteScript(deletableScript.id); studioWorkspaceStore.syncScriptFromHost(null) } catch (err) { onDeleteError(studioErrorMessage(err, t)) } finally { studioWorkspaceStore.endScriptOperation() }
+    setConfirmDelete(false)
+    if (!studioWorkspaceStore.beginScriptOperation('delete')) return
+    setError(null)
+    try {
+      if (deletableScript) await studioClient.deleteScript(deletableScript.id)
+      studioWorkspaceStore.syncScriptFromHost(null)
+    } catch (err) { onDeleteError(studioErrorMessage(err, t)) } finally { studioWorkspaceStore.endScriptOperation() }
   }
   const reassignLine = (lineNumber: number): void => {
-    const line = lines[lineNumber - 1]; if (!line || busy) return; pendingFocus.current = { lineId: line.id, chooseRole: true }; const nextQuery = '#' + lineNumber
-    if (lineQuery === nextQuery) focusEditor(); else setLineQuery(nextQuery)
+    const line = lines[lineNumber - 1]
+    if (!line || busy) return
+    pendingFocus.current = { lineId: line.id, chooseRole: true }
+    const nextQuery = '#' + lineNumber
+    if (lineQuery === nextQuery) focusEditor()
+    else setLineQuery(nextQuery)
   }
   const scriptSelector = scriptOptions.length > 0 ? (
     <VoiceReadingSelect
@@ -234,12 +329,16 @@ export function StudioScriptsTab({
   }
   const deleteLabel = t(deletableScript ? 'studio.scripts.delete' : 'studio.scripts.discard')
   const saveStatus = textDirty && editorMode === 'blocks' ? 'pendingText' : !savedScript || hasEditsToSave ? 'unsaved' : 'saved'
-  const canSave = !busy && recordingCheck.lineCount > 0 && !hasMissingLineRole; const canRecord = canSave && recordingCheck.issues.length === 0
+  const canSave = !busy && recordingCheck.lineCount > 0 && !hasMissingLineRole
+  const canRecord = canSave && recordingCheck.issues.length === 0
   return (
     <div className="xmimo-studio-panel">
       <div className="xmimo-studio-toolbar xmimo-studio-script-toolbar">
         <div className="xmimo-studio-toolbar-group">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => { stopRehearsal(); setShowLibrary(true) }}>{t('studio.library.list')}</Button>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => {
+            stopRehearsal()
+            setShowLibrary(true)
+          }}>{t('studio.library.list')}</Button>
           {scriptSelector}
           {newScriptButton}
           <Button type="button" variant="ghost" size="sm" className="xmimo-danger-action" aria-label={deleteLabel} disabled={busy} onClick={() => setConfirmDelete(true)}>
@@ -328,7 +427,8 @@ export function StudioScriptsTab({
           <summary>{t('studio.recording.check').replace('{count}', String(recordingCheck.issues.length))}</summary>
           <ul>
             {recordingCheck.issues.map(issue => {
-              const problemProvider = issue.role?.provider; const provider = problemProvider ? engineLabel(problemProvider, t) : null
+              const problemProvider = issue.role?.provider
+              const provider = problemProvider ? engineLabel(problemProvider, t) : null
               return (
                 <li key={issue.id}>
                   <div>
@@ -495,7 +595,10 @@ export function StudioScriptsTab({
                     </div>
                   </div>
                   <textarea
-                    ref={el => { if (el) lineRefs.current.set(line.id, el); else lineRefs.current.delete(line.id) }}
+                    ref={el => {
+                      if (el) lineRefs.current.set(line.id, el)
+                      else lineRefs.current.delete(line.id)
+                    }}
                     className="xmimo-studio-textarea xmimo-studio-line-textarea"
                     aria-label={t('studio.scripts.lineLabel').replace('{line}', String(index + 1))}
                     rows={Math.min(4, Math.max(1, line.text.split('\n').length))}

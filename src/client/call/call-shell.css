@@ -1,0 +1,336 @@
+/* dsh-ui file-role: content-fixed — 通话深色夜空氛围面（含沉浸模式下的半透明深色浮层胶囊），固定深色以突出人物立绘、白字字幕与红绿通话按钮 */
+
+.xmimo-call {
+  --call-accent: #6eaef7;
+  --dsw-alias-label-primary: #f4f7fc;
+  --dsw-alias-label-secondary: rgba(235, 242, 255, 0.78);
+  --dsw-alias-label-tertiary: rgba(224, 234, 250, 0.58);
+  --dsw-alias-label-dimmed: rgba(220, 230, 248, 0.46);
+  --dsw-alias-label-primary-foreground: #ffffff;
+  --dsw-alias-bg-layer-1: rgba(255, 255, 255, 0.16);
+  --dsw-alias-bg-layer-2: rgba(255, 255, 255, 0.1);
+  --dsw-alias-bg-module-platform: rgba(255, 255, 255, 0.1);
+  --dsw-alias-border-l1: rgba(255, 255, 255, 0.08);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.14);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.22);
+  --dsw-alias-border-l4: rgba(255, 255, 255, 0.26);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.11);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.18);
+  --dsw-alias-brand-primary: #27c764;
+  --dsw-alias-button-primary-fill: #27c764;
+  --dsw-alias-button-primary-hover: #30d56f;
+  --dsw-alias-switch-thumb: #eef3fb;
+  --dsw-alias-state-success-primary: #39d98a;
+  --dsw-alias-state-warn-primary: #fbbf24;
+  --dsw-alias-state-error-primary: #ef4d46;
+  --dsw-elevation-soft: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 900;
+  width: min(224px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  isolation: isolate;
+  color: var(--dsw-alias-label-primary);
+  background: transparent;
+  border-radius: var(--dsw-radius-xl);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  padding: 9px 8px 11px;
+}
+
+.xmimo-call[data-dragging="true"],
+.xmimo-call[data-dragging="true"] .xmimo-call-header,
+.xmimo-call[data-dragging="true"] .xmimo-call-mini-header,
+.xmimo-call[data-dragging="true"] .xmimo-call-stage,
+.xmimo-call[data-dragging="true"] .xmimo-call-stage-live2d,
+.xmimo-call[data-dragging="true"] .xmimo-call-meta {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.xmimo-call[data-state="listening"] { --call-accent: #39d98a; }
+.xmimo-call[data-state="speaking"] { --call-accent: #68b8ff; }
+.xmimo-call[data-state="thinking"],
+.xmimo-call[data-state="connecting"] { --call-accent: #f6c453; }
+.xmimo-call[data-state="disabled"] { --call-accent: rgba(176, 192, 218, 0.5); }
+.xmimo-call[data-state="error"] { --call-accent: #ef5b54; }
+
+/* 独立的磨砂玻璃底面层，切换沉浸模式时只淡出透明度，过渡更顺滑 */
+.xmimo-call::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--dsw-radius-xl);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 92% 46% at 50% -4%, color-mix(in srgb, var(--call-accent) 28%, transparent) 0%, color-mix(in srgb, var(--call-accent) 8%, transparent) 46%, transparent 78%),
+    radial-gradient(ellipse 72% 36% at 50% 106%, color-mix(in srgb, var(--call-accent) 10%, transparent) 0%, transparent 74%),
+    linear-gradient(180deg, rgba(18, 25, 40, 0.8) 0%, rgba(14, 20, 34, 0.74) 50%, rgba(11, 17, 29, 0.84) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    var(--dsw-elevation-prominent),
+    0 14px 34px rgba(6, 10, 20, 0.3),
+    0 2px 8px rgba(6, 10, 20, 0.18),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+.xmimo-call[data-configuring="true"] {
+  width: min(276px, calc(100vw - 16px));
+  padding-inline: 12px;
+}
+
+.xmimo-call[data-configuring="true"]::before {
+  background:
+    radial-gradient(ellipse 86% 48% at 50% 0%, rgba(148, 180, 226, 0.16) 0%, rgba(78, 108, 156, 0.04) 54%, rgba(18, 26, 40, 0) 82%),
+    linear-gradient(180deg, rgba(18, 25, 40, 0.88) 0%, rgba(14, 20, 34, 0.84) 52%, rgba(11, 17, 29, 0.9) 100%);
+}
+
+.xmimo-call[data-immersive="true"]::before {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 300ms;
+}
+
+.xmimo-call-header {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) 50px;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding-inline: 1px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.xmimo-call-header:active {
+  cursor: grabbing;
+}
+
+.xmimo-call-header-slot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.xmimo-call-header-left {
+  justify-content: flex-start;
+}
+
+.xmimo-call-header-right {
+  justify-content: flex-end;
+}
+
+.xmimo-call-header-group {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 2px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.xmimo-call-header-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 26px;
+}
+
+/* 顶部中央灵动岛状态胶囊：待机收拢，活跃态弹性微扩并透出状态微光 */
+.xmimo-call-status-pill {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: min(66px, 100%);
+  max-width: 100%;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: linear-gradient(180deg, rgba(10, 14, 22, 0.86) 0%, rgba(6, 9, 16, 0.92) 100%);
+  box-shadow:
+    0 2px 8px rgba(3, 6, 12, 0.28),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition:
+    min-width 320ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    height 320ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    padding 320ms cubic-bezier(0.34, 1.38, 0.64, 1),
+    background 260ms ease,
+    box-shadow 300ms ease,
+    transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+.xmimo-call-status-pill[data-active="true"] {
+  min-width: min(78px, 100%);
+  height: 26px;
+  padding: 0 11px;
+  box-shadow:
+    0 4px 14px rgba(3, 6, 12, 0.36),
+    0 0 12px color-mix(in srgb, var(--call-accent) 18%, transparent),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--call-accent) 34%, rgba(255, 255, 255, 0.16)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.13);
+}
+
+.xmimo-call-options-title,
+.xmimo-call-status-text {
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  text-shadow: 0 1px 2px rgba(8, 13, 24, 0.32);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xmimo-call-options-title {
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.xmimo-call-top-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  color: rgba(244, 247, 252, 0.86);
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.xmimo-call-toggle-btn[data-active="true"] {
+  color: #a8d4ff;
+  background: rgba(110, 174, 247, 0.2);
+  box-shadow: inset 0 0 0 0.5px rgba(158, 208, 255, 0.36);
+}
+
+@media (hover: hover) {
+  .xmimo-call-top-btn:hover:not(:disabled, [data-active="true"]) {
+    color: var(--dsw-alias-label-primary);
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.xmimo-call-stop-btn {
+  color: #ff8e88;
+}
+
+.xmimo-call-stop-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Float the only companion control over the stage so revealing it never moves the avatar. */
+.xmimo-call-companion-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  height: auto;
+}
+
+.xmimo-call-companion-close .xmimo-call-top-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.xmimo-call-companion-close[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-companion-close { transition: opacity 140ms ease; }
+}
+
+@media (pointer: coarse) {
+  .xmimo-call-companion-close .xmimo-call-top-btn { width: 34px; height: 34px; }
+}
+
+.xmimo-call[data-mode="companion"] .xmimo-call-stage { margin-block: 0; }
+.xmimo-call[data-mode="companion"] .xmimo-call-calling-center { display: none; }
+
+.xmimo-call-status-wave {
+  --wave-color: #46de91;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 10px;
+  flex: none;
+}
+
+.xmimo-call-status-wave[data-state="idle"],
+.xmimo-call-status-wave[data-state="speaking"] {
+  --wave-color: #7cc0ff;
+}
+
+.xmimo-call-status-wave[data-state="thinking"],
+.xmimo-call-status-wave[data-state="connecting"] {
+  --wave-color: #f6c453;
+}
+
+.xmimo-call-status-wave[data-state="disabled"] {
+  --wave-color: rgba(220, 230, 248, 0.36);
+}
+
+.xmimo-call-status-wave[data-state="error"] {
+  --wave-color: #f15249;
+}
+
+.xmimo-call-status-wave span {
+  width: 2px;
+  height: 6px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--wave-color);
+}
+
+.xmimo-call-status-wave span:nth-child(2) {
+  height: 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-status-wave[data-state="listening"] {
+    transition: transform 80ms ease-out;
+  }
+
+  .xmimo-call-status-wave:is([data-state="speaking"], [data-state="thinking"], [data-state="connecting"]) span {
+    animation: xmimo-call-wave 900ms ease-in-out infinite alternate;
+  }
+
+  .xmimo-call-status-wave[data-state="speaking"] span {
+    animation-duration: 420ms;
+  }
+
+  .xmimo-call-status-wave span:nth-child(2) { animation-delay: -220ms; }
+  .xmimo-call-status-wave span:nth-child(3) { animation-delay: -380ms; }
+
+  .xmimo-call[data-immersive-idle="true"] .xmimo-call-status-wave span {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes xmimo-call-wave {
+  from { transform: scaleY(.45); }
+  to { transform: scaleY(1); }
+}

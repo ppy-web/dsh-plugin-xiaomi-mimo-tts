@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ResolvedTtsSettings } from '../../types/settings.js'
 import { CallHoldButton, CallWindowActions, CallWindowHeader, CallWindowStage, CompanionClose } from '../call/call-window-surface.js'
-import callStyle from '../call/call.css?raw'
+import callStyle from '../call/call-styles.js'
 import type { Translate } from '../localization.js'
 import { ReadingCaptions } from '../playback/reading-captions.js'
 import { useClientStyle } from '../style/inject.js'

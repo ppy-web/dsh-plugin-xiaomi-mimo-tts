@@ -1,0 +1,163 @@
+/* dsh-ui file-role: content-fixed — 来电窗和接听、挂断、按住说话等状态，适配固定深色通话浮层 */
+.xmimo-incoming .xmimo-call-header-center { grid-column: 1 / -1; }
+.xmimo-incoming .xmimo-call-header-center svg { color: var(--dsw-alias-state-success-primary); }
+.xmimo-incoming .xmimo-call-meta { margin-top: 4px; }
+.xmimo-incoming .xmimo-call-meta strong {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 21px;
+}
+.xmimo-incoming .xmimo-call-caption {
+  color: var(--dsw-alias-label-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+.xmimo-incoming .xmimo-call-footer { margin: 14px 0 4px; }
+.xmimo-incoming .xmimo-call-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 14px; }
+.xmimo-incoming .xmimo-call-circle { width: 46px; height: 46px; }
+.xmimo-call-answer {
+  color: var(--dsw-alias-label-primary-foreground);
+  background: var(--dsw-alias-button-primary-fill);
+  box-shadow: 0 4px 14px rgba(39, 199, 100, .3);
+}
+@media (hover: hover) {
+  .xmimo-call-answer:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-answer:not(:disabled) { animation: xmimo-call-pulse 1.8s ease-out infinite; }
+  .xmimo-call-answer:not(:disabled) svg { animation: xmimo-call-ringing 1.8s ease-in-out infinite; }
+}
+@keyframes xmimo-call-pulse {
+  from { box-shadow: 0 0 0 0 rgba(39, 199, 100, .46); }
+  75%, to { box-shadow: 0 0 0 12px rgba(39, 199, 100, 0); }
+}
+@keyframes xmimo-call-ringing {
+  0%, 24%, 100% { rotate: 0deg; }
+  6%, 18% { rotate: -12deg; }
+  12% { rotate: 12deg; }
+}
+
+.xmimo-call-hangup svg {
+  rotate: 135deg;
+  stroke-width: 1.8;
+}
+
+@media (hover: hover) {
+  .xmimo-call-circle:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .xmimo-call-mic[data-active="true"]:hover:not(:disabled),
+  .xmimo-call-captions-toggle[data-active="true"]:hover:not(:disabled) {
+    background: #ffffff;
+  }
+
+  .xmimo-call-mic[data-active="false"]:hover:not(:disabled),
+  .xmimo-call-captions-toggle[data-active="false"]:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .xmimo-call-hangup:hover:not(:disabled) {
+    background: linear-gradient(180deg, #fa635c 0%, #ee4b44 100%);
+  }
+}
+
+.xmimo-call-action-label {
+  font-size: 11px;
+  line-height: 15px;
+  color: rgba(235, 241, 252, 0.84);
+  white-space: nowrap;
+}
+
+.xmimo-call-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.xmimo-call-bottom[data-split="true"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-inline: 6px;
+}
+
+.xmimo-call-hold-btn {
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-weight: 500;
+  color: rgba(244, 247, 252, 0.9);
+  text-shadow: 0 1px 2px rgba(8, 13, 24, 0.28);
+  background: transparent;
+  gap: 5px;
+}
+
+@media (hover: hover) {
+  .xmimo-call-hold-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.xmimo-call-discard-btn,
+.xmimo-call-send-btn,
+.xmimo-call-retry-btn {
+  height: 26px;
+  border-radius: var(--dsw-radius-sm);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.xmimo-call-discard-btn {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f4f7fc;
+}
+
+@media (hover: hover) {
+  .xmimo-call-discard-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.24);
+  }
+}
+
+.xmimo-call-send-btn,
+.xmimo-call-retry-btn {
+  background: #27c764;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(39, 199, 100, 0.26);
+}
+
+.xmimo-call-retry-btn {
+  min-width: 96px;
+}
+
+.xmimo-call-bottom[data-split="true"] .xmimo-call-retry-btn {
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  .xmimo-call-send-btn:hover:not(:disabled),
+  .xmimo-call-retry-btn:hover:not(:disabled) {
+    background: #30d56f;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xmimo-call-bottom[data-split="true"] button { animation: xmimo-call-split 160ms ease-out; }
+  .xmimo-call-bottom[data-split="true"] button:first-child { --split-start: 10%; }
+  .xmimo-call-bottom[data-split="true"] button:last-child { --split-start: -10%; }
+}
+
+@keyframes xmimo-call-split {
+  from { opacity: 0; translate: var(--split-start) 0; }
+}
