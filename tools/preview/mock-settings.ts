@@ -41,6 +41,7 @@ import type { PluginsSubject } from '@deepseek-ai/dsh-client-ui-plugin-manager/c
 import { PcmRecording } from '../../src/client/history/pcm-recording.js'
 import type { ApiKeyStatus } from '../../src/client/settings/api-key-state.js'
 import { engineStateStore } from '../../src/client/engine-state.js'
+import { createPreviewRoute } from './preview-route.js'
 
 export type PreviewComponentScope<T extends object> = ConfigForm<T> & {
   setWritable(writable: boolean): void
@@ -448,15 +449,16 @@ export function installPreviewFetch(
   const memory = createMemoryPreview()
   let cleanupPending = false
   const originalFetch = globalThis.fetch.bind(globalThis)
-  const restoreSockets = installPreviewSockets()
+  const previewRoute = createPreviewRoute(document.baseURI)
+  const restoreSockets = installPreviewSockets(previewRoute)
   const previewMemes = createPreviewMemeState()
   const previewArchive = new Map<string, { record: ArchiveRecord; blob?: Blob }>()
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const rawUrl = input instanceof Request ? input.url : String(input)
-    const url = new URL(rawUrl, window.location.href)
-    const pathname = url.pathname
+    const url = new URL(rawUrl, document.baseURI)
+    const pathname = previewRoute(url)
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
-    if (!import.meta.env.DEV && pathname.endsWith(CALL_LIVE2D_MODELS_ROUTE) && method === 'GET') {
+    if (!import.meta.env.DEV && pathname === CALL_LIVE2D_MODELS_ROUTE && method === 'GET') {
       return jsonResponse({ directory: '~/.dsh-xiaomi-tts/livliv', models: ['kujira.livliv'] })
     }
     if (pathname === TTS_ARCHIVE_LIST_ROUTE && method === 'GET') {
@@ -648,7 +650,7 @@ export function installPreviewFetch(
 }
 
 /** Standalone previews exercise the real duplex consumer using a local synthetic tone. */
-function installPreviewSockets(): () => void {
+function installPreviewSockets(previewRoute: ReturnType<typeof createPreviewRoute>): () => void {
   const NativeSocket = globalThis.WebSocket
   const sockets = new Set<LocalSocket>()
   class LocalSocket extends EventTarget {
@@ -687,7 +689,7 @@ function installPreviewSockets(): () => void {
     }
   }
   const PreviewSocket = function (url: string | URL, protocols?: string | string[]): WebSocket {
-    if (new URL(url, window.location.href).pathname === TTS_DUPLEX_ROUTE) return new LocalSocket() as unknown as WebSocket
+    if (previewRoute(new URL(url, document.baseURI)) === TTS_DUPLEX_ROUTE) return new LocalSocket() as unknown as WebSocket
     return new NativeSocket(url, protocols)
   }
   Object.assign(PreviewSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 })
