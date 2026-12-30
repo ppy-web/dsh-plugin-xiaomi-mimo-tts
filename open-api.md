@@ -6,8 +6,8 @@
 
 | 调用方 | 接口 | 音频如何交付 |
 | --- | --- | --- |
-| 主动来电 | `voice_call`、`ctx.voiceCall`、HTTP `/calls` | 用户接听后在指定 DSH 主会话内通话 |
-| DSH Agent | `synthesize_speech`、`speak`、`speech_mode` | 宿主文件或会话交付适配器 |
+| 主动来电 | `vs_tts_call`、`ctx.voiceCall`、HTTP `/calls` | 用户接听后在指定 DSH 主会话内通话 |
+| DSH Agent | `vs_tts_synthesize`、`vs_tts_speak`、`vs_tts_speech_mode` | 宿主文件或会话交付适配器 |
 | DSH 宿主插件 | `ctx.speechSynthesis`，类型入口 `dsh-xiaomi-tts/host-api` | Buffer、托管文件或自定义交付渠道 |
 | DSH 插件编排录音棚 | 宿主 `/director --request-id` 和 `ctx.speechStudio.getDirectorRequest()` | 通过任务 ID 读取录音棚成品 WAV |
 | DSH 浏览器插件 | `ctx.xiaomiMimoTts`，类型入口 `dsh-xiaomi-tts/client-api` | 在当前浏览器播放 |
@@ -297,7 +297,7 @@ URL 最长有效 24 小时。过期后立即拒绝下载，文件由定期任务
 
 ### Agent 和宿主插件
 
-启用后，Web 插件向宿主工具服务注册 `voice_call`，仍受预设工具权限限制；QQ 语音助手预设只在 QQ 会话的回合套用 QQ 工具白名单，在 DSH 桌面新建的普通会话中直接使用该预设时按宿主权限可用。参数为 `{ reason, opening?, timeout?, mode? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。`mode` 默认为 `ring`；`notify` 只展示事由并尝试播报 `opening` 的首行，不开启麦克风或识别器。客户端确认展示后工具可收到 `reported`，文字通知不依赖语音合成成功。用户可主动选择升级为双向通话。
+启用后，Web 插件向宿主工具服务注册 `vs_tts_call`，仍受预设工具权限限制；QQ 语音助手预设只在 QQ 会话的回合套用 QQ 工具白名单，在 DSH 桌面新建的普通会话中直接使用该预设时按宿主权限可用。参数为 `{ reason, opening?, timeout?, mode? }`。目标固定为调用 Agent 所在主会话，子 Agent 不可发起。`mode` 默认为 `ring`；`notify` 只展示事由并尝试播报 `opening` 的首行，不开启麦克风或识别器。客户端确认展示后工具可收到 `reported`，文字通知不依赖语音合成成功。用户可主动选择升级为双向通话。
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'
@@ -342,15 +342,38 @@ Content-Type: application/json
 
 | 工具 | 行为与返回 |
 | --- | --- |
-| `synthesize_speech` | 生成 MP3 / WAV / SILK，返回 `{ path, format, size }`，不会自行发送到聊天，也不会生成下载 URL。 |
-| `speak` | 在已接入传声筒的 QQ 回合中发送语音，其他会话按预设配置交付。返回 `{ adapter, path?, messageId?, target? }`，默认 `file` 适配器导出 WAV。 |
-| `qqbot_voice` | 已核验 QQ 回合中以 `action: list/status/select/reset` 管理管理员允许的音色；`select` 使用列表返回的 `voiceId`，`select/reset` 的 `scope` 为 `turn` 或 `conversation`。 |
-| `speech_mode` | `mode` 为 `manual` / `auto` / `status`，控制当前会话的通用自动语音。QQ 自动发送使用宿主的 QQ Bot 来源开关。 |
-| `studio_inspect` / `studio_save_role` / `studio_save_script` / `studio_import_script` / `studio_task_control` | 通过宿主 `/director` 斜杠指令按会话渐进披露（亦可通过 `dsh-xiaomi-tts/studio-agent` 单独组合），用于查询已配置引擎与录音棚状态、维护全局角色库与多角色剧本，以及启停或查询常驻后台合成任务。 |
+| `vs_tts_call` | 在当前主会话[发起来电](#主动来电)，返回 `{ callId, status, expiresAt }`。 |
+| `vs_tts_synthesize` | 生成 MP3 / WAV / SILK，返回 `{ path, format, size }`，不会自行发送到聊天，也不会生成下载 URL。 |
+| `vs_tts_speak` | 在已接入传声筒的 QQ 回合中发送语音，其他会话按预设配置交付。返回 `{ adapter, path?, messageId?, target? }`，默认 `file` 适配器导出 WAV。 |
+| `vs_tts_qqbot_voice` | 已核验 QQ 回合中以 `action: list/status/select/reset` 管理管理员允许的音色；`select` 使用列表返回的 `voiceId`，`select/reset` 的 `scope` 为 `turn` 或 `conversation`。 |
+| `vs_tts_qqbot_memory` | 在当前 QQ 会话中保存、查询、删除、暂停或恢复记忆。 |
+| `vs_tts_qqbot_search_meme` / `vs_tts_qqbot_send_meme` | 搜索或发送 QQ 表情包。搜索结果中的 `candidateId` 仅用于本轮最近一次搜索。 |
+| `vs_tts_speech_mode` | `mode` 为 `manual` / `auto` / `status`，控制当前会话的通用自动语音。QQ 自动发送使用宿主的 QQ Bot 来源开关。 |
+| `vs_tts_inspect` / `vs_tts_save_role` / `vs_tts_save_script` / `vs_tts_import_script` / `vs_tts_task_control` | 通过宿主 `/director` 斜杠指令按会话渐进披露（亦可通过 `dsh-xiaomi-tts/studio-agent` 单独组合），用于查询已配置引擎与录音棚状态、维护全局角色库与多角色剧本，以及启停或查询常驻后台合成任务。 |
 
-QQ 的 `speak` 接受 `text` 和可选的 `provider`、`speechInstruction`、`replyWithText`。语音发送成功后默认结束本轮；用户同时要求文字时，传 `replyWithText: true` 留出文字回复。其他会话的工具还允许模型、音色等参数。切换服务商重试需使用另一服务商已保存的凭据，不能借导出接口绕过渠道权限。
+QQ 的 `vs_tts_speak` 接受 `text` 和可选的 `provider`、`speechInstruction`、`replyWithText`。语音发送成功后默认结束本轮；用户同时要求文字时，传 `replyWithText: true` 留出文字回复。其他会话的工具还允许模型、音色等参数。切换服务商重试需使用另一服务商已保存的凭据，不能借导出接口绕过渠道权限。
 
-QQ 的 `speak` 和自动发送使用 `qqbot_voice` 在该回合或私聊／群选定的音色，否则使用宿主默认音色。工具只返回管理员允许的名称、ID、服务商和模型，不返回密钥或音色设计提示词；音色无法使用且尚未开始发送时，会尝试默认音色并在语音中说明。
+QQ 的 `vs_tts_speak` 和自动发送使用 `vs_tts_qqbot_voice` 在该回合或私聊／群选定的音色，否则使用宿主默认音色。工具只返回管理员允许的名称、ID、服务商和模型，不返回密钥或音色设计提示词；音色无法使用且尚未开始发送时，会尝试默认音色并在语音中说明。
+
+### 工具名称迁移
+
+插件只注册新名称。升级时请同步更新自定义提示词、技能、脚本及工具允许和拒绝列表。例如，在 `run_code` 中使用 `await tools.vs_tts_call({ reason: "测试通话" })`。HTTP 路径、宿主服务、`/director` 命令和外部 QQBot 工具名称保持不变。
+
+| 原名称 | 新名称 |
+| --- | --- |
+| `voice_call` | `vs_tts_call` |
+| `speak` | `vs_tts_speak` |
+| `synthesize_speech` | `vs_tts_synthesize` |
+| `speech_mode` | `vs_tts_speech_mode` |
+| `studio_inspect` | `vs_tts_inspect` |
+| `studio_save_role` | `vs_tts_save_role` |
+| `studio_save_script` | `vs_tts_save_script` |
+| `studio_import_script` | `vs_tts_import_script` |
+| `studio_task_control` | `vs_tts_task_control` |
+| `qqbot_voice` | `vs_tts_qqbot_voice` |
+| `qqbot_memory` | `vs_tts_qqbot_memory` |
+| `qqbot_search_meme` | `vs_tts_qqbot_search_meme` |
+| `qqbot_send_meme` | `vs_tts_qqbot_send_meme` |
 
 ## 宿主会话语音能力
 

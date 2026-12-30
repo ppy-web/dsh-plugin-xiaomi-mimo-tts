@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from '../tool-names.js'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { randomUUID } from 'node:crypto'
 import { QqIdentityReader } from './qqbot-identity.js'
@@ -36,7 +37,7 @@ export class QqCompanion {
   context(agent: Agent): string {
     if (!this.current().memory.enabled) return ''; const key = this.sessions.get(agent.id), state = key ? this.snapshots.get(key) : undefined
     if (!state) return `QQ 记忆状态：${this.diagnostics.get(agent.id) ?? 'qqbot-identity-unavailable'}。不要声称已保存记忆。`
-    if (!state.memoryEnabled) return '本会话的记忆已暂停。不自动保存或使用旧记忆；可用 qqbot_memory 查看或按要求恢复。'; const value: Pick<QqPeerState, 'entries' | 'topics'> = { entries: [], topics: [] }
+    if (!state.memoryEnabled) return `本会话的记忆已暂停。不自动保存或使用旧记忆；可用 ${TTS_TOOLS.qqbotMemory} 查看或按要求恢复。`; const value: Pick<QqPeerState, 'entries' | 'topics'> = { entries: [], topics: [] }
     let serializedSize = 24; const entries = [...state.entries].sort((a, b) => Number(b.kind === 'requirement') - Number(a.kind === 'requirement') || b.updatedAt - a.updatedAt)
     for (const entry of entries) { const size = JSON.stringify(entry).length + 1; if (serializedSize + size > 6000) break; value.entries.push(entry); serializedSize += size }
     for (const topic of state.topics.filter(topic => topic.expiresAt > this.now()).sort((a, b) => b.updatedAt - a.updatedAt)) {

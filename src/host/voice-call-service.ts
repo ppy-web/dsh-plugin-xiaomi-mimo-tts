@@ -38,10 +38,12 @@ export interface VoiceCallOptions {
   isSessionIdle?: (sessionId: string) => boolean
   cooldownMs?: number
 }
-function reject(code: string, status = 409): never { throw new TtsProviderError(code, code, status) }
+function reject(code: string, status = 409, message = code): never { throw new TtsProviderError(code, message, status) }
 function receipt({ callId, status, expiresAt }: IncomingCall): VoiceCallReceipt { return { callId, status, expiresAt } }
-function field(value: unknown, limit: number): string {
-  if (typeof value !== 'string' || !value.trim() || value.length > limit) reject('invalid-call', 400)
+function field(value: unknown, limit: number, name: string): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > limit) {
+    reject('invalid-call', 400, `No call was placed. ${name} must be a non-empty string of at most ${limit} characters.`)
+  }
   return value.trim()
 }
 
@@ -233,7 +235,7 @@ export class VoiceCalls implements VoiceCallService {
 
   invite(input: VoiceCallRequest, source: Source = 'plugin', authority?: { verifyTarget: NonNullable<RecordEntry['verifyTarget']>; isRelevant: () => boolean }): VoiceCallReceipt {
     const { requestId, mode, ...request } = input
-    if (mode !== undefined && mode !== 'ring' && mode !== 'notify') reject('invalid-call-mode', 400)
+    if (mode !== undefined && mode !== 'ring' && mode !== 'notify') reject('invalid-call-mode', 400, 'No call was placed. Use "ring" or "notify" for mode.')
     return receipt(this.create({ ...request, source, ttl: 120000, ...(mode ? { delivery: mode } : {}),
       ...(requestId === undefined ? {} : { dedupeKey: requestId }), ...(authority ? { isRelevant: authority.isRelevant } : {}) }, true, authority?.verifyTarget).call)
   }
@@ -242,16 +244,16 @@ export class VoiceCalls implements VoiceCallService {
   private create(input: VoiceCallDispatch, direct: boolean, verifyTarget?: RecordEntry['verifyTarget']): RecordEntry {
     const { source } = input
     if (this.disposed || !this.enabled(source)) reject('calls-disabled', 403)
-    const sessionId = field(input.sessionId, 256)
+    const sessionId = field(input.sessionId, 256, 'sessionId')
     if (!this.isCallableSession(sessionId) && !verifyTarget) reject('invalid-session', 404)
-    const reason = field(input.reason, 120)
+    const reason = field(input.reason, 120, 'reason')
     const delivery = input.delivery ?? 'ring'
-    const suppliedOpening = input.opening === undefined ? reason : field(input.opening, 500)
+    const suppliedOpening = input.opening === undefined ? reason : field(input.opening, 500, 'opening')
     const opening = delivery === 'notify' ? suppliedOpening.split(/[\r\n\u0085\u2028\u2029]+/u).find(line => line.trim())?.trim() ?? reason : suppliedOpening
     const timeout = input.timeout === undefined ? 30 : input.timeout
-    if (!Number.isInteger(timeout) || timeout < 5 || timeout > 60) reject('invalid-timeout', 400)
+    if (!Number.isInteger(timeout) || timeout < 5 || timeout > 60) reject('invalid-timeout', 400, 'No call was placed. Set timeout to a whole number of seconds from 5 to 60.')
     if (!Number.isSafeInteger(input.ttl) || input.ttl <= 0 || input.ttl > MAX_TTL_MS) reject('invalid-ttl', 400)
-    const key = input.dedupeKey === undefined ? undefined : JSON.stringify([source, sessionId, field(input.dedupeKey, 256)])
+    const key = input.dedupeKey === undefined ? undefined : JSON.stringify([source, sessionId, field(input.dedupeKey, 256, direct ? 'requestId' : 'dedupeKey')])
     const now = Date.now()
     this.prune(now)
     if (key) {

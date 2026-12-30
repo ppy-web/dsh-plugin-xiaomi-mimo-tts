@@ -366,7 +366,7 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   const peer = 'qqbot:test:c2c:peer'
   await setPeer(peer)
 
-  const toolName = 'qqbot_send_meme'
+  const toolName = 'vs_tts_qqbot_send_meme'
   let enabled = true
   let memesAvailable = true
   const memePath = join(dir.path, 'picked.webp')
@@ -425,7 +425,7 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   const bridge = services.get('qqbotSpeech')
   const memeRegistry = registries.at(-1)
   const tool = memeRegistry.get(toolName)
-  const search = memeRegistry.get('qqbot_search_meme')
+  const search = memeRegistry.get('vs_tts_qqbot_search_meme')
   const signal = new AbortController().signal
   let seq = 0
   const emit = (name, ...args) => { for (const listener of listeners.get(name) ?? []) listener(...args) }
@@ -446,6 +446,9 @@ test('QQ memes are offered only to verified QQ turns and reject stale send route
   assert.equal(memeRegistry.get(toolName, {}), undefined)
   const validate = bridge.qqTurnValidator(agent)
   await validate(signal)
+  for (const action of [search, tool]) {
+    await assert.rejects(action.execute({ tag: 'happy', query: '鲸'.repeat(101) }, { agent, signal }), { code: 'qqbot-meme-query-invalid' })
+  }
   const find = () => search.execute({ query: '躺平' }, { agent, signal })
   const { candidates } = await find()
   assert.deepEqual(sent, [])

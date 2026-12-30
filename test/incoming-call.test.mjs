@@ -155,7 +155,41 @@ test('missed, declined, disabled, cancelled, busy and failed calls release the l
   assert.equal(calls.get(abandoned).status, 'failed')
 })
 
-test('voice_call binds to the calling agent and cancels on abort', async t => {
+test('vs_tts_call explains invalid arguments without ringing and accepts a corrected reason alone', async t => {
+  const calls = new VoiceCalls(() => true, () => {})
+  t.after(() => calls.dispose())
+  const offers = []
+  calls.subscribe('ui', call => { if (call) offers.push(call) })
+  const tool = registerCallTool({ tools: { register: definition => definition } }, calls)
+  const exec = { agent: { session: { id: 'real', header: {} } }, signal: new AbortController().signal }
+  const valid = { reason: 'Test call' }
+  for (const [args, code, message] of [
+    [{ greeting: 'Hello', mode: 'ring' }, 'invalid-call', /vs_tts_call.*reason.*opening.*vs_tts_call\(\{ reason/],
+    [{ ...valid, greeting: 'Hello' }, 'invalid-call', /opening/],
+    [{}, 'invalid-call', /reason/],
+    [{ reason: '  ' }, 'invalid-call', /reason/],
+    [{ reason: 'a'.repeat(121) }, 'invalid-call', /reason.*120/],
+    [{ ...valid, opening: '' }, 'invalid-call', /opening/],
+    [{ ...valid, opening: 'a'.repeat(501) }, 'invalid-call', /opening.*500/],
+    [{ ...valid, timeout: 4 }, 'invalid-timeout', /timeout.*5.*60/],
+    [{ ...valid, timeout: 5.5 }, 'invalid-timeout', /timeout.*whole/],
+    [{ ...valid, timeout: 61 }, 'invalid-timeout', /timeout.*60/],
+    [{ ...valid, mode: 'call' }, 'invalid-call-mode', /ring.*notify/],
+  ]) {
+    const result = tool.execute(args, exec)
+    assert.equal(offers.length, 0)
+    await assert.rejects(result, { code, status: 400, message })
+  }
+  const result = tool.execute(valid, exec)
+  assert.equal(offers.length, 1)
+  const [{ callId, status }] = offers
+  assert.equal(status, 'ringing')
+  assert.equal(calls.control('ui', callId, 'accept').opening, valid.reason)
+  calls.control('ui', callId, 'connected')
+  assert.equal((await result).status, 'connected')
+})
+
+test('vs_tts_call binds to the calling agent and cancels on abort', async t => {
   const calls = new VoiceCalls(() => true, () => {})
   t.after(() => calls.dispose())
   let latest

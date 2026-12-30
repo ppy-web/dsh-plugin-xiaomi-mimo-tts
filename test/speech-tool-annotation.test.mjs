@@ -19,12 +19,19 @@ const result = (name, callId, status, subCalls = []) => ({
 test('annotations render only final receipts, including nested calls and historical replay', () => {
   const speak = result('speak', 'b', 'qqbot')
   const call = result('voice_call', 'a', 'missed')
-  const chat = snapshot(call, result('run_code', 'root', undefined, [result('run_code', 'parent', undefined, [speak])]))
+  const currentCall = result('vs_tts_call', 'c', 'connected')
+  const currentSpeak = result('vs_tts_speak', 'd', 'file')
+  const chat = snapshot(call, currentSpeak, result('run_code', 'root', undefined, [result('run_code', 'parent', undefined, [speak, currentCall])]))
   const render = (toolName, callId, dict) => renderToStaticMarkup(createElement(SpeechToolAnnotation, {
     toolName, callId, useChat: select => select(chat), t: key => dict[key],
   }))
   assert.match(render('speak', 'b', coreZh), /QQ 已发送/)
   assert.match(render('voice_call', 'a', coreEn), /Missed/)
+  assert.match(render('vs_tts_call', 'c', coreZh), /已接听/)
+  assert.match(render('vs_tts_speak', 'd', coreZh), /已导出音频/)
+  assert.equal(render('voice_call', 'c', coreZh), '')
+  assert.equal(render('vs_tts_speak', 'b', coreZh), '')
+  assert.equal(render('toString', 'a', coreEn), '')
   assert.equal(render('speak', 'a', coreZh), '')
   assert.equal(render('run_code', 'root', coreEn), '')
   assert.equal(render('voice_call', 'unknown', coreEn), '')

@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from '../tool-names.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { RUN_CODE_NAME, type ToolStep } from '@deepseek-ai/dsh-tools'
@@ -59,14 +60,19 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     const route = isPlainQqUser ? identity.inspectSync(agent.id) : undefined
     input.set(agent, { turn, candidate: isPlainQqUser, ...(route?.kind === 'qqbot' ? { verifiedKey: route.identity.key } : {}) }); return isPlainQqUser
   }
-  const speakRegistry = !ctx.tools.get('speak') ? new AgentToolRegistry() : undefined
+  // PTC exposes only run_code through get(), even when the preset already registered speech.
+  const existingSpeak = typeof ctx.tools.getRegistration === 'function'
+    ? ctx.tools.getRegistration(TTS_TOOLS.speak)
+    : ctx.tools.get(TTS_TOOLS.speak)
+  const speakRegistry = existingSpeak ? undefined : new AgentToolRegistry()
   if (speakRegistry) { registerSpeak(ctx, (request, exec) => say(speechOwner(exec), request), true, speakRegistry); ctx.tools.include(speakRegistry) }
   const voiceRegistry = new AgentToolRegistry()
   voiceRegistry.register({
-    name: 'qqbot_voice',
-    description: 'List or choose the voices allowed by the QQ relay owner. Use the ID from the current voice catalog or call list. Select scope turn for this reply only, or conversation for future replies in this QQ private chat or group. Reset with the same scope to use the Host default. Never guess an ID; ask the user if names are ambiguous. Select before speaking; automatic and speak delivery both use the selection.',
+    name: TTS_TOOLS.qqbotVoice,
+    description: `List or choose the voices allowed by the QQ relay owner. Use the ID from the current voice catalog or call list. Select scope turn for this reply only, or conversation for future replies in this QQ private chat or group. Reset with the same scope to use the Host default. Never guess an ID; ask the user if names are ambiguous. Select before speaking; automatic and ${TTS_TOOLS.speak} delivery both use the selection.`,
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['list', 'status', 'select', 'reset'] }, scope: { type: 'string', enum: ['turn', 'conversation'] }, voiceId: { type: 'string', maxLength: 200 },
+      action: { type: 'string', enum: ['list', 'status', 'select', 'reset'] }, scope: { type: 'string', enum: ['turn', 'conversation'] },
+      voiceId: { type: 'string', description: 'Catalog ID required for select (up to 200 characters).' },
     }, required: ['action'], additionalProperties: false },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
     async execute(args, exec) {
@@ -92,15 +98,15 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
       }
     }
   }
-  const syncSpeak = (agent: Agent): void => { speakRegistry?.set(agent, visible(agent) ? ['speak'] : []); voiceRegistry.set(agent, visible(agent) ? ['qqbot_voice'] : []) }
+  const syncSpeak = (agent: Agent): void => { speakRegistry?.set(agent, visible(agent) ? [TTS_TOOLS.speak] : []); voiceRegistry.set(agent, visible(agent) ? [TTS_TOOLS.qqbotVoice] : []) }
   const voicePrompt = (agent: Agent, toolStep?: ToolStep): string => {
     if (!visible(agent)) return ''
     const declared = toolStep?.agent === agent
-      ? toolStep.declarations.some(tool => tool.name === 'qqbot_voice' || tool.name === RUN_CODE_NAME)
-      : !!ctx.tools.get('qqbot_voice', agent) || !!ctx.tools.get(RUN_CODE_NAME, agent)
+      ? toolStep.declarations.some(tool => tool.name === TTS_TOOLS.qqbotVoice || tool.name === RUN_CODE_NAME)
+      : !!ctx.tools.get(TTS_TOOLS.qqbotVoice, agent) || !!ctx.tools.get(RUN_CODE_NAME, agent)
     if (!declared) return ''
     return '当前 QQ 会话可选音色（仅包含已启用且可用的声音）：' + JSON.stringify(voices.catalog())
-      + '\n用户明确指定声音时，在 speak 或最终回复之前调用 qqbot_voice 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。'
+      + `\n用户明确指定声音时，在 ${TTS_TOOLS.speak} 或最终回复之前调用 ${TTS_TOOLS.qqbotVoice} 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。`
   }
   ctx.provide('qqbotSpeech', {
     admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, lastTurn: () => lastTurn,
@@ -116,7 +122,7 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
       if (route.kind === 'qqbot' && route.identity.key === claimed.verifiedKey && header) {
         const names = new Set(header.tools?.map(tool => tool.name) ?? [])
         const state = (name: string): QqToolStatus => names.has(name) ? 'available' : names.has(RUN_CODE_NAME) ? 'unknown' : 'missing'
-        lastTurn = { time: event.time, sender: state(QQBOT_FILE_TOOL), voice: state('qqbot_voice') }
+        lastTurn = { time: event.time, sender: state(QQBOT_FILE_TOOL), voice: state(TTS_TOOLS.qqbotVoice) }
       }
     }
     if (event.type !== 'turn/start' && event.type !== 'turn/end') return
@@ -153,10 +159,10 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
       name: 'xiaomi:qqbot-speech', order: 310, required: true, interpolate: false,
       text: ({ agent, toolStep }) => {
         if (!agent || !visible(agent)) return ''; const automatic = speech.isAutomaticDeliveryEnabled('qqbot')
-        const speak = toolStep !== undefined && toolStep.agent === agent ? toolStep.declarations.find(tool => tool.name === 'speak') : ctx.tools.get('speak', agent)
+        const speak = toolStep !== undefined && toolStep.agent === agent ? toolStep.declarations.find(tool => tool.name === TTS_TOOLS.speak) : ctx.tools.get(TTS_TOOLS.speak, agent)
         return (automatic ? 'QQ 会自动朗读本轮的最终回复。普通聊天直接输出正文。' : '')
-          + (speak ? '用户要求语音时直接调用 speak，把完整语音正文放在 text，不要先发文字铺垫。自动朗读开启时，用户明确指定语气、情绪或方言也可调用 speak，并传入 speechInstruction。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。' : '')
-          + '用户指定音色时，按可用音色列表先调用 qqbot_voice 选择，再朗读；自动朗读和 speak 都会使用选择。'
+          + (speak ? `用户要求语音时直接调用 ${TTS_TOOLS.speak}，把完整语音正文放在 text，不要先发文字铺垫。自动朗读开启时，用户明确指定语气、情绪或方言也可调用 ${TTS_TOOLS.speak}，并传入 speechInstruction。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。` : '')
+          + `用户指定音色时，按可用音色列表先调用 ${TTS_TOOLS.qqbotVoice} 选择，再朗读；自动朗读和 ${TTS_TOOLS.speak} 都会使用选择。`
       },
     })
     child.systemPrompt.context({

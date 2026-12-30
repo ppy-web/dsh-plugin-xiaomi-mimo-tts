@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from './tool-names.js'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -5,7 +6,7 @@ import { scopeOf, type ScopeKey } from '@deepseek-ai/dsh-scope'
 import { AgentToolRegistry, NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import { MEME_MOODS, type MemePickResult } from './types/meme-packs.js'
-import { isQqbotDelivery } from './host/qqbot-delivery-signal.js'
+import { isQqbotDelivery, QQBOT_FILE_TOOL } from './host/qqbot-delivery-signal.js'
 import { sendWhaleMeme } from './host/qqbot-media.js'
 import { TtsProviderError } from './host/provider-error.js'
 import type { QqMemoryInput } from './host/qqbot-companion.js'
@@ -14,7 +15,11 @@ import type {} from './qqbot.js'
 export { buildQqbotPersona, cleanupQqbotMemes } from './host/qqbot-media.js'
 export const name = 'qqbot-whale-memes'
 export const inject = ['tools']
-const QQ_TURN_ALLOWED_TOOLS = new Set(['speak', 'synthesize_speech', 'web_search', 'web_fetch', 'ask_user_question'])
+const QQ_TURN_ALLOWED_TOOLS = new Set([
+  TTS_TOOLS.speak, TTS_TOOLS.synthesize, TTS_TOOLS.qqbotVoice, TTS_TOOLS.qqbotMemory,
+  TTS_TOOLS.qqbotSearchMeme, TTS_TOOLS.qqbotSendMeme,
+  QQBOT_FILE_TOOL, 'qqbot_describe_image', 'web_search', 'web_fetch', 'ask_user_question',
+])
 /** 只有 QQ 会话的回合才受 QQ 工具白名单限制；同一预设直接在 DSH 桌面会话使用时按宿主原有权限。 */
 function isQqScopedTurn(ctx: Context, agent: Agent | undefined): boolean {
   if (!agent) return false
@@ -40,7 +45,8 @@ export function apply(ctx: Context): void {
   ctx.tools.guard(exec => {
     if (!exec.agent) return 'A QQ conversation is required.'
     if (!isQqScopedTurn(ctx, exec.agent)) return undefined
-    return QQ_TURN_ALLOWED_TOOLS.has(exec.name) || exec.name.startsWith('qqbot_') || exec.name === RUN_CODE_NAME && isQqbotDelivery(exec) ? undefined : 'Desktop workspace tools are unavailable in QQ.'
+    if (QQ_TURN_ALLOWED_TOOLS.has(exec.name) || (exec.name === RUN_CODE_NAME && isQqbotDelivery(exec))) return undefined
+    return 'Desktop workspace tools are unavailable in QQ.'
   })
   ctx.inject(['systemPrompt', 'qqbotMemes', 'qqbotCompanion', 'qqbotSettings'], registerQqbotFeatures)
 }
@@ -74,21 +80,21 @@ function registerQqbotFeatures(ctx: Context): void {
       const externalTags = external?.models?.filter(model => model.audioTags?.length).map(model => ({ model: model.id, tags: model.audioTags!.map(tag => tag.value) })) ?? []
       return JSON.stringify({ automaticSpeech: speech?.isAutomaticDeliveryEnabled?.('qqbot') === true, delivery: 'qqbot', provider, voice: 'selected-qq-voice-or-saved-host-settings' })
         + '\n'
-        + '用户指定音色时，先按当前可选音色列表调用 qqbot_voice 的 select，再朗读；自动朗读和 speak 都会使用该选择。'
-        + 'automaticSpeech 为 true 时，输出最终正文，宿主在本轮成功结束后自动发送语音，不要另调 speak；但用户明确要求本轮换一种语气、情绪、方言或表达方式时例外：调用 speak 并传入 speechInstruction，它会取代本轮自动语音。为 false 时普通聊天回复文字。用户明确要求语音时调用 speak，传正文；若同时指定了语气、情绪、方言或表达方式，再传 speechInstruction（与正文同语言，简洁描述），使用 QQ 已选音色或宿主默认音色。合成失败且尚未发送音频时，允许增加 provider 参数，在 xiaomi、doubao、fish 与 breeze 之间切换服务商重试一次（仅使用已配置的服务商），新服务商支持语音指令时保留 speechInstruction；移除原服务商标签，再按新服务商能力决定是否添加标签。所选服务商已保存的模型和音色不变。'
+        + `用户指定音色时，先按当前可选音色列表调用 ${TTS_TOOLS.qqbotVoice} 的 select，再朗读；自动朗读和 ${TTS_TOOLS.speak} 都会使用该选择。`
+        + `automaticSpeech 为 true 时，输出最终正文，宿主在本轮成功结束后自动发送语音，不要另调 ${TTS_TOOLS.speak}；但用户明确要求本轮换一种语气、情绪、方言或表达方式时例外：调用 ${TTS_TOOLS.speak} 并传入 speechInstruction，它会取代本轮自动语音。为 false 时普通聊天回复文字。用户明确要求语音时调用 ${TTS_TOOLS.speak}，传正文；若同时指定了语气、情绪、方言或表达方式，再传 speechInstruction（与正文同语言，简洁描述），使用 QQ 已选音色或宿主默认音色。合成失败且尚未发送音频时，允许增加 provider 参数，在 xiaomi、doubao、fish 与 breeze 之间切换服务商重试一次（仅使用已配置的服务商），新服务商支持语音指令时保留 speechInstruction；移除原服务商标签，再按新服务商能力决定是否添加标签。所选服务商已保存的模型和音色不变。`
         + (provider === 'breeze'
-          ? '当前服务商是 Breeze：仅在 speak 的 text 中，可按实际情绪或动作在自然停顿处加入 speak 工具说明里 Breeze audio tags 清单中的标签，每次少量、不要堆叠；中文正文用方括号标签，英文正文用圆括号标签，不混用，只使用清单内的精确拼写。普通聊天回复和自动语音正文都不要写标签。'
+          ? `当前服务商是 Breeze：仅在 ${TTS_TOOLS.speak} 的 text 中，可按实际情绪或动作在自然停顿处加入 ${TTS_TOOLS.speak} 工具说明里 Breeze audio tags 清单中的标签，每次少量、不要堆叠；中文正文用方括号标签，英文正文用圆括号标签，不混用，只使用清单内的精确拼写。普通聊天回复和自动语音正文都不要写标签。`
           : provider === 'doubao' && speech?.supportsAudioTags?.() === true
-            ? '当前为豆包 3.0。仅在使用 3.0 音色的 speak 正文中按需要加入清单内的方括号标签，如 [开心]、[轻笑]、[叹气]。普通回复、自动语音和 2.0 音色都不用标签。'
+            ? `当前为豆包 3.0。仅在使用 3.0 音色的 ${TTS_TOOLS.speak} 正文中按需要加入清单内的方括号标签，如 [开心]、[轻笑]、[叹气]。普通回复、自动语音和 2.0 音色都不用标签。`
           : provider === 'fish' && speech?.supportsAudioTags?.() === true
-            ? 'Fish S2.1 和 S3 Pro 支持英文方括号标签，如 [happy]、[sighing]。仅在 speak 的正文中少量使用，普通回复和自动语音不用标签。'
+            ? `Fish S2.1 和 S3 Pro 支持英文方括号标签，如 [happy]、[sighing]。仅在 ${TTS_TOOLS.speak} 的正文中少量使用，普通回复和自动语音不用标签。`
           : provider.startsWith('external:') && speech?.supportsAudioTags?.() === true
-            ? '当前外部模型支持音频标签：仅使用当前模型目录中列出的标签，按需少量放入 speak 的 text。'
+            ? `当前外部模型支持音频标签：仅使用当前模型目录中列出的标签，按需少量放入 ${TTS_TOOLS.speak} 的 text。`
           : provider === 'xiaomi' && speech?.supportsAudioTags?.() === true
-            ? '当前服务商是小米 MiMo 预置音色：仅在 speak 的 text 中按需使用 Xiaomi MiMo audio tags。句首可用 (温柔 俏皮) 指定整体风格，句内可用 [轻笑]、（紧张，深呼吸）等标签；支持中英文、自定义声音描述及组合，只写可听见的语气、情绪、呼吸或哭笑，不写身体动作，少量不堆叠。唱歌必须在 text 最开头放 (唱歌)、(sing) 或 (singing)。普通聊天回复和自动语音正文不要写标签。'
-            : '当前服务商或模型不支持音频标签：speak 的 text 和普通回复都只写可朗读的正文，用 speechInstruction 描述语气；小米 VoiceDesign 也遵守此规则。')
+            ? `当前服务商是小米 MiMo 预置音色：仅在 ${TTS_TOOLS.speak} 的 text 中按需使用 Xiaomi MiMo audio tags。句首可用 (温柔 俏皮) 指定整体风格，句内可用 [轻笑]、（紧张，深呼吸）等标签；支持中英文、自定义声音描述及组合，只写可听见的语气、情绪、呼吸或哭笑，不写身体动作，少量不堆叠。唱歌必须在 text 最开头放 (唱歌)、(sing) 或 (singing)。普通聊天回复和自动语音正文不要写标签。`
+            : `当前服务商或模型不支持音频标签：${TTS_TOOLS.speak} 的 text 和普通回复都只写可朗读的正文，用 speechInstruction 描述语气；小米 VoiceDesign 也遵守此规则。`)
         + (externalTags.length ? `已接入外部音色可用的模型标签：${JSON.stringify(externalTags)}。选择对应外部音色时只使用该模型列出的标签。` : '')
-        + '已取消、发送受限、已发送部分音频或发送结果不明时不要自动重发。发语音时直接调用 speak，正文放在 text，不要先发文字铺垫。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。重试仍失败时使用文字回复。'
+        + `已取消、发送受限、已发送部分音频或发送结果不明时不要自动重发。发语音时直接调用 ${TTS_TOOLS.speak}，正文放在 text，不要先发文字铺垫。语音送达后本轮会结束；只有用户同时要求文字时才设 replyWithText: true，接着发所需正文。重试仍失败时使用文字回复。`
     },
   })
   ctx.on('agent/pre-step', async ({ agent }, next) => {
@@ -101,12 +107,14 @@ export function registerQqbotCompanionTools(ctx: Context): void {
   const output = { schema: { type: 'object' as const, additionalProperties: true }, render: (_args: unknown, value: unknown) => [{ type: 'text' as const, text: JSON.stringify(value) }] }
   const registry = new AgentToolRegistry()
   registry.register({
-    name: 'qqbot_memory',
+    name: TTS_TOOLS.qqbotMemory,
     description: 'Manage local memory for this QQ conversation only. Save explicit stable requirements/preferences during normal chat; update by ID, list, forget, clear, pause or resume. Topics are short labels to continue during a later normal conversation; they do not schedule messages. Group memory is public to this group, not individual profiles. No background model calls. Confirm saving only after success.',
     parameters: { type: 'object', properties: {
-      action: { type: 'string', enum: ['save', 'list', 'forget', 'clear', 'pause', 'resume'] }, id: { type: 'string', maxLength: 64 },
-      kind: { type: 'string', enum: ['preference', 'requirement', 'topic'] }, text: { type: 'string', minLength: 1, maxLength: 300 },
-      expiresInDays: { type: 'number', exclusiveMinimum: 0, maximum: 30 },
+      action: { type: 'string', enum: ['save', 'list', 'forget', 'clear', 'pause', 'resume'] },
+      id: { type: 'string', description: 'Existing ID to update or forget (up to 64 characters).' },
+      kind: { type: 'string', enum: ['preference', 'requirement', 'topic'], description: 'Required for save.' },
+      text: { type: 'string', description: 'Required for save (1–300 characters, up to 80 for topics).' },
+      expiresInDays: { type: 'number', description: 'Topic lifetime in days (greater than 0, up to 30, default 7).' },
     }, required: ['action'], additionalProperties: false },
     output,
     execute(args, exec) {
@@ -119,7 +127,7 @@ export function registerQqbotCompanionTools(ctx: Context): void {
   const sync = async (agent: Agent, signal?: AbortSignal): Promise<void> => {
     const token = {}; checks.set(agent, token); if (!ctx.qqbotSettings.current().memory.enabled) { registry.set(agent, []); return }
     const route = await ctx.qqbotCompanion.identity.inspect(agent.id, signal); signal?.throwIfAborted(); if (checks.get(agent) !== token) return
-    registry.set(agent, route.kind === 'qqbot' && ctx.qqbotSettings.current().memory.enabled ? ['qqbot_memory'] : [])
+    registry.set(agent, route.kind === 'qqbot' && ctx.qqbotSettings.current().memory.enabled ? [TTS_TOOLS.qqbotMemory] : [])
   }
   const syncInBackground = (agent: Agent): void => { void sync(agent).catch(() => {}) }; const scoped = scopeOf(ctx) as Agent | undefined; if (scoped) syncInBackground(scoped)
   for (const agent of ctx.get('agents')?.list?.() ?? []) syncInBackground(agent); ctx.on('agent/created', async ({ agent, signal }) => { await sync(agent, signal) })
@@ -146,12 +154,17 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
   ctx.effect(() => async () => { lifetime.abort(); await Promise.allSettled(pending) })
   const registry = new NativeToolRegistry()
   const tagField = { type: 'string' as const, enum: [...MEME_MOODS], description: 'Emotion bucket.' }
-  const queryField = { type: 'string' as const, maxLength: 100, description: 'Short Chinese caption or keywords describing the scene.' }
+  const queryField = { type: 'string' as const, description: 'Chinese caption or keywords describing the scene (up to 100 characters).' }
+  function checkQuery(query: unknown): void {
+    if (typeof query !== 'string' || [...query].length > 100) {
+      throw new TtsProviderError('qqbot-meme-query-invalid', 'Use a query of at most 100 characters.', 400)
+    }
+  }
   registry.register({
-    name: 'qqbot_search_meme',
-    description: 'Find QQ reaction images without sending. Use query for a specific scene or tag for a mood. Pass one candidateId to qqbot_send_meme in this turn only.',
+    name: TTS_TOOLS.qqbotSearchMeme,
+    description: `Find QQ reaction images without sending. Use query for a specific scene or tag for a mood. Pass one candidateId to ${TTS_TOOLS.qqbotSendMeme} in this turn only.`,
     parameters: {
-      type: 'object', properties: { query: queryField, tag: tagField, limit: { type: 'integer', minimum: 1, maximum: 12 } },
+      type: 'object', properties: { query: queryField, tag: tagField, limit: { type: 'integer', description: 'Number of candidates (1–12, default 6).' } },
       additionalProperties: false,
     },
     output: {
@@ -168,6 +181,7 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
       searches.delete(agent)
       if (!enabled() || !memes.available()) return { candidates: [] }
       const { tag = '', query = '', limit = 6 } = args as { tag?: string; query?: string; limit?: number }
+      checkQuery(query)
       const matches = memes.search({ tag, query, excludePaths: recentByAgent.get(agent) ?? [] })
       const candidates = new Map<string, MemePickResult>()
       const prefix = randomUUID().slice(0, 8)
@@ -181,13 +195,13 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
     },
   })
   registry.register({
-    name: 'qqbot_send_meme',
-    description: 'Send one QQ reaction image. Supply a candidateId from the latest qqbot_search_meme, or a mood tag and optional query for automatic selection.',
+    name: TTS_TOOLS.qqbotSendMeme,
+    description: `Send one QQ reaction image. Supply a candidateId from the latest ${TTS_TOOLS.qqbotSearchMeme}, or a mood tag and optional query for automatic selection.`,
     parameters: {
       type: 'object',
       properties: {
         tag: tagField, query: queryField,
-        candidateId: { type: 'string', minLength: 1, maxLength: 32 },
+        candidateId: { type: 'string', description: 'ID from the latest search (1–32 characters).' },
       },
       additionalProperties: false,
     },
@@ -211,6 +225,7 @@ export function registerQqbotMemeTool(ctx: Context, options: { directory?: strin
       const { agent, validateRoute } = requireTurn(exec.agent)
       if (!memes.available()) throw new TtsProviderError('qqbot-meme-unavailable', 'No meme pack is currently installed.', 409)
       const { tag, query = '', candidateId } = args as { tag?: string; query?: string; candidateId?: string }
+      checkQuery(query)
       const recent = recentByAgent.get(agent) ?? []
       const signal = AbortSignal.any([exec.signal, lifetime.signal])
       let picked: MemePickResult | null | undefined

@@ -40,7 +40,7 @@
 
 ## 🚀 安装与使用
 
-需要 DSH `0.2.3-alpha.4` 及以上版本（含 `0.3.0` 预发行版），以及 Node.js `^24.22.3 || >=26.13.1`。
+需要 DSH `>=0.4.0-0`（含 `0.4.0` 预发布版）和 Node.js `^24.22.3 || >=26.13.1`。
 
 - 直接在 DSH 插件管理面板搜索 `dsh-xiaomi-tts` 安装；
 
@@ -83,7 +83,11 @@
 
 - **浏览器插件**：通过 `ctx.xiaomiMimoTts.play(text)` 在当前页面播放，使用 `stop()` 停止，支持通过 `getPcmPlaybackSource()` 读取流式 PCM 分析节点。
 - **宿主插件**：注入 `speechSynthesis` / `speechStudio`，通过 `ctx.speechSynthesis` 查询能力、合成或导出音频，也可注册交付渠道或外部语音服务商。
-- **DSH Agent**：挂载 `dsh-xiaomi-tts/speech-agent` 使用 `speak`、`synthesize_speech` 和 `speech_mode`；挂载 `dsh-xiaomi-tts/studio-agent`（或使用 `/director` 命令）调用 `studio_inspect`、`studio_save_role`、`studio_save_script`、`studio_import_script` 与 `studio_task_control`。
+- **DSH Agent** 工具统一使用 `vs_tts_` 前缀。升级时，请按[工具名称对照表](open-api.md#工具名称迁移)更新自定义预设、技能、脚本和工具权限中的旧名称。
+  - **主动来电**　开启实时通话和「允许 Agent 主动来电」后，可用 `vs_tts_call` 发起来电。必填的 `reason` 是来电事由，可选的 `opening` 是接听后的问候语。
+  - **语音合成与发送**　挂载 `dsh-xiaomi-tts/speech-agent` 后，用 `vs_tts_speak` 发送语音、`vs_tts_synthesize` 导出音频、`vs_tts_speech_mode` 管理会话自动朗读。
+  - **录音棚**　输入 `/director` 或挂载 `dsh-xiaomi-tts/studio-agent`，可用 `vs_tts_inspect` 查看资源，`vs_tts_save_role` 保存角色，`vs_tts_save_script` 和 `vs_tts_import_script` 保存或导入剧本，`vs_tts_task_control` 管理录制任务。
+  - **QQ 语音助手**　在 QQ 对话中，可用 `vs_tts_qqbot_voice` 选音色、`vs_tts_qqbot_memory` 管理记忆、`vs_tts_qqbot_search_meme` 和 `vs_tts_qqbot_send_meme` 搜索和发送表情包。
 - **外部程序或设备**：配置 `openApiToken` 后，通过 HTTP 查询能力、导出音频、管理录音棚（`/open-studio`）并使用限时 URL 下载。
 
 - [dsh-whale-musume · 元气鲸鱼娘桌宠](https://github.com/Sutera-Diffusus/dsh-whale-musume#readme) 支持互动气泡播报 `已联动`

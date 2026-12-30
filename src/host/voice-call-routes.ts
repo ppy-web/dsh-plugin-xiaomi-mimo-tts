@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from '../tool-names.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
@@ -38,18 +39,16 @@ function checkedSessionId(value: unknown): string {
 }
 
 export function registerCallTool(ctx: Context, calls: VoiceCalls) {
+  const properties = {
+    reason: { type: 'string', description: 'Reason shown before answering (1–120 characters).' },
+    opening: { type: 'string', description: 'Spoken greeting (1–500 characters). Defaults to reason.' },
+    timeout: { type: 'integer', description: 'Whole seconds to ring (5–60, default 30).' },
+    mode: { type: 'string', enum: ['ring', 'notify'], description: 'ring (default) waits for an answer before speaking. notify presents one spoken line and text without opening the microphone. The user can choose to connect.' },
+  } as const
   return ctx.tools.register({
-    name: 'voice_call',
-    description: 'Call the user in this chat when they requested a call or an agreed reminder is due. Ring mode waits for an answer and speaks the greeting on connection. Notify mode presents one short spoken line and text without opening the microphone; the user can choose to connect. Do not repeat or redial after a decline or missed call.',
-    parameters: {
-      type: 'object', additionalProperties: false, required: ['reason'],
-      properties: {
-        reason: { type: 'string', maxLength: 120, description: 'Short reason shown before answering.' },
-        opening: { type: 'string', maxLength: 500, description: 'Spoken greeting after answering. Defaults to reason.' },
-        timeout: { type: 'integer', minimum: 5, maximum: 60, description: 'Seconds to ring. Default 30.' },
-        mode: { type: 'string', enum: ['ring', 'notify'], description: 'Ring for a two-way call, or notify with one short line and an optional answer. Default ring.' },
-      },
-    },
+    name: TTS_TOOLS.call,
+    description: 'Call the user in this chat on request or for an agreed reminder. Only a connected result confirms they answered this call. Do not redial after a decline or missed call.',
+    parameters: { type: 'object', additionalProperties: false, required: ['reason'], properties },
     output: {
       schema: { type: 'object', properties: { callId: { type: 'string' }, status: { type: 'string' }, expiresAt: { type: 'number' } }, required: ['callId', 'status', 'expiresAt'], additionalProperties: false },
       presentationMeta: (_args, value) => ({ xiaomiSpeech: (value as { status: string }).status }),
@@ -58,7 +57,11 @@ export function registerCallTool(ctx: Context, calls: VoiceCalls) {
     async execute(args, { agent, signal }) {
       signal.throwIfAborted()
       if (!agent || agent.session.header.origin === 'subagent') throw new TtsProviderError('main-session-required', undefined, 403)
-      const { callId } = calls.invite({ ...args as VoiceCallRequest, sessionId: agent.session.id }, 'agent')
+      const input = { ...args as VoiceCallRequest, sessionId: agent.session.id }
+      if (Object.keys(input).some(key => key !== 'sessionId' && key !== 'requestId' && !Object.hasOwn(properties, key))) {
+        throw new TtsProviderError('invalid-call', `No call was placed because an argument was unrecognized. ${TTS_TOOLS.call} requires reason. Optional fields are opening (spoken greeting), timeout and mode. For example, ${TTS_TOOLS.call}({ reason: "Test call" }).`, 400)
+      }
+      const { callId } = calls.invite(input, 'agent')
       return calls.waitForAnswer(callId, signal, 'agent')
     },
   })

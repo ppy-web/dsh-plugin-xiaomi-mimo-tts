@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from './tool-names.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
@@ -25,7 +26,7 @@ const selection = {
   provider: { type: 'string', enum: TTS_PROVIDERS, description: 'Omit to use the saved Host provider. After a synthesis failure, retry once with another configured provider (xiaomi, doubao, fish or breeze); its saved model, voice and credentials apply.' },
   model: { type: 'string' }, voice: { type: 'string' },
   speechInstruction: { type: 'string', description: 'Optional natural-language emotion, tone, dialect or delivery style for this call, written in the language of the text. Saved voice and model stay unchanged.' },
-  voiceDesignPrompt: { type: 'string' }, voiceRate: { type: 'number', minimum: 0.5, maximum: 2 },
+  voiceDesignPrompt: { type: 'string' }, voiceRate: { type: 'number', description: 'Speech speed multiplier (0.5–2).' },
 } as const
 const EXTERNAL_SPEECH_GUIDANCE = ' When an external speech plugin has taken over, omit provider, model, voice, voiceDesignPrompt, speechInstruction and voiceRate to use its configured voice. Only pass model, voice, speechInstruction or audio tags when the external engine advertises support for those options. External engines do not accept voiceDesignPrompt or voiceRate overrides. Use WAV when the engine does not advertise MP3 support.'
 interface SpeakOptions { replyWithText?: boolean }
@@ -69,10 +70,10 @@ export function registerSpeak(
     description: 'QQ only. Set true only if the user also requests a written reply. After the audio, send the requested text without a delivery notice. Otherwise omit this option and let the voice reply end the turn.',
   } as const
   return target.register({
-    name: 'speak',
+    name: TTS_TOOLS.speak,
     description: 'Read the requested text and deliver audio through this conversation\'s configured speech adapter. Use when asked to answer by voice or read a passage. A successful call already delivered the audio: do not send the file again. When the user explicitly requests an emotion, tone, dialect or delivery style, pass speechInstruction in the same language as the text; it does not select a voice or change saved settings. Use provider-specific audio tags only for Breeze or Xiaomi preset voices; use speechInstruction for Doubao and Xiaomi VoiceDesign.'
       + (qq
-        ? ' QQ uses the voice selected with qqbot_voice, or the saved Host voice by default. If the user requests a particular available voice, select it with qqbot_voice before calling speak; speechInstruction describes delivery style, not voice selection. It applies only to this call. If synthesis fails before audio delivery, you may retry once with provider set to another configured provider (xiaomi, doubao or breeze), keeping speechInstruction when supported. Do not export and resend to bypass speak. Delivery reads all text in order and remains available when automatic speech is off. When automatic speech is on, use speak for an explicitly requested style so the automatic copy is suppressed. Put the full spoken reply in text, with no chat preamble. Successful delivery ends the turn unless replyWithText is true. If the retry also fails, reply in text and report the failure.'
+        ? ` QQ uses the voice selected with ${TTS_TOOLS.qqbotVoice}, or the saved Host voice by default. If the user requests a particular available voice, select it with ${TTS_TOOLS.qqbotVoice} before calling ${TTS_TOOLS.speak}; speechInstruction describes delivery style, not voice selection. It applies only to this call. If synthesis fails before audio delivery, you may retry once with provider set to another configured provider (xiaomi, doubao or breeze), keeping speechInstruction when supported. Do not export and resend to bypass ${TTS_TOOLS.speak}. Delivery reads all text in order and remains available when automatic speech is off. When automatic speech is on, use ${TTS_TOOLS.speak} for an explicitly requested style so the automatic copy is suppressed. Put the full spoken reply in text, with no chat preamble. Successful delivery ends the turn unless replyWithText is true. If the retry also fails, reply in text and report the failure.`
         : ' Use the saved provider and voice unless the user explicitly requests a change. If synthesis fails before audio delivery, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings.')
       + BREEZE_AUDIO_TAG_GUIDANCE + INLINE_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE
       + ' Do not retry a canceled request, denied delivery, partially delivered passage or an uncertain send outcome.',
@@ -97,7 +98,7 @@ export function apply(ctx: Context, config: Config): void {
     suppressAutomatic: (agent, turn) => { const bridge = ctx.get('qqbotSpeech'); return !!bridge && (qq || bridge.admitted(agent, turn)) },
   })
   ctx.tools.register({
-    name: 'synthesize_speech',
+    name: TTS_TOOLS.synthesize,
     description: 'Generate an audio file using the configured Host speech provider. Returns a local path for download, present or another delivery tool. Does not send it to a chat. Credentials stay on the Host. If synthesis fails, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings. Do not retry a canceled request.'
       + BREEZE_AUDIO_TAG_GUIDANCE + INLINE_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE,
     parameters: { type: 'object', properties: { ...selection, format: { type: 'string', enum: ['mp3', 'wav', 'silk'] } }, required: ['text'], additionalProperties: false },
@@ -118,7 +119,7 @@ export function apply(ctx: Context, config: Config): void {
   }, qq)
   if (qq) return
   ctx.tools.register({
-    name: 'speech_mode',
+    name: TTS_TOOLS.speechMode,
     description: 'Set automatic spoken replies for this conversation only, or inspect the current mode. Use auto when the user asks for future replies by voice; manual stops pending automatic speech. Long replies stay as text. Does not change the browser playback setting.',
     parameters: { type: 'object', properties: { mode: { type: 'string', enum: ['manual', 'auto', 'status'] } }, required: ['mode'], additionalProperties: false },
     output: {

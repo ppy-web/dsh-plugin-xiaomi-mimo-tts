@@ -333,7 +333,7 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     assert.equal(fs.existsSync(path.join(staged, 'skills/qqbot-whale-girl/memes.json')), false)
     assert.equal(fs.existsSync(path.join(staged, 'skills/qqbot-whale-girl/meme')), false)
     assert.equal(manifest.files.some(file => file.startsWith('skills/qqbot-whale-girl/meme/')), false)
-    assert.ok(buildQqbotPersona(staged, undefined, { available: true, summary: '- happy（开心，2 张）' }).includes('qqbot_send_meme'))
+    assert.ok(buildQqbotPersona(staged, undefined, { available: true, summary: '- happy（开心，2 张）' }).includes('vs_tts_qqbot_send_meme'))
   } finally {
     fs.rmSync(temp, { recursive: true, force: true })
   }

@@ -52,7 +52,7 @@ export const QQBOT_GUIDE: Record<PreviewLocale, ManualCopy> = {
         table: {
           caption: '两个开关对应的发送行为', headers: ['QQ Bot 传声筒', 'QQ Bot 来源', '结果'],
           rows: [
-            ['开启', '开启并保存', '成功轮次自动发送完整正文；本轮显式调用 speak 后不再自动补发。'],
+            ['开启', '开启并保存', '成功轮次自动发送完整正文；本轮显式调用 vs_tts_speak 后不再自动补发。'],
             ['开启', '关闭并保存', '不自动发送，仍可按用户要求调用语音工具。'],
             ['关闭', '任意', '本插件不提供 QQ 语音发送；QQBot 的普通文字链路仍可工作。'],
           ],
@@ -127,7 +127,7 @@ export const QQBOT_GUIDE: Record<PreviewLocale, ManualCopy> = {
           { title: 'Keep your preferred mode', detail: 'Turn the source back on and save for voice on every successful turn, or leave it off for requested voice. Save provider, model, and voice changes and test with a new QQ message; existing recordings do not change.' },
         ],
         table: { caption: 'Delivery switches', headers: ['QQ Bot Megaphone', 'QQ Bot source', 'Result'], rows: [
-          ['On', 'On and saved', 'Automatic full voice replies. An explicit speak call suppresses automatic duplication for that turn.'],
+          ['On', 'On and saved', 'Automatic full voice replies. An explicit vs_tts_speak call suppresses automatic duplication for that turn.'],
           ['On', 'Off and saved', 'No automatic voice; requested speech remains available.'],
           ['Off', 'Either', 'No QQ speech from this plugin. QQBot text replies can still work.'],
         ] }, items: [],

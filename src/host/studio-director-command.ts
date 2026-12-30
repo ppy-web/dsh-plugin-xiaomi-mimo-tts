@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from '../tool-names.js'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -35,7 +36,7 @@ interface HostSystemPrompt {
   }): () => void
 }
 let cachedDirectorPrompt: string | null = null
-const STUDIO_DIRECTOR_EMPTY_START_PROMPT = [ '用户刚刚通过 /director 进入了有声剧导演模式，尚未提供题材或原文。', '请先调用 studio_inspect，再邀请用户上传文章、小说或宣传文案，或提供原创题材。按导演规范确认会影响改编的要素。'].join('\n')
+const STUDIO_DIRECTOR_EMPTY_START_PROMPT = [ '用户刚刚通过 /director 进入了有声剧导演模式，尚未提供题材或原文。', `请先调用 ${TTS_TOOLS.inspect}，再邀请用户上传文章、小说或宣传文案，或提供原创题材。按导演规范确认会影响改编的要素。`].join('\n')
 const STUDIO_DIRECTOR_NOTICE_SOURCE = { kind: 'studio-director', form: 'notice', summary: '已进入有声剧导演模式，等待补充创作要素' } as unknown as MessageSource
 function packageRoot(): string {
   try { return dirname(fileURLToPath(import.meta.resolve('dsh-xiaomi-tts/package.json'))) } catch { return resolve(dirname(fileURLToPath(import.meta.url)), '..', '..') }

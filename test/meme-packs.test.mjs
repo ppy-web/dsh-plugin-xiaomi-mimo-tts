@@ -430,8 +430,8 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
       () => DEFAULT_WHALE_SETTINGS,
       () => ({ signature: store.promptSignature(), available: store.available(), summary: store.promptSummary() }),
     )
-    assert.equal(persona().includes('qqbot_send_meme'), false)
-    assert.equal(persona().includes('qqbot_search_meme'), false)
+    assert.equal(persona().includes('vs_tts_qqbot_send_meme'), false)
+    assert.equal(persona().includes('vs_tts_qqbot_search_meme'), false)
     assert.deepEqual(store.search({ query: '贴贴' }), [])
 
     // 安装 v1（首镜像损坏应自动切换到下一个镜像并校验通过）
@@ -444,8 +444,8 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     assert.equal(afterInstall.installed?.sourceUrl, 'https://github.com/yyh-001/dsh-meme-packs/issues/1')
     assert.equal(afterInstall.installed?.source, 'local')
     assert.equal(store.available(), true)
-    assert.equal(persona().includes('qqbot_send_meme'), true)
-    assert.equal(persona().includes('qqbot_search_meme'), true)
+    assert.equal(persona().includes('vs_tts_qqbot_send_meme'), true)
+    assert.equal(persona().includes('vs_tts_qqbot_search_meme'), true)
     assert.equal(persona().includes('鲸鱼娘表情包'), true)
 
     // 运行时不残留 index.db
@@ -508,7 +508,7 @@ test('QqbotMemeStore handles full install, sha256 mirror failover, update, remov
     await store.remove()
     assert.equal(store.available(), false)
     assert.equal(store.snapshot().installed, null)
-    assert.equal(persona().includes('qqbot_send_meme'), false)
+    assert.equal(persona().includes('vs_tts_qqbot_send_meme'), false)
 
     // 离线时仍能从磁盘缓存读到目录
     await server.close()

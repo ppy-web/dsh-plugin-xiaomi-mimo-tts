@@ -68,6 +68,14 @@ test('an absent or empty QQ persona uses the complete default template', () => {
   assert.equal(validateWhaleDraft(DEFAULT_WHALE_SETTINGS), null)
 })
 
+test('only the old built-in QQ reply style follows the tool rename', () => {
+  const current = DEFAULT_WHALE_SETTINGS.persona
+  assert.match(current.replyStyle, /vs_tts_speak/)
+  const old = { ...current, replyStyle: current.replyStyle.replace('vs_tts_speak', 'speak') }
+  assert.deepEqual(settings({ persona: old }).persona, current)
+  assert.deepEqual(settings({ persona: { ...old, custom: true } }).persona, old)
+})
+
 test('partial configuration never inherits individual template fields', () => {
   const { persona } = settings({ persona: { name: '林川' } })
   assert.deepEqual(persona, { ...EMPTY_QQ_PERSONA, name: '林川' })
@@ -78,7 +86,7 @@ test('partial configuration never inherits individual template fields', () => {
     if (value && field !== 'selfReference') assert.ok(!prompt.includes(value), field)
   }
   assert.doesNotMatch(prompt, /undefined|喜好：|对用户的称呼：|关系与背景：/)
-  for (const token of ['speak', 'qqbot_voice', 'qqbot_memory', 'qqbot_search_meme', 'qqbot_send_meme', '群聊', '宿主安全规则']) {
+  for (const token of ['vs_tts_speak', 'vs_tts_qqbot_voice', 'vs_tts_qqbot_memory', 'vs_tts_qqbot_search_meme', 'vs_tts_qqbot_send_meme', '群聊', '宿主安全规则']) {
     assert.ok(prompt.includes(token), token)
   }
 })
@@ -110,10 +118,10 @@ test('switching personas rebuilds the cached prompt, including memory and meme s
   const custom = prompt()
   assert.doesNotMatch(custom, whaleTraits)
   for (const value of Object.values(persona)) assert.ok(custom.includes(value), value)
-  assert.match(custom, /qqbot_memory/)
-  assert.match(custom, /qqbot_send_meme/)
+  assert.match(custom, /vs_tts_qqbot_memory/)
+  assert.match(custom, /vs_tts_qqbot_send_meme/)
   current = settings({ persona, memory: { enabled: false }, memes: { enabled: false } })
-  assert.doesNotMatch(prompt(), /qqbot_memory|qqbot_send_meme|qqbot_search_meme/)
+  assert.doesNotMatch(prompt(), /vs_tts_qqbot_memory|vs_tts_qqbot_send_meme|vs_tts_qqbot_search_meme/)
   current = settings({})
   assert.equal(prompt(), initial)
 })

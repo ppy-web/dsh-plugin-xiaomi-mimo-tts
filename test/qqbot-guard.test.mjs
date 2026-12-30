@@ -36,7 +36,7 @@ test('QQ preset does not hide inherited desktop tools at the preset scope', asyn
   try {
     ctx.tools.setRoot(new NativeToolRegistry())
     await scope.ctx.plugin(qqPreset).await()
-    const definitions = ['voice_call', 'terminal_open', 'timeline_tree', 'send_meme']
+    const definitions = ['vs_tts_call', 'terminal_open', 'timeline_tree', 'send_meme']
     for (const name of definitions) {
       ctx.tools.register({
         name, description: 'Desktop tool',
@@ -55,14 +55,22 @@ test('QQ preset does not hide inherited desktop tools at the preset scope', asyn
 test('QQ turns keep the whitelist while desktop turns get the full host toolset', () => {
   const agent = { id: 'desktop-session', session: { header: { origin: 'user' } } }
   const desktop = guardForQq()
-  for (const name of ['voice_call', 'terminal_open', 'timeline_tree', 'send_meme', 'read', 'write']) {
+  for (const name of ['vs_tts_call', 'terminal_open', 'timeline_tree', 'send_meme', 'read', 'write']) {
     assert.equal(desktop({ name, agent }), undefined, name)
   }
   const qq = guardForQq({ qqTurns: [agent] })
-  for (const name of ['web_search', 'web_fetch', 'ask_user_question', 'speak', 'synthesize_speech', 'qqbot_send_meme', 'qqbot_search_meme']) {
+  for (const name of [
+    'web_search', 'web_fetch', 'ask_user_question', 'qqbot_send_file', 'qqbot_describe_image',
+    'vs_tts_speak', 'vs_tts_synthesize', 'vs_tts_qqbot_voice', 'vs_tts_qqbot_memory',
+    'vs_tts_qqbot_send_meme', 'vs_tts_qqbot_search_meme',
+  ]) {
     assert.equal(qq({ name, agent }), undefined, name)
   }
-  for (const name of ['voice_call', 'terminal_open', 'enter_worktree', 'timeline_reply', 'send_meme', 'learn_meme', 'meme_list', 'meme_update']) {
+  for (const name of [
+    'vs_tts_call', 'vs_tts_inspect', 'vs_tts_speech_mode', 'vs_tts_qqbot_other', 'qqbot_other',
+    'speak', 'synthesize_speech', 'qqbot_send_meme', 'qqbot_voice',
+    'terminal_open', 'enter_worktree', 'timeline_reply', 'send_meme', 'learn_meme', 'meme_list', 'meme_update',
+  ]) {
     assert.equal(qq({ name, agent }), 'Desktop workspace tools are unavailable in QQ.', name)
   }
   assert.equal(qq({ name: 'web_search' }), 'A QQ conversation is required.')

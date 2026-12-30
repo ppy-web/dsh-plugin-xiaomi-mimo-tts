@@ -30,7 +30,7 @@ function harness(qqTurn) {
 
 test('QQ preset speak exports a file when used directly from a DSH desktop turn', async () => {
   const { tools, deliveries } = harness(false)
-  const speak = tools.get('speak')
+  const speak = tools.get('vs_tts_speak')
   assert.ok(speak)
   const result = await speak.execute({ text: '你好' }, { agent: {}, signal: new AbortController().signal, concludeTurn() {} })
   assert.equal(result.adapter, 'file')
@@ -43,7 +43,7 @@ test('QQ preset speak exports a file when used directly from a DSH desktop turn'
 
 test('QQ preset speak still uses QQ delivery in a verified QQ turn', async () => {
   const { tools, deliveries } = harness(true)
-  const speak = tools.get('speak')
+  const speak = tools.get('vs_tts_speak')
   let concluded = false
   const result = await speak.execute({ text: '你好' }, { agent: {}, signal: new AbortController().signal, concludeTurn() { concluded = true } })
   assert.equal(result.adapter, 'qqbot')

@@ -1,3 +1,4 @@
+import { TTS_TOOLS } from './tool-names.js'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { StudioLineInput, StudioRoleInput, StudioRoleProvider } from './host-api.js'
@@ -8,7 +9,7 @@ import type { HostSpeechStudioService } from './host/studio-service.js'
 import type {} from './host/speech-service.js'
 export const name = 'studio-agent'
 export const inject = ['speechStudio', 'speechSynthesis', 'tools']
-export const STUDIO_TOOL_NAMES = [ 'studio_inspect', 'studio_save_role', 'studio_save_script', 'studio_import_script', 'studio_task_control'] as const
+export const STUDIO_TOOL_NAMES = [ TTS_TOOLS.inspect, TTS_TOOLS.saveRole, TTS_TOOLS.saveScript, TTS_TOOLS.importScript, TTS_TOOLS.taskControl] as const
 export function registerStudioTools(
   ctx: Context,
   directorRequestId?: (agent: Agent) => string | undefined,
@@ -17,7 +18,7 @@ export function registerStudioTools(
   const studio = ctx.speechStudio as HostSpeechStudioService; const disposers: Array<() => void> = []
   const register = (tool: Parameters<Context['tools']['register']>[0]): void => { const dispose = target.register(tool); if (typeof dispose === 'function') disposers.push(dispose) }
   register({
-    name: 'studio_inspect',
+    name: TTS_TOOLS.inspect,
     description: 'Inspect configured speech providers, available voices, existing Recording Studio roles, scripts, background tasks, and disk usage. Call this before creating roles or scripts. Use roles with enabled set to true or omitted when casting new lines.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
@@ -34,19 +35,19 @@ export function registerStudioTools(
     },
   })
   register({
-    name: 'studio_save_role',
-    description: 'Create or update a reusable Recording Studio cast role bound to any supported Host voice engine (xiaomi, doubao, fish, breeze, moss, or external:*). Prefer reusing existing roles from studio_inspect instead of creating duplicates; omit id only for genuinely new characters (a matching existing role name updates that role in place).',
+    name: TTS_TOOLS.saveRole,
+    description: `Create or update a reusable Recording Studio cast role bound to any supported Host voice engine (xiaomi, doubao, fish, breeze, moss, or external:*). Prefer reusing existing roles from ${TTS_TOOLS.inspect} instead of creating duplicates; omit id only for genuinely new characters (a matching existing role name updates that role in place).`,
     parameters: {
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Optional existing role ID to update.' }, name: { type: 'string', description: 'Display name of the character (1..32 chars).' },
         color: { type: 'string', description: 'Optional hex accent color like #3b82f6.' },
         provider: { type: 'string', description: 'Voice engine: xiaomi, doubao, fish, breeze, moss, or external:<id>.' },
-        configurationId: { type: 'string', description: 'External configuration ID returned by studio_inspect.' },
+        configurationId: { type: 'string', description: `External configuration ID returned by ${TTS_TOOLS.inspect}.` },
         model: { type: 'string', description: 'Optional model ID for the chosen provider.' }, voice: { type: 'string', description: 'Voice preset or custom voice ID.' },
         voiceDesignPrompt: { type: 'string', description: 'Voice description when using Xiaomi mimo-v2.5-tts-voicedesign.' },
         speechInstruction: { type: 'string', description: 'Default tone/emotion delivery instruction for this role.' },
-        voiceRate: { type: 'number', minimum: 0.5, maximum: 2, description: 'Default speech speed (0.5..2.0).' },
+        voiceRate: { type: 'number', description: 'Default speech speed multiplier (0.5–2).' },
       },
       required: ['name', 'provider'], additionalProperties: false,
     },
@@ -67,22 +68,22 @@ export function registerStudioTools(
     },
   })
   register({
-    name: 'studio_save_script',
-    description: `Create or update a structured multi-role Studio script (up to ${STUDIO_MAX_LINES_PER_SCRIPT} lines, ${STUDIO_MAX_LINE_CHARACTERS} chars per line). Every line must reference an existing roleId.`,
+    name: TTS_TOOLS.saveScript,
+    description: 'Create or update a structured multi-role Studio script.',
     parameters: {
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Optional existing script ID to update.' }, title: { type: 'string', description: 'Script title.' },
         description: { type: 'string', description: 'Optional scene or cast notes.' },
         lines: {
-          type: 'array', maxItems: STUDIO_MAX_LINES_PER_SCRIPT,
+          type: 'array', description: `Up to ${STUDIO_MAX_LINES_PER_SCRIPT} lines.`,
           items: {
             type: 'object',
             properties: {
               id: { type: 'string' }, roleId: { type: 'string', description: 'Existing Studio role ID.' },
               text: { type: 'string', description: `Spoken dialogue (1..${STUDIO_MAX_LINE_CHARACTERS} chars).` },
               speechInstruction: { type: 'string', description: 'Optional per-line delivery override.' },
-              pauseAfterMs: { type: 'integer', minimum: 0, maximum: STUDIO_MAX_PAUSE_MS, description: `Silence after this line in ms (default ${STUDIO_DEFAULT_PAUSE_MS}).` },
+              pauseAfterMs: { type: 'integer', description: `Silence after this line in whole milliseconds (0–${STUDIO_MAX_PAUSE_MS}, default ${STUDIO_DEFAULT_PAUSE_MS}).` },
             },
             required: ['roleId', 'text'], additionalProperties: false,
           },
@@ -101,7 +102,7 @@ export function registerStudioTools(
     },
   })
   register({
-    name: 'studio_import_script',
+    name: TTS_TOOLS.importScript,
     description: 'Parse plain-text drama script (`Role (emotion) [pause 0.8s]: dialogue`) into a saved Studio script, automatically matching existing roles or creating default roles for unseen speakers.',
     parameters: {
       type: 'object',
@@ -123,7 +124,7 @@ export function registerStudioTools(
     },
   })
   register({
-    name: 'studio_task_control',
+    name: TTS_TOOLS.taskControl,
     description: 'Start a persistent background Recording Studio synthesis task from a saved scriptId, or pause, resume, cancel, or inspect task status and output audio path.',
     parameters: {
       type: 'object',

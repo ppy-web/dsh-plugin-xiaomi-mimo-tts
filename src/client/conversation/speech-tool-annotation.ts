@@ -1,6 +1,7 @@
 import { createElement, useMemo } from 'react'
 import type { ChatSnapshot, ToolCallBlock, ToolChatData, UseChat } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { Translate, LocaleKey } from '../localization.js'
+import { TTS_TOOLS } from '../../tool-names.js'
 
 interface CallIdentity { toolName: string; callId: string }
 
@@ -11,12 +12,18 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
+const callReceipts = ['connected', 'declined', 'missed', 'cancelled', 'failed', 'ended', 'expired', 'suppressed', 'offline', 'reported'] as const
+const speechReceipts = ['file', 'qqbot', 'delivered'] as const
 const receipts = {
-  voice_call: ['connected', 'declined', 'missed', 'cancelled', 'failed', 'ended', 'expired', 'suppressed', 'offline', 'reported'],
-  speak: ['file', 'qqbot', 'delivered'],
+  [TTS_TOOLS.call]: callReceipts,
+  [TTS_TOOLS.speak]: speechReceipts,
+  // Historical sessions retain their original tool names. Never register these aliases.
+  voice_call: callReceipts,
+  speak: speechReceipts,
 } as const
 type SpeechTool = keyof typeof receipts
 type ReceiptKey = `receipt.${typeof receipts[SpeechTool][number]}` & LocaleKey
+function hasReceipts(name: string): name is SpeechTool { return Object.hasOwn(receipts, name) }
 
 // Share the initial lookup across mounted rows. Nested program calls live under their root Chat node.
 const owners = new WeakMap<ChatSnapshot, Map<string, string>>()
@@ -29,7 +36,7 @@ function ownerKey(chat: ChatSnapshot, id: string) {
       const pending = [(node.data as ToolChatData).root]
       while (pending.length) {
         const call = pending.pop()!
-        if (call.name === 'voice_call' || call.name === 'speak') index.set(call.callId, node.key)
+        if (hasReceipts(call.name)) index.set(call.callId, node.key)
         pending.push(...call.subCalls)
       }
     }
@@ -79,6 +86,6 @@ function Receipt({ toolName, callId, useChat, t }: Props & { toolName: SpeechToo
 
 export function SpeechToolAnnotation(props: Props) {
   const { toolName } = props
-  if (toolName !== 'speak' && toolName !== 'voice_call') return null
+  if (!hasReceipts(toolName)) return null
   return createElement(Receipt, { ...props, toolName })
 }

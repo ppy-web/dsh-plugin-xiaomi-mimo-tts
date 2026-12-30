@@ -1,4 +1,5 @@
 import template from '../../skills/qqbot-whale-girl/default-persona.json' with { type: 'json' }
+import { TTS_TOOLS } from '../tool-names.js'
 
 export const DEFAULT_WHALE_PERSONA = { ...template }
 export type WhalePersona = typeof DEFAULT_WHALE_PERSONA
@@ -32,10 +33,12 @@ const initialForm: WhalePersona = {
   replyStyle: '日常回复默认一到三句短话，优先直接回答，不总结、不复述问题、不额外寒暄；仅在明确要求时展开。',
 }
 const templateDetails = ['relationship', 'likes', 'personality', 'replyStyle'] as const
+const previousReplyStyle = DEFAULT_WHALE_PERSONA.replyStyle.replace(TTS_TOOLS.speak, 'speak')
 
 export function resolveQqPersona(input: StoredQqPersona): WhalePersona {
   const persona = { ...EMPTY_QQ_PERSONA }
   for (const key of fields) persona[key] = input[key] ?? persona[key]
+  if (!input.custom && persona.replyStyle === previousReplyStyle) persona.replyStyle = DEFAULT_WHALE_PERSONA.replyStyle
   const empty = fields.every(key => persona[key] === EMPTY_QQ_PERSONA[key] || !persona[key].trim())
   if (empty || (!input.custom && fields.every(key => persona[key] === initialForm[key]))) {
     return { ...DEFAULT_WHALE_PERSONA }
