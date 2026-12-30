@@ -1,5 +1,5 @@
 export const TTS_SETTINGS_NAMESPACE = 'xiaomi-mimo-tts'
-export const TTS_VERSION = '6.0.1'
+export const TTS_VERSION = '7.0.0'
 export const BREEZE_MAX_TEXT_LENGTH = 1000
 export const BREEZE_BIDI_MAX_TEXT_LENGTH = 2000
 export const BREEZE_BIDI_MAX_CHUNK_UTF8_BYTES = 2048

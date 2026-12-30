@@ -2,7 +2,9 @@
 
 音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ、鲸语 App 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Fish Audio](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#fish)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
 
-使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@6.0.1` 安装或升级到 [6.0.1 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v6.0.1)。需要 DSH `>=0.4.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
+使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@7.0.0` 安装或升级到 [7.0.0 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v7.0.0)。需要 DSH `>=0.4.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
+
+**从 6.x 升级到 7.0.0**　如果自定义预设、技能、脚本、QQ 人设或工具权限中写了旧工具名，请按[工具名称对照表](./open-api.md#工具名称迁移)更新。例如，`voice_call` 改为 `vs_tts_call`，`speak` 改为 `vs_tts_speak`。旧名称无法再调用。用自然语言发起通话或朗读时，原来的说法仍然可用。
 
 **升级提示**　从 6.0.1 起，使用 DSH 0.2 或 0.3 的用户请先升级 DSH。暂时无法升级 DSH 时，请保留当前可用的插件版本。
 
