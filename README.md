@@ -96,6 +96,7 @@
 - [dsh-audio-reactive · 音频响应](https://github.com/ppy-web/dsh-audio-reactive) 随流式播报显示跳动的频谱背景 `已适配`
 - [dsh-speech-provider-adapter · 服务商适配器](https://github.com/ppy-web/dsh-speech-provider-adapter#readme) 接入你想要的语音服务商 `已适配`
 - [WhaleTalk Passport · 鲸语通行证](https://github.com/ppy-web/whaletalk-passport#readme) AI Passport 硬件连接，和你的鲸鱼娘实时语音对话 `已联动`
+- [LivLiv Player · 2.5D 角色播放器](https://github.com/livliv-dev/player#readme) 实时通话与陪伴模式使用其驱动 `.livliv` 半身/全身角色形象、口型同步与互动表情动作 `已联动`
 
 一个简单的调用示例：
 
