@@ -24,6 +24,7 @@ export const { zh: passportZh, en: passportEn } = bilingual([
   ["passport.phoneHold", "按住说话", "Hold to talk"],
   ["passport.phoneHangup", "断开", "End"],
   ["passport.phoneGuide", "查看鲸语 App 操作说明", "WhaleTalk app controls"],
+  ["passport.downloadApp", "下载鲸语 Android App", "Download WhaleTalk Android app"],
   ["passport.phoneHelp", "在手机上按住麦克风说话，松开发送，上滑取消。点左下角切换到通话模式，再点麦克风开麦或静音。切到后台会断开连接。", "Hold the mic on your phone, release to send or slide up to cancel. Tap the lower left button for call mode, then tap the mic to mute or unmute. Leaving the app disconnects it."],
   ["passport.deviceDiagram", "鲸语设备示意图（屏幕基于界面渲染预览）", "WhaleTalk device illustration (screen based on a rendered UI preview)"], ["passport.powerButton", "电源键", "Power"],
   ["passport.powerHelp", "开关设备", "On / off"], ["passport.indicator", "指示灯", "LED"], ["passport.usbPort", "Type-C", "USB-C"], ["passport.upButton", "UP", "UP"],

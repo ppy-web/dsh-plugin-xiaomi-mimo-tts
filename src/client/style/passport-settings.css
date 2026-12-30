@@ -1,3 +1,4 @@
+.xmimo-passport-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .xmimo-passport-guide { display: inline-block; color: var(--xmimo-ui-brand); text-decoration: none; }
 .xmimo-passport-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .xmimo-passport-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }

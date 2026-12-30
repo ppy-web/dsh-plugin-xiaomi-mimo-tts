@@ -3,6 +3,7 @@ import type { PreviewLocale } from './preview-copy.js'
 
 const firmware = 'https://github.com/liutaocode/esp32demo/tree/main/examples/qwen-voice-bean'
 const dshFirmware = 'https://github.com/ppy-web/whaletalk-passport'
+const androidAppDownload = 'https://github.com/ppy-web/whaletalk-passport/releases/latest'
 const passportWebsite = 'https://ai-passport.folotoy.cn/'
 const example = `host: '0.0.0.0'
 port: 3101
@@ -36,11 +37,11 @@ export const PASSPORT_GUIDE: Record<PreviewLocale, ManualCopy> = {
       {
         id: 'passport-start', title: '开始前准备', summary: '需要兼容固件、可用的所选语音识别、对话模型与 TTS，以及设备能访问的网络。',
         items: [
-          { label: '确认固件', detail: '推荐使用独立仓库 WhaleTalk Passport（鲸语通行证）应用，附有环境安装、构建和配网说明，旧 Qwen Voice Bean 仍可使用长令牌连接；4 位配对需使用新版应用。组件实现 GCP 7.0.0 音频子集，官方测试基线和其他玩法不能直接连接。' },
+          { label: '确认客户端或固件', detail: '安卓手机可直接从 GitHub Releases 下载安装鲸语 Android App（免硬件直连）；AI Passport 硬件推荐使用独立仓库 WhaleTalk Passport（鲸语通行证）固件，附有环境安装、构建和配网说明，旧 Qwen Voice Bean 仍可使用长令牌连接；4 位配对需使用新版应用。组件实现 GCP 7.0.0 音频子集，官方测试基线和其他玩法不能直接连接。' },
           { label: '同一个 DSH 实例', detail: '本插件、Agent 预设和默认对话模型需在同一实例／profile 中可用。识别默认跟随宿主，列表自动获取宿主可用的 DeepSeek、本地模型、小米和豆包等识别器；也可仅为设备指定一个识别器。语音识别组件由 DSH 宿主提供，不随本插件安装；安装或更新组件后需重启 DSH 才会加载。关闭网页不影响使用，但 DSH 进程必须保持运行。' },
           { label: '可信的局域网', detail: '设备与主机可使用同一 Wi-Fi 或手机热点，需能相互访问。默认连接是明文 WebSocket，使用私有令牌并限定可信网络，不要直接暴露到公网。' },
         ],
-        links: [{ label: 'WhaleTalk Passport 固件与开发指南', href: dshFirmware }, { label: 'Qwen Voice Bean 参考项目', href: firmware }, { label: '查看终端连接器配置', href: '#components-passport' }],
+        links: [{ label: '下载鲸语 Android App（GitHub Releases）', href: androidAppDownload }, { label: 'WhaleTalk Passport 固件与开发指南', href: dshFirmware }, { label: 'Qwen Voice Bean 参考项目', href: firmware }, { label: '查看终端连接器配置', href: '#components-passport' }],
       },
       {
         id: 'passport-host', title: '先让宿主能听、能说', summary: '设备不是浏览器音频的遥控器，它使用宿主识别与宿主 TTS。',
@@ -130,10 +131,10 @@ export const PASSPORT_GUIDE: Record<PreviewLocale, ManualCopy> = {
       {
         id: 'passport-start', title: 'Before you begin', summary: 'Prepare compatible firmware, Host recognition, a conversation model and TTS, plus a network the device can use.',
         items: [
-          { label: 'Compatible firmware', detail: 'Use the standalone WhaleTalk Passport repository for environment, build and provisioning instructions. Older Qwen Voice Bean remains compatible with long credentials; use the updated app for four-digit pairing. The adapter uses the GCP 7.0.0 audio subset; the official hardware-test baseline and other firmware cannot connect directly.' },
+          { label: 'Compatible client or firmware', detail: 'On Android phones, download and install the WhaleTalk Android app from GitHub Releases without extra hardware. For AI Passport hardware, use the standalone WhaleTalk Passport repository for environment, build and provisioning instructions. Older Qwen Voice Bean remains compatible with long credentials; use the updated app for four-digit pairing. The adapter uses the GCP 7.0.0 audio subset; the official hardware-test baseline and other firmware cannot connect directly.' },
           { label: 'One DSH instance', detail: 'This plugin, Agent presets and a default model must be available in one profile. Discover available recognizers from the Host, including DeepSeek, local models and plugin providers. Follow its selection or choose a recognizer for the device independently of TTS. The recognizer is a Host capability and is not installed by this plugin; restart DSH after installing or updating it. The web page may close, but DSH must keep running.' },
           { label: 'A trusted LAN', detail: 'Use reachable Wi-Fi or a mobile hotspot. The default transport is plain WebSocket; use a private token and a trusted network instead of exposing it directly to the internet.' },
-        ], links: [{ label: 'WhaleTalk Passport firmware and guide', href: dshFirmware }, { label: 'Qwen Voice Bean reference', href: firmware }, { label: 'Explore component settings', href: '#components-passport' }],
+        ], links: [{ label: 'Download WhaleTalk Android app (GitHub Releases)', href: androidAppDownload }, { label: 'WhaleTalk Passport firmware and guide', href: dshFirmware }, { label: 'Qwen Voice Bean reference', href: firmware }, { label: 'Explore component settings', href: '#components-passport' }],
       },
       {
         id: 'passport-host', title: 'Verify Host input and speech', summary: 'The device uses Host recognition and TTS, independently of browser audio.',

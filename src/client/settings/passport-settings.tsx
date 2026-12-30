@@ -35,7 +35,7 @@ import { passportEn, passportZh } from './passport-copy.js'
 import { PASSPORT_CLIENT_STYLES } from '../style/passport-styles.js'
 import { useClientStyle } from '../style/inject.js'
 export interface PassportSettingsProps extends PluginConfigViewProps {
-  scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string
+  scope: ConfigForm<PassportSettings>; ttsScope: ConfigForm<TtsSettings>; t: Translate; changes?: SnapshotSource<boolean>; localeRevision?: SnapshotSource<number> | undefined; tokenConfigured?: SnapshotSource<boolean>; guideHref?: string; appDownloadHref?: string
   connectionStatus?: PassportConnectionStatus; presets?: PassportPreset[]; openHostAsrSettings?: () => void; onDirtyChange?: ((dirty: boolean) => void) | undefined; headerAction?: ReactNode
 }
 const GROUPS = [
@@ -44,9 +44,9 @@ const GROUPS = [
 ] as const
 interface Draft { base: PassportSettings; value: PassportSettings; revision: number }
 type RecognitionChoices = PassportConnectionStatus['recognitionChoices']
-const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenSource, snapshotStatus, snapshotRevision, changing, connectionStatus, pairingCode, hasToken, guideHref, t, onMetaChange }: {
+const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenSource, snapshotStatus, snapshotRevision, changing, connectionStatus, pairingCode, hasToken, guideHref, appDownloadHref, t, onMetaChange }: {
   scope: ConfigForm<PassportSettings>; hasTokenSource: boolean; snapshotStatus: string; snapshotRevision: number | undefined; changing: boolean
-  connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; guideHref: string; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
+  connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; guideHref: string; appDownloadHref: string; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
 }): ReactElement {
   const [connection, setConnection] = useState<PassportConnectionStatus | undefined>(undefined)
   const [hidden, setHidden] = useState(false)
@@ -135,9 +135,12 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
         {phone && <div className="xmimo-passport-live-text"><h5>{t('passport.replyText')}</h5><p>{status.activity?.reply || t('passport.noReply')}</p></div>}
       </div>
     </div>
-    {phone ? <Tooltip label={t('passport.phoneHelp')} maxWidth={300} side="top" openOnClick portal>
-      <Button type="button" variant="ghost" size="sm" className="xmimo-passport-guide">{t('passport.phoneGuide')}</Button>
-    </Tooltip> : <a className="xmimo-passport-guide" href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')} ↗</a>}
+    <div className="xmimo-passport-links">
+      {phone ? <Tooltip label={t('passport.phoneHelp')} maxWidth={300} side="top" openOnClick portal>
+        <Button type="button" variant="ghost" size="sm" className="xmimo-passport-guide">{t('passport.phoneGuide')}</Button>
+      </Tooltip> : <a className="xmimo-passport-guide" href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')} ↗</a>}
+      <a className="xmimo-passport-guide" href={appDownloadHref} target="_blank" rel="noopener noreferrer">{t('passport.downloadApp')} ↗</a>
+    </div>
   </>
 })
 const PASSPORT_DICTS = { zh: passportZh, en: passportEn }
@@ -147,7 +150,7 @@ export function PassportSettingsPage(props: PassportSettingsProps): ReactElement
   if (props.view === 'summary') return <>{t('passport.description')}</>
   return <PassportForm {...props} t={t} />
 }
-function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, headerAction, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport' }: PassportSettingsProps): ReactElement {
+function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured, connectionStatus, presets, openHostAsrSettings, onDirtyChange, headerAction, guideHref = 'https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport', appDownloadHref = 'https://github.com/ppy-web/whaletalk-passport/releases/latest' }: PassportSettingsProps): ReactElement {
   const tabs = useConnectorTabs(t('passport.title'), 'device', [
     { value: 'device', label: t('passport.tabDevice') }, { value: 'speech', label: t('passport.tabSpeech') },
     { value: 'advanced', label: t('passport.tabAdvanced') },
@@ -294,6 +297,7 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
           changing={changing}
           connectionStatus={connectionStatus}
           guideHref={guideHref}
+          appDownloadHref={appDownloadHref}
           pairingCode={pairingCode}
           hasToken={hasToken}
           t={t}
