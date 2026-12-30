@@ -20,9 +20,11 @@ export const PASSPORT_TOKEN_COPY_ROUTE = '/plugins/xiaomi-mimo-tts/passport-toke
 export const PASSPORT_ASR_TEST_ROUTE = '/plugins/xiaomi-mimo-tts/passport-asr-test'
 export const PASSPORT_DEVICE_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/passport-device.webp'
 export const PASSPORT_SCREEN_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/passport-screen.webp'
+export const PASSPORT_PHONE_ASSET_ROUTE = '/plugins/xiaomi-mimo-tts/passport-phone.webp'
 export const PASSPORT_PRESETS_ROUTE = '/plugins/xiaomi-mimo-tts/passport-presets'
 export interface PassportPreset { id: string; name?: string; unavailable?: boolean }
 export interface PassportConnectionStatus {
+  deviceKind?: 'android' | 'passport'
   asrProvider?: PassportSettings['asrProvider']; recognitionChoices?: { id: string; name: string; configured: boolean }[]; configured: boolean; listening: boolean; connected: boolean
   activity?: { microphone: 'open' | 'muted'; phase: 'idle' | 'capturing' | 'recognizing' | 'thinking' | 'tool' | 'synthesizing' | 'playing'; transcript: string; reply: string }
   servicesReady: boolean; recognitionReady: boolean; host: string; port: number; addresses: Array<{ name: string; address: string }>; error?: string; sessionError?: string

@@ -2,6 +2,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore
 import type { ReactElement, ReactNode } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { VoiceReadingSelect } from './voice-reading-select.js'
+import { PassportDiagram } from './passport-diagram.js'
 import { usePairingCode } from './passport-pairing.js'
 import { passportAsrOptions, passportPresetOptions } from './passport-options.js'
 import { FieldInfo } from './controls/field-info.js'
@@ -16,7 +17,7 @@ const FiWifi = /*#__PURE__*/ icon([{"viewBox":"0 0 24 24","fill":"none","stroke"
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
-import { DEFAULT_PASSPORT_SETTINGS, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_STATUS_ROUTE, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE } from '../../types/passport.js'
+import { DEFAULT_PASSPORT_SETTINGS, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_STATUS_ROUTE, PASSPORT_PRESETS_ROUTE } from '../../types/passport.js'
 import type { PassportNumberField, PassportSettings } from '../../types/passport.js'
 import type { PassportConnectionStatus, PassportPreset } from '../../types/passport.js'
 import { IDLE_PLUGIN_CHANGES } from '../plugin-activity.js'
@@ -43,26 +44,9 @@ const GROUPS = [
 ] as const
 interface Draft { base: PassportSettings; value: PassportSettings; revision: number }
 type RecognitionChoices = PassportConnectionStatus['recognitionChoices']
-function DeviceCallout({ part, label, help }: {
-  part: 'power' | 'indicator' | 'usb' | 'up' | 'down' | 'ok'
-  label: string
-  help?: string
-}) {
-  return <div className={'xmimo-passport-callout xmimo-passport-callout-' + part}
-    data-side={part === 'power' || part === 'indicator' || part === 'usb' ? 'left' : 'right'}>
-    <strong>{label}</strong>
-    {help && <>
-      <span>{help}</span>
-      <Tooltip label={help} openOnClick portal side="top">
-        <Button type="button" variant="ghost" size="sm" aria-label={label + ' · ' + help}>{label}</Button>
-      </Tooltip>
-    </>}
-  </div>
-}
-
-const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenSource, snapshotStatus, snapshotRevision, changing, connectionStatus, pairingCode, hasToken, t, onMetaChange }: {
+const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenSource, snapshotStatus, snapshotRevision, changing, connectionStatus, pairingCode, hasToken, guideHref, t, onMetaChange }: {
   scope: ConfigForm<PassportSettings>; hasTokenSource: boolean; snapshotStatus: string; snapshotRevision: number | undefined; changing: boolean
-  connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
+  connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; guideHref: string; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
 }): ReactElement {
   const [connection, setConnection] = useState<PassportConnectionStatus | undefined>(undefined)
   const [hidden, setHidden] = useState(false)
@@ -98,6 +82,7 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
     }
   }, [scope, hasTokenSource, snapshotStatus, snapshotRevision, changing])
   const status = connectionStatus ?? connection
+  const phone = status?.connected === true && status.deviceKind === 'android'
   const statusKey = status?.error === 'passport-port-in-use' ? 'passport.portInUse'
     : status?.error ? 'passport.listenFailed' : !status ? 'passport.statusLoading'
       : status.sessionError === 'passport-preset-changed' ? 'passport.presetChanged'
@@ -108,8 +93,8 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
       : !status.servicesReady ? 'passport.servicesWaiting'
         : !status.listening ? 'passport.notListening'
           : ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(status.host) ? 'passport.localOnly'
-            : !status.recognitionReady ? 'passport.asrWaiting' : status.connected ? 'passport.deviceConnected' : 'passport.deviceWaiting'
-  const statusTone = statusKey === 'passport.deviceConnected' ? 'connected'
+            : !status.recognitionReady ? 'passport.asrWaiting' : phone ? 'passport.phoneConnected' : status.connected ? 'passport.deviceConnected' : 'passport.deviceWaiting'
+  const statusTone = statusKey === 'passport.deviceConnected' || statusKey === 'passport.phoneConnected' ? 'connected'
     : statusKey === 'passport.deviceWaiting' ? 'waiting' : ['passport.statusLoading', 'passport.notListening'].includes(statusKey) ? 'idle' : 'warning'
   return <>
     <div className="xmimo-passport-transfer">
@@ -137,24 +122,9 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
       </div>
     </div>
     <div className="xmimo-passport-overview">
-      <figure className="xmimo-passport-device">
-        <div className="xmimo-passport-device-art">
-          <img width={480} height={739} src={hostRoute(PASSPORT_DEVICE_ASSET_ROUTE)} alt={t('passport.deviceDiagram')} />
-          <img className="xmimo-passport-device-screen" src={hostRoute(PASSPORT_SCREEN_ASSET_ROUTE)} alt="" aria-hidden="true" />
-          <div className="xmimo-passport-device-reply" aria-label={t('passport.replyText')}>
-            <span>{t('passport.replyText')}</span>
-            <p>{status?.connected && status.activity?.reply || t('passport.noReply')}</p>
-          </div>
-        </div>
-        <DeviceCallout part="power" label={t('passport.powerButton')} help={t('passport.powerHelp')} />
-        <DeviceCallout part="indicator" label={t('passport.indicator')} />
-        <DeviceCallout part="usb" label={t('passport.usbPort')} />
-        <DeviceCallout part="up" label={t('passport.upButton')} help={t('passport.upHelp')} />
-        <DeviceCallout part="down" label={t('passport.downButton')} help={t('passport.downHelp')} />
-        <DeviceCallout part="ok" label={t('passport.okButton')} help={t('passport.okHelp')} />
-      </figure>
+      <PassportDiagram phone={phone} activity={status?.connected ? status.activity : undefined} t={t} />
       <div className="xmimo-passport-live">
-        <h4>{t('passport.liveStatus')}</h4>
+        <h4>{t(phone ? 'passport.phoneStatus' : 'passport.liveStatus')}</h4>
         <div className="xmimo-passport-status" data-tone={statusTone} role="status"> <span className="xmimo-passport-status-dot" aria-hidden="true" /> <span>{t(statusKey)}</span> </div>
         <dl className="xmimo-passport-facts">
           <div><dt>{t('passport.microphone')}</dt><dd>{status?.connected && status.activity ? t(status.activity.microphone === 'open' ? 'passport.micOpen' : 'passport.micMuted') : t('passport.unknown')}</dd></div>
@@ -162,8 +132,12 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
           <div><dt>{t('passport.port')}</dt><dd>{status?.listening ? status.port : '—'}</dd></div>
         </dl>
         <div className="xmimo-passport-live-text"><h5>{t('passport.transcript')}<FieldInfo label={t('passport.transcript')} text={t('passport.textHint')} /></h5><p>{status?.connected && status.activity?.transcript || t('passport.noTranscript')}</p></div>
+        {phone && <div className="xmimo-passport-live-text"><h5>{t('passport.replyText')}</h5><p>{status.activity?.reply || t('passport.noReply')}</p></div>}
       </div>
     </div>
+    {phone ? <Tooltip label={t('passport.phoneHelp')} maxWidth={300} side="top" openOnClick portal>
+      <Button type="button" variant="ghost" size="sm" className="xmimo-passport-guide">{t('passport.phoneGuide')}</Button>
+    </Tooltip> : <a className="xmimo-passport-guide" href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')} ↗</a>}
   </>
 })
 const PASSPORT_DICTS = { zh: passportZh, en: passportEn }
@@ -319,6 +293,7 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
           snapshotRevision={snapshot.revision}
           changing={changing}
           connectionStatus={connectionStatus}
+          guideHref={guideHref}
           pairingCode={pairingCode}
           hasToken={hasToken}
           t={t}
@@ -327,7 +302,6 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
             setRecognitionChoices(choices)
           }}
         />
-        <a className="xmimo-passport-guide" href={guideHref} target={guideHref.startsWith('#') ? undefined : '_blank'} rel={guideHref.startsWith('#') ? undefined : 'noopener noreferrer'}>{t('passport.guide')} ↗</a>
       </section>
     </div>
     <div {...tabs.panel('speech')}>

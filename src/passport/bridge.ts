@@ -27,6 +27,14 @@ export interface PassportSessionPort { readonly agent: Agent | undefined; acquir
 interface Playback { id: string; doneSent: boolean; resolve(): void; reject(error: Error): void }
 type Event = Record<string, unknown> & { type: string }
 const MAX_FRAME_BYTES = 64 * 1024
+
+// Both clients use the same protocol and client.type. This hint is for the UI only.
+function deviceKind(id: string): PassportConnectionStatus['deviceKind'] {
+  if (/^android_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id)) return 'android'
+  if (/^bean_[a-f0-9]{12}$/iu.test(id)) return 'passport'
+  return undefined
+}
+
 export class PassportBridge {
   readonly recognition: PassportRecognizer; private readonly sockets = new Set<WebSocket>(); private readonly connections = new Set<PassportConnection>()
   private readonly pending = new Set<Promise<unknown>>(); private readonly httpControllers = new Set<AbortController>(); private readonly httpPending = new Set<Promise<void>>()
@@ -114,7 +122,15 @@ export class PassportBridge {
     server.on('error', () => this.report('passport-server-error'))
   }
   get address() { return this.server?.address() }
-  get status() { return { listening: !!this.server?.listening, connected: !!this.current?.available, activity: this.current?.available ? this.current.activity : undefined } }
+  get status() {
+    const active = this.current?.available ? this.current : undefined
+    return {
+      listening: !!this.server?.listening,
+      connected: !!active,
+      deviceKind: active && deviceKind(active.deviceId),
+      activity: active?.activity,
+    }
+  }
   dispose(): Promise<void> { return this.closing ??= this.shutdown() }
   private async shutdown(): Promise<void> {
     this.disposed = true; for (const controller of this.httpControllers) controller.abort(); await Promise.allSettled(this.httpPending)

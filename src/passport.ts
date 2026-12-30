@@ -6,7 +6,7 @@ import z from '@deepseek-ai/schemastery'
 import { readFileSync } from 'node:fs'
 import { PassportBridge } from './passport/bridge.js'
 import { listPassportPresets, PassportSession } from './passport/session.js'
-import { DEFAULT_PASSPORT_SETTINGS as defaults, isPassportAccessToken, pairingDigits, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, PASSPORT_ASR_TEST_ROUTE, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE } from './types/passport.js'
+import { DEFAULT_PASSPORT_SETTINGS as defaults, isPassportAccessToken, pairingDigits, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, PASSPORT_ASR_TEST_ROUTE, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE, PASSPORT_PHONE_ASSET_ROUTE } from './types/passport.js'
 import type { PassportSettings } from './types/passport.js'
 import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './host/http.js'
 import { registerStaticAsset } from './host/assets.js'
@@ -83,7 +83,7 @@ export function apply(ctx: Context, config: Config): void {
         json(res, 200, { presets })
       } catch { json(res, 503, { error: 'passport-preset-unavailable' }) }
     } }))
-    for (const [path, filename] of [[PASSPORT_DEVICE_ASSET_ROUTE, 'passport-device.webp'], [PASSPORT_SCREEN_ASSET_ROUTE, 'passport-screen.webp']] as const) {
+    for (const [path, filename] of [[PASSPORT_DEVICE_ASSET_ROUTE, 'passport-device.webp'], [PASSPORT_SCREEN_ASSET_ROUTE, 'passport-screen.webp'], [PASSPORT_PHONE_ASSET_ROUTE, 'passport-phone.webp']] as const) {
       registerStaticAsset(child, { path, fileUrl: new URL(`../assets/ui/${filename}`, import.meta.url), contentType: 'image/webp', description: `passport asset ${filename}` })
     }
     child.effect(() => child.webServer.register({ kind: 'exact', path: PASSPORT_STATUS_ROUTE, handler(req, res) {
@@ -91,7 +91,14 @@ export function apply(ctx: Context, config: Config): void {
       if (!sameOriginRequest(req)) { json(res, 403, { error: 'cross-origin-denied' }); return } res.setHeader('cache-control', 'no-store'); const selectedProvider = asrProvider()
       const servicesReady = ['speechSynthesis', 'agents', 'agentPresets', 'agentDefaultModel', 'speechToText'].every(name => !!ctx.get(name)); let recognitionReady = false
       try { recognizer().check(); recognitionReady = true } catch {}
-      json(res, 200, { configured: isPassportAccessToken(config.accessToken.get()), listening: connection?.status.listening ?? false, connected: connection?.status.connected ?? false, activity: connection?.status.activity, servicesReady, recognitionReady, asrProvider: selectedProvider, recognitionChoices: hostRecognitionChoices(ctx.get('speechToText')), host: config.host.get(), port: config.port.get(), addresses: passportAddresses(), error: lastError, sessionError: connection?.status.connected ? undefined : sessionError })
+      const status = connection?.status
+      json(res, 200, {
+        configured: isPassportAccessToken(config.accessToken.get()), listening: status?.listening ?? false,
+        connected: status?.connected ?? false, deviceKind: status?.deviceKind, activity: status?.activity,
+        servicesReady, recognitionReady, asrProvider: selectedProvider, recognitionChoices: hostRecognitionChoices(ctx.get('speechToText')),
+        host: config.host.get(), port: config.port.get(), addresses: passportAddresses(), error: lastError,
+        sessionError: status?.connected ? undefined : sessionError,
+      })
     } }))
     child.effect(() => child.webServer.register({ kind: 'exact', path: PASSPORT_TOKEN_COPY_ROUTE, handler(req, res) {
       if (req.method !== 'POST') { res.setHeader('allow', 'POST'); json(res, 405, { error: 'method-not-allowed' }); return }
