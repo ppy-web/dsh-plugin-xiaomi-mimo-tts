@@ -156,7 +156,7 @@ test('buildCapabilityCurl and buildPassportAgentPrompt cover all endpoints and p
   const passportZh = buildPassportAgentPrompt('http://127.0.0.1:3101/api/synthesize', '192.168.1.50', '', 'zh')
   assert.ok(passportZh.includes('/api/health'))
   assert.ok(passportZh.includes('192.168.1.50:3101/api/synthesize'))
-  assert.ok(passportZh.includes('<AI Passport accessToken>'))
+  assert.ok(passportZh.includes('<Terminal Connector accessToken>'))
 
   const passportEn = buildPassportAgentPrompt('http://127.0.0.1:3101/api/synthesize', undefined, '4321', 'en')
   assert.ok(passportEn.includes('/api/health'))

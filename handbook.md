@@ -1,6 +1,6 @@
 # 用户手册
 
-音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Fish Audio](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#fish)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
+音色工坊让 DSH 可以朗读回复、语音通话、录制多角色剧本，并把语音发到 QQ、鲸语 App 和 AI Passport 设备。在线演示见[在线演示视频](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#demo)；[小米 MiMo](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#xiaomi)、[豆包](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#doubao)、[Fish Audio](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#fish)、[Breeze](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#breeze)、[QQBot](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#qqbot)、[AI Passport](https://ppy-web.github.io/dsh-plugin-xiaomi-mimo-tts/#passport)的完整接入教程见在线预览的对应页面。本手册是常用设置速查。
 
 使用 DSH Web 时，可在终端运行 `dsh plugin --profile web add dsh-xiaomi-tts@6.0.1` 安装或升级到 [6.0.1 正式版](https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/releases/tag/v6.0.1)。需要 DSH `>=0.4.0-0` 和 Node.js `^24.22.3 || >=26.13.1`。
 
@@ -34,7 +34,7 @@
 | 资料馆 | 按来源、完成状态筛选历史录音，搜索、回放、下载或清理归档。 |
 | 偏好设置 | 在「外观与字幕」调整全息闪卡、字幕、响应球、朗读波形与音色头像，在「音效库」试听和选择音效，在「通用与数据」管理侧栏、极简模式、宿主入口与本地数据。 |
 | 帮助与关于 | 查看新功能、接入指南、用户手册、项目源码、当前版本与作者小游戏推荐（可点击「不感兴趣」隐藏）。 |
-| 连接与扩展 | 在「连接管理」中管理 QQ Bot、AI Passport、插件联动和宿主语音服务。在「开放接口」中管理访问令牌和设备接口。 |
+| 连接与扩展 | 在「连接管理」中管理 QQ Bot、终端连接器、插件联动和宿主语音服务。在「开放接口」中管理访问令牌和设备接口。 |
 
 电脑端左侧按「语音」「创作」「管理」分组。录音棚和资料馆在「创作」中，服务商和连接与扩展在「管理」中。「偏好设置」「帮助与关于」位于导航底部。
 
@@ -46,14 +46,14 @@
 
 点「按来源」（有待处理任务时显示「任务与来源」）可查看任务进度、暂停或继续任务。经典模式下，尚无录音时直接显示分组。极简模式下，有录音或待处理任务时才显示这一区域。录音棚和资料馆可以同时展开。点各自标题独立展开或收起，点「进入录音棚」或「进入资料馆」打开完整页面。资料馆可直接从左侧导航或手机底部导航切换到其他页面。
 
-普通设置可跨页修改，底部「保存」或「放弃修改」作用于整份工坊草稿。切换「挂载侧栏」会一并保存待提交的工坊设置，切换「极简模式」立即生效。录音棚的剧本和角色、QQ Bot 与 AI Passport 的配置分别保存。连接器读取已保存的工坊配置。想让刚修改的密钥或音色在连接器里生效，请先在工坊保存。
+普通设置可跨页修改，底部「保存」或「放弃修改」作用于整份工坊草稿。切换「挂载侧栏」会一并保存待提交的工坊设置，切换「极简模式」立即生效。录音棚的剧本和角色、QQ Bot 与终端连接器的配置分别保存。连接器读取已保存的工坊配置。想让刚修改的密钥或音色在连接器里生效，请先在工坊保存。
 
 ## 数据维护
 
 支持数据维护的宿主会在「偏好设置 → 通用与数据」中显示以下操作。
 
 - 「精简配置」移除当前配置档中重复的默认值，保留生效的设置和自定义值。
-- 「恢复插件默认设置」清除本插件、QQ Bot 传声筒和 AI Passport 连接器的配置覆盖，包括密钥和令牌，恢复宿主配置与内置默认值。
+- 「恢复插件默认设置」清除本插件、QQ Bot 传声筒和终端连接器的配置覆盖，包括密钥和令牌，恢复宿主配置与内置默认值。
 - 「资料馆归档」显示条数、体积和路径，并可清空。
 - 「清除本地数据」会永久删除 `~/.dsh-xiaomi-tts`，包括录音棚、资料馆归档、QQ 记忆和 Live2D 模型等。确认后需完全退出所有 DSH 实例。
 
@@ -201,7 +201,7 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 
 - 宿主语音独立于浏览器播放。`dsh-xiaomi-tts/speech-agent` 提供 `vs_tts_synthesize`（生成 MP3/WAV/SILK 文件并返回路径）、`vs_tts_speak`（合成并交付，QQ 回合中发 QQ 语音，其他会话默认导出 WAV）、`vs_tts_qqbot_voice`（QQ 对话选音色）、`vs_tts_speech_mode`（通用渠道会话自动模式）等工具。自然语言说「把这段文字生成音频」「用语音回答」即可。
 - 「语音朗读服务」（`voiceSynthesisService`，默认开启）注册为宿主 TTS Provider：小米 `xiaomi-mimo-tts`、豆包 `xiaomi-mimo-tts-doubao`、Fish `xiaomi-mimo-tts-fish`、Breeze `xiaomi-mimo-tts-breeze`。各 Provider 复用对应服务商的密钥、模型、音色和语音指令；在宿主 `text-to-speech` 配置中把 `defaultProvider` 设为对应 ID 使用。设为 `false` 会撤销注册。
-- 「语音识别服务」默认向宿主注册小米 MiMo ASR、豆包实时/一句话识别和 Fish Audio ASR，复用已保存 API Key；AI Passport 自动从宿主获取识别器。可在「连接与扩展 → 宿主语音服务」关闭「语音识别服务」。
+- 「语音识别服务」默认向宿主注册小米 MiMo ASR、豆包实时/一句话识别和 Fish Audio ASR，复用已保存 API Key；终端连接器自动从宿主获取识别器。可在「连接与扩展 → 宿主语音服务」关闭「语音识别服务」。
 - 通用渠道的自动语音默认 300 字、60 秒，可在对应渠道设置调整；QQ 默认不限字数和时长（0 表示不限），超出会自动分段。`vs_tts_speak` 的 `speechInstruction` 只影响本次语气；`provider` 可指定已配置的备用服务商重试。会话模式保存在 `~/.dsh-xiaomi-tts/sessions`，导出文件位于 `~/.dsh-xiaomi-tts/audio`（至少保留 24 小时）。
 - 完整 API、音频导出和渠道适配器接口见[开放能力接口](./open-api.md)；`dsh-xiaomi-tts/host-api` 提供 `synthesize` / `exportAudio`，渠道插件通过 `registerDelivery` 注册适配器。
 
@@ -230,31 +230,32 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 
 ### 插件开发接口
 
-完整契约见[开放能力接口文档](./open-api.md)。在「连接与扩展 → 开放接口」可生成并保存 `openApiToken`，并直接浏览全部已开放的外部能力清单：能力与音色查询（`/capabilities`）、单句语音直出（`/open-synthesize`）、音频导出与 24 小时限时下载（`/export-audio` 与 `/audio/<audioId>`）、多音色合成 / 录音棚（`/open-studio`）、外部主动来电与通知（`/calls`），以及 AI Passport 独立直出端口（`/api/synthesize` 与 `/api/health`）。页面支持按全部或单个接口一键复制接口文档、`curl` 示例和面向外部 AI Agent 的调用提示词（含多音色合成四步工作流），也可点「预览」在弹窗内查看并切换。公开类型从 `dsh-xiaomi-tts/host-api` 导入，声明 `inject = ['speechSynthesis']` 后调用 `ctx.speechSynthesis.synthesize()` 或 `exportAudio()`。渠道插件用 `registerDelivery({ id, format, check?, send })` 注册适配器；`setDeliveryEnabled`、`hasDelivery`、`conversationDelivery('qqbot')`、`deliver()` 等见开放接口文档。无 Web 服务时可将入口设为 `dsh-xiaomi-tts/host`。
+完整契约见[开放能力接口文档](./open-api.md)。在「连接与扩展 → 开放接口」可生成并保存 `openApiToken`，并直接浏览全部已开放的外部能力清单：能力与音色查询（`/capabilities`）、单句语音直出（`/open-synthesize`）、音频导出与 24 小时限时下载（`/export-audio` 与 `/audio/<audioId>`）、多音色合成 / 录音棚（`/open-studio`）、外部主动来电与通知（`/calls`），以及终端连接器的独立直出端口（`/api/synthesize` 与 `/api/health`）。页面支持按全部或单个接口一键复制接口文档、`curl` 示例和面向外部 AI Agent 的调用提示词（含多音色合成四步工作流），也可点「预览」在弹窗内查看并切换。公开类型从 `dsh-xiaomi-tts/host-api` 导入，声明 `inject = ['speechSynthesis']` 后调用 `ctx.speechSynthesis.synthesize()` 或 `exportAudio()`。渠道插件用 `registerDelivery({ id, format, check?, send })` 注册适配器；`setDeliveryEnabled`、`hasDelivery`、`conversationDelivery('qqbot')`、`deliver()` 等见开放接口文档。无 Web 服务时可将入口设为 `dsh-xiaomi-tts/host`。
 
-## AI Passport 连接器
+## 终端连接器
 
-[AI Passport](https://ai-passport.folotoy.cn/) 是 FoloToy 的随身 AI 硬件平台。安装并启用组件 `dsh-xiaomi-tts/passport`（默认开启）后，可把设备当作 Wi-Fi 语音终端：按住 DOWN 说话、松开发送，回复通过本插件的 TTS 合成并回传播放。会话独立于网页和 QQ，重启可恢复；设备可设置 Agent 预设；还提供 `POST /api/synthesize` 独立 HTTP 音频直出接口。
+终端连接器（原「AI Passport 连接器」）支持鲸语 Android App 和 [AI Passport](https://ai-passport.folotoy.cn/) 设备。启用组件 `dsh-xiaomi-tts/passport`（默认开启）后，手机或硬件可通过 Wi-Fi 与 DSH 语音对话。会话独立于网页和 QQ，重启可恢复；设备可设置 Agent 预设；还提供 `POST /api/synthesize` 独立 HTTP 音频直出接口。
 
 ### 前提与连接
 
-- 需要启用宿主语音识别（`@deepseek-ai/dsh-experimental-speech-to-text` 和至少一个识别器），TTS 能生成 WAV，默认模型和 Agent 预设可用；设备与主机在同一 Wi-Fi / 热点。推荐 [WhaleTalk Passport 固件](https://github.com/ppy-web/whaletalk-passport/blob/main/docs/guide.zh_CN.md)，也兼容 Qwen Voice Bean；设备不提供对讲机射频通信。
+- 需要启用宿主语音识别（`@deepseek-ai/dsh-experimental-speech-to-text` 和至少一个识别器），TTS 能生成 WAV，默认模型和 Agent 预设可用；设备与主机在同一 Wi-Fi / 热点。AI Passport 硬件推荐 [WhaleTalk Passport 固件](https://github.com/ppy-web/whaletalk-passport/blob/main/docs/guide.zh_CN.md)，也兼容 Qwen Voice Bean；设备不提供对讲机射频通信。
 - 安装或更新本插件、开启或关闭该组件后，需要重启 DSH 才能加载宿主插件。
 
-1. 打开「连接与扩展 → AI Passport 连接器 → 设备」，点「生成配对码」。这会保存当前连接器设置并开启局域网连接。页面显示电脑 IP（可复制）与 4 位配对码（含前导 0），默认端口 3101，监听 `0.0.0.0`。
-2. 设备长按 OK 进入设置 → 重新配置，连接设备热点 `DSH-Voice-*`（无需密码），打开 `http://192.168.4.1`，填写电脑 IP 和配对码。
-3. 保存后设备重启，显示「准备好了」后短按 OK 开麦。
+1. 打开「连接与扩展 → 终端连接器 → 设备」，点「生成配对码」。这会保存当前连接器设置并开启局域网连接。页面显示电脑 IP（可复制）与 4 位配对码（含前导 0），默认端口 3101，监听 `0.0.0.0`。
+2. 根据终端类型完成配对。
+   - **鲸语 App** 打开「连接电脑」，填写电脑局域网 IP、端口和 4 位配对码，点「连接 DSH」。
+   - **AI Passport 硬件** 长按 OK 进入设置 → 重新配置，连接设备热点 `DSH-Voice-*`（无需密码），打开 `http://192.168.4.1`，填写电脑 IP 和配对码。保存后设备重启，显示「准备好了」后短按 OK 开麦，也可按住 DOWN 说话、松开发送。
 
 「会话与语音」中的「语音识别来源」默认「自动跟随宿主」，也可为设备单独选小米 `mimo-v2.5-asr`、豆包 ASR 2.0 等，不影响主应用。连接器页面可看设备状态、阶段、识别结果和回复文本。「测试连接」发送一秒静音，可能消耗少量额度。「高级」可设 `host`、`port`、`accessToken`、`deviceId`、`cwd`、`silenceMs`（700）、`minSpeechMs`（200）、`speechThreshold`（0.015）、`maxRecordingSeconds`（30）、`maxReplySeconds`（60）、`requestTimeoutMs`（180000）等；一般保持默认。
 - 专用会话在首次有效连接时创建，保存会话 ID 和预设；重启后恢复不补播历史。一次只允许一个设备连接；相同设备身份重连会关闭旧连接。换预设时在「会话与语音 → 专用会话」选择并点「刷新预设并新建会话」，会中断当前轮次并自动重连，新会话从新预设开始。
 - 升级到 DSH `0.4.1-alpha.1` 后，原先选用创造模式（`cordis`）的设备可以继续使用原会话。宿主默认将它解析为传统模式（`standard`）。如果你自己声明了同名的 `cordis` 预设，宿主优先使用该预设。
-- 「连接与扩展 → AI Passport 连接器 → 设备」中的示意图标出了电源键、指示灯、Type-C 和右侧三个按键。窄屏上可轻点或用键盘聚焦按键名称，查看操作说明。
+- 「连接与扩展 → 终端连接器 → 设备」中的示意图标出了电源键、指示灯、Type-C 和右侧三个按键。窄屏上可轻点或用键盘聚焦按键名称，查看操作说明。
 - 普通保存不会新建会话。预设或会话不可用、状态文件损坏时按提示检查，不要删除旧状态。设备短按 OK 开始/暂停收音；播放时暂停接收新请求；DOWN 可取消当前识别、对话或播报。
 - 首次验收：短说一句并停顿，确认识别、专用会话和语音回复都完成；完整播放后再说第二句，确认恢复收音；识别、生成或播放中按 DOWN 可取消；断网重连后不补播旧回复。常见错误 `passport-asr-unavailable` / `passport-session-unavailable` 等先检查宿主 ASR、默认模型和预设。
 
 ## 外部语音服务商插件
 
-其他 DSH 插件可接管语音合成：在适配器开启「接管」并保存后，日常朗读切换到外部服务商；在「服务商」的「外部服务商」可开关接入（默认开启）。适配器配置服务商地址、密钥、模型和音色；本插件负责试听、朗读、历史、下载和 QQBot / Passport 等渠道联动。仅允许一个外部插件接管；冲突时先关闭正在接管的插件。外部插件必须提供完整 WAV，也可提供 MP3 或流式 PCM。独立适配器 `dsh-speech-provider-adapter` 支持多套配置和 SenseAudio / OpenAI 兼容 / MiniMax 协议：<https://github.com/ppy-web/dsh-speech-provider-adapter>。开发接入见[开放接口](open-api.md#外部服务商插件接管)。
+其他 DSH 插件可接管语音合成：在适配器开启「接管」并保存后，日常朗读切换到外部服务商；在「服务商」的「外部服务商」可开关接入（默认开启）。适配器配置服务商地址、密钥、模型和音色；本插件负责试听、朗读、历史、下载和 QQ Bot、终端连接器等渠道联动。仅允许一个外部插件接管；冲突时先关闭正在接管的插件。外部插件必须提供完整 WAV，也可提供 MP3 或流式 PCM。独立适配器 `dsh-speech-provider-adapter` 支持多套配置和 SenseAudio / OpenAI 兼容 / MiniMax 协议：<https://github.com/ppy-web/dsh-speech-provider-adapter>。开发接入见[开放接口](open-api.md#外部服务商插件接管)。
 
 ## dsh-Go 移动端
 

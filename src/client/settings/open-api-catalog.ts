@@ -117,7 +117,7 @@ export const OPEN_API_CAPABILITIES: readonly OpenApiCapabilityItem[] = [
 
 const normalizeBaseUrl = (baseUrl: string): string => baseUrl.trim().replace(/\/+$/u, '')
 const normalizeOpenApiToken = (token?: string): string => token?.trim() || '<openApiToken>'
-const normalizePassportToken = (token?: string): string => token?.trim() || '<AI Passport accessToken>'
+const normalizePassportToken = (token?: string): string => token?.trim() || '<Terminal Connector accessToken>'
 
 export function resolvePassportHealthUrl(status?: Pick<PassportConnectionStatus, 'host' | 'port'> | null): string {
   const rawHost = status?.host?.trim() || ''
@@ -425,8 +425,8 @@ export function buildOpenApiDocs(context: OpenApiCopyContext, scope: OpenApiScop
       const passportHealth = passportHealthFromSynthesizeUrl(passportUrl)
       tableLines.push(
         isZh
-          ? `| AI Passport 独立直出 | \`POST ${passportUrl}\` / \`GET ${passportHealth}\` | 独立端口直出音频，使用 AI Passport accessToken |`
-          : `| AI Passport Direct Port | \`POST ${passportUrl}\` / \`GET ${passportHealth}\` | Standalone direct audio port using AI Passport accessToken |`,
+          ? `| 终端连接器独立直出 | \`POST ${passportUrl}\` / \`GET ${passportHealth}\` | 独立端口直出音频，使用终端连接器的 accessToken |`
+          : `| Terminal Connector Direct Port | \`POST ${passportUrl}\` / \`GET ${passportHealth}\` | Standalone direct audio port using Terminal Connector accessToken |`,
       )
     }
     parts.push(tableLines.join('\n'))
@@ -452,17 +452,17 @@ export function buildOpenApiDocs(context: OpenApiCopyContext, scope: OpenApiScop
     parts.push(
       (isZh
         ? [
-          `## 附：AI Passport 独立直出端口（${stateLabel}）`,
+          `## 附：终端连接器独立直出端口（${stateLabel}）`,
           `- 直出地址：\`POST ${passportUrl}\``,
           `- 健康检查：\`GET ${passportHealth}\``,
-          `- 鉴权：\`Authorization: Bearer ${pToken}\`（使用 AI Passport 组件的 \`accessToken\`，不经过 DSH 网页会话门禁）`,
+          `- 鉴权：\`Authorization: Bearer ${pToken}\`（使用终端连接器的 \`accessToken\`，不经过 DSH 网页会话门禁）`,
           ...(lanLine ? [lanLine] : []),
         ]
         : [
-          `## Appendix: AI Passport Standalone Port (${stateLabel})`,
+          `## Appendix: Terminal Connector Standalone Port (${stateLabel})`,
           `- Direct synthesis: \`POST ${passportUrl}\``,
           `- Health check: \`GET ${passportHealth}\``,
-          `- Auth: \`Authorization: Bearer ${pToken}\` (uses AI Passport \`accessToken\`; bypasses DSH web session guard)`,
+          `- Auth: \`Authorization: Bearer ${pToken}\` (uses Terminal Connector \`accessToken\`; bypasses DSH web session guard)`,
           ...(lanLine ? [lanLine] : []),
         ]
       ).join('\n'),
@@ -632,8 +632,8 @@ export function buildOpenApiAgentPrompt(context: OpenApiCopyContext, scope: Open
     const pToken = normalizePassportToken(context.passport.token)
     sections.push(
       isZh
-        ? `### 备选：AI Passport 独立直出端口\n- 若部署环境有外层网页会话门禁，可改用独立端口 \`POST ${passportUrl}\`（健康检查 \`GET ${passportHealth}\`），请求头使用 \`Authorization: Bearer ${pToken}\`，直接返回 HTTP 200 原始音频二进制。`
-        : `### Optional: AI Passport Standalone Direct Port\n- If a web session guard blocks the main DSH URL, call \`POST ${passportUrl}\` (health: \`GET ${passportHealth}\`) with \`Authorization: Bearer ${pToken}\` for raw HTTP 200 audio bytes.`,
+        ? `### 备选：终端连接器独立直出端口\n- 若部署环境有外层网页会话门禁，可改用独立端口 \`POST ${passportUrl}\`（健康检查 \`GET ${passportHealth}\`），请求头使用 \`Authorization: Bearer ${pToken}\`，直接返回 HTTP 200 原始音频二进制。`
+        : `### Optional: Terminal Connector Standalone Direct Port\n- If a web session guard blocks the main DSH URL, call \`POST ${passportUrl}\` (health: \`GET ${passportHealth}\`) with \`Authorization: Bearer ${pToken}\` for raw HTTP 200 audio bytes.`,
     )
   }
 
@@ -649,7 +649,7 @@ export function buildPassportAgentPrompt(
   const normalizedUrl = url.replace(/\/+$/u, '')
   const healthUrl = passportHealthFromSynthesizeUrl(normalizedUrl)
   const rawToken = token?.trim()
-  const authToken = rawToken || '<AI Passport accessToken>'
+  const authToken = rawToken || '<Terminal Connector accessToken>'
   const port = normalizedUrl.match(/^https?:\/\/[^/:]+:(\d+)/iu)?.[1] ?? String(DEFAULT_PASSPORT_SETTINGS.port)
   const lanHint = lanAddress?.trim()
     ? `http://${lanAddress.trim()}:${port}/api/synthesize`
@@ -657,13 +657,13 @@ export function buildPassportAgentPrompt(
 
   if (locale === 'zh') {
     return [
-      `你可以调用 AI Passport 独立 HTTP 端口直接合成语音（不经过 DSH 网页会话门禁）。`,
+      `你可以调用终端连接器的独立 HTTP 端口直接合成语音（不经过 DSH 网页会话门禁）。`,
       ``,
       `## 连接信息`,
       `- 合成地址：POST ${normalizedUrl}`,
       `- 健康检查：GET ${healthUrl}`,
       ...(lanHint ? [`- 局域网参考：POST ${lanHint}`] : []),
-      `- 鉴权请求头：Authorization: Bearer ${authToken}${rawToken ? '' : '（请使用 AI Passport 组件中配置的 accessToken，不要猜测）'}`,
+      `- 鉴权请求头：Authorization: Bearer ${authToken}${rawToken ? '' : '（请使用终端连接器中配置的 accessToken，不要猜测）'}`,
       `- JSON 请求头：Content-Type: application/json`,
       ``,
       `## 调用规则`,
@@ -674,13 +674,13 @@ export function buildPassportAgentPrompt(
     ].join('\n')
   }
   return [
-    `You can call the standalone AI Passport HTTP port to synthesize speech directly (bypasses DSH web session guards).`,
+    `You can call the standalone Terminal Connector HTTP port to synthesize speech directly (bypasses DSH web session guards).`,
     ``,
     `## Connection`,
     `- Synthesize: POST ${normalizedUrl}`,
     `- Health check: GET ${healthUrl}`,
     ...(lanHint ? [`- LAN reference: POST ${lanHint}`] : []),
-    `- Auth header: Authorization: Bearer ${authToken}${rawToken ? '' : ' (use the accessToken configured in AI Passport; do not guess)'}`,
+    `- Auth header: Authorization: Bearer ${authToken}${rawToken ? '' : ' (use the accessToken configured in Terminal Connector; do not guess)'}`,
     `- JSON header: Content-Type: application/json`,
     ``,
     `## Calling Rules`,

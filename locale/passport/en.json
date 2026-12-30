@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "AI Passport Connector",
-    "description": "Use AI Passport as a portable DSH voice assistant with available Host recognizers, Agent presets and saved TTS voices."
+    "title": "Terminal Connector",
+    "description": "Talk to DSH over Wi-Fi using the WhaleTalk app or an AI Passport device."
   },
   "config": {
     "$description": "Enable the connector, then generate a four-digit pairing code and enable LAN access. Enter the computer IP and code on the device.",

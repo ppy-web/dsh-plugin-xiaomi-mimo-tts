@@ -68,6 +68,9 @@ test('workbench search directs providers, calls, playback and API controls to th
   for (const dict of [{ ...coreZh, ...workbenchZh }, { ...coreEn, ...workbenchEn }]) {
     const t = key => dict[key] ?? key
     const search = (key, voiceCallEnabled = true) => searchSettings(t(key), t, { provider: 'xiaomi', voiceCallEnabled, maintenance: true })
+    for (const query of ['settings.passportComponent', 'AI Passport', 'aipassport', 'WhaleTalk', '鲸语']) {
+      assert.ok(search(query).visible.has('passport'), query)
+    }
     assert.deepEqual(search('workbench.providers').pages, ['providers'])
     assert.deepEqual(search('settings.manageProviders').pages, ['providers'])
     assert.deepEqual(search('workbench.voicePolicy').pages, ['providers'])

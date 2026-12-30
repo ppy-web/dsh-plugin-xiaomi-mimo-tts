@@ -280,7 +280,7 @@ function registerWebHost(ctx: Context, config: Config, current: () => ResolvedTt
     [TTS_ARCHIVE_EMPTY_ASSET_ROUTE, '../assets/ui/archive-empty-whale.webp', 'image/webp', 'archive empty mascot illustration'],
     [TTS_STUDIO_EMPTY_ASSET_ROUTE, '../assets/ui/studio-empty-whale.webp', 'image/webp', 'studio empty mascot illustration'],
     [TTS_QQBOT_ICON_ASSET_ROUTE, '../assets/plugin-icons/qqbot.webp', 'image/webp', 'QQ Bot component icon'],
-    [TTS_PASSPORT_ICON_ASSET_ROUTE, '../assets/plugin-icons/passport.webp', 'image/webp', 'AI Passport component icon'],
+    [TTS_PASSPORT_ICON_ASSET_ROUTE, '../assets/plugin-icons/passport.webp', 'image/webp', 'Terminal Connector icon'],
     ...Object.values(TTS_WORKBENCH_ART).flat().map(route =>
       [route, `../assets/ui/${route.slice(route.lastIndexOf('/') + 1)}`, 'image/webp', 'voice studio artwork'] as const),
     [TTS_QQ_GROUP_ASSET_ROUTE, '../assets/ui/qq-group.webp', 'image/webp', 'QQ discussion group QR code'],

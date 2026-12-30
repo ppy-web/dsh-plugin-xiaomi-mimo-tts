@@ -110,19 +110,19 @@ export function buildPassportSynthesizeHttpConfig(url: string, lanAddress?: stri
   const lines = [
     `地址: ${normalizedUrl}`,
     '方法: POST',
-    `请求头: Authorization: Bearer ${token?.trim() || '<AI Passport 访问令牌>'}`,
+    `请求头: Authorization: Bearer ${token?.trim() || '<终端连接器访问令牌>'}`,
     '请求体: {"text": "{text}", "format": "wav"}',
     '音频字段: 留空',
   ]
   if (/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::(\d+))?(?:\/|$)/iu.test(normalizedUrl)) {
     const port = normalizedUrl.match(/^https?:\/\/[^/:]+:(\d+)/iu)?.[1] ?? String(DEFAULT_PASSPORT_SETTINGS.port)
-    lines.push(lanAddress?.trim() ? `局域网参考: http://${lanAddress.trim()}:${port}/api/synthesize` : '提示: 仅本机访问可用 127.0.0.1；如需局域网其他设备访问，请将 AI Passport 监听地址设为 0.0.0.0 并替换为电脑局域网 IP')
+    lines.push(lanAddress?.trim() ? `局域网参考: http://${lanAddress.trim()}:${port}/api/synthesize` : '提示: 仅本机访问可用 127.0.0.1；如需局域网其他设备访问，请将终端连接器的监听地址设为 0.0.0.0 并替换为电脑局域网 IP')
   }
   return lines.join('\n')
 }
 
 export function buildPassportSynthesizeCurl(url: string, token?: string): string {
-  return `curl -X POST "${url.replace(/\/+$/u, '')}" -H "Authorization: Bearer ${token?.trim() || '<AI Passport 访问令牌>'}" -H "Content-Type: application/json" -d "{\\"text\\":\\"测试语音\\",\\"format\\":\\"wav\\"}" --output speech.wav`
+  return `curl -X POST "${url.replace(/\/+$/u, '')}" -H "Authorization: Bearer ${token?.trim() || '<终端连接器访问令牌>'}" -H "Content-Type: application/json" -d "{\\"text\\":\\"测试语音\\",\\"format\\":\\"wav\\"}" --output speech.wav`
 }
 
 async function fetchPassportCopyToken(): Promise<string> {

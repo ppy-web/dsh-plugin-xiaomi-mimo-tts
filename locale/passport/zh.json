@@ -1,10 +1,10 @@
 {
   "meta": {
-    "title": "AI Passport 连接器",
-    "description": "用 AI Passport 与 DSH 语音对话"
+    "title": "终端连接器",
+    "description": "连接鲸语 App 或 AI Passport 设备，与 DSH 语音对话"
   },
   "config": {
-    "$description": "AI Passport 连接器配置。开启组件后，一键生成 4 位配对码并开放局域网连接；设备填写电脑 IP 和配对码。",
+    "$description": "终端连接器配置。开启组件后，一键生成 4 位配对码并开放局域网连接；设备填写电脑 IP 和配对码。",
     "host": "监听地址（0.0.0.0 允许局域网设备接入）",
     "port": "监听端口（默认 3101，与设备配网填写一致）",
     "accessToken": "设备配对码（4 位数字，与设备保持一致）",
