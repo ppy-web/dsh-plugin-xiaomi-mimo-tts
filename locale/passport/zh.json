@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "AI Passport 连接器",
-    "description": "让 AI Passport 成为随身 DSH 语音助手，自动获取宿主可用的语音识别服务，复用 Agent 预设与已保存的 TTS 音色。"
+    "description": "用 AI Passport 与 DSH 语音对话"
   },
   "config": {
     "$description": "AI Passport 连接器配置。开启组件后，一键生成 4 位配对码并开放局域网连接；设备填写电脑 IP 和配对码。",
