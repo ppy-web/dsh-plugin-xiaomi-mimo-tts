@@ -9,8 +9,16 @@ export const EMPTY_QQ_PERSONA: WhalePersona = {
 export const WHALE_PERSONA_LIMITS: Readonly<Record<keyof WhalePersona, number>> = {
   name: 60, selfReference: 40, userAddress: 40, relationship: 1000, personality: 1200, replyStyle: 1200, likes: 1000, boundaries: 1200,
 }
-export interface WhaleSettings { persona: WhalePersona; memory: { enabled: boolean }; memes?: { enabled: boolean } }
-export const DEFAULT_WHALE_SETTINGS: WhaleSettings = { persona: DEFAULT_WHALE_PERSONA, memory: { enabled: true }, memes: { enabled: true } }
+export interface WhaleSettings {
+  persona: WhalePersona
+  memory: { enabled: boolean }
+  memes?: { enabled: boolean }
+  /** Absent when the host cannot hide individual presets. */
+  showPresetInPicker?: boolean
+}
+export const DEFAULT_WHALE_SETTINGS: WhaleSettings = {
+  persona: DEFAULT_WHALE_PERSONA, memory: { enabled: true }, memes: { enabled: true }, showPresetInPicker: true,
+}
 
 const fields = Object.keys(WHALE_PERSONA_LIMITS) as (keyof WhalePersona)[]
 export function isDefaultPersona(persona: WhalePersona): boolean {

@@ -34,6 +34,11 @@ function PersonaEditor({ value, t, disabled, edit }: WhalePersonaFieldsProps): R
         {t(!usingDefault ? 'qq.restorePersona' : previous ? 'qq.undoRestore' : 'qq.customizePersona')}
       </Button>
     </div>
+    {typeof value.showPresetInPicker === 'boolean' && <div className="xmimo-qq-heading">
+      <span>{t('qq.showPreset')}<FieldInfo label={t('qq.showPreset')} text={t('qq.showPresetHint')} /></span>
+      <Switch label={t('qq.showPreset')} checked={value.showPresetInPicker} disabled={disabled}
+        onChange={showPresetInPicker => edit(current => ({ ...current, showPresetInPicker }))} />
+    </div>}
     <div className="xmimo-qq-grid">
       {PERSONA_FIELDS.map(({ field, label, multiline }) => <Field key={field} label={t(label)}>
         {multiline ? <textarea rows={3} maxLength={WHALE_PERSONA_LIMITS[field]} value={value.persona[field]} disabled={disabled} readOnly={usingDefault}

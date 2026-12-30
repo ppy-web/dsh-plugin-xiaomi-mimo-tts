@@ -28,7 +28,8 @@ export { QqbotMemeStore } from './host/qqbot-meme-store.js'
 export { DEFAULT_WHALE_PERSONA } from './types/whale.js'
 export const name = 'speech-delivery-qqbot'
 export const inject = ['speechSynthesis', 'tools', 'agentPresets']
-export const Config: z<WhaleConfig> = z.object(whaleConfigFields())
+const supportsHiddenPreset = AgentPreset.Config.dict?.availability?.list?.some(option => option.value === 'hidden') === true
+export const Config = z.object(whaleConfigFields(supportsHiddenPreset))
 export type Config = WhaleConfig
 declare module '@deepseek-ai/cordis' {
   interface Context { qqbotSettings: { current(): WhaleSettings } }
@@ -82,6 +83,8 @@ export function apply(ctx: Context, config: Config): void {
   ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
   ctx.plugin(AgentPreset, {
     id: QQ_PRESET_ID, name: 'QQ 语音助手', description: '可自定义人设的 QQ 助手，支持自动语音、可选表情包与隔离记忆。', order: 42,
+    // Apply on activation. Remounting a live preset could interrupt active QQ sessions.
+    ...(supportsHiddenPreset && config.showPresetInPicker?.get() === false ? { availability: 'hidden' as const } : {}),
     plugins: [
       { id: 'qq-persona', name: 'dsh-xiaomi-tts/qqbot-agent' }, { id: 'time-context', name: '@deepseek-ai/dsh-time-context' },
       { id: 'speech-agent', name: 'dsh-xiaomi-tts/speech-agent', config: { delivery: 'qqbot' } },

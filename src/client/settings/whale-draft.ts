@@ -13,6 +13,9 @@ export async function saveWhaleDraft(scope: ConfigForm<WhaleSettings>, base: Wha
   if (validateWhaleDraft(draft)) throw new Error('whale-draft-invalid'); const snapshot = scope.getSnapshot()
   if (!snapshot.writable || snapshot.status !== 'ready' || snapshot.revision !== revision) throw new Error('whale-settings-conflict')
   const ops: Parameters<typeof scope.mutate>[0][number][] = []
+  if (base.showPresetInPicker !== undefined && draft.showPresetInPicker !== undefined && draft.showPresetInPicker !== base.showPresetInPicker) {
+    ops.push(inheritDefault(snapshot.base, { op: 'set', path: ['showPresetInPicker'], value: draft.showPresetInPicker }))
+  }
   // A nested first write would initialize the other fields from the host's default template.
   if (!settingsSliceEqual(base.persona, draft.persona)) {
     ops.push(isRecord(snapshot.base) && settingsSliceEqual(snapshot.base.persona, draft.persona)

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import './support/host-fixtures.mjs'
 import { Config } from '../lib/qqbot.js'
+import AgentPreset from '@deepseek-ai/dsh-agent-preset'
+import z from '@deepseek-ai/schemastery'
 import { buildQqbotPersona } from '../lib/qqbot-agent.js'
 
 const { readWhaleConfig } = await import('../src/host/whale-config.ts')
@@ -10,6 +12,48 @@ const { DEFAULT_WHALE_SETTINGS, EMPTY_QQ_PERSONA } = await import('../src/types/
 const { saveWhaleDraft, validateWhaleDraft } = await import('../src/client/settings/whale-draft.ts')
 
 const settings = raw => readWhaleConfig(Config(raw))
+
+test('QQ picker visibility follows host capability and is applied only on activation', async t => {
+  const original = AgentPreset.Config
+  t.after(() => { AgentPreset.Config = original })
+  function activate(plugin, raw) {
+    let preset
+    const config = plugin.Config(raw)
+    plugin.apply({
+      get() {}, provide() {}, inject() {}, effect() {},
+      plugin(_preset, options) { preset = options },
+    }, config)
+    assert.equal(preset.id, 'qq-speech-assistant')
+    return { preset, config: readWhaleConfig(config) }
+  }
+  AgentPreset.Config = z.object({ id: z.string() })
+  const old = await import('../lib/qqbot.js?picker=unsupported')
+  const unsupported = activate(old, { showPresetInPicker: false })
+  assert.equal(unsupported.config.showPresetInPicker, undefined)
+  assert.equal(Object.hasOwn(unsupported.preset, 'availability'), false)
+
+  AgentPreset.Config = z.object({ availability: z.union([z.const('legacy'), z.const('hidden')]) })
+  const current = await import('../lib/qqbot.js?picker=supported')
+  const visible = activate(current, {})
+  assert.equal(visible.config.showPresetInPicker, true)
+  assert.equal(Object.hasOwn(visible.preset, 'availability'), false)
+  const hidden = activate(current, { showPresetInPicker: false })
+  assert.equal(hidden.preset.availability, 'hidden')
+  assert.deepEqual(hidden.preset.plugins, visible.preset.plugins)
+
+  const changes = []
+  const scope = {
+    getSnapshot: () => ({ status: 'ready', writable: true, revision: 7, base: visible.config }),
+    async mutate(ops) { changes.push(ops); return true },
+  }
+  await saveWhaleDraft(scope, visible.config, hidden.config, 7)
+  await saveWhaleDraft(scope, hidden.config, visible.config, 7)
+  await assert.rejects(saveWhaleDraft(scope, visible.config, hidden.config, 6), /conflict/)
+  assert.deepEqual(changes, [
+    [{ op: 'set', path: ['showPresetInPicker'], value: false }],
+    [{ op: 'unset', path: ['showPresetInPicker'] }],
+  ])
+})
 const whaleTraits = /鲸|女仆|主人|米饭|算力硬通货|大肥鱼|摸鱼|撒娇|嘴硬心软|一到三句|低电量|锅巴|我刚才猜的谁|whale/i
 const memes = { signature: 'installed', available: true, summary: '鲸鱼娘表情包：蓝色大肥鱼在吃米饭' }
 

@@ -4,6 +4,7 @@
     "description": "Voice replies for Host presets in QQ chats, with a customizable QQ voice assistant."
   },
   "config": {
+    "showPresetInPicker": "Show QQ Voice Assistant in the mode picker (restart DSH to apply)",
     "persona": {
       "$description": "QQ persona (defaults to Whale Girl and applies on the next turn)",
       "custom": "Use a custom persona",

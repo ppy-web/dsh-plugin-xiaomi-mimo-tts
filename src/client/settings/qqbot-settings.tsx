@@ -49,7 +49,7 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
   const changing = useSyncExternalStore(changes.subscribe, changes.getSnapshot, changes.getSnapshot)
   const [speechDraft, setSpeechDraft] = useState<Draft<QqSpeechDraft> | null>(null)
   const [personaDraft, setPersonaDraft] = useState<Draft<WhaleSettings> | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'partial'>('idle')
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'restart' | 'failed' | 'partial'>('idle')
   const saveInFlight = useRef(false)
   const mounted = useRef(true)
   useEffect(() => {
@@ -101,7 +101,7 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
   const readOnly = speechBlocked || personaBlocked || (!canWrite(snapshot) && !canWrite(persona)
     && (snapshot.status === 'ready' || persona.status === 'ready'))
   const status = validationKey ? t(validationKey) : conflict ? t('whale.conflict') : readOnly ? t('settings.readOnly')
-    : state === 'saved' ? t('settings.saved') : state === 'failed' || state === 'partial' ? t('settings.failed') : ''
+    : state === 'restart' ? t('qq.restartForPreset') : state === 'saved' ? t('settings.saved') : state === 'failed' || state === 'partial' ? t('settings.failed') : ''
   const edit = <K extends keyof QqSpeechDraft>(field: K, next: QqSpeechDraft[K]): void => {
     if (speechDisabled || snapshot.revision === undefined) return
     const revision = snapshot.revision
@@ -140,7 +140,8 @@ function QqbotSpeechPage({ scope, personaScope, initialTab = 'speech', t, change
         if (!mounted.current) return
         setPersonaDraft(null)
       }
-      setState(speechToSave === speechDraft && personaToSave === personaDraft ? 'saved' : 'partial')
+      const restart = personaToSave && personaToSave.base.showPresetInPicker !== personaToSave.value.showPresetInPicker
+      setState(speechToSave !== speechDraft || personaToSave !== personaDraft ? 'partial' : restart ? 'restart' : 'saved')
     } catch {
       if (mounted.current) setState(speechSaved || state === 'partial' ? 'partial' : 'failed')
     } finally {

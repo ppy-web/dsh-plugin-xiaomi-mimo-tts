@@ -4,6 +4,7 @@
     "description": "为宿主预设的 QQ 会话发送语音，附带可自定义人设的 QQ 语音助手。"
   },
   "config": {
+    "showPresetInPicker": "在会话模式中显示 QQ 语音助手（重启 DSH 后生效）",
     "persona": {
       "$description": "QQ 人设（默认鲸鱼娘，保存后下一轮生效）",
       "custom": "使用自定义人设",

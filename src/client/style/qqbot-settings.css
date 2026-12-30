@@ -1,3 +1,4 @@
+.xmimo-qq-heading + .xmimo-qq-heading { margin-block-start: 12px; }
 .xmimo-qq-route-status p { margin: 8px 0 0; }
 .xmimo-qq-route-status small, .xmimo-qq-route-status-time { color: var(--xmimo-ui-text-muted); }
 .xmimo-qq-route-status-list { display: grid; gap: 0 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 0; }

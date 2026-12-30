@@ -1,5 +1,8 @@
 import { bilingual } from '../bilingual.js'
 export const { zh: whaleZh, en: whaleEn } = bilingual([
+  ["qq.showPreset", "在会话模式中显示 QQ 语音助手", "Show QQ Voice Assistant in the mode picker"],
+  ["qq.showPresetHint", "保存并重启 DSH 后生效。关闭后，新建会话时不再显示此预设。QQ 仍可通过 /preset 选择，已有会话可继续使用。如果它是默认模式，DSH 会改用其他可用模式。", "Save and restart DSH to apply. Turning this off hides the preset for new chats. Existing sessions and /preset in QQ still work. If this is your default, DSH will use another available mode."],
+  ["qq.restartForPreset", "已保存，重启 DSH 生效", "Saved. Restart DSH to apply."],
   ["whale.loading", "正在读取 QQ 人设…", "Loading QQ persona…"], ["whale.persona", "人设", "Persona"], ["whale.name", "角色名", "Character name"],
   ["whale.selfReference", "自称", "Self reference"], ["whale.userAddress", "默认用户称呼", "Default user address"], ["whale.relationship", "关系与背景", "Relationship and background"],
   ["whale.personality", "性格", "Personality"], ["whale.replyStyle", "回复风格", "Reply style"], ["whale.likes", "角色喜好", "Character interests"],

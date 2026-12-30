@@ -6,7 +6,7 @@ import type { StoredQqPersona, WhaleSettings } from '../types/whale.js'
 export { DEFAULT_WHALE_PERSONA } from '../types/whale.js'
 export type { WhalePersona, WhaleSettings } from '../types/whale.js'
 const messages = (language: string) => JSON.parse(readFileSync(new URL(`./locale/qqbot/${language}.json`, import.meta.resolve('dsh-xiaomi-tts/package.json')), 'utf8')).config
-export function whaleConfigFields() {
+export function whaleConfigFields(supportsHiddenPreset: boolean) {
   const zh = messages('zh'), en = messages('en')
   const Persona = z.object({
     custom: z.boolean(),
@@ -19,7 +19,24 @@ export function whaleConfigFields() {
   }).i18n({ zh: zh.persona, en: en.persona })
   const Memory = z.object({ enabled: z.boolean().default(true) }) .i18n({ zh: zh.memory, en: en.memory })
   const Memes = z.object({ enabled: z.boolean().default(true) }) .i18n({ zh: zh.memes, en: en.memes })
-  return { persona: Persona.default(DEFAULT_WHALE_PERSONA).volatile(), memory: Memory.default({ enabled: true }).volatile(), memes: Memes.default({ enabled: true }).volatile() }
+  return {
+    persona: Persona.default(DEFAULT_WHALE_PERSONA).volatile(),
+    memory: Memory.default({ enabled: true }).volatile(),
+    memes: Memes.default({ enabled: true }).volatile(),
+    ...(supportsHiddenPreset ? {
+      showPresetInPicker: z.boolean().default(true).i18n({ zh: zh.showPresetInPicker, en: en.showPresetInPicker }).volatile(),
+    } : {}),
+  }
 }
-export interface WhaleConfig { persona: Volatile<StoredQqPersona>; memory: Volatile<WhaleSettings['memory']>; memes: Volatile<NonNullable<WhaleSettings['memes']>> }
-export function readWhaleConfig(config: WhaleConfig): WhaleSettings { return { persona: resolveQqPersona(config.persona.get()), memory: config.memory.get(), memes: config.memes.get() } }
+export interface WhaleConfig {
+  persona: Volatile<StoredQqPersona>
+  memory: Volatile<WhaleSettings['memory']>
+  memes: Volatile<NonNullable<WhaleSettings['memes']>>
+  showPresetInPicker?: Volatile<boolean>
+}
+export function readWhaleConfig(config: WhaleConfig): WhaleSettings {
+  return {
+    persona: resolveQqPersona(config.persona.get()), memory: config.memory.get(), memes: config.memes.get(),
+    ...(config.showPresetInPicker ? { showPresetInPicker: config.showPresetInPicker.get() } : {}),
+  }
+}
