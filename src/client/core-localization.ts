@@ -7,6 +7,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap { 'xiaomi-mimo-tts': LocaleKey }
 }
 export const { zh: coreZh, en: coreEn } = bilingual([
+  ["receipt.connected", "已接听", "Answered"],
+  ["receipt.declined", "已拒接", "Declined"],
+  ["receipt.missed", "未接听", "Missed"],
+  ["receipt.cancelled", "已取消", "Cancelled"],
+  ["receipt.failed", "接通失败", "Call failed"],
+  ["receipt.ended", "通话结束", "Call ended"],
+  ["receipt.expired", "来电已过期", "Call expired"],
+  ["receipt.suppressed", "未响铃", "Suppressed"],
+  ["receipt.offline", "设备离线", "Device offline"],
+  ["receipt.reported", "已通知", "Notified"],
+  ["receipt.qqbot", "QQ 已发送", "Sent to QQ"],
+  ["receipt.file", "已导出音频", "Audio exported"],
+  ["receipt.delivered", "语音已发送", "Audio sent"],
   ["call.switch", "启用实时通话", "Enable voice calls"],
   ["call.searchEnable", "请先在「实时通话」中开启语音通话。", "Enable calling on the Voice calls page first."],
   ["call.moreSettings", "更多通话设置", "More call settings"],

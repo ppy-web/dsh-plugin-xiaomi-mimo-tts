@@ -52,6 +52,7 @@ export function registerCallTool(ctx: Context, calls: VoiceCalls) {
     },
     output: {
       schema: { type: 'object', properties: { callId: { type: 'string' }, status: { type: 'string' }, expiresAt: { type: 'number' } }, required: ['callId', 'status', 'expiresAt'], additionalProperties: false },
+      presentationMeta: (_args, value) => ({ xiaomiSpeech: (value as { status: string }).status }),
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, { agent, signal }) {

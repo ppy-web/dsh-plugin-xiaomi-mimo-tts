@@ -161,6 +161,9 @@ test('voice_call binds to the calling agent and cancels on abort', async t => {
   let latest
   calls.subscribe('ui', call => { latest = call })
   const tool = registerCallTool({ tools: { register: definition => definition } }, calls)
+  for (const status of ['connected', 'declined', 'missed', 'reported', 'offline', 'cancelled']) {
+    assert.deepEqual(tool.output.presentationMeta(request, { callId: 'private', status, expiresAt: 1 }), { xiaomiSpeech: status })
+  }
   const stop = new AbortController()
   const exec = { agent: { session: { id: 'real', header: {} } }, signal: stop.signal }
   const result = tool.execute(request, exec)

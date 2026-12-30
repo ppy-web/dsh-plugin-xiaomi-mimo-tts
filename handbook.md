@@ -193,6 +193,8 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 
 ## 通用宿主语音与渠道
 
+在支持工具标注的 DSH（从 `0.4.1-alpha.1` 起）中，聊天工具卡片会显示本次操作的结果。`voice_call` 可显示「已接听」「未接听」「已拒接」「已通知」等回执，表示当时的应答结果。`speak` 会按实际投递方式显示「QQ 已发送」「已导出音频」等。旧宿主和没有回执的历史记录仍显示原有工具卡片。
+
 - 宿主语音独立于浏览器播放。`dsh-xiaomi-tts/speech-agent` 提供 `synthesize_speech`（生成 MP3/WAV/SILK 文件并返回路径）、`speak`（合成并交付，QQ 回合中发 QQ 语音，其他会话默认导出 WAV）、`qqbot_voice`（QQ 对话选音色）、`speech_mode`（通用渠道会话自动模式）等工具。自然语言说「把这段文字生成音频」「用语音回答」即可。
 - 「语音朗读服务」（`voiceSynthesisService`，默认开启）注册为宿主 TTS Provider：小米 `xiaomi-mimo-tts`、豆包 `xiaomi-mimo-tts-doubao`、Fish `xiaomi-mimo-tts-fish`、Breeze `xiaomi-mimo-tts-breeze`。各 Provider 复用对应服务商的密钥、模型、音色和语音指令；在宿主 `text-to-speech` 配置中把 `defaultProvider` 设为对应 ID 使用。设为 `false` 会撤销注册。
 - 「语音识别服务」默认向宿主注册小米 MiMo ASR、豆包实时/一句话识别和 Fish Audio ASR，复用已保存 API Key；AI Passport 自动从宿主获取识别器。可在「连接与扩展 → 宿主语音服务」关闭「语音识别服务」。

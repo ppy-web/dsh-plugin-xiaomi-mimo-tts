@@ -79,6 +79,10 @@ export function registerSpeak(
     parameters: { type: 'object', properties: { ...properties, replyWithText }, required: ['text'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { adapter: { type: 'string' }, path: { type: 'string' }, messageId: { type: 'string' }, target: { type: 'string' } }, required: ['adapter'], additionalProperties: false },
+      presentationMeta(_args, value) {
+        const { adapter } = value as { adapter: string }
+        return { xiaomiSpeech: adapter === 'qqbot' || adapter === 'file' ? adapter : 'delivered' }
+      },
       render: (_args, value) => (value as { adapter: string }).adapter === 'qqbot' ? [] : [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {

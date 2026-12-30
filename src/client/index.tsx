@@ -15,6 +15,7 @@ import type { WhaleSettings } from '../types/whale.js'
 import { AutomaticReading } from './conversation/automatic-reading.js'
 import { ObservedTurns } from './conversation/observed-turns.js'
 import { ReadAloudAction } from './conversation/read-aloud.js'
+import { SpeechToolAnnotation } from './conversation/speech-tool-annotation.js'
 import { SessionPlaybackObserver } from './conversation/session-playback-observer.js'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { IncomingCall } from '../types/call-invitation.js'
@@ -72,7 +73,7 @@ export const inject = [ 'slots', 'locale', 'remote', 'configForms', 'pluginNavig
 function formatStartupError(error: unknown): string { return error instanceof Error ? error.message : String(error) }
 function registerSlotContribution(
   ctx: Context,
-  name: 'conversation.input.right' | 'conversation.input.dock' | 'conversation.chat.assistant-actions' | 'plugins.bundle.config' | 'plugins.row.config' | 'settings.section' | 'sidebar.panellist' | 'settings.section.icon' | 'plugins.bundle.activation' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'shell.overlay',
+  name: 'tool.call.annotation' | 'conversation.input.right' | 'conversation.input.dock' | 'conversation.chat.assistant-actions' | 'plugins.bundle.config' | 'plugins.row.config' | 'settings.section' | 'sidebar.panellist' | 'settings.section.icon' | 'plugins.bundle.activation' | 'plugins.detail.actions' | 'plugins.detail.badge' | 'shell.overlay',
   register: () => (() => void) | Iterable<() => void>,
 ): void {
   ctx.effect(() => {
@@ -336,6 +337,9 @@ export function apply(ctx: Context): void {
     }
   }, 'xiaomi-mimo-tts: styles')
   registerSlotContribution(ctx, 'settings.section.icon', () => observeHostSettingsEntry(scope, () => registerVoiceReadingNavIcon(ctx)))
+  registerSlotContribution(ctx, 'tool.call.annotation', () => ctx.slots.register({
+    name: 'tool.call.annotation', id: 'xiaomi-mimo-tts.receipt', order: 50, locale: NS,
+  }, SpeechToolAnnotation))
   registerSlotContribution(ctx, 'conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'xiaomi-mimo-tts-session-playback-observer', order: 998,
     inject: (_sessionId: string) => ({ playback, live, local, settings: scope, audioFocus, automaticAudioFocus, questions, automaticReading, observedTurns, callSession: entry.activeSession }),
