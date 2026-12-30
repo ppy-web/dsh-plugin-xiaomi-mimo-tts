@@ -30,3 +30,11 @@ test('Passport menus preserve the host defaults and clearly mark unavailable sav
     assert.deepEqual(passportAsrOptions('host', undefined, t), services.slice(0, 1))
   }
 })
+
+test('pairing display preserves leading zeroes and excludes long credentials', async () => {
+  const { pairingDigits } = await import('../src/types/passport.ts')
+  assert.equal(pairingDigits('0082'), '0082')
+  for (const value of [null, undefined, 1234, '123', '12345', '001x', 'a'.repeat(24), '1'.repeat(28)]) {
+    assert.equal(pairingDigits(value), '')
+  }
+})

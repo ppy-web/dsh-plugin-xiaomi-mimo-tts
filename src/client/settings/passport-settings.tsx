@@ -2,6 +2,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore
 import type { ReactElement, ReactNode } from 'react'
 import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { VoiceReadingSelect } from './voice-reading-select.js'
+import { usePairingCode } from './passport-pairing.js'
 import { passportAsrOptions, passportPresetOptions } from './passport-options.js'
 import { FieldInfo } from './controls/field-info.js'
 import { useConnectorTabs } from './connector-tabs.js'
@@ -64,6 +65,8 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
   connectionStatus?: PassportConnectionStatus | undefined; pairingCode: string; hasToken: boolean; t: Translate; onMetaChange: (configured: boolean, choices: RecognitionChoices) => void
 }): ReactElement {
   const [connection, setConnection] = useState<PassportConnectionStatus | undefined>(undefined)
+  const [hidden, setHidden] = useState(false)
+  const visibleCode = hidden ? '' : pairingCode
   const [copied, setCopied] = useState('')
   const metaRef = useRef<{ configured: boolean | null; choicesKey: string }>({ configured: null, choicesKey: '' })
   const onMetaRef = useRef(onMetaChange)
@@ -121,11 +124,15 @@ const PassportLiveSection = memo(function PassportLiveSection({ scope, hasTokenS
         {copied ? <span className="xmimo-passport-copy-feedback" role="status">{t(copied === 'failed' ? 'passport.copyFailed' : 'passport.copied')}</span> : null}
       </div>
       <div className="xmimo-passport-pair-field">
-        <h4>{t('passport.codeLabel')}<FieldInfo label={t('passport.codeLabel')} text={t('passport.devScope')} /></h4>
+        <h4>{t('passport.codeLabel')}<FieldInfo label={t('passport.codeLabel')} text={t('passport.devScope')} />
+          {pairingCode ? <Button type="button" variant="ghost" size="sm" onClick={() => setHidden(value => !value)}>
+            {t(hidden ? 'passport.showCode' : 'passport.hideCode')}
+          </Button> : null}
+        </h4>
         <p className="xmimo-qq-hint">{t(pairingCode ? 'passport.matchCode' : hasToken ? 'passport.codeSaved' : 'passport.codeEmpty')}</p>
         <div className="xmimo-passport-digits" aria-label={t('passport.codeLabel')}>
-          {Array.from(pairingCode || '----', (digit, index) => <span key={index} aria-hidden="true">{digit === '-' ? '–' : digit}</span>)}
-          <span className="xmimo-passport-sr-only">{pairingCode || t(hasToken ? 'passport.codeSaved' : 'passport.codeEmpty')}</span>
+          {Array.from(visibleCode || (pairingCode ? '••••' : '----'), (digit, index) => <span key={index} aria-hidden="true">{digit === '-' ? '–' : digit}</span>)}
+          <span className="xmimo-passport-sr-only">{visibleCode || t(pairingCode ? 'passport.hiddenCode' : hasToken ? 'passport.codeSaved' : 'passport.codeEmpty')}</span>
         </div>
       </div>
     </div>
@@ -184,7 +191,7 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
   const [asrTestError, setAsrTestError] = useState<PassportAsrTestFailure | null>(null)
   useEffect(() => () => { testRequest.current?.abort() }, [])
   const [promptCopy, setPromptCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
-  const [pairingCode, setPairingCode] = useState('')
+
   const [roster, setRoster] = useState<PassportPreset[] | undefined>(presets)
   const [rosterFailed, setRosterFailed] = useState(false)
   const [rosterVersion, setRosterVersion] = useState(0)
@@ -207,6 +214,8 @@ function PassportForm({ scope, t, changes = IDLE_PLUGIN_CHANGES, tokenConfigured
     return () => request.abort()
   }, [presets, snapshot.status, changing, rosterVersion])
   const hasToken = savedToken || (liveToken.scope === scope && liveToken.configured) || !!snapshot.value?.accessToken
+  const [pairingCode, setPairingCode] = usePairingCode(scope, snapshot.revision, hasToken,
+    snapshot.status === 'ready' && snapshot.writable && !changing, snapshot.value?.accessToken ?? '')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'renewed' | 'failed'>('idle')
   const accepted = { ...DEFAULT_PASSPORT_SETTINGS, ...snapshot.value, asrProvider: resolvePassportAsrProvider(snapshot.value?.asrProvider), accessToken: snapshot.value?.accessToken ?? '' }

@@ -32,4 +32,7 @@ export function isPassportLanAddress(address: string): boolean {
   if (parts.length !== 4 || parts.some(part => !/^\d{1,3}$/u.test(part) || Number(part) > 255)) return false; const [first, second] = parts.map(Number)
   return first === 10 || first === 127 || first === 192 && second === 168 || first === 172 && second! >= 16 && second! <= 31
 }
+export function pairingDigits(value: unknown): string {
+  return typeof value === 'string' && /^\d{4}$/u.test(value) ? value : ''
+}
 export function isPassportAccessToken(value: string): boolean { return /^\d{4}$/u.test(value) || value.length >= 24 && value.length <= 192 && !/\s/u.test(value) }
