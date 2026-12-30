@@ -10,7 +10,7 @@ import { drainPcmResponse } from '../lib/pcm-stream.js'
 import { serveRoutes, jsonHeaders, sourceRoot } from './support/host-fixtures.mjs'
 
 const { StudioDiskStore } = await import('../src/host/studio-store.ts')
-const { PassportSession, PassportSessionStore } = await import('../src/passport/session.ts')
+const { listPassportPresets, PassportSession, PassportSessionStore } = await import('../src/passport/session.ts')
 const { captionChunks, combineWav, registerDshGo } = await import('../src/host/dsh-go.ts')
 const { encodeWavMono16 } = await import('../src/host/wav-stitcher.ts')
 const { registerEngineRoutes } = await import('../src/host/engine-routes.ts')
@@ -118,6 +118,41 @@ test('concurrent Studio line writes enforce the shared disk budget and allow ret
   await store.clearLineCache('task', 0)
   await store.writeLineCache('task', 1, 'voice', Buffer.alloc(100))
   assert.equal(await store.measureStorageBytes(), 100)
+})
+
+test('Passport respects host preset aliases without accepting a different preset', async () => {
+  const mounted = []
+  const agentPresets = {
+    list: async () => [{ id: 'standard' }, { id: 'ptc' }],
+    resolve: async id => {
+      if (id === 'missing') throw new Error('unknown preset')
+      return { id: id === 'cordis' ? 'standard' : id }
+    },
+    acquireScope: async () => ({ async [Symbol.asyncDispose]() {} }),
+    mount: async (_, id) => mounted.push(id),
+  }
+  const ctx = {
+    agentPresets,
+    agents: { async resume({ setup, resumeSessionId }) {
+      await setup({})
+      return { agent: { id: resumeSessionId, whenIdle: async () => {}, cancel() {} }, async dispose() {} }
+    } },
+  }
+  const open = (saved, configured) => new PassportSession(ctx, configured, '', {
+    load: async () => ({ sessionId: 'existing', preset: saved }),
+  })
+  for (const saved of ['cordis', 'standard']) {
+    const session = open(saved, 'cordis')
+    assert.equal((await session.acquire()).agent.id, 'existing')
+    await session.dispose()
+  }
+  assert.deepEqual(mounted, ['standard', 'standard'])
+  await assert.rejects(open('cordis', 'ptc').acquire(), { message: 'passport-preset-changed' })
+  const ids = async configured => (await listPassportPresets(agentPresets, configured)).map(row => row.id)
+  assert.deepEqual(await ids('cordis'), ['standard', 'ptc', 'cordis'])
+  assert.deepEqual(await ids('missing'), ['standard', 'ptc'])
+  agentPresets.resolve = async id => ({ id })
+  await assert.rejects(open('standard', 'cordis').acquire(), { message: 'passport-preset-changed' })
 })
 
 test('Passport preserves invalid session state and only rotates a valid previous identity', async t => {

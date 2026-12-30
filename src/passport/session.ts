@@ -10,6 +10,18 @@ import { homedir } from 'node:os'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from '../host/speech-data.js'
 import { writeAtomicJson } from '../host/atomic-json.js'
 import { DEFAULT_PASSPORT_SETTINGS as defaults } from '../types/passport.js'
+
+export async function listPassportPresets(registry: Context['agentPresets'], configured: string) {
+  const presets = (await registry.list()).map(({ id, name, broken }) => ({ id, name, unavailable: !!broken }))
+  // The registry lists declarations only. Keep a saved alias selectable while its target exists.
+  if (configured && !presets.some(row => row.id === configured)) {
+    const resolved = await registry.resolve(configured).catch(() => undefined)
+    const target = presets.find(row => row.id === resolved?.id)
+    if (target && resolved && !resolved.broken) presets.push({ ...target, id: configured, name: target.name || target.id })
+  }
+  return presets
+}
+
 interface SessionIdentity { sessionId: string; preset: string; revision?: string }
 export class PassportSessionStore {
   readonly path: string
@@ -43,7 +55,11 @@ export class PassportSession {
     const saved = await this.store.load()
     const identity = (saved?.revision ?? '') === this.revision ? saved : undefined; let preset: { id: string; broken?: string }
     try { preset = await this.ctx.agentPresets.resolve(identity?.preset || this.preset || undefined) } catch { throw new Error('passport-preset-unavailable') }
-    if (preset.broken) throw new Error('passport-preset-unavailable'); if (identity && this.preset && this.preset !== preset.id) throw new Error('passport-preset-changed')
+    if (preset.broken) throw new Error('passport-preset-unavailable')
+    if (identity && this.preset && this.preset !== identity.preset && this.preset !== preset.id) {
+      const configured = await this.ctx.agentPresets.resolve(this.preset).catch(() => undefined)
+      if (!configured || configured.broken || configured.id !== preset.id) throw new Error('passport-preset-changed')
+    }
     await using lease = await this.ctx.agentPresets.acquireScope(preset.id); void lease
     const options = { signal: this.lifetime.signal, agentOptions: this.agentOptions(), setup: async (agentCtx: Context) => { await this.ctx.agentPresets.mount(agentCtx, preset.id) } }
     let workspace: string | undefined

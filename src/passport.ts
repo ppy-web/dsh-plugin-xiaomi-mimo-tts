@@ -5,7 +5,7 @@ import type {} from '@deepseek-ai/dsh-settings'
 import z from '@deepseek-ai/schemastery'
 import { readFileSync } from 'node:fs'
 import { PassportBridge } from './passport/bridge.js'
-import { PassportSession } from './passport/session.js'
+import { listPassportPresets, PassportSession } from './passport/session.js'
 import { DEFAULT_PASSPORT_SETTINGS as defaults, isPassportAccessToken, PASSPORT_STATUS_ROUTE, PASSPORT_TOKEN_COPY_ROUTE, PASSPORT_ASR_TEST_ROUTE, resolvePassportAsrProvider, PASSPORT_NUMBER_FIELDS, PASSPORT_PRESETS_ROUTE, PASSPORT_DEVICE_ASSET_ROUTE, PASSPORT_SCREEN_ASSET_ROUTE } from './types/passport.js'
 import type { PassportSettings } from './types/passport.js'
 import { json, readJsonBody, sameOriginRequest, isJsonContentType } from './host/http.js'
@@ -79,7 +79,8 @@ export function apply(ctx: Context, config: Config): void {
       if (!sameOriginRequest(req)) { json(res, 403, { error: 'cross-origin-denied' }); return }
       try {
         const registry = ctx.get('agentPresets'); if (!registry) { json(res, 503, { error: 'passport-preset-unavailable' }); return }
-        const presets = (await registry.list()).map(({ id, name, broken }) => ({ id, name, unavailable: !!broken })); json(res, 200, { presets })
+        const presets = await listPassportPresets(registry, config.agentPreset.get())
+        json(res, 200, { presets })
       } catch { json(res, 503, { error: 'passport-preset-unavailable' }) }
     } }))
     for (const [path, filename] of [[PASSPORT_DEVICE_ASSET_ROUTE, 'passport-device.webp'], [PASSPORT_SCREEN_ASSET_ROUTE, 'passport-screen.webp']] as const) {
