@@ -184,6 +184,8 @@
 
 ### Live2D 模型
 
+模型文件旁的「模型由 LivLiv 驱动」可打开 [LivLiv 官网](https://livliv.ai/)。选择 Live2D 半身或全身后，通话外观预览底部会显示 [LivLiv Player](https://github.com/livliv-dev/player) © 2026 LivLiv。点击播放器名称可查看源码，点击 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) 可查看播放器许可。角色模型各自的许可另行适用。
+
 Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点「下载 Live2D 模型」或从 QQ 群（1104616387）获取 `.livliv` 文件，放入 `~/.dsh-xiaomi-tts/livliv/` 后点「已放入，重新检测」。未选择时优先使用 `kujira.livliv`。点「创作专属模型」可通过 LivLiv 邀请链接浏览或制作模型。支持 LivLiv 半身或全身模型（单个最大 256 MB），不支持 `.moc3`。模型缺失、损坏或设备不支持 WebGL2 时显示鲸鱼娘，不影响通话。不同模型构图和动作不同，请遵守模型许可。
 
 - **Live2D 随机表情**默认开启。通话待机或陪伴空闲时，形象会从当前模型的全部表情中随机选一个，展示约 2.4 秒，恢复常态后间隔 12～24 秒再展示。开始聆听、思考、说话或休息时会暂停。可在「实时通话 → 通话窗口」中关闭并保存，或选用 Live2D 后在浮窗齿轮里直接开关。

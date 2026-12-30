@@ -16,7 +16,24 @@
 .xmimo-call-settings .xmimo-call-info { width: 20px; height: 20px; padding: 0; color: var(--dsw-alias-label-secondary); }
 .xmimo-call-info svg { width: 14px; height: 14px; }
 .xmimo-call-settings .xmimo-call-settings-status { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
-.xmimo-call-model-heading { justify-content: space-between; }
+.xmimo-call-model-heading { flex-wrap: wrap; gap: 2px 12px; }
+.xmimo-call-model-heading > span { margin-inline-end: auto; }
+.xmimo-call-model-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--dsw-alias-link);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.xmimo-call-model-credit:focus-visible { text-decoration: underline dotted; }
+@media (hover: hover) {
+  .xmimo-call-model-credit:hover { text-decoration: underline dotted; }
+}
 .xmimo-call-avatar-choice { align-self: start; }
 .xmimo-call-avatar-install-row, .xmimo-call-model-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .xmimo-call-model-select-row { display: flex; align-items: center; gap: 4px; }

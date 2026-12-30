@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, IconFolderOpenOutlineRegular, IconInfoOutlineRegular, IconRefreshOutlineRegular, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconFolderOpenOutlineRegular, IconInfoOutlineRegular, IconRefreshOutlineRegular, LinkIconMedium, SegmentedControl, Switch, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TtsSettings } from '../shared.js'
 import { CALL_AVATARS, CALL_PAUSES, CALL_SENSITIVITIES, CALL_TONES, type CallAvatarMode, type CallSettings, type CallTone } from '../../types/voice-call.js'
@@ -20,6 +20,7 @@ export const AVATAR_LABELS: Record<CallAvatarMode, 'call.avatarWhale' | 'call.av
 }
 const MODEL_DOWNLOAD_URL = 'https://github.com/ppy-web/dsh-plugin-xiaomi-mimo-tts/raw/bf4fdfa3fa3ee3ed4dec663330c74ab0856aeb0d/assets/live2d/kujira.livliv'
 const MODEL_GALLERY_URL = 'https://livliv.ai/?invite=L5E59WPT'
+const LIVLIV_URL = 'https://livliv.ai/'
 type ModelStatus = 'checking' | 'ready' | 'missing' | 'error'
 
 function SettingHint({ label, hint }: { label: string; hint: string }) {
@@ -81,7 +82,11 @@ export function CallAppearanceFields({ value, t, disabled, change, size = 'sm' }
           onClick={() => change('voiceCallAvatar', 'whale')}>{t('call.avatarWhale')}</Button>}
     </div>
     <div className="xmimo-call-setting-field" data-call-setting="voiceCallModel">
-      <span className="xmimo-call-setting-label xmimo-call-model-heading">{t('call.modelSelect')}
+      <span className="xmimo-call-setting-label xmimo-call-model-heading">
+        <span>{t('call.modelSelect')}</span>
+        <a className="xmimo-call-model-credit" href={LIVLIV_URL} target="_blank" rel="noopener noreferrer">
+          <LinkIconMedium kind="url" href={LIVLIV_URL} size={13} />{t('call.modelPoweredBy')}
+        </a>
         {modelStatus === 'ready' ? <a className="xmimo-call-model-gallery" href={MODEL_GALLERY_URL} target="_blank" rel="noopener noreferrer">{t('call.modelGallery')} ↗</a> : null}
       </span>
       {modelStatus !== 'ready' ? <>

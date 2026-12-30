@@ -434,6 +434,20 @@
   max-height: none;
   pointer-events: none;
 }
+.xmimo-work-call-credit {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  padding: 1px 10px;
+  border-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--work-surface) 92%, transparent);
+  color: var(--work-body);
+  font-size: 12px;
+  line-height: 18px;
+}
 .xmimo-work-display > .xmimo-tts-field-heading { margin-block: 16px 8px; }
 @container xmimo-panel (max-width: 900px) {
   .xmimo-work-top { grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }

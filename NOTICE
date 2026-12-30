@@ -52,7 +52,10 @@ Whale Girl call expressions (assets/ui/call-whale.webp) adapted from the WhaleTa
 whale-maid-atlas.png character sheet, based on the project-provided reference.
 
 LivLiv Player (@livliv-dev/player): https://github.com/livliv-dev/player
-Licensed under the Apache License 2.0.
+Copyright 2026 LivLiv
+This product includes software developed by LivLiv (https://livliv.ai).
+Licensed under the Apache License 2.0. See assets/licenses/livliv-player-Apache-2.0.txt
+and assets/licenses/livliv-player-NOTICE.txt for the license and upstream notices.
 
 DSH native command (@deepseek-ai/dsh-native-command): https://github.com/deepseek-ai/deepseek-harness
 Copyright (c) 2026 DeepSeek. Licensed under MIT; see assets/licenses/dsh-native-command-MIT.txt.

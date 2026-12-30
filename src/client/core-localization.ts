@@ -44,6 +44,7 @@ export const { zh: coreZh, en: coreEn } = bilingual([
   ["call.avatarLive2dBust", "Live2D半身", "Live2D bust"], ["call.avatarLive2dFull", "Live2D全身", "Live2D full"],
   ["call.avatarCredits", "支持兼容的 LivLiv .livliv 半身与全身模型（最大 256 MB），放入模型文件夹后可选择。默认鲸鱼娘：上善无形、ZipZipPipe（CC BY-NC-SA 4.0），模型由 LivLiv 制作。", "Choose compatible LivLiv .livliv bust and full-body models up to 256 MB from the model folder. Default Kujira: 上善无形, ZipZipPipe (CC BY-NC-SA 4.0); model by LivLiv."],
   ["call.modelDownload", "下载 Live2D 模型", "Get Live2D model"],
+  ["call.modelPoweredBy", "模型由 LivLiv 驱动", "Powered by LivLiv"],
   ["call.modelGallery", "创作专属模型", "Create your own model"],
   ["call.modelDownloadFile", "下载Live2D模型文件", "Download the Live2D model file"],
   ["call.modelInstallSuffix", "，放入以下位置", " and place it here:"],

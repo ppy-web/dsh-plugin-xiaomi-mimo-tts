@@ -1,6 +1,6 @@
 import { CALL_FIELD_LABELS, type CallField } from './call-fields.js'
 import type { ComponentProps } from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, LinkIconMedium, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CompanionDollIcon } from '../core-icons.js'
 import { lazyPanel } from '../lazy-panel.js'
 import type { Translate } from '../localization.js'
@@ -13,6 +13,7 @@ import settingsStyle from './call-settings.css?raw'
 import type { SettingsValues, SettingField } from './types.js'
 
 const CallWindowPreview = lazyPanel(() => import('../call/call-views.js').then(module => module.CallWindowPreview))
+const LIVLIV_PLAYER_URL = 'https://github.com/livliv-dev/player'
 
 const BEHAVIOR = ['voiceCallKeepOnSwitch', 'voiceCallSmartPause', 'voiceCallShowHoldButton'] as const
 const INCOMING = ['voiceCallIncoming', 'voiceCallExternal'] as const
@@ -72,6 +73,13 @@ function CallPreviewPanel({ draft, t, writable, onEnable }: Pick<CallPreferences
     <section className="xmimo-work-panel xmimo-work-call-scene">
       <h2>{t('workbench.callLook')}<FieldInfo label={t('workbench.callLook')} text={t('workbench.callPreviewHint')} /></h2>
       <CallWindowPreview draft={draft} t={t} label={t('workbench.callLook') + ' · ' + avatar} />
+      {draft.voiceCallAvatar !== 'whale' && <div className="xmimo-work-call-credit">
+        <a className="xmimo-call-model-credit" href={LIVLIV_PLAYER_URL} target="_blank" rel="noopener noreferrer">
+          <LinkIconMedium kind="url" href={LIVLIV_PLAYER_URL} />LivLiv Player
+        </a>
+        <span>© 2026 LivLiv</span>
+        <a className="xmimo-call-model-credit" href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache 2.0</a>
+      </div>}
     </section>
     <div className="xmimo-work-call-foot">
       <small>{t('workbench.callPreviewCaption')}</small>

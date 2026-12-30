@@ -307,6 +307,12 @@ test('release staging uses the built version, strips dev scripts, and carries ru
     assert.equal(manifest.version, TTS_VERSION)
     assert.ok(manifest.files.includes('lib/studio-worker.js'))
     assert.ok(manifest.files.includes('assets/ui/call-whale.webp'))
+    for (const [source, name] of [['LICENSE', 'Apache-2.0'], ['NOTICE', 'NOTICE']]) {
+      const file = `assets/licenses/livliv-player-${name}.txt`
+      assert.ok(manifest.files.includes(file), `Missing LivLiv attribution: ${file}`)
+      const upstream = path.join(ROOT, 'node_modules/@livliv-dev/player', source)
+      assert.equal(fs.readFileSync(path.join(staged, file), 'utf8').replaceAll('\r\n', '\n'), fs.readFileSync(upstream, 'utf8').replaceAll('\r\n', '\n'))
+    }
     for (const route of Object.values(TTS_WORKBENCH_ART).flat()) {
       const file = `assets/ui/${path.basename(route)}`
       assert.ok(manifest.files.includes(file), `Missing workbench artwork: ${file}`)
