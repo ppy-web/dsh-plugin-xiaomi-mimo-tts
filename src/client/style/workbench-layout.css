@@ -173,6 +173,10 @@ html[data-platform="darwin"] .xmimo-workbench[data-standalone="true"] { padding-
   overscroll-behavior-y: contain;
   scroll-padding-block: 18px;
 }
+/* Let the host plugin page take over at either vertical edge. */
+.xmimo-workbench[data-standalone="false"] :is(.xmimo-work-scroll, .xmimo-work-rail) {
+  overscroll-behavior-y: auto;
+}
 .xmimo-work-content {
   container: xmimo-panel / inline-size;
   margin-inline: auto;
