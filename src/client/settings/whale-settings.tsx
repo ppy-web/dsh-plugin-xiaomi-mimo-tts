@@ -65,6 +65,12 @@ export function WhalePersonaFields(props: WhalePersonaFieldsProps & { revision: 
         <Switch label={t('qq.personaMemoryEnabled')} checked={value.memory.enabled} disabled={disabled} onChange={enabled => edit(current => ({ ...current, memory: { enabled } }))} />
       </div>
     </section>
+    <section aria-label={t('qq.restrictDesktopTools')}>
+      <div className="xmimo-qq-heading"><h4>{t('qq.restrictDesktopTools')}<FieldInfo label={t('qq.restrictDesktopTools')} text={t('qq.restrictDesktopToolsHint')} /></h4>
+        <Switch label={t('qq.restrictDesktopTools')} checked={value.restrictDesktopTools ?? false} disabled={disabled}
+          onChange={restrictDesktopTools => edit(current => ({ ...current, restrictDesktopTools }))} />
+      </div>
+    </section>
     {!props.memesFirst && memes}
   </>
 }

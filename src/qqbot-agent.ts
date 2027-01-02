@@ -44,6 +44,7 @@ function isQqScopedTurn(ctx: Context, agent: Agent | undefined): boolean {
 export function apply(ctx: Context): void {
   ctx.tools.guard(exec => {
     if (!exec.agent) return 'A QQ conversation is required.'
+    if (ctx.get('qqbotSettings')?.current().restrictDesktopTools !== true) return undefined
     if (!isQqScopedTurn(ctx, exec.agent)) return undefined
     if (QQ_TURN_ALLOWED_TOOLS.has(exec.name) || (exec.name === RUN_CODE_NAME && isQqbotDelivery(exec))) return undefined
     return 'Desktop workspace tools are unavailable in QQ.'
@@ -70,6 +71,13 @@ function registerQqbotFeatures(ctx: Context): void {
     },
   })
   ctx.systemPrompt.context({ name: 'xiaomi:qqbot-voice-catalog', order: 311, required: true, interpolate: false, text: '' })
+  ctx.systemPrompt.context({
+    name: 'xiaomi:qqbot-tool-policy', order: 312, required: true, interpolate: false,
+    text: ({ agent }) => {
+      if (!agent || ctx.qqbotSettings.current().restrictDesktopTools !== true || !isQqScopedTurn(ctx, agent)) return ''
+      return '当前已开启 QQ 桌面工具安全限制：本回合仅可使用语音、QQ 音色/记忆/表情包、QQ 文件/识图、网页检索和交互提问工具，请勿调用桌面工作区或其他插件工具。'
+    },
+  })
   ctx.systemPrompt.context({ name: 'xiaomi:qqbot-memory', order: 300, required: true, interpolate: false, text: ({ agent }) => agent ? ctx.qqbotCompanion.context(agent) : '' })
   ctx.systemPrompt.context({
     name: 'xiaomi:qqbot-speech', order: 310, required: true, interpolate: false,

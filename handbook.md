@@ -206,7 +206,7 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 - 宿主语音独立于浏览器播放。`dsh-xiaomi-tts/speech-agent` 提供 `vs_tts_synthesize`（生成 MP3/WAV/SILK 文件并返回路径）、`vs_tts_speak`（合成并交付，QQ 回合中发 QQ 语音，其他会话默认导出 WAV）、`vs_tts_qqbot_voice`（QQ 对话选音色）、`vs_tts_speech_mode`（通用渠道会话自动模式）等工具。自然语言说「把这段文字生成音频」「用语音回答」即可。
 - 「语音朗读服务」（`voiceSynthesisService`，默认开启）注册为宿主 TTS Provider：小米 `xiaomi-mimo-tts`、豆包 `xiaomi-mimo-tts-doubao`、Fish `xiaomi-mimo-tts-fish`、Breeze `xiaomi-mimo-tts-breeze`。各 Provider 复用对应服务商的密钥、模型、音色和语音指令；在宿主 `text-to-speech` 配置中把 `defaultProvider` 设为对应 ID 使用。设为 `false` 会撤销注册。
 - 「语音识别服务」默认向宿主注册小米 MiMo ASR、豆包实时/一句话识别和 Fish Audio ASR，复用已保存 API Key；终端连接器自动从宿主获取识别器。可在「连接与扩展 → 宿主语音服务」关闭「语音识别服务」。
-- 通用渠道的自动语音默认 300 字、60 秒，可在对应渠道设置调整；QQ 默认不限字数和时长（0 表示不限），超出会自动分段。`vs_tts_speak` 的 `speechInstruction` 只影响本次语气；`provider` 可指定已配置的备用服务商重试。会话模式保存在 `~/.dsh-xiaomi-tts/sessions`，导出文件位于 `~/.dsh-xiaomi-tts/audio`（至少保留 24 小时）。
+- 通用渠道的自动语音默认 300 字、60 秒，可在对应渠道设置调整；QQ 默认不限字数和时长（0 表示不限），超出会自动分段。`vs_tts_speak` 的 `speechInstruction` 只影响本次语气；`provider` 可指定已配置的备用服务商重试。会话模式保存在 `~/.dsh-xiaomi-tts/sessions`，普通导出文件位于 `~/.dsh-xiaomi-tts/audio`（至少保留 24 小时）；在已核验的 QQ 回合调用 `vs_tts_synthesize` 时，音频会直接导出到 `~/.dsh-qqbot/media`（同样自动定期清理），方便直接配合 `qqbot_send_file` 发送。
 - 完整 API、音频导出和渠道适配器接口见[开放能力接口](./open-api.md)；`dsh-xiaomi-tts/host-api` 提供 `synthesize` / `exportAudio`，渠道插件通过 `registerDelivery` 注册适配器。
 
 ### QQBot 接入
@@ -230,7 +230,7 @@ Live2D 模型不随插件分发。可在「实时通话 → 通话窗口」点�
 - 「QQ 语音助手」默认人设有自己的偏好，会随情绪调整措辞和语气；可点「自定义人设」「保存」，或「恢复鲸鱼娘」。切换人设不改记忆和表情包开关。记忆按配置实例、机器人和私聊/群隔离，跨 `/new`、重启保留；单个目标最多 32 条长期记忆和 8 条待续话题，话题默认 7 天过期。可在「QQ 记忆回显与修改」中管理，或说「记住，以后叫我小林」「暂停记忆」。
 - 先启用「QQ Bot 传声筒」组件。在「连接与扩展 → 插件联动」找到 `dsh-meme`，点「表情包设置」可直接查看 QQ Bot 人设中的图库和开关。也可以直接搜索 `dsh-meme`。「允许使用表情包」开启后，QQ 语音助手可在已核验的回合按语境选图发送；同一宿主安装 dsh-meme 时自动用其图库，否则可在「QQ Bot 传声筒 → 人设 → 表情包能力」下载图库。表情包发送失败时继续文字回复。
 - 只有文字回复时，依次检查传声筒组件、QQ 来源开关和云端试听；「连接与工具状态」可点「重新检查」查看 `qqbot_send_file` 等工具状态。QQ 发送经 QQBot 自带的路径白名单、工具策略和额度限制，不绕过。
-- QQ 语音助手只在 QQ 会话回合限制工具。可用语音发送与合成、QQ 音色、记忆、表情包、网页搜索与读取、询问用户，以及 QQBot 提供的 `qqbot_send_file` 和 `qqbot_describe_image`。其他工具不会因为名称以 `qqbot_` 或 `vs_tts_` 开头而自动获准。同一预设在 DSH 桌面会话中使用时不受此限制。
+- QQ 语音助手默认不额外拦截宿主或其他插件工具，工具权限交由 DSH 与 QQBot 自行管理。如需防止群聊等场景误调用桌面工具，可在「QQ Bot 传声筒 → 人设」开启「限制 QQ 调用桌面工具」（默认关闭，保存后下一轮生效）。开启后仅在 QQ 会话回合启用白名单，允许语音发送与合成、QQ 音色、记忆、表情包、网页搜索与读取、询问用户，以及 QQBot 提供的 `qqbot_send_file` 和 `qqbot_describe_image`，其他工具不会因为名称以 `qqbot_` 或 `vs_tts_` 开头而自动获准；同一预设在 DSH 桌面会话中使用时仍不受此限制。
 
 ### 插件开发接口
 

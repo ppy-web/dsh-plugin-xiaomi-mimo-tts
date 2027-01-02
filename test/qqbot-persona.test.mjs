@@ -142,4 +142,10 @@ test('QQ form saves the complete custom persona and restores the whole default w
   assert.deepEqual(changes[1], [{ op: 'unset', path: ['persona'] }])
   await saveWhaleDraft(scope, custom, { ...custom, memory: { enabled: true } }, 3)
   assert.deepEqual(changes[2], [{ op: 'unset', path: ['memory', 'enabled'] }])
+  assert.equal(settings({}).restrictDesktopTools, false)
+  const restricted = { ...custom, restrictDesktopTools: true }
+  await saveWhaleDraft(scope, custom, restricted, 3)
+  assert.deepEqual(changes[3], [{ op: 'set', path: ['restrictDesktopTools'], value: true }])
+  await saveWhaleDraft(scope, restricted, { ...restricted, restrictDesktopTools: false }, 3)
+  assert.deepEqual(changes[4], [{ op: 'unset', path: ['restrictDesktopTools'] }])
 })

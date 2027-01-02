@@ -5,6 +5,7 @@
   },
   "config": {
     "showPresetInPicker": "在会话模式中显示 QQ 语音助手（重启 DSH 后生效）",
+    "restrictDesktopTools": "限制 QQ 会话调用桌面工具（默认关闭，保存后下一轮生效）",
     "persona": {
       "$description": "QQ 人设（默认鲸鱼娘，保存后下一轮生效）",
       "custom": "使用自定义人设",

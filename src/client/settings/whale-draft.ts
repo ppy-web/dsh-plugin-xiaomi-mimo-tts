@@ -16,6 +16,10 @@ export async function saveWhaleDraft(scope: ConfigForm<WhaleSettings>, base: Wha
   if (base.showPresetInPicker !== undefined && draft.showPresetInPicker !== undefined && draft.showPresetInPicker !== base.showPresetInPicker) {
     ops.push(inheritDefault(snapshot.base, { op: 'set', path: ['showPresetInPicker'], value: draft.showPresetInPicker }))
   }
+  const nextRestrict = draft.restrictDesktopTools ?? false
+  if (nextRestrict !== (base.restrictDesktopTools ?? false)) {
+    ops.push(inheritDefault(snapshot.base, { op: 'set', path: ['restrictDesktopTools'], value: nextRestrict }))
+  }
   // A nested first write would initialize the other fields from the host's default template.
   if (!settingsSliceEqual(base.persona, draft.persona)) {
     ops.push(isRecord(snapshot.base) && settingsSliceEqual(snapshot.base.persona, draft.persona)

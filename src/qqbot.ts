@@ -80,7 +80,7 @@ export function apply(ctx: Context, config: Config): void {
     registerQqbotMemeRoutes(child, memeStore)
   })
   ctx.effect(() => ctx.speechSynthesis.registerDelivery(createQqbotSpeechDelivery(ctx, mediaRoot)))
-  ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity) })
+  ctx.inject(['agents'], child => { registerQqbotSpeech(child, companion.identity, mediaRoot) })
   ctx.plugin(AgentPreset, {
     id: QQ_PRESET_ID, name: 'QQ 语音助手', description: '可自定义人设的 QQ 助手，支持自动语音、可选表情包与隔离记忆。', order: 42,
     // Apply on activation. Remounting a live preset could interrupt active QQ sessions.

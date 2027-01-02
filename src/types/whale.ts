@@ -16,9 +16,11 @@ export interface WhaleSettings {
   memes?: { enabled: boolean }
   /** Absent when the host cannot hide individual presets. */
   showPresetInPicker?: boolean
+  /** Safety switch for restricting desktop tools during QQ turns. Off by default. */
+  restrictDesktopTools?: boolean
 }
 export const DEFAULT_WHALE_SETTINGS: WhaleSettings = {
-  persona: DEFAULT_WHALE_PERSONA, memory: { enabled: true }, memes: { enabled: true }, showPresetInPicker: true,
+  persona: DEFAULT_WHALE_PERSONA, memory: { enabled: true }, memes: { enabled: true }, showPresetInPicker: true, restrictDesktopTools: false,
 }
 
 const fields = Object.keys(WHALE_PERSONA_LIMITS) as (keyof WhalePersona)[]

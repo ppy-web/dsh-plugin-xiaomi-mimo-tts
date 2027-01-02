@@ -214,7 +214,7 @@
   "src/pcm-stream.ts": 13,
   "src/qqbot-agent.ts": 17,
   "src/qqbot.ts": 21,
-  "src/speech-agent.ts": 13,
+  "src/speech-agent.ts": 12,
   "src/studio-agent.ts": 18,
   "src/text/concise.ts": 194,
   "src/text/fenced-code.ts": 61,

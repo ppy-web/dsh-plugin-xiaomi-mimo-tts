@@ -23,6 +23,7 @@ export function whaleConfigFields(supportsHiddenPreset: boolean) {
     persona: Persona.default(DEFAULT_WHALE_PERSONA).volatile(),
     memory: Memory.default({ enabled: true }).volatile(),
     memes: Memes.default({ enabled: true }).volatile(),
+    restrictDesktopTools: z.boolean().default(false).i18n({ zh: zh.restrictDesktopTools, en: en.restrictDesktopTools }).volatile(),
     ...(supportsHiddenPreset ? {
       showPresetInPicker: z.boolean().default(true).i18n({ zh: zh.showPresetInPicker, en: en.showPresetInPicker }).volatile(),
     } : {}),
@@ -32,11 +33,13 @@ export interface WhaleConfig {
   persona: Volatile<StoredQqPersona>
   memory: Volatile<WhaleSettings['memory']>
   memes: Volatile<NonNullable<WhaleSettings['memes']>>
+  restrictDesktopTools?: Volatile<boolean>
   showPresetInPicker?: Volatile<boolean>
 }
 export function readWhaleConfig(config: WhaleConfig): WhaleSettings {
   return {
     persona: resolveQqPersona(config.persona.get()), memory: config.memory.get(), memes: config.memes.get(),
+    restrictDesktopTools: config.restrictDesktopTools?.get() ?? false,
     ...(config.showPresetInPicker ? { showPresetInPicker: config.showPresetInPicker.get() } : {}),
   }
 }

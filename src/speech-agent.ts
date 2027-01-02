@@ -99,7 +99,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.tools.register({
     name: TTS_TOOLS.synthesize,
-    description: 'Generate an audio file using the configured Host speech provider. Returns a local path for download, present or another delivery tool. Does not send it to a chat. Credentials stay on the Host. If synthesis fails, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings. Do not retry a canceled request.'
+    description: 'Generate an audio file using the configured Host speech provider. Returns a local path for download, present or another delivery tool. Does not send it to a chat. In a verified QQ turn, the file is written into QQBot\'s allowed media directory so qqbot_send_file can send it directly; prefer vs_tts_speak for normal spoken replies. Credentials stay on the Host. If synthesis fails, you may retry once with the other configured provider; omit model and voice overrides to use that provider\'s saved settings. Do not retry a canceled request.'
       + BREEZE_AUDIO_TAG_GUIDANCE + INLINE_TAG_GUIDANCE + XIAOMI_AUDIO_TAG_GUIDANCE + EXTERNAL_SPEECH_GUIDANCE,
     parameters: { type: 'object', properties: { ...selection, format: { type: 'string', enum: ['mp3', 'wav', 'silk'] } }, required: ['text'], additionalProperties: false },
     output: {
@@ -107,7 +107,14 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },
     async execute(args, exec) {
-      const artifact = await ctx.speechSynthesis.exportAudio(speechRequest(args, exec.signal)); return { path: artifact.path, format: artifact.format, size: artifact.size }
+      const request = speechRequest(args, exec.signal)
+      const bridge = ctx.get('qqbotSpeech')
+      const agent = exec.agent
+      const qqTurn = !!agent && !!bridge && (qq ? bridge.isQqTurn(agent) : bridge.admitted(agent))
+      const artifact = qqTurn && bridge.exportAudio
+        ? await bridge.exportAudio(agent, request)
+        : await ctx.speechSynthesis.exportAudio(request)
+      return { path: artifact.path, format: artifact.format, size: artifact.size }
     },
   })
   registerSpeak(ctx, async (input, exec) => {

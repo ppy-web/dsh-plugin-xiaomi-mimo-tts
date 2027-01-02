@@ -2,6 +2,8 @@ import { bilingual } from '../bilingual.js'
 export const { zh: whaleZh, en: whaleEn } = bilingual([
   ["qq.showPreset", "在会话模式中显示 QQ 语音助手", "Show QQ Voice Assistant in the mode picker"],
   ["qq.showPresetHint", "保存并重启 DSH 后生效。关闭后，新建会话时不再显示此预设。QQ 仍可通过 /preset 选择，已有会话可继续使用。如果它是默认模式，DSH 会改用其他可用模式。", "Save and restart DSH to apply. Turning this off hides the preset for new chats. Existing sessions and /preset in QQ still work. If this is your default, DSH will use another available mode."],
+  ["qq.restrictDesktopTools", "限制 QQ 调用桌面工具", "Restrict desktop tools in QQ"],
+  ["qq.restrictDesktopToolsHint", "默认关闭，工具权限交由 DSH 和 QQBot 管理。开启后，QQ 语音助手在 QQ 会话中仅允许语音、QQ 音色/记忆/表情包、QQ 文件/识图、网页检索和交互提问，防止群聊等场景误操作桌面；同一预设在 DSH 桌面会话中仍不受限制。保存后下一轮生效。", "Off by default so DSH and QQBot manage tool permissions. When enabled, QQ turns using QQ Voice Assistant allow only speech, QQ voice/memory/memes, QQ file/vision, web tools and user questions to protect your desktop in group or shared chats. Desktop turns using the same preset remain unrestricted. Applies on the next turn after saving."],
   ["qq.restartForPreset", "已保存，重启 DSH 生效", "Saved. Restart DSH to apply."],
   ["whale.loading", "正在读取 QQ 人设…", "Loading QQ persona…"], ["whale.persona", "人设", "Persona"], ["whale.name", "角色名", "Character name"],
   ["whale.selfReference", "自称", "Self reference"], ["whale.userAddress", "默认用户称呼", "Default user address"], ["whale.relationship", "关系与背景", "Relationship and background"],

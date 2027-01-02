@@ -3,12 +3,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { RUN_CODE_NAME, type ToolStep } from '@deepseek-ai/dsh-tools'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
-import type { SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest } from '../host-api.js'
+import type { SpeechArtifact, SpeechDeliveryContext, SpeechDeliveryResult, SpeechRequest } from '../host-api.js'
 import { observeSpeech, qqSpeechPolicy, registerSpeak, speechOwner } from '../speech-agent.js'
 import { abortable } from './abortable.js'
 import type { QqIdentityReader } from './qqbot-identity.js'
 import { QQBOT_FILE_TOOL } from './qqbot-delivery-signal.js'
-import { qqbotSendTool } from './qqbot-media.js'
+import { qqbotSendTool, resolveQqbotMediaRoot } from './qqbot-media.js'
+import { writeSpeechArtifact } from './speech-files.js'
 import { TtsProviderError } from './provider-error.js'
 import { qqCompanionNamespace } from './qqbot-identity.js'
 import { QqVoiceStore } from './qqbot-voice-store.js'
@@ -19,12 +20,13 @@ interface QqbotSpeech {
   isQqTurn(agent: Agent): boolean
   qqTurnValidator(agent: Agent): SpeechDeliveryContext['validateRoute']
   say(agent: Agent, request: SpeechRequest): Promise<SpeechDeliveryResult>
+  exportAudio?(agent: Agent, request: SpeechRequest): Promise<SpeechArtifact>
 }
 declare module '@deepseek-ai/cordis' {
   interface Context { qqbotSpeech: QqbotSpeech }
 }
 export const QQ_PRESET_ID = 'qq-speech-assistant'
-export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): void {
+export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader, directory = resolveQqbotMediaRoot()): void {
   const speech = ctx.speechSynthesis; const input = new WeakMap<Agent, { turn: number; candidate: boolean; verifiedKey?: string; pending?: Promise<boolean> }>()
   let lastTurn: QqLastTurnStatus | null = null; const policy = qqSpeechPolicy(ctx, true); let voices: QqVoices
   policy.voiceForTurn = (agent, turn, signal) => voices.resolve(agent, turn, signal)
@@ -108,9 +110,21 @@ export function registerQqbotSpeech(ctx: Context, identity: QqIdentityReader): v
     return '当前 QQ 会话可选音色（仅包含已启用且可用的声音）：' + JSON.stringify(voices.catalog())
       + `\n用户明确指定声音时，在 ${TTS_TOOLS.speak} 或最终回复之前调用 ${TTS_TOOLS.qqbotVoice} 的 select，voiceId 必须使用上表 ID；仅这次或未说明时使用 scope turn，要求以后持续使用 scope conversation。用户要恢复默认时调用 reset 并选择对应 scope。询问可选声音时按上表回答，必要时调用 list 刷新；同名且无法判断时询问用户。不要把音色名称仅当成语气描述。未指定声音时沿用当前会话选择，没有选择或不可用时使用宿主默认音色。`
   }
+  const exportAudio = async (_agent: Agent, request: SpeechRequest): Promise<SpeechArtifact> => {
+    const signal = request.signal ? AbortSignal.any([request.signal, lifecycle.signal]) : lifecycle.signal
+    signal.throwIfAborted()
+    const audio = await speech.synthesize({ ...request, signal })
+    signal.throwIfAborted()
+    const artifact = await writeSpeechArtifact(audio, directory)
+    if (signal.aborted) {
+      await artifact.remove().catch(() => {})
+      throw new TtsProviderError('tts-canceled', 'Speech synthesis canceled.', 499)
+    }
+    return artifact
+  }
   ctx.provide('qqbotSpeech', {
     admitted: (agent, turn) => session.admitted(agent, turn), visible, voicePrompt, lastTurn: () => lastTurn,
-    isQqTurn: agent => !!verifiedInput(agent), qqTurnValidator, say,
+    isQqTurn: agent => !!verifiedInput(agent), qqTurnValidator, say, exportAudio,
   })
   ctx.on('agent/inbox/claimed', ({ agent, turn, message }) => {
     const candidate = recordInput(agent, turn, message); syncSpeak(agent); if (candidate && !session.admitted(agent)) { void admit(agent, lifecycle.signal) }

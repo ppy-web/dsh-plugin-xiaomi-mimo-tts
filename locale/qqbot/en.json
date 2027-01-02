@@ -5,6 +5,7 @@
   },
   "config": {
     "showPresetInPicker": "Show QQ Voice Assistant in the mode picker (restart DSH to apply)",
+    "restrictDesktopTools": "Restrict desktop tools in QQ turns (off by default, applies on the next turn)",
     "persona": {
       "$description": "QQ persona (defaults to Whale Girl and applies on the next turn)",
       "custom": "Use a custom persona",
