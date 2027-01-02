@@ -51,6 +51,7 @@ import { registerStudioRoutes } from './host/studio-routes.js'
 import { registerQqbotStatusRoute } from './host/qqbot-status.js'
 import { registerMaintenanceRoute } from './host/maintenance.js'
 import { registerArchiveRoutes } from './host/archive-routes.js'
+import { ArchiveDiskStore } from './host/archive-store.js'
 import { manageStudioDirectorCommand } from './host/studio-director-command.js'
 import SpeechHost from './host/speech-service.js'
 import { registerDshGo } from './host/dsh-go.js'
@@ -178,7 +179,7 @@ const CONFIG_FIELDS = Object.keys(Config.dict!) as (keyof Config)[]
 
 function configureMobileForm(): void {
   const grouped = new Set<keyof Config>(MOBILE_PROVIDER_GROUPS.flatMap(group => group.fields))
-  const common = new Set<keyof Config>(['provider', 'readScope', 'showReadingCaptions', 'voiceRate', 'maxTextLength'])
+  const common = new Set<keyof Config>(['provider', 'readScope', 'savingReplay', 'showReadingCaptions', 'voiceRate', 'maxTextLength'])
   const fields = Config.dict!
   for (const key of CONFIG_FIELDS) {
     const description = FIELD_DESCRIPTIONS[key as keyof typeof FIELD_DESCRIPTIONS]
@@ -226,15 +227,18 @@ export function activateExternalProvider(ctx: Context, config: Config): void {
 export function apply(ctx: Context, config: Config): void {
   registerPlaybackMigration(ctx, () => config.enabled.get() === false)
   const current = () => readConfig(config)
+  const archive = new ArchiveDiskStore({ logger: ctx.logger })
   ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber), 'xiaomi-mimo-tts: custom settings page') })
   ctx.inject(['dshGo'], host => {
-    host.effect(() => registerDshGo({ dshGo: host.dshGo, getSpeech: () => host.get('speechSynthesis'), current }), 'xiaomi-mimo-tts: dsh-go voice')
+    host.effect(() => registerDshGo({
+      dshGo: host.dshGo, getSpeech: () => host.get('speechSynthesis'), current, archive, logger: host.logger,
+    }), 'xiaomi-mimo-tts: dsh-go voice')
   })
   // The loader delivers live changes to the entry fiber, not its injected children.
   const subscribe = (listener: () => void) => ctx.on('loader/volatile-update', listener)
-  ctx.inject(['webServer'], host => registerWebHost(host, config, current, subscribe))
+  ctx.inject(['webServer'], host => registerWebHost(host, config, current, subscribe, archive))
 }
-function registerWebHost(ctx: Context, config: Config, current: () => ResolvedTtsSettings, subscribeEngineUpdates: (listener: () => void) => () => void): void {
+function registerWebHost(ctx: Context, config: Config, current: () => ResolvedTtsSettings, subscribeEngineUpdates: (listener: () => void) => () => void, archive: ArchiveDiskStore): void {
   registerCallPresence(ctx, () => config.voiceCallEnabled.get(), subscribeEngineUpdates)
   registerVoiceCalls(ctx, source => config.voiceCallEnabled.get() && (source === 'http'
     ? config.voiceCallExternal.get() && !!config.openApiToken.get().trim()
@@ -301,7 +305,7 @@ function registerWebHost(ctx: Context, config: Config, current: () => ResolvedTt
       const provider = (query ?? settings.provider) as typeof TTS_PROVIDERS[number]; json(res, 200, { provider, ...apiKeyStatus(settings, provider) })
     },
   }), 'xiaomi-mimo-tts: API key status route')
-  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current); registerMaintenanceRoute(ctx); registerArchiveRoutes(ctx)
+  registerSynthesisRoutes(ctx, current); registerQqbotStatusRoute(ctx); registerMossRoutes(ctx, current); registerMaintenanceRoute(ctx); registerArchiveRoutes(ctx, archive)
 }
 function apiKeyStatus(settings: ResolvedTtsSettings, provider: typeof TTS_PROVIDERS[number]) {
   const key = ttsApiKey({ ...settings, provider }); return { configured: key.length > 0, supported: key.length > 0 && isSupportedTtsApiKey(key, provider) }

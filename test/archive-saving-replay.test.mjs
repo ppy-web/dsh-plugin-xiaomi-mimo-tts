@@ -269,6 +269,25 @@ test('ArchiveDiskStore keeps the previous complete audio when a regeneration is 
   assert.equal(await store.lookupCompleteReply('reply-2'), null)
 })
 
+test('completed host audio honors disk limits and queues before a subsequent delete', async () => {
+  await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-host-'))
+  const audio = sampleMp3()
+  let available = 100 + audio.length
+  const store = new ArchiveDiskStore({ root: dir.path, minFreeDiskBytes: 100, freeDiskBytes: async () => available })
+  const input = { id: 'native', source: 'conversation', text: '已保存', format: 'mp3' }
+  const saved = await store.saveCompleteAudio(input, audio)
+  available--
+  await assert.rejects(store.saveCompleteAudio({ ...input, text: '不应覆盖' }, audio), { code: 'archive-disk-low' })
+  assert.deepEqual(await store.getEntry(input.id), saved)
+  available++
+  await assert.rejects(store.saveCompleteAudio({ ...input, id: 'invalid' }, Buffer.from('invalid')), { code: 'invalid-audio-format' })
+  assert.equal(await store.getEntry('invalid'), null)
+  const rewrite = store.saveCompleteAudio(input, audio)
+  const deletion = store.deleteEntry(input.id)
+  await Promise.all([rewrite, deletion])
+  assert.equal((await store.list()).total, 0)
+})
+
 test('ArchiveDiskStore refreshes its cached index when another instance writes', async () => {
   await using dir = await mkdtempDisposable(join(tmpdir(), 'dsh-archive-refresh-'))
   const storeA = new ArchiveDiskStore({ root: dir.path, freeDiskBytes: async () => 10_000_000_000 })
@@ -891,6 +910,44 @@ test('Segmented and streaming playback each produce 1 merged archive record on c
   await history.dispose()
 })
 
+test('archive and recent views share loads and refresh host-only recordings on return', async t => {
+  const page = Object.assign(new EventTarget(), { hidden: false })
+  const records = []
+  const list = t.mock.fn(async () => records.slice())
+  const history = new AudioHistory({ remote: { list, async remove() { throw new Error('offline') } }, disableMigration: true })
+  t.after(() => history.dispose())
+  const closeRecent = history.watchView(page)
+  const closeGroup = history.watchView(page)
+  await tick()
+  assert.equal(list.mock.callCount(), 1)
+  assert.deepEqual(history.getSnapshot().entries, [])
+
+  records.push({ id: 's:m', source: 'conversation', status: 'complete', text: '原生朗读', format: 'wav', bytes: 100, updatedAt: 1 })
+  page.hidden = true
+  page.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  assert.equal(list.mock.callCount(), 1)
+  page.hidden = false
+  page.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  assert.equal(list.mock.callCount(), 2)
+  assert.equal(history.getSnapshot().entries[0].text, '原生朗读')
+  await assert.rejects(history.remove('s:m'), /offline/u)
+  closeGroup()
+  closeRecent()
+
+  records[0] = { ...records[0], bytes: 120, updatedAt: 2 }
+  page.dispatchEvent(new Event('visibilitychange'))
+  await tick()
+  assert.equal(list.mock.callCount(), 2)
+  const closeArchive = history.watchView(page)
+  await tick()
+  assert.equal(list.mock.callCount(), 3)
+  assert.equal(history.getSnapshot().totalBytes, 120)
+  assert.match(history.getSnapshot().entries[0].audioUrl, /[?&]v=2$/u)
+  closeArchive()
+})
+
 test('a completed migration never touches the legacy database, including manual retries', async () => {
   let reads = 0
   const history = new AudioHistory({
@@ -1110,7 +1167,7 @@ test('AudioHistory falls back cleanly to local storage when host archive routes 
     if (originalDoc !== undefined) globalThis.document = originalDoc
     else delete globalThis.document
   })
-  t.mock.method(globalThis, 'fetch', async () => new Response('Not Found', { status: 404 }))
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Not Found', { status: 404 }))
 
   const fallbackStore = []
   const history = new AudioHistory({
@@ -1127,6 +1184,10 @@ test('AudioHistory falls back cleanly to local storage when host archive routes 
   })
   await history.ensureLoaded()
   assert.equal(history.getSnapshot().status, 'fallback')
+  const closeView = history.watchView(new EventTarget())
+  await tick()
+  assert.equal(fetch.mock.callCount(), 1)
+  closeView()
   await history.add({ text: '回退测试', source: 'preview', format: 'wav', blob: new Blob([sampleWav(1, 60)], { type: 'audio/wav' }) })
   assert.equal(history.getSnapshot().entries.length, 1)
   assert.equal(fallbackStore.length, 1)

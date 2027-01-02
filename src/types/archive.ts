@@ -16,6 +16,7 @@ export interface ArchiveRecord {
   textLength: number
   format: ArchiveFormat
   bytes: number
+  audioSha256?: string
   durationMs?: number
   voiceRateApplied: boolean
   configFingerprint?: string

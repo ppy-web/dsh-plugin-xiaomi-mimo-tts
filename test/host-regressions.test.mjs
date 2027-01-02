@@ -275,6 +275,7 @@ test('DSH Go keeps every PCM sample from WAV segments with nonzero buffer offset
 
 test('DSH Go rejects stale synthesis between chunks instead of mixing providers', async t => {
   const handlers = new Map()
+  const saveCompleteAudio = t.mock.fn(async () => {})
   const register = (id, callback) => { handlers.set(id, callback); return () => handlers.delete(id) }
   let revision = 1
   const provider = 'external:go-test'
@@ -293,6 +294,7 @@ test('DSH Go rejects stale synthesis between chunks instead of mixing providers'
   }
   const off = registerDshGo({
     dshGo: { on: register, media: register, micro: register, onCapability: () => () => {} },
+    archive: { saveCompleteAudio },
     getSpeech: () => speech, current: () => resolveTtsSettings({ maxTextLength: 8 }),
   })
   t.after(off)
@@ -300,6 +302,7 @@ test('DSH Go rejects stale synthesis between chunks instead of mixing providers'
   const [{ key }] = handlers.get('read')(scope, {})
   await assert.rejects(handlers.get('speech')(scope, { key, signal: new AbortController().signal }), { message: 'speech-engine-changed' })
   assert.equal(synthesize.mock.callCount(), 2)
+  assert.equal(saveCompleteAudio.mock.callCount(), 0)
   for (const { arguments: [request] } of synthesize.mock.calls) {
     assert.equal(request.provider, provider)
     assert.equal(request.engineRevision, 1)

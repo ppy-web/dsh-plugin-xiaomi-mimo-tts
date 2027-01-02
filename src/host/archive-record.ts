@@ -118,6 +118,7 @@ export function parseArchiveRecord(raw: unknown): ArchiveRecord | null {
     textLength,
     format: value.format as ArchiveFormat,
     bytes,
+    ...(typeof value.audioSha256 === 'string' ? { audioSha256: value.audioSha256 } : {}),
     ...(typeof value.durationMs === 'number' && Number.isFinite(value.durationMs) && value.durationMs >= 0 ? { durationMs: Math.round(value.durationMs) } : {}),
     voiceRateApplied: value.voiceRateApplied === true,
     ...(typeof value.configFingerprint === 'string' && value.configFingerprint ? { configFingerprint: value.configFingerprint } : {}),

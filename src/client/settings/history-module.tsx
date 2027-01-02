@@ -36,7 +36,7 @@ export function HistoryModule({
   const [replay] = useState(() => new HistoryReplay(history, beforePlayback))
   const playback = useSyncExternalStore(replay.subscribe, replay.getSnapshot, replay.getSnapshot)
 
-  useEffect(() => { void history.ensureLoaded() }, [history])
+  useEffect(() => history.watchView(), [history])
   useEffect(() => {
     replay.activate()
     return () => { replay.deactivate() }

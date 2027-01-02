@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { getWavFileInfo } from 'silk-wasm'
-import type { PreparedSpeechSynthesis, SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
+import type { PreparedSpeechSynthesis, SpeechAudio, SpeechEngineState, SpeechSynthesisService } from '../host-api.js'
 import { applyTtsPlaybackScope, appendTtsSmartTruncationOutro, countTtsSpeechCharacters, splitBreezeTtsSegments, splitTtsSegments, prepareExternalTtsText, prepareProviderTtsText } from '../shared.js'
 import type { ResolvedTtsSettings } from '../shared.js'
 import { splitProviderText } from '../text/split-provider-text.js'
+import { TTS_PROVIDERS, usesCloudVoiceRate } from '../types/providers.js'
+import { hashArchiveId, type ArchiveDiskStore, type ArchiveStoreLogger } from './archive-store.js'
 export interface DshGoScope { backend?: string; sessionId?: string; turnId?: string; messageId?: string; callId?: string; message?: string }
 export interface DshGoInvokeEvent { locale?: string; signal?: AbortSignal }
 export interface DshGoMediaEvent { key?: string; locale?: string; signal: AbortSignal }
@@ -39,13 +41,22 @@ const ESTIMATED_CHARACTERS_PER_SECOND = 4.2
 function scopeKey(scope: DshGoScope): string {
   return JSON.stringify([scope.backend ?? 'dsh', scope.sessionId, scope.turnId, scope.messageId, scope.callId])
 }
+// Go sends the same message ID for a selection and a full reply. Match
+// the spoken text too, independently of the web player's full-reply ID.
+function nativeArchiveId(scope: DshGoScope, text: string): string | undefined {
+  if (!scope.sessionId || !scope.messageId) return undefined
+  return `dsh-go:${hashArchiveId(JSON.stringify([scopeKey(scope), text]))}`
+}
 interface ReadingPlan {
   text: string
-  prepared: PreparedSpeechSynthesis
+  archiveId: string | undefined
+  savingReplay: boolean
+  prepared: PreparedSpeechSynthesis | undefined
   limit: number
   tags: string[]
   voiceRate: number
   showCaptions: boolean
+  configLabel: string
 }
 interface Reading extends ReadingPlan {
   key: string
@@ -54,6 +65,7 @@ interface Reading extends ReadingPlan {
   captions: Set<NodeJS.Timeout>
   durationMs?: number
   startedAt?: number
+  archiveStarted?: boolean
 }
 function stopCaptions(reading: Reading): void {
   reading.showCaptions = false
@@ -171,68 +183,118 @@ export interface DshGoRegistration {
   dshGo: DshGoService
   getSpeech: () => SpeechSynthesisService | undefined
   current: () => ResolvedTtsSettings
+  archive?: Pick<ArchiveDiskStore, 'saveCompleteAudio' | 'lookupCompleteReply' | 'readCompleteAudio'>
+  logger?: ArchiveStoreLogger
 }
-export function registerDshGo({ dshGo, getSpeech, current }: DshGoRegistration): () => void {
+export function registerDshGo({ dshGo, getSpeech, current, archive, logger }: DshGoRegistration): () => void {
   const readings = new ReadingStore()
   const disposeRead = dshGo.on('read', (scope, event) => {
     const speech = getSpeech()
-    if (!speech) return { toast: localize(event.locale, '语音服务尚未就绪，请稍后重试', 'Voice service is not ready. Try again.') }
     const settings = current()
-    const { provider, engine, providers, formats } = speech.capabilities()
-    const active = engine ?? providers.find(item => item.id === provider)
-    if (!active?.ready) return { toast: localize(event.locale, '请先在网页版配置语音服务', 'Set up a voice service on the web first') }
+    const caps = speech?.capabilities()
+    const engine = caps?.engine
+    const active = engine ?? caps?.providers.find(item => item.id === caps.provider)
     const text = nativeReadingText(scope.message ?? '', settings, engine)
     if (countTtsSpeechCharacters(text) === 0) return { toast: localize(event.locale, '没有可朗读的文字', 'No text to read') }
 
-    const format = formats.includes('wav') ? 'wav' : 'mp3'
-    const limit = Math.min(settings.maxTextLength, active.maxTextLength)
-    if (format === 'mp3' && text.length > limit) {
-      return { toast: localize(event.locale, '当前音色不支持长音频，请选中较短的文字朗读', 'Select less text for this MP3 voice') }
+    const archiveId = nativeArchiveId(scope, text)
+    const format = caps?.formats.includes('wav') ? 'wav' : 'mp3'
+    const limit = Math.min(settings.maxTextLength, active?.maxTextLength ?? settings.maxTextLength)
+    // Bind the fallback voice at tap time. A saved clip can still play when
+    // the current voice is unavailable or cannot synthesize this much text.
+    let prepared: PreparedSpeechSynthesis | undefined
+    let toast: string | undefined
+    if (!speech || !caps) {
+      toast = localize(event.locale, '语音服务尚未就绪，请稍后重试', 'Voice service is not ready. Try again.')
+    } else if (!active?.ready) {
+      toast = localize(event.locale, '请先在网页版配置语音服务', 'Set up a voice service on the web first')
+    } else if (format === 'mp3' && text.length > limit) {
+      toast = localize(event.locale, '当前音色不支持长音频，请选中较短的文字朗读', 'Select less text for this MP3 voice')
+    } else {
+      try {
+        prepared = speech.prepareSynthesis({ provider: caps.provider, ...(engine && { engineRevision: engine.revision }), format })
+      } catch {
+        toast = localize(event.locale, '请在网页版检查音色和语音服务设置', 'Check voice settings on the web')
+      }
     }
-    // Bind the selection at tap time. Only the media callback may start synthesis.
-    let prepared: PreparedSpeechSynthesis
-    try {
-      prepared = speech.prepareSynthesis({ provider, ...(engine && { engineRevision: engine.revision }), format })
-    } catch {
-      return { toast: localize(event.locale, '请在网页版检查音色和语音服务设置', 'Check voice settings on the web') }
-    }
+    // Only probe metadata on the error path to preserve the setup toast on a miss.
+    const probe = toast && settings.savingReplay && archiveId && archive?.lookupCompleteReply(archiveId)
+    if (toast && !probe) return { toast }
     const tags = engine?.models?.find(model => model.id === engine.selection?.model)?.audioTags?.map(tag => tag.value) ?? []
-    const reading = readings.add(scope, { text, prepared, limit, tags, voiceRate: settings.voiceRate, showCaptions: settings.showReadingCaptions })
+    const configLabel = ['dsh-Go', engine?.name || caps?.provider, engine?.voiceName || prepared?.voice || prepared?.model].filter(Boolean).join(' · ')
+    const reading = readings.add(scope, {
+      text, archiveId, savingReplay: settings.savingReplay, prepared, limit, tags, configLabel,
+      voiceRate: settings.voiceRate, showCaptions: settings.showReadingCaptions,
+    })
     const instance = `r${reading.key}`
     const effects: DshGoEffect[] = [{ type: 'audio', op: 'play', instance, src: `media:${READING_MEDIA_ID}`, key: reading.key }]
     if (reading.showCaptions) effects.push({ type: 'overlay', op: 'show', instance, id: SUBTITLE_OVERLAY })
+    if (probe) return probe.catch(() => null).then(record => {
+      if (readings.get(scope) !== reading) return []
+      if (!event.signal?.aborted && record && record.bytes <= MAX_MEDIA_BYTES) return effects
+      readings.delete(scopeKey(scope))
+      return { toast }
+    })
     return effects
   })
 
   const disposeMedia = dshGo.media(READING_MEDIA_ID, async (scope, event) => {
     const reading = readings.get(scope)
     if (!reading || event.key !== reading.key) throw new Error('reading-not-found')
-    const speech = getSpeech()
-    if (!speech) throw new Error('speech-service-unavailable')
-    const { provider, engineRevision, configFingerprint, format } = reading.prepared
     const signal = AbortSignal.any([event.signal, reading.controller.signal, AbortSignal.timeout(MEDIA_BUDGET_MS)])
-    const request = { provider, engineRevision, expectedConfigFingerprint: configFingerprint, format, signal }
     signal.throwIfAborted()
+    if (reading.savingReplay && reading.archiveId && archive) {
+      const saved = await archive.readCompleteAudio(reading.archiveId, MAX_MEDIA_BYTES, signal).catch(() => null)
+      signal.throwIfAborted()
+      if (saved && saved.record.source === 'conversation' && saved.record.text === reading.text) {
+        if (saved.record.durationMs !== undefined) reading.durationMs = saved.record.durationMs
+        reading.startedAt = Date.now()
+        return { body: saved.data, contentType: saved.record.format === 'mp3' ? 'audio/mpeg' : 'audio/wav' }
+      }
+    }
+    const speech = getSpeech()
+    if (!speech || !reading.prepared) throw new Error('speech-service-unavailable')
+    const { provider, engineRevision, configFingerprint, format } = reading.prepared
+    if (format !== 'mp3' && format !== 'wav') throw new Error('invalid-audio-format')
+    const request = { provider, engineRevision, expectedConfigFingerprint: configFingerprint, format, signal }
     const chunks = format === 'mp3' ? [reading.text] : synthesisChunks(reading.text, provider, reading.limit, reading.tags)
-    const parts: Buffer[] = []
+    const parts: SpeechAudio[] = []
     let bytes = 0
     for (const text of chunks) {
       const audio = await speech.synthesize({ ...request, text })
       signal.throwIfAborted()
       bytes += audio.data.length
       if (bytes > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
-      if (format === 'mp3') {
-        if (audio.durationMs !== undefined) reading.durationMs = audio.durationMs
-        reading.startedAt = Date.now()
-        return { body: audio.data, contentType: 'audio/mpeg' }
-      }
-      parts.push(audio.data)
+      parts.push(audio)
     }
-    const combined = combineWav(parts)
-    if (combined.data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
-    reading.durationMs = combined.durationMs
+    const { data, durationMs } = format === 'mp3' ? parts[0] : combineWav(parts.map(part => part.data))
+    if (data.length > MAX_MEDIA_BYTES) throw new Error('audio-too-large')
+    if (durationMs !== undefined) reading.durationMs = durationMs
     reading.startedAt = Date.now()
-    return { body: combined.data, contentType: 'audio/wav' }
+    if (archive && !reading.archiveStarted) {
+      const { sessionId, messageId } = scope
+      const { model } = reading.prepared
+      reading.archiveStarted = true
+      // Deliver the media without waiting for disk I/O or a playback event.
+      void archive.saveCompleteAudio({
+        id: reading.archiveId ?? `dsh-go:${reading.key}`,
+        ...(sessionId && { sessionId }),
+        ...(messageId && { messageId }),
+        source: 'conversation',
+        text: reading.text,
+        format,
+        partCount: parts.length,
+        ...(durationMs !== undefined && { durationMs }),
+        voiceRateApplied: TTS_PROVIDERS.some(id => id === provider && usesCloudVoiceRate(id)),
+        engine: model && !provider.startsWith('external:') ? `${provider}:${model}` : provider,
+        configFingerprint,
+        configLabel: reading.configLabel,
+      }, data).catch(() => {
+        reading.archiveStarted = false
+        logger?.warn('xiaomi-mimo-tts: could not archive dsh-Go reading')
+      })
+    }
+    return { body: data, contentType: format === 'mp3' ? 'audio/mpeg' : 'audio/wav' }
   })
 
   const disposeMicro = dshGo.micro(CAPTION_CHANNEL, {

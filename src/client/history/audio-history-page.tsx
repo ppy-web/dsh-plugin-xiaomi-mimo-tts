@@ -149,8 +149,8 @@ export function AudioHistoryPage({ history, t: rawT, volume, voiceRate, minimalM
   }, [query, source, status])
   const id = useId()
   useClientStyle('history', HISTORY_CLIENT_STYLES)
+  useEffect(() => history.watchView(), [history])
   useEffect(() => {
-    void history.ensureLoaded()
     replay.activate()
     return () => { replay.deactivate(); downloads.dispose() }
   }, [history, replay, downloads])

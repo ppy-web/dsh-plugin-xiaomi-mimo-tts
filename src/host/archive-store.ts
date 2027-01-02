@@ -1,4 +1,5 @@
-import { mkdir, rm } from 'node:fs/promises'
+import { hash as digest } from 'node:crypto'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ArchiveFormat, ArchiveListResponse, ArchiveRecord, ArchiveStats } from '../types/archive.js'
 import { ArchiveFiles } from './archive-files.js'
@@ -11,6 +12,7 @@ import {
 import { estimateWavDurationMsFromHead, finalizeAudio } from './archive-wav.js'
 import { renameWithRetry } from './atomic-json.js'
 import { hasMp3Header, hasWavHeader } from './audio-format.js'
+import { inspectWav } from '../utils/wav-mono.js'
 import { TtsProviderError } from './provider-error.js'
 import { prepareSpeechData, SPEECH_DATA_ROOT } from './speech-data.js'
 
@@ -20,6 +22,8 @@ export type {
 } from './archive-record.js'
 
 export const ARCHIVE_DATA_ROOT = join(SPEECH_DATA_ROOT, 'archive')
+
+type StagedAudio = Awaited<ReturnType<ArchiveFiles['streamToTemp']>>
 
 export class ArchiveDiskStore {
   readonly root: string
@@ -77,6 +81,23 @@ export class ArchiveDiskStore {
     await this.applyQuota()
   }
 
+  // A host-generated clip is already complete. Stage and validate its bytes
+  // before publishing any metadata, so a failed save cannot leave a recording.
+  async saveCompleteAudio(input: ArchiveUpsertInput & { format: ArchiveFormat; durationMs?: number }, data: Uint8Array): Promise<ArchiveRecord> {
+    const record = createArchiveRecord({ ...input, status: 'complete' }, this.now())
+    if (input.durationMs !== undefined && Number.isFinite(input.durationMs) && input.durationMs >= 0) {
+      record.durationMs = Math.round(input.durationMs)
+    }
+    const hash = hashArchiveId(record.id)
+    // Queue the bounded buffer immediately, so a later re-read or deletion
+    // cannot overtake this save while the file is being staged.
+    return this.index.run(async () => {
+      const staged = await this.files.streamToTemp(hash, record.format, data, this.maxEntryBytes, data.byteLength)
+      record.audioSha256 = digest('sha256', data)
+      return this.commitAudio(hash, record.format, staged, 'complete', record)
+    })
+  }
+
   async putAudio(
     rawId: string,
     format: ArchiveFormat,
@@ -90,7 +111,7 @@ export class ArchiveDiskStore {
     const hash = hashArchiveId(id)
     await this.index.require(hash)
 
-    let staged: { tempPath: string; bytes: number; head: Buffer }
+    let staged: StagedAudio
     try {
       staged = await this.files.streamToTemp(hash, format, source, this.maxEntryBytes, options.declaredLength)
     } catch (error) {
@@ -99,7 +120,16 @@ export class ArchiveDiskStore {
       }
       throw error
     }
+    return this.index.run(() => this.commitAudio(hash, format, staged, options.status ?? 'complete'))
+  }
 
+  private async commitAudio(
+    hash: string,
+    format: ArchiveFormat,
+    staged: StagedAudio,
+    status: 'complete' | 'partial',
+    record?: ArchiveRecord,
+  ): Promise<ArchiveRecord> {
     try {
       if (staged.bytes === 0) {
         throw new TtsProviderError('archive-empty-audio', 'Archive audio is empty.', 400)
@@ -110,29 +140,28 @@ export class ArchiveDiskStore {
       if (format === 'mp3' && !hasMp3Header(staged.head)) {
         throw new TtsProviderError('invalid-audio-format', 'Expected an MP3 audio body.', 400)
       }
-      return await this.index.run(async () => {
-        const existing = await this.index.require(hash)
-        await this.quota.assertDiskSpace()
-        const target = this.files.audioPath(hash, format)
-        await renameWithRetry(staged.tempPath, target)
-        const otherFormat: ArchiveFormat = format === 'wav' ? 'mp3' : 'wav'
-        await Promise.all([
-          rm(this.files.audioPath(hash, otherFormat), { force: true }),
-          rm(this.files.entryPartsDir(hash), { recursive: true, force: true }),
-        ])
-        const durationMs = format === 'wav' ? estimateWavDurationMsFromHead(staged.head) : existing.durationMs
-        const updated: ArchiveRecord = {
-          ...existing,
-          status: options.status ?? 'complete',
-          format,
-          bytes: staged.bytes,
-          ...(durationMs !== undefined ? { durationMs } : {}),
-          updatedAt: this.now(),
-        }
-        await this.index.save(updated)
-        await this.applyQuota()
-        return updated
-      })
+      const existing = record ?? await this.index.require(hash)
+      await this.quota.assertDiskSpace()
+      const target = this.files.audioPath(hash, format)
+      await renameWithRetry(staged.tempPath, target)
+      const otherFormat: ArchiveFormat = format === 'wav' ? 'mp3' : 'wav'
+      await Promise.all([
+        rm(this.files.audioPath(hash, otherFormat), { force: true }),
+        rm(this.files.entryPartsDir(hash), { recursive: true, force: true }),
+      ])
+      const durationMs = format === 'wav' ? estimateWavDurationMsFromHead(staged.head) : existing.durationMs
+      const updated: ArchiveRecord = {
+        ...existing,
+        status,
+        format,
+        bytes: staged.bytes,
+        ...(durationMs !== undefined ? { durationMs } : {}),
+        updatedAt: this.now(),
+      }
+      if (!record) delete updated.audioSha256
+      await this.index.save(updated)
+      await this.applyQuota()
+      return updated
     } catch (error) {
       await rm(staged.tempPath, { force: true })
       throw error
@@ -212,6 +241,25 @@ export class ArchiveDiskStore {
     const verified = await this.getEntry(replyId)
     if (!verified || verified.id !== replyId || verified.status !== 'complete' || verified.bytes <= 0) return null
     return verified
+  }
+
+  async readCompleteAudio(rawId: string, maxBytes: number, signal: AbortSignal) {
+    const id = assertArchiveId(rawId)
+    const hash = hashArchiveId(id)
+    return this.index.run(async () => {
+      signal.throwIfAborted()
+      // Check the original byte count before any repair, and keep the read
+      // ordered with saves, replacements and deletes of the same clip.
+      const record = await this.index.readSidecarByHash(hash)
+      if (!record || record.id !== id || record.status !== 'complete' || record.bytes <= 0 || record.bytes > maxBytes) return null
+      if (await this.files.statAudio(hash, record.format) !== record.bytes) return null
+      const data = await readFile(this.files.audioPath(hash, record.format), { signal })
+      if (data.length !== record.bytes) return null
+      if (record.audioSha256 && digest('sha256', data) !== record.audioSha256) return null
+      if (record.format === 'wav') inspectWav(data)
+      else if (!hasMp3Header(data)) return null
+      return { record, data }
+    })
   }
 
   async getAudioFile(rawId: string): Promise<ArchiveAudioFile> {

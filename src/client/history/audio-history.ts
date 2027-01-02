@@ -44,6 +44,7 @@ export class AudioHistory {
   private chain: Promise<void> = Promise.resolve()
   private readonly pendingFinalizes = new Set<Promise<unknown>>()
   private loadPromise: Promise<void> | null = null
+  private refreshingView = false
   private migrationPromise: Promise<void> | null = null
   private disposed = false
   private mode: 'remote' | 'fallback' | 'memory' = 'remote'
@@ -88,6 +89,22 @@ export class AudioHistory {
       this.loadPromise = this.chain
     }
     return this.loadPromise
+  }
+
+  // Native clients can write to the host archive without a browser broadcast.
+  watchView(target = document): () => void {
+    const refresh = () => {
+      if (this.disposed || target.hidden || this.refreshingView) return
+      if (this.view.status === 'loading') {
+        void this.ensureLoaded()
+      } else if (this.mode === 'remote') {
+        this.refreshingView = true
+        void this.reloadFromStorage().finally(() => { this.refreshingView = false })
+      }
+    }
+    refresh()
+    target.addEventListener('visibilitychange', refresh)
+    return () => target.removeEventListener('visibilitychange', refresh)
   }
 
   private async performInitialLoad(): Promise<void> {
@@ -160,7 +177,7 @@ export class AudioHistory {
   }
 
   private reloadFromStorage(): Promise<void> {
-    this.chain = this.chain.then(async () => {
+    this.chain = this.chain.catch(() => {}).then(async () => {
       if (this.disposed) return
       if (this.mode === 'remote' && this.remote !== null) {
         try {

@@ -38,7 +38,7 @@ export function RecentRecordings({ t, minimal, history, volume, voiceRate, speec
   // The merged list owns its IDs and lifetime. Archive-only eviction would stop studio playback.
   const [replay] = useState(() => new HistoryReplay(null, beforePlayback))
   const playback = useSyncExternalStore(replay.subscribe, replay.getSnapshot, replay.getSnapshot)
-  useEffect(() => { void history?.ensureLoaded() }, [history])
+  useEffect(() => history?.watchView(), [history])
   useEffect(() => {
     replay.activate()
     const stop = history?.onStopReplay(() => replay.pause())
